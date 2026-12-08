@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import type {
   activityLog,
+  amiDraft,
   conversation,
   customer,
   message,
@@ -111,6 +112,19 @@ export function buildActivityLogEntry(
       id: randomUUID(),
       action: 'sorted',
       actorType: 'ami',
+    },
+    overrides,
+  );
+}
+
+export function buildAmiDraft(
+  overrides: Partial<typeof amiDraft.$inferInsert> = {},
+): typeof amiDraft.$inferInsert {
+  return withOverrides(
+    {
+      id: randomUUID(),
+      body: 'Here is a starting point for your reply.',
+      status: 'draft',
     },
     overrides,
   );

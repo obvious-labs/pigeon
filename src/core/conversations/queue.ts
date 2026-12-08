@@ -5,12 +5,8 @@
  * `snoozedUntil` at read time, so a snooze returns exactly when it ends.
  */
 import type { AnyDb, QueueFilter } from '@/data-access/types';
-import {
-  countQueueRows,
-  getPigeonholeByNameKey,
-  listPigeonholesWithCounts,
-  listQueueRows,
-} from '@/data-access/queue';
+import { countQueueRows, listQueueRows } from '@/data-access/queue';
+import { getPigeonholeByNameKey, listPigeonholesWithCounts } from '@/data-access/inbox';
 import type { QueueRowRaw } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from './rows';
