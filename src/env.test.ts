@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { EnvError, parseEnv } from './env';
+
+describe('parseEnv', () => {
+  it('defaults to a sandbox-shaped local environment', () => {
+    const env = parseEnv({});
+    expect(env.appEnv).toBe('sandbox');
+    expect(env.appUrl).toBe('http://localhost:3000');
+  });
+
+  it('derives ci from the test runner even with a sandbox marker set', () => {
+    const env = parseEnv({ VITEST: 'true', SANDBOX_MARKER: 'abc123' });
+    expect(env.appEnv).toBe('ci');
+  });
+
+  it('derives ci from CI=true when Vercel is not involved', () => {
+    const env = parseEnv({ CI: 'true' });
+    expect(env.appEnv).toBe('ci');
+  });
+
+  it('derives preview and production from VERCEL_ENV', () => {
+    expect(
+      parseEnv({ VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app' }).appEnv,
+    ).toBe('preview');
+    expect(
+      parseEnv({ VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon' }).appEnv,
+    ).toBe('production');
+  });
+
+  it('derives sandbox from the Vercel development env', () => {
+    expect(parseEnv({ VERCEL_ENV: 'development' }).appEnv).toBe('sandbox');
+  });
+
+  it('throws when production has no database url', () => {
+    expect(() => parseEnv({ VERCEL_ENV: 'production' })).toThrow(EnvError);
+    expect(() => parseEnv({ VERCEL_ENV: 'production' })).toThrow(/DATABASE_URL/);
+  });
+
+  it('throws when production points at localhost', () => {
+    const raw = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://localhost:5432/pigeon' };
+    expect(() => parseEnv(raw)).toThrow(/localhost/);
+  });
+
+  it('throws when a live credential appears outside production', () => {
+    const raw = { DATABASE_URL: 'postgres://localhost:5432/pigeon', STRIPE_KEY: 'sk_live_abc123' };
+    expect(() => parseEnv(raw)).toThrow(/sk_live_/);
+  });
+
+  it('throws when a test credential appears in production', () => {
+    const raw = {
+      VERCEL_ENV: 'production',
+      DATABASE_URL: 'postgres://db/pigeon',
+      STRIPE_KEY: 'sk_test_abc',
+    };
+    expect(() => parseEnv(raw)).toThrow(/sk_test_/);
+  });
+});

@@ -1,6 +1,26 @@
+# Dependencies
+node_modules
+
+# Next.js build output
+.next
+out
+next-env.d.ts
+
+# Secrets and environment (only .env.example is committed)
+.env
+.env.*
+!.env.example
+
+# Sandbox scratch
+.dev
 .DS_Store
-OVERVIEW.txt
-.obvious/skills/
+
+# Editor
+*.swp
+.idea
+.vscode
 
 # The factory prompts and skill zips, kept locally for setting up Obvious, not for the build
 factory/
+OVERVIEW.txt
+.obvious/skills/

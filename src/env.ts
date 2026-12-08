@@ -1,0 +1,120 @@
+import { z } from 'zod';
+
+/**
+ * The only file in the repo that reads process.env (enforced by lint).
+ *
+ * Validation is lazy on purpose: `next build` runs on Vercel before every
+ * environment variable exists, and deploy parity (docs/decisions/0001)
+ * requires the build to succeed with no secrets. Guard violations fail
+ * loudly the first time the env is actually used — at boot for server
+ * code that calls getEnv() at startup, never buried mid-request.
+ */
+
+type AppEnv = 'sandbox' | 'ci' | 'preview' | 'production';
+
+const appEnvSchema = z.enum(['sandbox', 'ci', 'preview', 'production']);
+
+const envSchema = z.object({
+  appEnv: appEnvSchema,
+  appUrl: z.string().url(),
+  envId: z.string().min(1),
+  databaseUrl: z.string().min(1),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export class EnvError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EnvError';
+  }
+}
+
+/** Key prefixes that mark a credential as live/production money or data. */
+const LIVE_CREDENTIAL_PREFIXES = ['sk_live_', 'pk_live_', 're_live_'] as const;
+
+/** Key prefixes that mark a credential as a test-mode credential. */
+const TEST_CREDENTIAL_PREFIXES = ['sk_test_', 'pk_test_', 're_test_'] as const;
+
+/**
+ * Derives APP_ENV. Precedence (see references/environments.md):
+ * test runner and CI first, then Vercel's VERCEL_ENV, then the sandbox
+ * marker that `dev:up` writes, defaulting to sandbox for plain local dev.
+ */
+function deriveAppEnv(raw: Record<string, string | undefined>): AppEnv {
+  if (raw.VITEST === 'true' || raw.VITEST_WORKER_ID !== undefined) return 'ci';
+  if (raw.CI === 'true' && raw.VERCEL_ENV === undefined) return 'ci';
+  switch (raw.VERCEL_ENV) {
+    case 'production':
+      return 'production';
+    case 'preview':
+      return 'preview';
+    case 'development':
+      return 'sandbox';
+  }
+  if (raw.SANDBOX_MARKER !== undefined) return 'sandbox';
+  return 'sandbox';
+}
+
+/**
+ * Pure parse of a raw environment, so guards are unit-testable without
+ * touching real process.env. Throws EnvError naming what is wrong.
+ */
+export function parseEnv(raw: Record<string, string | undefined>): Env {
+  const appEnv = deriveAppEnv(raw);
+
+  if (appEnv === 'production') {
+    if (raw.DATABASE_URL === undefined || raw.DATABASE_URL === '') {
+      throw new EnvError('DATABASE_URL is required in production');
+    }
+    if (raw.DATABASE_URL.includes('localhost') || raw.DATABASE_URL.includes('127.0.0.1')) {
+      throw new EnvError('DATABASE_URL must not point at localhost in production');
+    }
+    for (const prefix of TEST_CREDENTIAL_PREFIXES) {
+      for (const [name, value] of Object.entries(raw)) {
+        if (value !== undefined && value.startsWith(prefix)) {
+          throw new EnvError(`Test credential ${name} (prefix ${prefix}) is set in production`);
+        }
+      }
+    }
+  } else {
+    for (const prefix of LIVE_CREDENTIAL_PREFIXES) {
+      for (const [name, value] of Object.entries(raw)) {
+        if (value !== undefined && value.startsWith(prefix)) {
+          throw new EnvError(
+            `Live credential ${name} (prefix ${prefix}) is set while APP_ENV is ${appEnv}`,
+          );
+        }
+      }
+    }
+  }
+
+  const databaseUrl = raw.DATABASE_URL ?? 'postgres://localhost:5432/pigeon-ci';
+  const appUrl =
+    raw.APP_URL ??
+    (raw.VERCEL_BRANCH_URL ? `https://${raw.VERCEL_BRANCH_URL}` : undefined) ??
+    (appEnv === 'ci'
+      ? 'http://localhost:3000'
+      : raw.VERCEL_URL
+        ? `https://${raw.VERCEL_URL}`
+        : 'http://localhost:3000');
+
+  const parsed = envSchema.safeParse({
+    appEnv,
+    appUrl,
+    envId: raw.ENV_ID ?? (appEnv === 'sandbox' ? 'local' : appEnv),
+    databaseUrl,
+  });
+  if (!parsed.success) {
+    throw new EnvError(`Invalid environment: ${parsed.error.message}`);
+  }
+  return parsed.data;
+}
+
+let cached: Env | undefined;
+
+/** Validated environment. Throws EnvError on any guard violation. */
+export function getEnv(): Env {
+  cached ??= parseEnv({ ...process.env });
+  return cached;
+}

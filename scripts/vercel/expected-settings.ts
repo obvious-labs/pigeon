@@ -1,0 +1,22 @@
+/**
+ * Settings no vercel.json manifest can hold, declared here and checked by
+ * `pnpm vercel:doctor` against the live project (names only, never values).
+ * A PR that needs a new setting adds it to this list.
+ */
+export interface ExpectedSettings {
+  /** Environment variable names that must exist, per Vercel environment. */
+  envVars: Array<{ name: string; targets: Array<'production' | 'preview' | 'development'> }>;
+  /** Settings the doctor reports as manual when they cannot be read by API. */
+  manual: string[];
+}
+
+export const expectedSettings: ExpectedSettings = {
+  envVars: [
+    // Injected per environment by the Neon Marketplace integration; the
+    // doctor verifies the integration is connected rather than the value.
+    { name: 'DATABASE_URL', targets: ['production', 'preview'] },
+  ],
+  manual: [
+    'Neon Marketplace integration connected with preview branching (no public API; verify in dashboard)',
+  ],
+};

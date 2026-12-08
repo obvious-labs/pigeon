@@ -1,0 +1,14 @@
+node_modules
+.next
+drizzle
+next-env.d.ts
+pnpm-lock.yaml
+.claude
+.agents
+
+# Spec sources must never be reformatted; agents read them verbatim
+design
+docs
+acceptance-criteria.md
+.github
+
