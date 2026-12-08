@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildGmailConsentUrl,
+  buildGmailState,
+  exchangeGmailCode,
+  gmailOAuthConfigFromEnv,
+  verifyGmailState,
+} from './oauth';
+
+/**
+ * The Gmail consent flow (W-7) offline: state signing and verification
+ * (forgery and expiry refused), a consent URL whose scopes are read and
+ * send only, and the code-for-token exchange through an injected fetch.
+ */
+
+const SECRET = 'test-secret';
+const ORG = 'org_123';
+const CONFIG = { googleClientId: 'client-id', googleClientSecret: 'client-secret' };
+
+describe('signed OAuth state', () => {
+  it('round-trips a workspace id through a signed state', () => {
+    const state = buildGmailState(ORG, SECRET, 'nonce-1');
+    expect(verifyGmailState(state, SECRET)).toEqual({ nonce: 'nonce-1', organizationId: ORG });
+  });
+
+  it('refuses a tampered workspace id or signature with a mismatch', () => {
+    // Tampering the payload keeps the state well-formed, so both land on the
+    // signature check — exactly the forgery it must catch.
+    const state = buildGmailState(ORG, SECRET, 'nonce-1');
+    expect(() => verifyGmailState(state.replace(ORG, 'org_other'), SECRET)).toThrow(
+      'OAuth state signature mismatch.',
+    );
+    expect(() => verifyGmailState(`${state}x`, SECRET)).toThrow('OAuth state signature mismatch.');
+  });
+
+  it('refuses a state older than ten minutes and one from the future', () => {
+    const state = buildGmailState(ORG, SECRET, 'nonce-1');
+    const now = Date.now();
+    expect(() => verifyGmailState(state, SECRET, now + 11 * 60 * 1000)).toThrow(
+      'OAuth state expired; start the connection again.',
+    );
+    expect(() => verifyGmailState(state, SECRET, now - 1000)).toThrow(
+      'OAuth state expired; start the connection again.',
+    );
+  });
+
+  it('refuses a malformed state', () => {
+    expect(() => verifyGmailState('garbage', SECRET)).toThrow('Malformed OAuth state.');
+  });
+});
+
+describe('the consent URL (W-7 scopes)', () => {
+  it('asks for read and send only, with the callback and the typed address', () => {
+    const url = new URL(
+      buildGmailConsentUrl(CONFIG, {
+        loginHint: 'ops@acme.example',
+        organizationId: ORG,
+        appUrl: 'https://app.trypigeon.test',
+        secret: SECRET,
+        nonce: 'nonce-1',
+      }),
+    );
+    expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(url.searchParams.get('scope')).toBe(
+      'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send',
+    );
+    expect(url.searchParams.get('redirect_uri')).toBe(
+      'https://app.trypigeon.test/api/connectors/gmail/callback',
+    );
+    expect(url.searchParams.get('login_hint')).toBe('ops@acme.example');
+    expect(url.searchParams.get('access_type')).toBe('offline');
+    expect(url.searchParams.get('prompt')).toBe('consent');
+    expect(verifyGmailState(url.searchParams.get('state') ?? '', SECRET)).toEqual({
+      nonce: 'nonce-1',
+      organizationId: ORG,
+    });
+  });
+});
+
+describe('the code-for-token exchange', () => {
+  it('exchanges the code over an injected fetch and reports who consented', async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ access_token: 'at-1', scope: 'gmail.readonly gmail.send' }), {
+        status: 200,
+      })) as typeof fetch;
+    const result = await exchangeGmailCode(
+      CONFIG,
+      { code: 'abc', appUrl: 'https://app.trypigeon.test' },
+      fetchImpl,
+    );
+    expect(result.accessToken).toBe('at-1');
+  });
+
+  it('says the exchange failed with Google\u2019s status', async () => {
+    const fetchImpl = (async () => new Response('bad', { status: 400 })) as typeof fetch;
+    await expect(
+      exchangeGmailCode(CONFIG, { code: 'abc', appUrl: 'https://app.trypigeon.test' }, fetchImpl),
+    ).rejects.toThrow();
+  });
+});
+
+describe('gmailOAuthConfigFromEnv', () => {
+  it('builds the config from present values and refuses their absence loudly', () => {
+    expect(gmailOAuthConfigFromEnv({ googleClientId: 'id', googleClientSecret: 'secret' })).toEqual(
+      {
+        googleClientId: 'id',
+        googleClientSecret: 'secret',
+      },
+    );
+    expect(() => gmailOAuthConfigFromEnv({ googleClientId: '', googleClientSecret: '' })).toThrow(
+      'Google OAuth is not configured in this environment.',
+    );
+  });
+});

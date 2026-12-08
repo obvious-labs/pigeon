@@ -1,0 +1,91 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+
+import { requireAuthSession } from '@/auth/session';
+import {
+  ensureWorkspaceForUser,
+  goToSetupStep,
+  releaseAmi,
+  savePastMailChoice,
+  setAutonomy,
+  startGmailConsent,
+  type AutonomyLevel,
+  type PastMailChoice,
+} from '@/core/setup/service';
+import { getDb } from '@/db';
+import { getEnv } from '@/env';
+
+/**
+ * /onboarding's server actions (W-6..W-9): the thin edge between the wizard
+ * and the setup domain. Each one resolves the session's workspace, calls one
+ * domain function, and refreshes the setup screen — the wizard holds no
+ * logic of its own, so a reload of any step renders the same row.
+ */
+
+/** What an action hands back to the wizard: the new view or a sentence. */
+export type ActionResult = { ok: true; url?: string } | { ok: false; error: string };
+
+async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organizationId: string }> {
+  const session = await requireAuthSession();
+  const db = getDb();
+  const organization = await ensureWorkspaceForUser(db, {
+    id: session.user.id,
+    email: session.user.email,
+  });
+  return { db, organizationId: organization.id };
+}
+
+/**
+ * Step 1's "Connect Gmail": validate the address and return the consent URL.
+ * Emulated mode returns the local callback path; real mode returns Google's
+ * authorize URL. A malformed address is refused with the criteria's words
+ * before anything opens (W-7).
+ */
+export async function startConsentAction(supportAddress: string): Promise<ActionResult> {
+  const { db, organizationId } = await workspace();
+  const result = await startGmailConsent(db, {
+    env: getEnv(),
+    organizationId,
+    supportAddress,
+  });
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  return { ok: true, url: result.url };
+}
+
+/** The step-1 "Bring in past mail?" choice, then on to step 2. */
+export async function savePastMailChoiceAction(choice: PastMailChoice): Promise<ActionResult> {
+  const { db, organizationId } = await workspace();
+  await savePastMailChoice(db, { organizationId, choice });
+  revalidatePath('/onboarding');
+  return { ok: true };
+}
+
+/** Step 4's leash: one pigeonhole's level (W-9). */
+export async function setAutonomyAction(
+  pigeonholeId: string,
+  level: AutonomyLevel,
+): Promise<ActionResult> {
+  const { db, organizationId } = await workspace();
+  await setAutonomy(db, { organizationId, pigeonholeId, level });
+  revalidatePath('/onboarding');
+  return { ok: true };
+}
+
+/** Back and the step rail: reopen any step the workspace has reached (W-6). */
+export async function goToStepAction(step: number): Promise<ActionResult> {
+  const { db, organizationId } = await workspace();
+  await goToSetupStep(db, { organizationId, step });
+  revalidatePath('/onboarding');
+  return { ok: true };
+}
+
+/** Step 4's last click: the leash comes off and setup is finished (W-9). */
+export async function releaseAction(): Promise<ActionResult> {
+  const { db, organizationId } = await workspace();
+  await releaseAmi(db, organizationId);
+  revalidatePath('/onboarding');
+  return { ok: true };
+}

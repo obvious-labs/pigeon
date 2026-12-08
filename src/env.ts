@@ -31,11 +31,19 @@ const envSchema = z.object({
    * intake still works (CI, previews) but production refuses the route.
    */
   slackSigningSecret: z.string().min(1).optional(),
+  // The real Ami model's gateway credentials (decision 0005). Optional so
+  // builds and emulated environments need nothing; the real adapter refuses
+  // to run while either is unset.
+  aiGatewayApiKey: z.string().min(1).optional(),
+  aiGatewayModel: z.string().min(1).optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
   // checker sends to run a job on demand (decision 0007). Optional so the
   // build and every other feature work without it; the routes refuse to
   // run while it is unset, so an unauthenticated cron is impossible.
   cronSecret: z.string().min(1).optional(),
+  // Dev-only checker mechanism (decision 0010): the test-sign-in route
+  // serves only when this is set AND the environment is not deployed.
+  allowTestSignIn: z.boolean(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -146,7 +154,10 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
     slackSigningSecret: raw.SLACK_SIGNING_SECRET,
+    aiGatewayApiKey: raw.AI_GATEWAY_API_KEY,
+    aiGatewayModel: raw.AI_GATEWAY_MODEL,
     cronSecret: raw.CRON_SECRET,
+    allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
   });
   if (!parsed.success) {
     throw new EnvError(`Invalid environment: ${parsed.error.message}`);

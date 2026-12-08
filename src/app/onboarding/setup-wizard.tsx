@@ -1,0 +1,579 @@
+'use client';
+
+import { useState } from 'react';
+
+import { signOutAction } from '../(app)/sign-out-action';
+import { Button } from '../../../design/system/components/Button';
+import { Marker } from '../../../design/system/components/Marker';
+import { Segmented } from '../../../design/system/components/Segmented';
+import { Field } from '../../../design/system/components/Field';
+import {
+  goToStepAction,
+  releaseAction,
+  savePastMailChoiceAction,
+  setAutonomyAction,
+  startConsentAction,
+  type ActionResult,
+} from './actions';
+import type { AutonomyLevel, PastMailChoice, SortRead } from '@/core/setup/service';
+import { SETUP_STEPS } from '@/core/setup/service';
+
+/**
+ * The setup wizard, the first-run prototype's four steps word for word
+ * (W-6..W-9): Your inbox, Pigeonholes, Connectors, The leash, then the
+ * "All set" release screen. The server owns the state — the persisted step,
+ * the connection, the read, the leash — so a reload renders the same row;
+ * this component is the form logic and the click paths on top of it.
+ */
+
+export interface SetupWizardProps {
+  step: 1 | 2 | 3 | 4;
+  finished: boolean;
+  /** The account menu's Replay setup opens the wizard on what it saved. */
+  replay: boolean;
+  connected: boolean;
+  /** Set when the consent trip just landed back here (?connected=1). */
+  connectedNotice: boolean;
+  /** The callback's sentence when the consent trip failed (?error=…). */
+  consentError?: string;
+  supportAddress: string;
+  pastMailChoice: PastMailChoice | null;
+  pigeonholes: {
+    id: string;
+    name: string;
+    nameKey: string;
+    description: string;
+    autonomy: AutonomyLevel;
+  }[];
+  read: SortRead | null;
+  readError?: string;
+}
+
+const PAST_MAIL_OPTIONS: { value: PastMailChoice; label: string; note: string }[] = [
+  {
+    value: 'from_now_on',
+    label: 'From now on',
+    note: 'Only mail that arrives after connecting becomes conversations.',
+  },
+  {
+    value: 'last_7_days',
+    label: 'Last 7 days',
+    note: 'Also bring in the last week\u2019s mail. Ami sorts it and replies to none of it.',
+  },
+  {
+    value: 'last_30_days',
+    label: 'Last 30 days',
+    note: 'Also bring in the last month\u2019s mail, up to 200 messages. Ami replies to none of it.',
+  },
+];
+
+const LEASH_LEVELS: { value: AutonomyLevel; label: string }[] = [
+  { value: 'draft_only', label: 'Draft only' },
+  { value: 'ask_first', label: 'Ask first' },
+  { value: 'send', label: 'Send' },
+];
+
+const CONNECTORS: {
+  name: string;
+  description: string;
+  state: 'connectable' | 'coming-soon' | 'gmail';
+}[] = [
+  { name: 'Stripe', description: 'Charges and plans, for billing answers.', state: 'connectable' },
+  { name: 'Notion', description: 'Your help pages and internal notes.', state: 'connectable' },
+  { name: 'Sentry', description: 'Errors, matched to bug reports.', state: 'coming-soon' },
+  { name: 'Linear', description: 'Turn a flock into an issue.', state: 'coming-soon' },
+  { name: 'GitHub', description: 'Know the moment a fix ships.', state: 'connectable' },
+];
+
+/** nameKey ('kind_words') maps to the Marker component's kind ('kind-words'). */
+function markerKind(nameKey: string) {
+  return nameKey.replace(/_/g, '-') as Parameters<typeof Marker>[0]['kind'];
+}
+
+function levelLabel(level: AutonomyLevel): string {
+  return LEASH_LEVELS.find((l) => l.value === level)?.label ?? level;
+}
+
+export function SetupWizard(props: SetupWizardProps) {
+  const [address, setAddress] = useState(props.supportAddress);
+  const [addressError, setAddressError] = useState<string | undefined>();
+  const [pending, setPending] = useState(false);
+  const [pastChoice, setPastChoice] = useState<PastMailChoice>(
+    props.pastMailChoice ?? 'from_now_on',
+  );
+
+  async function run(action: () => Promise<ActionResult>) {
+    if (pending) return;
+    setPending(true);
+    const result = await action();
+    setPending(false);
+    if (!result.ok) {
+      setAddressError(result.error);
+      return;
+    }
+    if ('url' in result && result.url) {
+      // Both consent flavors navigate whole-page: emulated mode to the local
+      // callback, real mode to Google. The callback lands back here.
+      window.location.href = result.url;
+    }
+  }
+
+  const goTo = (step: number) => run(() => goToStepAction(step));
+  const setAutonomyFor = (holeId: string, level: AutonomyLevel) =>
+    run(() => setAutonomyAction(holeId, level));
+
+  const rail = (
+    <aside className="ob-onboard-side">
+      <div className="pg-rail">
+        <div className="ob-rail-brand">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 40 40"
+            width="28"
+            height="28"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <circle cx="18" cy="20" r="14" fill="var(--ground)" />
+            <path d="M30 16 L39 20 L30 24 Z" fill="var(--ground)" />
+            <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
+            <circle cx="21" cy="17" r="2" fill="var(--ink)" />
+          </svg>
+          <span className="pg-wordmark">pigeon</span>
+        </div>
+        <ol>
+          {SETUP_STEPS.map((label, index) => {
+            const n = index + 1;
+            const reached = props.finished || n <= props.step;
+            const state = n === props.step && !props.finished ? 'step' : 'next';
+            return (
+              <li
+                key={label}
+                aria-current={state === 'step' ? 'step' : undefined}
+                data-state={reached && n < props.step ? 'done' : state}
+              >
+                {reached && n < props.step ? (
+                  <button type="button" onClick={() => goTo(n)}>
+                    <i>{n}</i>
+                    <span>{label}</span>
+                  </button>
+                ) : (
+                  <>
+                    <i>{n}</i>
+                    <span>{label}</span>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="pg-rail-foot">
+          <p className="ob-rail-note">
+            Takes about four minutes. Ami won&rsquo;t send a single reply until you say so.
+          </p>
+          <Button tone="quiet" size="lg" onClick={signOut} aria-label="Sign out">
+            Sign out
+          </Button>
+        </div>
+      </div>
+    </aside>
+  );
+
+  if (props.finished && !props.replay) {
+    return (
+      <div className="ob-wizard">
+        {rail}
+        <main className="ob-onboard-step">
+          <div className="ob-onboard-content">
+            <p className="pg-t-page ob-step-heading" tabIndex={-1}>
+              All set
+            </p>
+            <p className="pg-t-lead ob-onboard-lead">
+              Ami is in the air. New messages are sorted as they land, and drafts wait for you.
+            </p>
+            <ul className="ob-done-list">
+              {props.read ? (
+                <li>
+                  {props.read.sorted} messages sorted into {props.read.tallies.length} pigeonholes
+                </li>
+              ) : (
+                <li>{props.pigeonholes.length} pigeonholes ready for your mail</li>
+              )}
+              <li>
+                {props.connected
+                  ? '1 connector live, more whenever you want them'
+                  : 'Connect your inbox whenever you like'}
+              </li>
+              <li>
+                Every pigeonhole starts on &ldquo;
+                {levelLabel(props.pigeonholes[0]?.autonomy ?? 'draft_only')}&rdquo;
+              </li>
+            </ul>
+            <div className="ob-done-actions">
+              <Button size="lg" onClick={() => (window.location.href = '/inbox/all')}>
+                Open the inbox
+              </Button>
+              <Button
+                tone="secondary"
+                size="lg"
+                onClick={() => (window.location.href = '/onboarding?replay=1')}
+              >
+                Start over
+              </Button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ob-wizard">
+      {rail}
+      <main className="ob-onboard-step">
+        <div className="ob-onboard-content">
+          {props.step === 1 && (
+            <StepInbox
+              address={address}
+              setAddress={setAddress}
+              addressError={addressError}
+              connected={props.connected}
+              connectedNotice={props.connectedNotice}
+              consentError={props.consentError}
+              pastChoice={pastChoice}
+              setPastChoice={setPastChoice}
+              pending={pending}
+              onConnect={() => run(() => startConsentAction(address))}
+              onContinue={() => run(() => savePastMailChoiceAction(pastChoice))}
+              onSkip={() => run(() => goToStepAction(2))}
+            />
+          )}
+          {props.step === 2 && (
+            <StepPigeonholes
+              holes={props.pigeonholes}
+              read={props.read}
+              readError={props.readError}
+              connected={props.connected}
+              pending={pending}
+              onBack={() => run(() => goToStepAction(1))}
+              onContinue={() => run(() => goToStepAction(3))}
+            />
+          )}
+          {props.step === 3 && (
+            <StepConnectors
+              connected={props.connected}
+              pending={pending}
+              onBack={() => run(() => goToStepAction(2))}
+              onSkip={() => run(() => goToStepAction(4))}
+            />
+          )}
+          {props.step === 4 && (
+            <StepLeash
+              holes={props.pigeonholes}
+              pending={pending}
+              onBack={() => run(() => goToStepAction(3))}
+              onRelease={() => run(releaseAction)}
+              onSetAutonomy={(holeId, level) => setAutonomyFor(holeId, level)}
+            />
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function signOut(): void {
+  // Deliberately not awaited in render; the full reload to /sign-in follows.
+  void signOutAction();
+}
+function StepEyebrow({ n }: { n: number }) {
+  return <p className="pg-t-eyebrow ob-step-eyebrow">Step {n} of 4</p>;
+}
+
+interface StepInboxProps {
+  address: string;
+  setAddress: (value: string) => void;
+  addressError?: string;
+  connected: boolean;
+  connectedNotice: boolean;
+  consentError?: string;
+  pastChoice: PastMailChoice;
+  setPastChoice: (value: PastMailChoice) => void;
+  pending: boolean;
+  onConnect: () => void;
+  onContinue: () => void;
+  onSkip: () => void;
+}
+
+function StepInbox(props: StepInboxProps) {
+  return (
+    <>
+      <StepEyebrow n={1} />
+      <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
+        Where do your customers write to you?
+      </h1>
+      <p className="pg-t-lead ob-onboard-lead">
+        Connect the address and Ami starts by reading, not replying.
+      </p>
+      {props.consentError && (
+        <p className="ob-step-error" role="alert">
+          {props.consentError}
+        </p>
+      )}
+      <Field
+        id="support-address"
+        label="Support address"
+        state={props.addressError ? 'error' : 'default'}
+        error={props.addressError}
+      >
+        <input
+          id="support-address"
+          className="pg-input"
+          type="email"
+          placeholder="support@yourcompany.com"
+          value={props.address}
+          onChange={(event) => props.setAddress(event.target.value)}
+        />
+      </Field>
+      {!props.connected ? (
+        <>
+          <div className="ob-address-actions">
+            <Button size="lg" disabled={props.pending} onClick={props.onConnect}>
+              Connect Gmail
+            </Button>
+            <span className="pg-t-meta ob-address-note">
+              Read and send only for this one address.
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="ob-address-actions">
+            <span className="ob-connector-state">Gmail connected</span>
+            <span className="pg-t-meta ob-address-note">Looking for your recent messages.</span>
+          </div>
+          {props.connectedNotice && (
+            <p className="pg-t-meta">Gmail connected. Choose what Ami reads first, below.</p>
+          )}
+          <p className="pg-t-meta ob-pills-lead">Bring in past mail?</p>
+          <Segmented
+            label="Bring in past mail?"
+            options={PAST_MAIL_OPTIONS.map((option) => option.label)}
+            selected={PAST_MAIL_OPTIONS.findIndex((option) => option.value === props.pastChoice)}
+            onSelect={(index) => {
+              const option = PAST_MAIL_OPTIONS[index];
+              if (option) props.setPastChoice(option.value);
+            }}
+          />
+          <p className="pg-t-meta ob-address-note">
+            {PAST_MAIL_OPTIONS.find((option) => option.value === props.pastChoice)?.note}
+          </p>
+        </>
+      )}
+      <hr className="ob-rule" />
+      <p className="pg-t-meta ob-pills-lead">
+        More places messages can land. Add them now or later.
+      </p>
+      <div className="ob-pills">
+        <Button tone="secondary" disabled>
+          Slack shared channels
+        </Button>
+        <Button tone="secondary" disabled>
+          Chat widget
+        </Button>
+      </div>
+      <div className="ob-step-actions">
+        <span className="ob-hidden-control" aria-hidden="true">
+          <Button tone="secondary" size="lg" disabled>
+            Back
+          </Button>
+        </span>
+        {props.connected ? (
+          <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onContinue}>
+            Continue
+          </Button>
+        ) : (
+          <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onSkip}>
+            Skip for now
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
+interface StepPigeonholesProps {
+  holes: SetupWizardProps['pigeonholes'];
+  read: SortRead | null;
+  readError?: string;
+  connected: boolean;
+  pending: boolean;
+  onBack: () => void;
+  onContinue: () => void;
+}
+
+function StepPigeonholes(props: StepPigeonholesProps) {
+  return (
+    <>
+      <StepEyebrow n={2} />
+      <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
+        {props.read
+          ? `Ami read your last ${props.read.sorted} messages. Here's how they sort.`
+          : 'Ami sorts your mail into pigeonholes.'}
+      </h1>
+      <p className="pg-t-lead ob-onboard-lead">
+        Rename, merge, or add pigeonholes whenever you like.
+      </p>
+      {props.readError && (
+        <p className="ob-step-error" role="alert">
+          {props.readError}
+        </p>
+      )}
+      {!props.connected && (
+        <p className="pg-t-meta ob-address-note">
+          Connect your support inbox in step 1 and Ami&rsquo;s read shows here.
+        </p>
+      )}
+      {props.read && (
+        <div className="ob-scan">
+          {props.read.tallies.map((tally) => (
+            <div className="ob-scan-row" key={tally.pigeonholeId}>
+              <span className="pg-t-meta">{tally.pigeonholeName}</span>
+              <span className="ob-scan-bar" aria-hidden="true">
+                <i
+                  style={{
+                    width: `${Math.round((tally.count / Math.max(props.read?.sorted ?? 1, 1)) * 100)}%`,
+                  }}
+                />
+              </span>
+              <span className="pg-t-meta ob-scan-count">{tally.count}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="ob-scan-holes">
+        {props.holes.map((hole) => (
+          <div className="ob-scan-hole" key={hole.id}>
+            <Marker kind={markerKind(hole.nameKey)} />
+            <b>{hole.name}</b>
+            <span className="pg-t-meta">{hole.description}</span>
+          </div>
+        ))}
+      </div>
+      <div className="ob-step-actions">
+        <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onBack}>
+          Back
+        </Button>
+        <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onContinue}>
+          Continue
+        </Button>
+      </div>
+    </>
+  );
+}
+
+interface StepConnectorsProps {
+  connected: boolean;
+  pending: boolean;
+  onBack: () => void;
+  onSkip: () => void;
+}
+
+function StepConnectors(props: StepConnectorsProps) {
+  const connectedCount = props.connected ? 1 : 0;
+  return (
+    <>
+      <StepEyebrow n={3} />
+      <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
+        Give Ami something to go on.
+      </h1>
+      <p className="pg-t-lead ob-onboard-lead">
+        The more Ami can check, the fewer questions come back to you. Skip any of these and add them
+        later.
+      </p>
+      <div className="ob-connectors">
+        <div className="ob-connector-row">
+          <div className="ob-connector-copy">
+            <b>Gmail</b>
+            <span className="pg-t-meta">Your support inbox, from step 1.</span>
+          </div>
+          {props.connected && <span className="ob-connector-state">Connected</span>}
+        </div>
+        {CONNECTORS.map((connector) => (
+          <div className="ob-connector-row" key={connector.name}>
+            <div className="ob-connector-copy">
+              <b>{connector.name}</b>
+              <span className="pg-t-meta">{connector.description}</span>
+            </div>
+            {connector.state === 'coming-soon' ? (
+              <span className="pg-t-meta">Coming soon</span>
+            ) : (
+              <Button tone="secondary" disabled aria-label={`${connector.name} opens after setup`}>
+                Connect
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="pg-t-meta ob-address-note">
+        {connectedCount} of 3 connected. Slack and the chat widget live under Connectors too.
+      </p>
+      <div className="ob-step-actions">
+        <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onBack}>
+          Back
+        </Button>
+        <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onSkip}>
+          Skip for now
+        </Button>
+      </div>
+    </>
+  );
+}
+
+interface StepLeashProps {
+  holes: SetupWizardProps['pigeonholes'];
+  pending: boolean;
+  onBack: () => void;
+  onRelease: () => void;
+  onSetAutonomy: (holeId: string, level: AutonomyLevel) => void;
+}
+
+function StepLeash(props: StepLeashProps) {
+  return (
+    <>
+      <StepEyebrow n={4} />
+      <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
+        How long a leash?
+      </h1>
+      <p className="pg-t-lead ob-onboard-lead">
+        Pick a starting point for every pigeonhole. You can loosen or tighten each one later.
+      </p>
+      <div className="ob-leash">
+        {props.holes.map((hole) => (
+          <div className="ob-leash-row" key={hole.id}>
+            <div className="ob-leash-copy">
+              <b>{hole.name}</b>
+              <span className="pg-t-meta">Starting autonomy</span>
+            </div>
+            <Segmented
+              label={`Autonomy for ${hole.name}`}
+              options={LEASH_LEVELS.map((level) => level.label)}
+              selected={LEASH_LEVELS.findIndex((level) => level.value === hole.autonomy)}
+              onSelect={(index) => {
+                const level = LEASH_LEVELS[index];
+                if (level) props.onSetAutonomy(hole.id, level.value);
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="ob-step-actions">
+        <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onBack}>
+          Back
+        </Button>
+        <Button size="lg" disabled={props.pending} onClick={props.onRelease}>
+          Release Ami
+        </Button>
+      </div>
+    </>
+  );
+}

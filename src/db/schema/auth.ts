@@ -4,7 +4,15 @@
  * `organization` are the extras W-5, W-10, W-43 and W-49 need.
  * Field names follow Better Auth's required model shape; columns are snake_case.
  */
-import { boolean, index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 
 export const user = pgTable(
   'user',
@@ -96,6 +104,13 @@ export const organization = pgTable(
     logo: text('logo'),
     metadata: text('metadata'),
     supportAddress: text('support_address'),
+    /**
+     * Setup progress (W-6): the step the wizard shows, 1..4, plus the past-mail
+     * choice step 1 recorded (see setupPastMailChoices). Progress lives on the
+     * workspace so a reload, a new tab or Replay setup resumes exactly here.
+     */
+    setupStep: integer('setup_step').notNull().default(1),
+    setupPastMailChoices: text('setup_past_mail_choices'),
     setupFinishedAt: timestamp('setup_finished_at', { withTimezone: true }),
     amiPausedAt: timestamp('ami_paused_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
