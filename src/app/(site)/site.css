@@ -140,17 +140,19 @@ img {
   font-size: 16px;
 }
 
-.pg-chip--site {
+/* Doubled specificity: these must win over the library chip.css defaults
+   (.pg-chip) regardless of bundle order. */
+.pg-chip.pg-chip--site {
   padding: var(--space-1h) var(--space-3);
   font-size: 13px;
 }
 
-.pg-chip--new {
+.pg-chip.pg-chip--new {
   background: var(--violet);
   color: var(--surface);
 }
 
-.pg-chip--outline {
+.pg-chip.pg-chip--outline {
   border: 1.5px solid var(--ink);
   color: var(--ink);
   background: none;
