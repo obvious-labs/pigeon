@@ -4,7 +4,11 @@ import { useState } from 'react';
 
 import { Button } from '../../../design/system/components/Button';
 import { Field } from '../../../design/system/components/Field';
-import { WRITE_UPDATE_LABEL } from '../../core/flocks/copy';
+import {
+  SAID_SO_FAR_EXPLAINER,
+  WRITE_UPDATE_LABEL,
+  updateSentNotice,
+} from '../../core/flocks/copy';
 
 /**
  * The update composer (K-12): one written update goes to every member
@@ -43,8 +47,8 @@ export function UpdateComposer({
     setOpen(false);
     setNotice(
       result.failed > 0
-        ? `Update sent to ${result.sent} people. ${result.failed} notes weren't delivered.`
-        : `Update sent to ${result.sent} people.`,
+        ? `${updateSentNotice(result.sent)} ${result.failed} notes weren't delivered.`
+        : updateSentNotice(result.sent),
     );
   }
 
@@ -61,11 +65,7 @@ export function UpdateComposer({
   return (
     <div className="fl-stack">
       {notice ? <p className="fl-body">{notice}</p> : null}
-      <Field
-        label={WRITE_UPDATE_LABEL}
-        id={`fl-update-${flockId}`}
-        hint="Goes to every person in this flock, in the conversation they started."
-      >
+      <Field label={WRITE_UPDATE_LABEL} id={`fl-update-${flockId}`} hint={SAID_SO_FAR_EXPLAINER}>
         <textarea
           className="pg-input"
           id={`fl-update-${flockId}`}

@@ -11,6 +11,7 @@ import {
   flockMadeNotice,
   hunchBannerHeadline,
   hunchDismissedNotice,
+  HUNCH_DISMISSED_FOREVER,
 } from '../../core/flocks/copy';
 import './flocks.css';
 
@@ -32,7 +33,13 @@ export interface HunchBannerProps {
  * a flock in the air; "Not related" dismisses the hunch and Ami never
  * raises that hunch again (the dismissed tombstone sees to it).
  */
-export function HunchBanner({ hunchId, sampleSize, line, makeFlock, dismissHunch }: HunchBannerProps) {
+export function HunchBanner({
+  hunchId,
+  sampleSize,
+  line,
+  makeFlock,
+  dismissHunch,
+}: HunchBannerProps) {
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,7 +67,12 @@ export function HunchBanner({ hunchId, sampleSize, line, makeFlock, dismissHunch
     setBusy(true);
     try {
       const result = await dismissHunch(hunchId);
-      setNotice(hunchDismissedNotice(result.ok ? result.sampleSize : sampleSize));
+      setNotice(
+        [
+          hunchDismissedNotice(result.ok ? result.sampleSize : sampleSize),
+          HUNCH_DISMISSED_FOREVER,
+        ].join(' '),
+      );
     } finally {
       setBusy(false);
     }

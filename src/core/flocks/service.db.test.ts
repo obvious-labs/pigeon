@@ -71,18 +71,16 @@ async function seedConversation(
       }),
     )
     .returning();
-  await t.db
-    .insert(message)
-    .values(
-      buildMessage({
-        organizationId: input.organizationId,
-        conversationId: conversationRow[0]!.id,
-        direction: 'incoming',
-        channel: input.channel,
-        body: input.body,
-        externalThreadId: input.externalThreadId ?? null,
-      }),
-    );
+  await t.db.insert(message).values(
+    buildMessage({
+      organizationId: input.organizationId,
+      conversationId: conversationRow[0]!.id,
+      direction: 'incoming',
+      channel: input.channel,
+      body: input.body,
+      externalThreadId: input.externalThreadId ?? null,
+    }),
+  );
   return conversationRow[0]!.id;
 }
 
@@ -101,10 +99,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       .values(buildPigeonhole({ organizationId: orgId }))
       .returning();
     holeId = hole[0]!.id;
-    const actor = await t.db
-      .insert(user)
-      .values(buildUser())
-      .returning();
+    const actor = await t.db.insert(user).values(buildUser()).returning();
     userId = actor[0]!.id;
   });
 
@@ -488,7 +483,11 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     });
     const raised = await raiseHunch(t.db, {
       organizationId: orgId,
-      messageTexts: ['keyboard shortcuts do nothing', 'shortcuts stopped working', 'my shortcuts do nothing'],
+      messageTexts: [
+        'keyboard shortcuts do nothing',
+        'shortcuts stopped working',
+        'my shortcuts do nothing',
+      ],
       distinctCustomers: 3,
       conversationIds: [first],
     });

@@ -19,7 +19,6 @@ import {
   getReturnFlight,
   linkFlockIssue,
   listFlockMembers,
-  listReturnFlightEvents,
   markFlockLanded,
   recordReturnFlightEvent,
   recordReturnFlightNote,
@@ -32,13 +31,9 @@ import {
 } from '@/data-access/flocks';
 import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
 import type { AnyDb } from '@/data-access/types';
-import type { flockReturnFlightEvent } from '@/db/schema';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
 import { flockLiveConnectors } from './connectors';
-import {
-  returnFlightEmailSubject,
-  UNKNOWN_ISSUE_COPY,
-} from './copy';
+import { returnFlightEmailSubject, UNKNOWN_ISSUE_COPY } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
 import type { EmailConnector } from '@/integrations/email/types';
 import type { SlackConnector } from '@/integrations/slack/types';
@@ -57,7 +52,7 @@ export interface FlockDeliveryConnectors {
 }
 
 /** The note one person gets when the flock lands (K-9). */
-export interface LandingNote {
+interface LandingNote {
   conversationId: string;
   channel: string;
   delivered: boolean;
@@ -69,9 +64,10 @@ export type LandingResult =
   | { ok: false; reason: 'not_found' | 'not_landed' };
 
 /** The subject and body of one person's note, from their own report (Q-9). */
-export function personalNote(
-  input: { firstName: string; flockTitle: string; firstMessage: string },
-): { subject: string; body: string } {
+function personalNote(input: { firstName: string; flockTitle: string; firstMessage: string }): {
+  subject: string;
+  body: string;
+} {
   return {
     subject: returnFlightEmailSubject(input.flockTitle),
     body: `Hi ${input.firstName}, earlier you wrote: "${input.firstMessage}" The fix for ${input.flockTitle.toLowerCase()} went live a few minutes ago. Thanks for flagging it, and sorry for the wait.`,
@@ -100,7 +96,9 @@ async function deliverNote(
         return { delivered: false, reason: 'the Slack thread was not found' };
       }
       const posted = await connectors.slack.postReply(input.slackThreadId, input.body);
-      return posted.ok ? { delivered: true } : { delivered: false, reason: 'Slack refused the reply' };
+      return posted.ok
+        ? { delivered: true }
+        : { delivered: false, reason: 'Slack refused the reply' };
     }
     case 'gmail':
     case 'chat':
@@ -187,11 +185,11 @@ export async function landFlock(
     });
     const slackThreadId =
       member.channel === 'slack'
-        ? await findSlackThreadIdForConversation(
+        ? ((await findSlackThreadIdForConversation(
             db,
             input.organizationId,
             member.conversationId,
-          ) ?? null
+          )) ?? null)
         : null;
     const delivery = await deliverNote(connectors, {
       channel: member.channel,
@@ -243,8 +241,7 @@ export async function autoJoinFlock(
   }
   const openFlocks = await findOpenFlocksByFingerprint(db, input.organizationId);
   const match = openFlocks.find(
-    (candidate) =>
-      candidate.fingerprint && fingerprintsMatch(fingerprint, candidate.fingerprint),
+    (candidate) => candidate.fingerprint && fingerprintsMatch(fingerprint, candidate.fingerprint),
   );
   if (!match) {
     return undefined;
@@ -408,19 +405,6 @@ export async function setReturnFlight(
   return { ok: true };
 }
 
-/** The Return flight's change log for the detail card (K-7). */
-export async function getReturnFlightLog(
-  db: AnyDb,
-  organizationId: string,
-  flockId: string,
-): Promise<(typeof flockReturnFlightEvent.$inferSelect)[]> {
-  const flight = await getReturnFlight(db, organizationId, flockId);
-  if (!flight) {
-    return [];
-  }
-  return listReturnFlightEvents(db, organizationId, flight.id);
-}
-
 /**
  * The flock-wide update (K-12): one message, sent once per person, from
  * the sender's name, on the channel they wrote on and in their own
@@ -453,11 +437,11 @@ export async function sendFlockUpdate(
     const body = `Hi ${firstName}, ${input.senderName} wrote: ${input.body}`;
     const slackThreadId =
       member.channel === 'slack'
-        ? await findSlackThreadIdForConversation(
+        ? ((await findSlackThreadIdForConversation(
             db,
             input.organizationId,
             member.conversationId,
-          ) ?? null
+          )) ?? null)
         : null;
     const delivery = await deliverNote(connectors, {
       channel: member.channel,

@@ -11,15 +11,17 @@ import {
   NO_ISSUE_YET_CHIP,
 } from '@/core/flocks/copy';
 import { resolveWorkspaceId } from '@/core/workspace';
-import { listFlocks, listFlockMembers, listOpenHunches, getPigeonholeName, listConversationSubjects, listReturnFlightNotes } from '@/data-access/flocks';
+import {
+  listFlocks,
+  listFlockMembers,
+  listOpenHunches,
+  getPigeonholeName,
+  listConversationSubjects,
+  listReturnFlightNotes,
+} from '@/data-access/flocks';
 import { getDb } from '@/db';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
-import {
-  arrivalCounts,
-  flockCardMeta,
-  hunchBannerLine,
-  landedLine,
-} from '@/features/flocks/view';
+import { arrivalCounts, flockCardMeta, hunchBannerLine, landedLine } from '@/features/flocks/view';
 import { dismissHunchAction } from './dismiss-hunch-action';
 import { makeFlockFromHunchAction } from './make-flock-action';
 
@@ -62,7 +64,10 @@ export default async function FlocksPage() {
           title: row.flock.title,
           memberCount: row.memberCount,
           kind,
-          arrivals: arrivalCounts(members.map((member) => member.lastMessageAt), now),
+          arrivals: arrivalCounts(
+            members.map((member) => member.lastMessageAt),
+            now,
+          ),
           issueNumber: row.issue?.issueNumber ?? null,
           issueStatus: row.issue?.issueStatus ?? null,
           returnFlightArmed: row.returnFlight?.armed ?? false,
@@ -135,9 +140,7 @@ export default async function FlocksPage() {
       <section aria-label={IN_THE_AIR_LABEL}>
         <h2 className="fl-section">{IN_THE_AIR_LABEL}</h2>
         {cards.length === 0 ? (
-          <EmptyState
-            title="No flocks in the air"
-          >
+          <EmptyState title="No flocks in the air">
             When the same problem reaches several people, Ami suggests a flock here.
           </EmptyState>
         ) : (

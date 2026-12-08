@@ -16,7 +16,6 @@ import {
   flockReturnFlight,
   flockReturnFlightEvent,
   flockReturnFlightNote,
-  message,
   pigeonhole,
 } from '@/db/schema';
 import type { AnyDb } from './types';
@@ -47,8 +46,19 @@ export async function listFlocks(db: AnyDb, organizationId: string): Promise<Flo
   }
   const ids = rows.map((row) => row.flockRow.id);
   const [issues, flights] = await Promise.all([
-    db.select().from(flockIssue).where(and(eq(flockIssue.organizationId, organizationId), inArray(flockIssue.flockId, ids))),
-    db.select().from(flockReturnFlight).where(and(eq(flockReturnFlight.organizationId, organizationId), inArray(flockReturnFlight.flockId, ids))),
+    db
+      .select()
+      .from(flockIssue)
+      .where(and(eq(flockIssue.organizationId, organizationId), inArray(flockIssue.flockId, ids))),
+    db
+      .select()
+      .from(flockReturnFlight)
+      .where(
+        and(
+          eq(flockReturnFlight.organizationId, organizationId),
+          inArray(flockReturnFlight.flockId, ids),
+        ),
+      ),
   ]);
   const issueByFlock = new Map(issues.map((issue) => [issue.flockId, issue]));
   const flightByFlock = new Map(flights.map((flight) => [flight.flockId, flight]));
@@ -145,7 +155,12 @@ export async function getReturnFlight(
   const rows = await db
     .select()
     .from(flockReturnFlight)
-    .where(and(eq(flockReturnFlight.organizationId, organizationId), eq(flockReturnFlight.flockId, flockId)))
+    .where(
+      and(
+        eq(flockReturnFlight.organizationId, organizationId),
+        eq(flockReturnFlight.flockId, flockId),
+      ),
+    )
     .limit(1);
   return rows[0];
 }
@@ -254,7 +269,12 @@ export async function setReturnFlightArmed(
   const rows = await db
     .update(flockReturnFlight)
     .set({ armed: input.armed })
-    .where(and(eq(flockReturnFlight.organizationId, input.organizationId), eq(flockReturnFlight.id, flight.id)))
+    .where(
+      and(
+        eq(flockReturnFlight.organizationId, input.organizationId),
+        eq(flockReturnFlight.id, flight.id),
+      ),
+    )
     .returning();
   const updated = rows[0];
   if (!updated) {
@@ -349,7 +369,10 @@ export async function getFlockMembership(
     .select()
     .from(flockMember)
     .where(
-      and(eq(flockMember.organizationId, organizationId), eq(flockMember.conversationId, conversationId)),
+      and(
+        eq(flockMember.organizationId, organizationId),
+        eq(flockMember.conversationId, conversationId),
+      ),
     )
     .limit(1);
   return rows[0];
@@ -368,9 +391,9 @@ export async function findOpenFlocksByFingerprint(
 }
 
 /** Every workspace's open flocks with a linked issue — the cron's sweep (K-9). */
-export async function findOpenFlocksWithIssue(db: AnyDb): Promise<
-  { organizationId: string; flockId: string }[]
-> {
+export async function findOpenFlocksWithIssue(
+  db: AnyDb,
+): Promise<{ organizationId: string; flockId: string }[]> {
   const rows = await db
     .select({ organizationId: flock.organizationId, flockId: flock.id })
     .from(flock)
@@ -432,7 +455,12 @@ export async function listConversationSubjects(
   const rows = await db
     .select({ id: conversation.id, subject: conversation.subject })
     .from(conversation)
-    .where(and(eq(conversation.organizationId, organizationId), inArray(conversation.id, conversationIds)));
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        inArray(conversation.id, conversationIds),
+      ),
+    );
   const byId = new Map(rows.map((row) => [row.id, row.subject]));
   return conversationIds
     .map((id) => byId.get(id))
@@ -478,7 +506,9 @@ export async function dismissHunch(
   const rows = await db
     .update(flockHunch)
     .set({ dismissedAt: new Date() })
-    .where(and(eq(flockHunch.organizationId, input.organizationId), eq(flockHunch.id, input.hunchId)))
+    .where(
+      and(eq(flockHunch.organizationId, input.organizationId), eq(flockHunch.id, input.hunchId)),
+    )
     .returning();
   return rows[0];
 }
@@ -491,7 +521,9 @@ export async function attachHunchToFlock(
   await db
     .update(flockHunch)
     .set({ flockId: input.flockId })
-    .where(and(eq(flockHunch.organizationId, input.organizationId), eq(flockHunch.id, input.hunchId)));
+    .where(
+      and(eq(flockHunch.organizationId, input.organizationId), eq(flockHunch.id, input.hunchId)),
+    );
 }
 
 /** Create a flock (K-2's "Make it a flock", or a person's own). */
@@ -549,7 +581,12 @@ export async function updateFlockIssueStatus(
   await db
     .update(flockIssue)
     .set({ issueStatus: input.issueStatus })
-    .where(and(eq(flockIssue.organizationId, input.organizationId), eq(flockIssue.flockId, input.flockId)));
+    .where(
+      and(
+        eq(flockIssue.organizationId, input.organizationId),
+        eq(flockIssue.flockId, input.flockId),
+      ),
+    );
 }
 
 /** Record one personal note the Return flight sent (K-9). */
@@ -595,25 +632,4 @@ export async function getPigeonholeName(
     .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.id, pigeonholeId)))
     .limit(1);
   return rows[0]?.name;
-}
-
-/** The first incoming message of a conversation (the quote, K-4). */
-export async function getFirstIncomingMessage(
-  db: AnyDb,
-  organizationId: string,
-  conversationId: string,
-): Promise<typeof message.$inferSelect | undefined> {
-  const rows = await db
-    .select()
-    .from(message)
-    .where(
-      and(
-        eq(message.organizationId, organizationId),
-        eq(message.conversationId, conversationId),
-        eq(message.direction, 'incoming'),
-      ),
-    )
-    .orderBy(message.createdAt)
-    .limit(1);
-  return rows[0];
 }

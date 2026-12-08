@@ -58,7 +58,11 @@ const EVENT_WORDS: Record<string, string> = {
   update_sent: 'Update sent',
 };
 
-export default async function FlockDetailPage({ params }: { params: Promise<{ flockId: string }> }) {
+export default async function FlockDetailPage({
+  params,
+}: {
+  params: Promise<{ flockId: string }>;
+}) {
   const { flockId } = await params;
   const { user } = await requireAuthSession();
   const db = getDb();
@@ -87,7 +91,9 @@ export default async function FlockDetailPage({ params }: { params: Promise<{ fl
   const missed = notes
     .filter((note) => !note.delivered)
     .map((note) => ({
-      name: members.find((member) => member.conversationId === note.conversationId)?.customerName ?? 'A person',
+      name:
+        members.find((member) => member.conversationId === note.conversationId)?.customerName ??
+        'A person',
       reason: note.failureReason ?? 'the note could not be delivered',
     }));
   const flightView = returnFlightView({
@@ -109,7 +115,10 @@ export default async function FlockDetailPage({ params }: { params: Promise<{ fl
   });
 
   // The arrivals bars label their own days, oldest first (the prototype's).
-  const arrivals = arrivalCounts(members.map((member) => member.lastMessageAt), now);
+  const arrivals = arrivalCounts(
+    members.map((member) => member.lastMessageAt),
+    now,
+  );
   const dayLabels = (() => {
     const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const today = new Date(now);
@@ -140,15 +149,15 @@ export default async function FlockDetailPage({ params }: { params: Promise<{ fl
               {members.length} {members.length === 1 ? 'person' : 'people'}
             </Chip>
             {issue ? (
-              <Chip tone={issueChipTone(issue.issueStatus)}>{issueStatusLabel(issue.issueStatus)}</Chip>
+              <Chip tone={issueChipTone(issue.issueStatus)}>
+                {issueStatusLabel(issue.issueStatus)}
+              </Chip>
             ) : null}
           </div>
         </div>
         <p className="fl-people">
           <span className="pg-t-number pg-t-number--88">{members.length}</span>
-          <span className="fl-people-words">
-            {PEOPLE_IN_THIS_FLOCK}
-          </span>
+          <span className="fl-people-words">{PEOPLE_IN_THIS_FLOCK}</span>
         </p>
       </header>
       <div className="fl-cols">
@@ -228,7 +237,11 @@ export default async function FlockDetailPage({ params }: { params: Promise<{ fl
           <section className="fl-flight" data-armed={flightView.armed ? 'true' : 'false'}>
             <div className="fl-card-head fl-flight-head">
               <h2 className="pg-t-heading">Return flight</h2>
-              <ReturnFlightSwitch flockId={flockId} armed={flightView.armed} setFlight={setReturnFlightAction} />
+              <ReturnFlightSwitch
+                flockId={flockId}
+                armed={flightView.armed}
+                setFlight={setReturnFlightAction}
+              />
             </div>
             <p aria-live="polite" className="fl-body">
               {flightView.words}
@@ -255,7 +268,8 @@ export default async function FlockDetailPage({ params }: { params: Promise<{ fl
                 <ul className="fl-plain-list">
                   {flightView.log.map((entry, index) => (
                     <li key={index} className="fl-body">
-                      {new Date(entry.when).toLocaleDateString('en-US', { weekday: 'short' })} — {entry.detail}
+                      {new Date(entry.when).toLocaleDateString('en-US', { weekday: 'short' })} —{' '}
+                      {entry.detail}
                     </li>
                   ))}
                 </ul>
@@ -276,7 +290,11 @@ export default async function FlockDetailPage({ params }: { params: Promise<{ fl
                 ))}
               </ul>
             )}
-            <UpdateComposer flockId={flockId} people={members.length} send={sendFlockUpdateAction} />
+            <UpdateComposer
+              flockId={flockId}
+              people={members.length}
+              send={sendFlockUpdateAction}
+            />
           </Card>
           <section className="fl-others" aria-labelledby="fl-others-title">
             <h2 id="fl-others-title" className="pg-t-label">

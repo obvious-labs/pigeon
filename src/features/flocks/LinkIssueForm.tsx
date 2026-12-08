@@ -4,10 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '../../../design/system/components/Button';
 import { Field } from '../../../design/system/components/Field';
-import {
-  LINK_AN_ISSUE_LABEL,
-  UNKNOWN_ISSUE_COPY,
-} from '../../core/flocks/copy';
+import { LINK_AN_ISSUE_LABEL, UNKNOWN_ISSUE_COPY } from '../../core/flocks/copy';
 
 /**
  * The linked issue card's form (K-6): a repo and a number, validated

@@ -15,7 +15,10 @@ export async function linkIssueAction(
   flockId: string,
   repo: string,
   issueNumber: number,
-): Promise<{ ok: true; repo: string; issueNumber: number; issueStatus: string } | { ok: false; reason: string }> {
+): Promise<
+  | { ok: true; repo: string; issueNumber: number; issueStatus: string }
+  | { ok: false; reason: string }
+> {
   const { user } = await requireAuthSession();
   const db = getDb();
   const organizationId = await resolveWorkspaceId(db, user.id);

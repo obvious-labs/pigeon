@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { fingerprintFromText, fingerprintsMatch, isHunchWorthy, HUNCH_MIN_CUSTOMERS } from './fingerprint';
+import {
+  fingerprintFromText,
+  fingerprintsMatch,
+  isHunchWorthy,
+  HUNCH_MIN_CUSTOMERS,
+} from './fingerprint';
 
 describe('fingerprintFromText', () => {
   it('is order- and duplicate-insensitive', () => {

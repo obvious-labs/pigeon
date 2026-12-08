@@ -22,57 +22,8 @@ const STATUS_TONES: Record<string, 'neutral' | 'violet' | 'green' | 'solid'> = {
   shipped: 'green',
 };
 
-export type FlockStatus = 'in_the_air' | 'landed' | 'dismissed';
-
-export interface FlockCardView {
-  id: string;
-  title: string;
-  memberCount: number;
-  /** The pigeonhole's name, e.g. "Bug" (the prototype's first chip). */
-  kind: string | null;
-  since: Date;
-  issueNumber: number | null;
-  issueStatus: string | null;
-  returnFlightArmed: boolean;
-  /** The card's one meta line, from the prototype's per-flock words. */
-  meta: string;
-  /** Four arrival counts, oldest first; the mini bars draw them. */
-  arrivals: number[];
-}
-
-export interface LandedFlockView {
-  id: string;
-  title: string;
-  memberCount: number;
-  landedAt: Date;
-  /** The prototype's green line: who was told, and when. */
-  line: string;
-}
-
-export interface HunchBannerView {
-  hunchId: string;
-  sampleSize: number;
-  /** The banner's second line: what the messages look like. */
-  line: string;
-}
-
-export interface FlockMemberView {
-  conversationId: string;
-  name: string;
-  quote: string;
-  /** The channel and day the person wrote on, e.g. "Gmail, Thu". */
-  via: string;
-}
-
-export interface IssueProgressView {
-  repo: string;
-  issueNumber: number;
-  url: string;
-  status: string;
-  steps: StepItem[];
-}
-
-export interface ReturnFlightView {
+/** The Return flight card's view, as the detail page draws it (K-7, K-8). */
+interface ReturnFlightView {
   armed: boolean;
   /** The card's main line, per the card's state. */
   words: string;
@@ -193,7 +144,11 @@ export function returnFlightView(input: {
   if (landed && input.failed > 0) {
     return {
       armed: true,
-      words: returnFlightPartialWords(input.issueNumber ?? 0, input.told, input.told + input.failed),
+      words: returnFlightPartialWords(
+        input.issueNumber ?? 0,
+        input.told,
+        input.told + input.failed,
+      ),
       missed: input.missed,
       log: input.log,
     };

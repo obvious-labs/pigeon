@@ -8,8 +8,7 @@
 /** The list page's two sections (K-1). */
 export const IN_THE_AIR_LABEL = 'In the air';
 export const LANDED_THIS_MONTH_LABEL = 'Landed this month';
-export const FLOCKS_LEAD =
-  'Ranked by how many people each problem is hurting right now.';
+export const FLOCKS_LEAD = 'Ranked by how many people each problem is hurting right now.';
 
 /** The hunch banner (K-2). The counts are filled in at render time. */
 export function hunchBannerHeadline(sampleSize: number): string {
@@ -21,8 +20,7 @@ export function hunchDismissedNotice(sampleSize: number): string {
   return `Dismissed. The ${sampleSize} messages stay separate.`;
 }
 /** Ami never raises that hunch again (K-2); the words say so once. */
-export const HUNCH_DISMISSED_FOREVER =
-  "Ami will not raise this hunch again.";
+export const HUNCH_DISMISSED_FOREVER = 'Ami will not raise this hunch again.';
 
 /** After "Make it a flock" (the prototype's flocks-hunch-made state). */
 export function flockMadeNotice(title: string, people: number): string {
@@ -51,11 +49,7 @@ export const RETURN_FLIGHT_NO_ISSUE_WORDS =
 export function returnFlightLandedWords(issueNumber: number, told: number): string {
   return `Sent. All ${told} people were told when #${issueNumber} shipped.`;
 }
-export function returnFlightPartialWords(
-  issueNumber: number,
-  told: number,
-  total: number,
-): string {
+export function returnFlightPartialWords(issueNumber: number, told: number, total: number): string {
   return `Sent when #${issueNumber} shipped. ${told} of ${total} people were told. ${total - told} of ${total} notes weren't delivered.`;
 }
 export function returnFlightLandedSilentWords(issueNumber: number): string {
@@ -88,7 +82,6 @@ export const SAID_SO_FAR_HEADING = 'Said to the flock so far';
 export const SAID_SO_FAR_EMPTY = 'No update yet';
 export const SAID_SO_FAR_EXPLAINER =
   'An update goes to every person in this flock, in the conversation they started.';
-export const UPDATE_SENT_LABEL = 'Update sent to';
 export function updateSentNotice(people: number): string {
   return `Update sent to ${people} people.`;
 }
@@ -98,7 +91,6 @@ export const WHO_IS_IN_LABEL = "Who's in the flock";
 export const PEOPLE_IN_THIS_FLOCK = 'people in this flock';
 export const ARRIVALS_LABEL = 'Arrivals this week';
 export const OTHER_FLOCKS_LABEL = 'Other flocks';
-export const SHOW_THE_OTHER = 'Show the other';
 export const NEWEST_FIRST_LABEL = 'Newest first';
 
 /** The Return flight email's subject line (K-9), from the prototype. */
