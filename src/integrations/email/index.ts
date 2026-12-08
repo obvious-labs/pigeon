@@ -7,9 +7,11 @@
  * The adapter owns transport and sender identity (Q-10); the templates in
  * src/emails own the words and the layout.
  */
+import { getEnv } from '@/env';
 import { AdapterNotImplementedError } from '../errors';
 import { type AdapterMode } from '../modes';
 import { createEmailDouble } from '@/test-support/email-double';
+import { createResendEmailConnector } from './resend';
 import type { EmailConnector } from './types';
 
 export type { EmailConnector } from './types';
@@ -17,10 +19,13 @@ export type { EmailConnector } from './types';
 /**
  * Mode dispatch (decision 0008): emulated is the default everywhere but a
  * production deploy. The emulated connector is the scripted double from
- * src/test-support; the real Resend adapter arrives with its connection
- * package.
+ * src/test-support; development and production send through Resend
+ * (decision 0004), whose key the validated environment carries.
  */
 export function createEmailConnector(mode: AdapterMode, emulated?: EmailConnector): EmailConnector {
   if (mode === 'emulated') return emulated ?? createEmailDouble();
+  if (mode === 'development' || mode === 'production') {
+    return createResendEmailConnector(getEnv().resendApiKey, mode);
+  }
   throw new AdapterNotImplementedError('Resend', mode);
 }

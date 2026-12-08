@@ -19,6 +19,10 @@ const envSchema = z.object({
   appUrl: z.string().url(),
   envId: z.string().min(1),
   databaseUrl: z.string().min(1),
+  betterAuthSecret: z.string().min(1).optional(),
+  resendApiKey: z.string().min(1).optional(),
+  googleClientId: z.string().min(1).optional(),
+  googleClientSecret: z.string().min(1).optional(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
 });
