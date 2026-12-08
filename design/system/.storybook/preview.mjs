@@ -1,6 +1,4 @@
-import { definePreview } from '@storybook/react-vite/node'
-
-export default definePreview({
+export default {
   parameters: {
     options: {
       storySort: {
@@ -13,4 +11,4 @@ export default definePreview({
       },
     },
   },
-})
+}
