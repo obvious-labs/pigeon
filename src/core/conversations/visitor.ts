@@ -45,7 +45,7 @@ const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
 /** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
 const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
-const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
+export const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
 
 /** Refusal copy for every unauthorized widget start (C-10). */
 export const NOT_SET_UP_COPY = 'This chat is not set up';
