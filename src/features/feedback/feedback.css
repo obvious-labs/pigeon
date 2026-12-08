@@ -1,0 +1,68 @@
+/*
+ * The Feedback page's layout CSS, authored from design/system/tokens.css
+ * against the flock prototype's .fb-* rules (flock.html#feedback-list).
+ * Design-system components (Button, Card, Chip, Dialog, EmptyState, Field)
+ * are not restyled here; only the page the feature owns.
+ */
+
+.fb-page {
+  max-width: var(--content-max);
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px clamp(16px, 3vw, 40px) 40px;
+  display: flex;
+}
+
+.fb-head {
+  gap: var(--space-2);
+  flex-direction: column;
+  display: flex;
+}
+
+.fb-head h1,
+.fb-head p {
+  margin: 0;
+}
+
+.fb-page-title {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.fb-rows {
+  gap: var(--space-3);
+  flex-direction: column;
+  display: flex;
+}
+
+.fb-actions {
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.fb-note-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.fb-note-chips {
+  flex-wrap: wrap;
+  gap: 6px;
+  display: flex;
+}
+
+.fb-note-meta {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+@media (max-width: 799px) {
+  .fb-page {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+}

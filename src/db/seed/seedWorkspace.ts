@@ -48,11 +48,13 @@ import {
   message,
   pigeonhole,
 } from '@/db/schema/inbox';
+import { feedbackNote } from '@/db/schema/connectors';
 import type { AnyDb } from '@/data-access/types';
 import {
   CHAT_WIDGET_SITES,
   CONNECTORS,
   CONVERSATIONS,
+  FEEDBACK_NOTES,
   FLOCKS,
   HUNCH,
   HOUSE_RULES,
@@ -76,6 +78,7 @@ export interface SeedSummary {
   flockMembers: number;
   connectors: number;
   activityEntries: number;
+  feedbackNotes: number;
 }
 
 // --- small pure helpers ------------------------------------------------------
@@ -1051,6 +1054,18 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
 
   await db.insert(activityLog).values(activityRows);
 
+  // The team's notes to the makers (W-81), exactly the prototype's three.
+  await db.insert(feedbackNote).values(
+    FEEDBACK_NOTES.map((note, i) => ({
+      id: `fb-note-${i + 1}`,
+      organizationId: ORGANIZATION_ID,
+      authorId: `usr-${note.key}`,
+      body: note.body,
+      status: note.status,
+      createdAt: at(note.at),
+    })),
+  );
+
   return {
     organization: 'Bird Seed',
     users: TEAM.length,
@@ -1063,6 +1078,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     flockMembers: flockMemberRows.length,
     connectors: CONNECTORS.length,
     activityEntries: activityRows.length,
+    feedbackNotes: FEEDBACK_NOTES.length,
   };
 }
 

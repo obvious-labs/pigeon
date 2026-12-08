@@ -52,6 +52,15 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - Vitest 5's default reporter crashes on Node 20 (`Map.groupBy`), masking assertion failures; run tests with `PATH=~/node24/bin:$PATH` or read failures through `--reporter=json --outputFile=...`.
 - `noUncheckedIndexedAccess` is on: seed lookups go through `lookup`/`pickEvery` helpers that fail loudly instead of seeding `undefined` rows.
 
+### Learned by the feedback package (T10, 2026-12-08)
+
+- The feedback notes live in `src/db/schema/connectors.ts` (with the widget tables), not in an inbox or flocks file; import through the `@/db/schema` barrel (`src/db/schema.ts` shadows the `schema/` directory), whose exports other files share.
+- The prototype's note authors include Teo Banks, so the seed's five-person TEAM covers them; the three drawn notes are seeded with pinned timestamps (Dec 8, Dec 3, Nov 26) so the drawn times render exactly.
+- Statuses are the makers' out-of-band answer: the feedback module reads and creates notes and has no update path at all.
+- The "updates by itself" half of W-81 is a 30-second `router.refresh()` poll in `FeedbackRefresher`; the page is a plain server component, so no socket is needed.
+- Client dialogs must not import server actions directly (features importing app breaks the boundary); the page passes the server action down as a prop, and the empty-note field error flows from `core/feedback/copy.ts` so client and server share the exact words (Q-4).
+- Copy is drawn exactly from the prototype states: head "Checked a moment ago. It updates by itself.", empty state "No feedback yet." / "Say what should be different and it shows up here.", times "just now" / "today at 9:40" / "yesterday at 18:05" / "Dec 3" (hours unpadded, UTC).
+
 ### Learned by the patterns package (F5-restart, 2026-12-08)
 
 - The task brief's `src/design-system/patterns` path does not exist; the established layout (PRs #2/#4/#6) is `design/system/` with pattern implementations in `design/system/patterns/` and contract stories in `design/system/stories/patterns/`. Followed that layout.
