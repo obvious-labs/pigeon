@@ -1146,3 +1146,31 @@ export const SUBSCRIPTION = {
   card: { brand: 'visa', last4: '4242' },
   invoices: [{ date: '2026-11-18' }, { date: '2026-10-18' }, { date: '2026-09-18' }],
 } as const;
+
+/**
+ * The team's notes to the people who make Pigeon (W-81, flock prototype's
+ * feedback-list state "three notes from the team, newest first, drawn for
+ * dec7"): drawn copy verbatim, with the prototype's statuses and times
+ * ("today at 9:40" is the demo day; Dec 3 and Nov 26 keep their drawn dates).
+ * Statuses are the makers' answer, set out of band, not by the app.
+ */
+export const FEEDBACK_NOTES = [
+  {
+    key: 'kwame',
+    body: 'Let us snooze a whole flock, not just one conversation.',
+    status: 'received',
+    at: '2026-12-08T09:40:00Z',
+  },
+  {
+    key: 'teo',
+    body: 'A way to see which pigeonhole a message moved from would help when Ami re-sorts.',
+    status: 'planned',
+    at: '2026-12-03T12:00:00Z',
+  },
+  {
+    key: 'wren',
+    body: 'The chat launcher covered our own Help button on small phones.',
+    status: 'fixed',
+    at: '2026-11-26T12:00:00Z',
+  },
+] as const;
