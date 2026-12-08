@@ -1467,6 +1467,114 @@
       ]
     },
     {
+      "id": "screen-ami-paused",
+      "kind": "screen",
+      "name": "ami-paused",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami-paused",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ami paused, the switch off and Resume Ami, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-paused-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ami paused, the switch off and Resume Ami, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-ami-rule-added",
+      "kind": "screen",
+      "name": "ami-rule-added",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami-rule-added",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "House rules, \"Never offer a discount.\" added, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-rule-added-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "House rules, \"Never offer a discount.\" added, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-ami-rule-removed",
+      "kind": "screen",
+      "name": "ami-rule-removed",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami-rule-removed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "House rules, a rule removed with Undo, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-rule-removed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "House rules, a rule removed with Undo, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-ami-rule-too-long",
+      "kind": "screen",
+      "name": "ami-rule-too-long",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami-rule-too-long",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "House rules, a rule over 200 characters refused, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-rule-too-long-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "House rules, a rule over 200 characters refused, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-app-error",
       "kind": "screen",
       "name": "app-error",
@@ -1482,25 +1590,6 @@
           "nth": 0,
           "caption": "\"Something went wrong on our side\", Refresh, drawn for dec7",
           "story": "Desktop"
-        }
-      ]
-    },
-    {
-      "id": "screen-app-error-phone",
-      "kind": "screen",
-      "name": "app-error-phone",
-      "group": "Inbox",
-      "parts": [
-        "app-shell"
-      ],
-      "samples": [
-        {
-          "file": "answer.html",
-          "state": "app-error-phone",
-          "selector": ":scope",
-          "nth": 0,
-          "caption": "\"Something went wrong on our side\", Refresh, drawn for dec7 (390 px)",
-          "story": "Desktop"
         },
         {
           "file": "answer.html",
@@ -1508,7 +1597,7 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "\"Something went wrong on our side\", Refresh, drawn for dec7 (390 px)",
-          "story": "AnswerPhone"
+          "story": "Phone"
         }
       ]
     },
@@ -1528,25 +1617,6 @@
           "nth": 0,
           "caption": "signed in, \"That page isn't here\" with Back to the inbox, drawn for dec7",
           "story": "Desktop"
-        }
-      ]
-    },
-    {
-      "id": "screen-app-not-found-phone",
-      "kind": "screen",
-      "name": "app-not-found-phone",
-      "group": "Inbox",
-      "parts": [
-        "app-shell"
-      ],
-      "samples": [
-        {
-          "file": "answer.html",
-          "state": "app-not-found-phone",
-          "selector": ":scope",
-          "nth": 0,
-          "caption": "signed in, \"That page isn't here\" with Back to the inbox, drawn for dec7 (390 px)",
-          "story": "Desktop"
         },
         {
           "file": "answer.html",
@@ -1554,7 +1624,7 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "signed in, \"That page isn't here\" with Back to the inbox, drawn for dec7 (390 px)",
-          "story": "AnswerPhone"
+          "story": "Phone"
         }
       ]
     },
@@ -1586,6 +1656,330 @@
       ]
     },
     {
+      "id": "screen-billing-cancel",
+      "kind": "screen",
+      "name": "billing-cancel",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-cancel",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Cancel Flock?\", the confirmation",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-cancel-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Cancel Flock?\", the confirmation (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-cancelled",
+      "kind": "screen",
+      "name": "billing-cancelled",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-cancelled",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Flock cancelled, running until December 18",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-cancelled-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Flock cancelled, running until December 18 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-cancelled-ended",
+      "kind": "screen",
+      "name": "billing-cancelled-ended",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-cancelled-ended",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "December 19, Flock ended and Bird Seed is on Fledgling, as Wren, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-cancelled-ended-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "December 19, Flock ended and Bird Seed is on Fledgling, as Wren, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-card-added",
+      "kind": "screen",
+      "name": "billing-card-added",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-card-added",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "back from the payment provider during the trial, card added, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-card-added-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "back from the payment provider during the trial, card added, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-card-changed",
+      "kind": "screen",
+      "name": "billing-card-changed",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-card-changed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "back from the payment provider with a new card, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-card-changed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "back from the payment provider with a new card, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-fledgling",
+      "kind": "screen",
+      "name": "billing-fledgling",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-fledgling",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a new workspace on Fledgling, 84 of 100 conversations used",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-fledgling-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a new workspace on Fledgling (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-past-due",
+      "kind": "screen",
+      "name": "billing-past-due",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-past-due",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the last payment didn't go through",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-past-due-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the last payment didn't go through (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-payment-fixed",
+      "kind": "screen",
+      "name": "billing-payment-fixed",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-payment-fixed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "card updated after a declined payment, and the payment went through, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-payment-fixed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "card updated after a declined payment, and the payment went through, drawn for dec7 (390 p",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-receipt",
+      "kind": "screen",
+      "name": "billing-receipt",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-receipt",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the November 18 invoice opened as a receipt, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-receipt-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the November 18 invoice opened as a receipt, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-seat-added",
+      "kind": "screen",
+      "name": "billing-seat-added",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-seat-added",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame joined, so Flock is 6 seats from the next payment, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-seat-added-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame joined, so Flock is 6 seats from the next payment, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-teammate",
+      "kind": "screen",
+      "name": "billing-teammate",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-teammate",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame's view, Wren manages billing",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-teammate-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame's view, Wren manages billing (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing-trial",
+      "kind": "screen",
+      "name": "billing-trial",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-trial",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Flock trial, 9 days left",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-trial-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Flock trial, 9 days left (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-bottom-menu-phone",
       "kind": "screen",
       "name": "bottom-menu-phone",
@@ -1600,15 +1994,7 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "the Menu sheet (390 px)",
-          "story": "Desktop"
-        },
-        {
-          "file": "answer.html",
-          "state": "bottom-menu-phone",
-          "selector": ":scope",
-          "nth": 0,
-          "caption": "the Menu sheet (390 px)",
-          "story": "AnswerPhone"
+          "story": "Phone"
         }
       ]
     },
@@ -1616,6 +2002,60 @@
       "id": "screen-chat-widget",
       "kind": "screen",
       "name": "chat-widget",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "open and empty, the starter prompts and \"Talk to a person\"",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "open and empty, the starter prompts and \"Talk to a person\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-chat-widget-conversation",
+      "kind": "screen",
+      "name": "chat-widget-conversation",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget-conversation",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "after a starter prompt, with Ami's answer",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-conversation-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "after a starter prompt, with Ami's answer (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-chat-widget-launcher",
+      "kind": "screen",
+      "name": "chat-widget-launcher",
       "group": "Chat widget",
       "parts": [
         "widget-page"
@@ -1635,6 +2075,87 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "a customer's page with the snippet, the launcher closed (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-chat-widget-not-allowed",
+      "kind": "screen",
+      "name": "chat-widget-not-allowed",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget-not-allowed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/widget from a site the team has not allowed",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-not-allowed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/widget from a site the team has not allowed (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-chat-widget-not-set-up",
+      "kind": "screen",
+      "name": "chat-widget-not-set-up",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget-not-set-up",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/widget with no key, \"This chat is not set up\"",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-not-set-up-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/widget with no key, \"This chat is not set up\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-chat-widget-waiting",
+      "kind": "screen",
+      "name": "chat-widget-waiting",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget-waiting",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "after \"Talk to a person\", waiting for a person",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-waiting-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "after \"Talk to a person\", waiting for a person (390 px)",
           "story": "Phone"
         }
       ]
@@ -1667,9 +2188,63 @@
       ]
     },
     {
-      "id": "screen-connector-manage",
+      "id": "screen-connector-manage-chat-widget",
       "kind": "screen",
-      "name": "connector-manage",
+      "name": "connector-manage-chat-widget",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-chat-widget",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Chat widget",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-manage-chat-widget-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Chat widget (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-manage-github",
+      "kind": "screen",
+      "name": "connector-manage-github",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-github",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "GitHub",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-manage-github-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "GitHub (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-manage-gmail",
+      "kind": "screen",
+      "name": "connector-manage-gmail",
       "group": "Connectors",
       "parts": [
         "app-shell"
@@ -1694,9 +2269,117 @@
       ]
     },
     {
-      "id": "screen-connector-permission",
+      "id": "screen-connector-manage-notion",
       "kind": "screen",
-      "name": "connector-permission",
+      "name": "connector-manage-notion",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-notion",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Notion",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-manage-notion-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Notion (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-manage-slack",
+      "kind": "screen",
+      "name": "connector-manage-slack",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-slack",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Slack",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-manage-slack-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Slack (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-manage-stripe",
+      "kind": "screen",
+      "name": "connector-manage-stripe",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-stripe",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-manage-stripe-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-permission-github",
+      "kind": "screen",
+      "name": "connector-permission-github",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-permission-github",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "GitHub",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-permission-github-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "GitHub (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-permission-stripe",
+      "kind": "screen",
+      "name": "connector-permission-stripe",
       "group": "Connectors",
       "parts": [
         "app-shell"
@@ -1716,6 +2399,141 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "Stripe, \"Paste a key\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-permission-stripe-bad-key",
+      "kind": "screen",
+      "name": "connector-permission-stripe-bad-key",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-permission-stripe-bad-key",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe, a secret key typed, the refusal line",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-permission-stripe-bad-key-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe, a secret key typed, the refusal line (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-site-added",
+      "kind": "screen",
+      "name": "connector-site-added",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-site-added",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Chat widget, a second allowed site added, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-site-added-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Chat widget, a second allowed site added, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-slack-refused",
+      "kind": "screen",
+      "name": "connector-slack-refused",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-slack-refused",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "back from Slack after saying no, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-slack-refused-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "back from Slack after saying no, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-snippet-copied",
+      "kind": "screen",
+      "name": "connector-snippet-copied",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-snippet-copied",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Chat widget, \"Copy snippet\" turned into \"Copied\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-snippet-copied-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Chat widget, \"Copy snippet\" turned into \"Copied\", drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-stripe-live",
+      "kind": "screen",
+      "name": "connector-stripe-live",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-stripe-live",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe, a live account refused, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-stripe-live-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe, a live account refused, drawn for dec7 (390 px)",
           "story": "Phone"
         }
       ]
@@ -1748,28 +2566,55 @@
       ]
     },
     {
-      "id": "screen-context-menu-phone",
+      "id": "screen-connectors-needs-attention",
       "kind": "screen",
-      "name": "context-menu-phone",
-      "group": "answer",
+      "name": "connectors-needs-attention",
+      "group": "Connectors",
       "parts": [
         "app-shell"
       ],
       "samples": [
         {
-          "file": "answer.html",
-          "state": "inbox-snooze-phone",
+          "file": "connect.html",
+          "state": "connectors-needs-attention",
           "selector": ":scope",
           "nth": 0,
-          "caption": "Nell Abara, the Snooze sheet (Later today, Tomorrow morning, Next Monday), drawn for dec7 ",
+          "caption": "Stripe needs attention, 5 of 6 connected, drawn for dec7",
           "story": "Desktop"
         },
         {
-          "file": "answer.html",
-          "state": "inbox-move-phone",
+          "file": "connect.html",
+          "state": "connectors-needs-attention-phone",
           "selector": ":scope",
           "nth": 0,
-          "caption": "Nell Abara, the Move sheet, listing the other pigeonholes, drawn for dec7 (390 px)",
+          "caption": "Stripe needs attention, 5 of 6 connected, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connectors-one-off",
+      "kind": "screen",
+      "name": "connectors-one-off",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connectors-one-off",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail disconnected, 5 of 6 connected, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connectors-one-off-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail disconnected, 5 of 6 connected, drawn for dec7 (390 px)",
           "story": "Phone"
         }
       ]
@@ -2072,9 +2917,9 @@
       ]
     },
     {
-      "id": "screen-feedback-list",
+      "id": "screen-feedback",
       "kind": "screen",
-      "name": "feedback-list",
+      "name": "feedback",
       "group": "Flocks",
       "parts": [
         "app-shell"
@@ -2126,6 +2971,79 @@
       ]
     },
     {
+      "id": "screen-feedback-notes",
+      "kind": "screen",
+      "name": "feedback-notes",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "feedback-notes",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/feedback, three notes from the team, newest first, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "feedback-notes-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/feedback, three notes from the team, newest first, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-feedback-sent",
+      "kind": "screen",
+      "name": "feedback-sent",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "feedback-sent",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/feedback after \"Send note\", the new note on top as Received, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "feedback-sent-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/feedback after \"Send note\", the new note on top as Received, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-find-no-match-phone",
+      "kind": "screen",
+      "name": "find-no-match-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "find-no-match-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "no match, \"No matches\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-find-phone",
       "kind": "screen",
       "name": "find-phone",
@@ -2140,8 +3058,19 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "the Find sheet, empty (390 px)",
-          "story": "Desktop"
-        },
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-find-results-phone",
+      "kind": "screen",
+      "name": "find-results-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
         {
           "file": "answer.html",
           "state": "find-results-phone",
@@ -2207,6 +3136,195 @@
       ]
     },
     {
+      "id": "screen-flock-link-issue-refused",
+      "kind": "screen",
+      "name": "flock-link-issue-refused",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-link-issue-refused",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"Link an issue\" dialog refusing an issue number GitHub does not know, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-link-issue-refused-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"Link an issue\" dialog refusing an issue number GitHub does not know, drawn for dec7 (",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flock-no-issue",
+      "kind": "screen",
+      "name": "flock-no-issue",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-no-issue",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Dark mode, please\", no linked issue",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-no-issue-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Dark mode, please\", no linked issue (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flock-return-flight-off",
+      "kind": "screen",
+      "name": "flock-return-flight-off",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-return-flight-off",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", Return flight switched off, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-return-flight-off-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", Return flight switched off, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flock-update-sent",
+      "kind": "screen",
+      "name": "flock-update-sent",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-update-sent",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", \"Update sent to 41 people.\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-update-sent-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", \"Update sent to 41 people.\", drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flock-write-update",
+      "kind": "screen",
+      "name": "flock-write-update",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-write-update",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", \"Write an update to all 41\" open with the preview, drawn ",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-write-update-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", \"Write an update to all 41\" open with the preview, drawn ",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flocks-hunch-dismissed",
+      "kind": "screen",
+      "name": "flocks-hunch-dismissed",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flocks-hunch-dismissed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks, the hunch dismissed with \"Not related\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flocks-hunch-dismissed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks, the hunch dismissed with \"Not related\", drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flocks-hunch-made",
+      "kind": "screen",
+      "name": "flocks-hunch-made",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flocks-hunch-made",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks, \"Make it a flock\" made \"Can't paste images into invoices\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flocks-hunch-made-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks, \"Make it a flock\" made \"Can't paste images into invoices\", drawn for dec7 (390 px",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-flocks-list",
       "kind": "screen",
       "name": "flocks-list",
@@ -2249,6 +3367,176 @@
           "nth": 0,
           "caption": "/inbox/needs-a-human, the first conversation open",
           "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/needs-a-human, the list alone (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff-ami-cant",
+      "kind": "screen",
+      "name": "handoff-ami-cant",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff-ami-cant",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ask Ami for a starting point while Ami is paused, the composer still works, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-ami-cant-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ask Ami for a starting point while Ami is paused, the composer still works, drawn for dec7",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff-ami-start",
+      "kind": "screen",
+      "name": "handoff-ami-start",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff-ami-start",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ask Ami for a starting point pressed, Ami's draft in the composer to edit, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-ami-start-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ask Ami for a starting point pressed, Ami's draft in the composer to edit, drawn for dec7 ",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff-conversation",
+      "kind": "screen",
+      "name": "handoff-conversation",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff-conversation",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a Needs a human conversation open",
+          "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-conversation-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a Needs a human conversation (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff-looped-in",
+      "kind": "screen",
+      "name": "handoff-looped-in",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff-looped-in",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Marisol looped in, shown under Who's on it, nobody emailed, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-looped-in-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Marisol looped in, nobody emailed, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff-sent-by-wren",
+      "kind": "screen",
+      "name": "handoff-sent-by-wren",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff-sent-by-wren",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "after Wren replies, Sent by Wren, still in Needs a human until done, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-sent-by-wren-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "after Wren replies, Sent by Wren, still in Needs a human until done, drawn for dec7 (390 p",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff-write",
+      "kind": "screen",
+      "name": "handoff-write",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff-write",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Write the reply pressed, an empty composer that sends as Wren, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-write-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Write the reply pressed, an empty composer that sends as Wren, drawn for dec7 (390 px)",
+          "story": "Phone"
         }
       ]
     },
@@ -2270,54 +3558,154 @@
           "story": "Desktop"
         },
         {
-          "file": "first-run.html",
-          "state": "inbox-after-onboarding",
+          "file": "answer.html",
+          "state": "inbox-phone",
           "selector": ":scope",
           "nth": 0,
-          "caption": "the inbox right after onboarding",
-          "story": "FirstRun"
+          "caption": "/inbox/all, the list alone, with the dock (390 px)",
+          "story": "Phone"
         }
       ]
     },
     {
-      "id": "screen-inbox-conversation-phone",
+      "id": "screen-inbox-after-onboarding",
       "kind": "screen",
-      "name": "inbox-conversation-phone",
+      "name": "inbox-after-onboarding",
       "group": "Inbox",
       "parts": [
         "app-shell"
       ],
       "samples": [
+        {
+          "file": "first-run.html",
+          "state": "inbox-after-onboarding",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the inbox right after onboarding",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "inbox-after-onboarding-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the inbox right after onboarding (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-ami-paused",
+      "kind": "screen",
+      "name": "inbox-ami-paused",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-ami-paused",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ami paused, Nell Abara's conversation with no draft, the composer still works, drawn for d",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-ami-paused-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Ami paused, Nell Abara's conversation with no draft, the composer still works, drawn for d",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-cant-be-done",
+      "kind": "screen",
+      "name": "inbox-cant-be-done",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-cant-be-done",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, a teammate approved the same draft first, \"That can't be done now\", drawn for ",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-cant-be-done-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, a teammate approved the same draft first, \"That can't be done now\", drawn for ",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-done-reopen",
+      "kind": "screen",
+      "name": "inbox-done-reopen",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-done-reopen",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a done conversation, \"Marked done\" and Reopen, from the Done filter",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-done-reopen-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a done conversation, \"Marked done\" and Reopen, from the Done filter (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-draft",
+      "kind": "screen",
+      "name": "inbox-draft",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-draft",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"I was charged twice this month\", what Ami checked and Ami's draft",
+          "story": "Desktop"
+        },
         {
           "file": "answer.html",
           "state": "inbox-draft-phone",
           "selector": ":scope",
           "nth": 0,
           "caption": "Nell Abara, \"I was charged twice this month\", what Ami checked and Ami's draft (390 px)",
-          "story": "Desktop"
-        },
-        {
-          "file": "answer.html",
-          "state": "inbox-sent-undo-phone",
-          "selector": ":scope",
-          "nth": 0,
-          "caption": "Nell Abara, \"Sent, and the refund is on its way\" with Undo (10), nothing sent yet, drawn f",
           "story": "Phone"
-        },
-        {
-          "file": "handoff.html",
-          "state": "handoff-conversation-phone",
-          "selector": ":scope",
-          "nth": 0,
-          "caption": "a Needs a human conversation (390 px)",
-          "story": "HandoffPhone"
         }
       ]
     },
     {
-      "id": "screen-inbox-list-phone",
+      "id": "screen-inbox-empty-queue",
       "kind": "screen",
-      "name": "inbox-list-phone",
+      "name": "inbox-empty-queue",
       "group": "Inbox",
       "parts": [
         "app-shell"
@@ -2325,10 +3713,237 @@
       "samples": [
         {
           "file": "answer.html",
+          "state": "inbox-empty-queue",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kind words on the Needs you filter, nothing waiting, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-empty-queue-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kind words on the Needs you filter, nothing waiting, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-find",
+      "kind": "screen",
+      "name": "inbox-find",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-find",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Find, \"charged\" typed, Nell Abara's conversation found, drawn for dec7",
+          "story": "Desktop"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-find-no-match",
+      "kind": "screen",
+      "name": "inbox-find-no-match",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-find-no-match",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Find, no match, \"No matches\", drawn for dec7",
+          "story": "Desktop"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-limit-near",
+      "kind": "screen",
+      "name": "inbox-limit-near",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-limit-near",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Fledgling, 16 conversations left this month (drawn for billing)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
           "state": "inbox-limit-near-phone",
           "selector": ":scope",
           "nth": 0,
           "caption": "Fledgling, 16 conversations left this month (drawn for billing) (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-limit-reached",
+      "kind": "screen",
+      "name": "inbox-limit-reached",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-limit-reached",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Fledgling, this month's 100 conversations used (drawn for billing)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-limit-reached-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Fledgling, this month's 100 conversations used (390 px, drawn for billing)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-low-confidence",
+      "kind": "screen",
+      "name": "inbox-low-confidence",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-low-confidence",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Cedric Quennell, Ami 52% sure, \"Needs you\", no draft, Move offered, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-low-confidence-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Cedric Quennell, Ami 52% sure, \"Needs you\", no draft, Move offered, drawn for dec7 (390 px",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-move",
+      "kind": "screen",
+      "name": "inbox-move",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-move",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, the Move menu open, listing the other pigeonholes, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-move-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, the Move sheet, listing the other pigeonholes, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-not-sent",
+      "kind": "screen",
+      "name": "inbox-not-sent",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-not-sent",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"The reply was not sent\", the draft back with Try again, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-not-sent-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"The reply was not sent\", the draft back with Try again, drawn for dec7 (390 p",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-over-seats",
+      "kind": "screen",
+      "name": "inbox-over-seats",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-over-seats",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame's view, the team over Fledgling's 2 seats (drawn for billing)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-over-seats-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame's view, the team over Fledgling's 2 seats (drawn for billing) (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-past-due",
+      "kind": "screen",
+      "name": "inbox-past-due",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-past-due",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the last payment didn't go through (drawn for billing)",
           "story": "Desktop"
         },
         {
@@ -2338,22 +3953,195 @@
           "nth": 0,
           "caption": "the last payment didn't go through (drawn for billing) (390 px)",
           "story": "Phone"
-        },
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-pigeonhole",
+      "kind": "screen",
+      "name": "inbox-pigeonhole",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
         {
-          "file": "first-run.html",
-          "state": "inbox-after-onboarding-phone",
+          "file": "answer.html",
+          "state": "inbox-pigeonhole",
           "selector": ":scope",
           "nth": 0,
-          "caption": "the inbox right after onboarding (390 px)",
-          "story": "FirstRunPhone"
+          "caption": "one pigeonhole's queue, /inbox/billing",
+          "story": "Desktop"
         },
         {
-          "file": "handoff.html",
-          "state": "handoff-phone",
+          "file": "answer.html",
+          "state": "inbox-pigeonhole-phone",
           "selector": ":scope",
           "nth": 0,
-          "caption": "/inbox/needs-a-human, the list alone (390 px)",
-          "story": "HandoffPhone"
+          "caption": "one pigeonhole's queue, /inbox/billing (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-sent",
+      "kind": "screen",
+      "name": "inbox-sent",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-sent",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, Ami's reply sent from \"Ami at Bird Seed\", approved by Wren, $58.00 refunded, d",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-sent-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, Ami's reply sent from \"Ami at Bird Seed\", approved by Wren, $58.00 refunded, d",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-sent-undo",
+      "kind": "screen",
+      "name": "inbox-sent-undo",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-sent-undo",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"Sent, and the refund is on its way\" with Undo (10), nothing sent yet, drawn f",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-sent-undo-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"Sent, and the refund is on its way\" with Undo (10), nothing sent yet, drawn f",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-snooze",
+      "kind": "screen",
+      "name": "inbox-snooze",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-snooze",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, the Snooze menu open (Later today, Tomorrow morning, Next Monday), drawn for d",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-snooze-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, the Snooze sheet (Later today, Tomorrow morning, Next Monday), drawn for dec7 ",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-snoozed",
+      "kind": "screen",
+      "name": "inbox-snoozed",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-snoozed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Billing, the Snoozed filter, one row \"Snoozed until tomorrow, 9:00 AM\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-snoozed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Billing, the Snoozed filter, one row \"Snoozed until tomorrow, 9:00 AM\", drawn for dec7 (39",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-take-over",
+      "kind": "screen",
+      "name": "inbox-take-over",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-take-over",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"Take it from here\", the draft set aside and an empty composer, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-take-over-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"Take it from here\", the draft set aside and an empty composer, drawn for dec7",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-trial-ending",
+      "kind": "screen",
+      "name": "inbox-trial-ending",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-trial-ending",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Flock trial ends in 3 days without a card, \"Add a card\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-trial-ending-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Flock trial ends in 3 days without a card, \"Add a card\", drawn for dec7 (390 px)",
+          "story": "Phone"
         }
       ]
     },
@@ -2434,6 +4222,33 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "step 1, \"Your inbox\", nothing entered (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-address-gmail-history",
+      "kind": "screen",
+      "name": "onboarding-address-gmail-history",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-address-gmail-history",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail connected, the past mail and the history choice",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-address-gmail-history-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail connected, the past mail and the history choice (390 px)",
           "story": "Phone"
         }
       ]
@@ -2547,6 +4362,33 @@
       ]
     },
     {
+      "id": "screen-onboarding-pigeonholes-after-gmail",
+      "kind": "screen",
+      "name": "onboarding-pigeonholes-after-gmail",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-pigeonholes-after-gmail",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 2 after the Gmail trip, the fake inbox read",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-pigeonholes-after-gmail-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 2 after the Gmail trip, the fake inbox read (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-page-menu-phone",
       "kind": "screen",
       "name": "page-menu-phone",
@@ -2561,15 +4403,34 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "the Pages sheet (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-pigeonhole-added",
+      "kind": "screen",
+      "name": "pigeonhole-added",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-added",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Partnerships added last, owned by Marisol, Draft only, drawn for dec7",
           "story": "Desktop"
         },
         {
-          "file": "answer.html",
-          "state": "page-menu-phone",
+          "file": "tune.html",
+          "state": "pigeonhole-added-phone",
           "selector": ":scope",
           "nth": 0,
-          "caption": "the Pages sheet (390 px)",
-          "story": "AnswerPhone"
+          "caption": "Partnerships added last, owned by Marisol, Draft only, drawn for dec7 (390 px)",
+          "story": "Phone"
         }
       ]
     },
@@ -2596,6 +4457,60 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "the \"Edit Billing\" dialog (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-pigeonhole-name-taken",
+      "kind": "screen",
+      "name": "pigeonhole-name-taken",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-name-taken",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"New pigeonhole\" dialog refusing a taken name, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-name-taken-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"New pigeonhole\" dialog refusing a taken name, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-pigeonhole-new",
+      "kind": "screen",
+      "name": "pigeonhole-new",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-new",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"New pigeonhole\" dialog",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-new-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"New pigeonhole\" dialog (390 px)",
           "story": "Phone"
         }
       ]
@@ -2655,6 +4570,60 @@
       ]
     },
     {
+      "id": "screen-return-flight",
+      "kind": "screen",
+      "name": "return-flight",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "return-flight",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Return flight, \"Invoices missing the VAT number\", landed, all told",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "return-flight-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Return flight, \"Invoices missing the VAT number\", landed, all told (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-return-flight-by-hand",
+      "kind": "screen",
+      "name": "return-flight-by-hand",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "return-flight-by-hand",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Slack notifications arriving twice\", landed and told by hand",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "return-flight-by-hand-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Slack notifications arriving twice\", landed and told by hand (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-return-flight-email",
       "kind": "screen",
       "name": "return-flight-email",
@@ -2694,6 +4663,33 @@
           "nth": 0,
           "caption": "the note to Dalia Winslow, \"The VAT number bug you reported is fixed\", from the live templ",
           "story": "FlockPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-return-flight-partial",
+      "kind": "screen",
+      "name": "return-flight-partial",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "return-flight-partial",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Return flight, \"Invoices missing the VAT number\", landed, 3 of 14 notes not delivered, dra",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "return-flight-partial-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Return flight, \"Invoices missing the VAT number\", landed, 3 of 14 notes not delivered, dra",
+          "story": "Phone"
         }
       ]
     },
@@ -2806,6 +4802,33 @@
       ]
     },
     {
+      "id": "screen-site-changelog-signed-in",
+      "kind": "screen",
+      "name": "site-changelog-signed-in",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-changelog-signed-in",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/changelog signed in",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-changelog-signed-in-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/changelog signed in (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-site-home",
       "kind": "screen",
       "name": "site-home",
@@ -2828,6 +4851,52 @@
           "selector": ":scope",
           "nth": 0,
           "caption": "/, signed out (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-home-signed-in",
+      "kind": "screen",
+      "name": "site-home-signed-in",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-home-signed-in",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/ signed in, the header's \"Open Pigeon\"",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-home-signed-in-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/ signed in, the header's \"Open Pigeon\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-menu-phone",
+      "kind": "screen",
+      "name": "site-menu-phone",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-menu-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the website's menu open (390 px)",
           "story": "Phone"
         }
       ]
@@ -2959,10 +5028,172 @@
         },
         {
           "file": "team.html",
+          "state": "team-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/team, the team and the invitations (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team-invite-fledgling",
+      "kind": "screen",
+      "name": "team-invite-fledgling",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team-invite-fledgling",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "on Fledgling, a third person refused (drawn for billing)",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "team-invite-fledgling-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "on Fledgling, a third person refused (drawn for billing) (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team-invite-flock",
+      "kind": "screen",
+      "name": "team-invite-flock",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team-invite-flock",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "on Flock, inviting adds a seat, the price before sending (drawn for billing)",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
           "state": "team-invite-flock-phone",
           "selector": ":scope",
           "nth": 0,
           "caption": "on Flock, inviting adds a seat, the price before sending (drawn for billing) (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team-invite-refused-member",
+      "kind": "screen",
+      "name": "team-invite-refused-member",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team-invite-refused-member",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "inviting someone already on the team, refused, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "team-invite-refused-member-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "inviting someone already on the team, refused, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team-invite-refused-not-email",
+      "kind": "screen",
+      "name": "team-invite-refused-not-email",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team-invite-refused-not-email",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "an address that isn't an email, refused, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "team-invite-refused-not-email-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "an address that isn't an email, refused, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team-invite-sent",
+      "kind": "screen",
+      "name": "team-invite-sent",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team-invite-sent",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "invitation sent to new@birdseed.example, listed as sent just now, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "team-invite-sent-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "invitation sent to new@birdseed.example, listed as sent just now, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team-teammate",
+      "kind": "screen",
+      "name": "team-teammate",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team-teammate",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame's view as a teammate, inviting still works, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "team-teammate-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Kwame's view as a teammate, inviting still works, drawn for dec7 (390 px)",
           "story": "Phone"
         }
       ]

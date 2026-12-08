@@ -79,20 +79,60 @@ describe('generated reference stories', () => {
   it('renders the named screen state in every screen story frame', () => {
     const screens = storyFiles.filter((f) => /[/\\]screens[/\\]/.test(f));
     expect(screens.length).toBeGreaterThan(0);
+    // A frame's expected markers come from the prototype template of the
+    // anchor its story export pins — not from the file name. Most anchors
+    // carry only their page's marker (e.g. every billing state marks
+    // "billing"); a few dialogs carry their own. Every template carries at
+    // least one marker, so a frame with none is a broken capture.
+    const templateMarkers = new Map<string, Set<string>>(); // (file#anchor) -> markers
+    const protoDir = 'design/prototypes';
+    for (const name of readdirSync(protoDir)) {
+      if (!name.endsWith('.html')) continue;
+      const html = readFileSync(join(protoDir, name), 'utf8');
+      for (const m of html.matchAll(/<template\b([^>]*data-state="([^"]+)"[^>]*)>([\s\S]*?)<\/template>/g)) {
+        templateMarkers.set(
+          `${name}#${m[2]}`,
+          new Set([...(m[3] ?? '').matchAll(/data-obvious-screen="([^"]+)"/g)].map((x) => x[1] ?? '')),
+        );
+      }
+    }
+    // One story export per sample index; each export pins one anchor.
+    type ExportPin = { sample: number; anchor: string };
+    const exportsOf = (src: string): Map<number, ExportPin[]> => {
+      const bySample = new Map<number, ExportPin[]>();
+      for (const chunk of src.split('export const ').slice(1)) {
+        const sample = Number(chunk.match(/args:\s*\{"sample":(\d+)\}/)?.[1] ?? 0);
+        const anchor = chunk.match(/"prototype":\s*"([^"]+)"/)?.[1];
+        if (anchor) {
+          if (!bySample.has(sample)) bySample.set(sample, []);
+          bySample.get(sample)!.push({ sample, anchor });
+        }
+      }
+      return bySample;
+    };
     for (const file of screens) {
       const screenId = file.split(/[\\/]/).pop()!.replace(/\.reference\.stories\.js$/, '').replace(/^screen-/, '');
       const strict = ACCEPTANCE_SCREENS.includes(screenId);
       const rel = relative(STORIES_DIR, file);
+      const src = readFileSync(file, 'utf8');
+      const bySample = exportsOf(src);
       const frames = readFrames(file);
       for (const [i, frame] of frames.entries()) {
-        // The frame must show THIS screen. For the acceptance screens no
-        // sibling state's marker may appear either: the pre-fix generator
-        // kept whatever state was active at capture time, dragging other
-        // pages in with it. Dialog states outside that list legitimately
-        // keep their backdrop page's marker.
-        expect(frame.doc, `${rel} frame ${i} must render its own state (${screenId})`).toContain(`data-obvious-screen="${screenId}"`);
+        const pins = bySample.get(i) ?? [];
+        expect(pins.length, `${rel} frame ${i} has an export pinning its anchor`).toBeGreaterThan(0);
+        const expected = new Set<string>();
+        for (const { anchor } of pins) {
+          const marks = templateMarkers.get(anchor);
+          expect(marks, `${rel} frame ${i}: ${anchor} has a prototype template`).toBeTruthy();
+          for (const m of marks!) expected.add(m);
+        }
+        const present = [...frame.doc.matchAll(/data-obvious-screen="([^"]+)"/g)].map((m) => m[1] ?? '');
+        expect(
+          present.some((m) => expected.has(m)),
+          `${rel} frame ${i} renders its state (${[...expected].join('/')}); got markers: ${present.join(', ') || 'none'}`,
+        ).toBe(true);
         if (strict) {
-          const others = [...frame.doc.matchAll(/data-obvious-screen="([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== screenId);
+          const others = present.filter((m) => !expected.has(m));
           expect(others, `${rel} frame ${i} renders sibling states: ${[...new Set(others)].join(', ')}`).toEqual([]);
         }
       }
@@ -114,5 +154,43 @@ describe('generated reference stories', () => {
         }
       }
     }
+  });
+
+  it('pins every live-states nav anchor exactly once, with none orphaned (todo_0BwqaKAl)', () => {
+    // The prototypes' live-states navs are the source of truth: every link
+    // they offer must be pinned by exactly one generated story export.
+    const protoDir = 'design/prototypes';
+    const nav = new Map<string, string>(); // (file#anchor) -> offering file
+    for (const name of readdirSync(protoDir)) {
+      if (!name.endsWith('.html')) continue;
+      const html = readFileSync(join(protoDir, name), 'utf8');
+      const m = html.match(/<nav id="live-states"[^>]*>([\s\S]*?)<\/nav>/);
+      expect(m, `${name} has a live-states nav`).toBeTruthy();
+      const body = m?.[1] ?? '';
+      for (const anchor of [...body.matchAll(/href="#([^"]+)"/g)].map((x) => x[1])) {
+        nav.set(`${name}#${anchor}`, name);
+      }
+    }
+    expect(nav.size).toBeGreaterThan(0);
+
+    const pinned = new Map<string, string>(); // (file#anchor) -> story export
+    for (const file of storyFiles.filter((f) => /[/\\]screens[/\\]/.test(f))) {
+      const src = readFileSync(file, 'utf8');
+      const rel = relative(STORIES_DIR, file);
+      for (const chunk of src.split('export const ').slice(1)) {
+        const name = chunk.slice(0, chunk.indexOf('=')).trim();
+        const hit = chunk.match(/"prototype":"([^"]+)"/);
+        expect(hit, `${rel} export ${name} pins a prototype anchor in its design parameter`).toBeTruthy();
+        const key = hit?.[1] ?? '';
+        expect(pinned.has(key), `${rel} export ${name} re-pins ${key}, already pinned by ${pinned.get(key)}`).toBe(false);
+        pinned.set(key, `${rel}#${name}`);
+      }
+    }
+
+    const missing = [...nav.keys()].filter((k) => !pinned.has(k));
+    const orphaned = [...pinned.keys()].filter((k) => !nav.has(k));
+    expect(missing, `anchors with no story: ${missing.join(', ')}`).toEqual([]);
+    expect(orphaned, `pinned anchors the navs do not offer: ${orphaned.join(', ')}`).toEqual([]);
+    expect(pinned.size).toBe(nav.size);
   });
 });

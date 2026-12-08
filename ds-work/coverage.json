@@ -1,0 +1,1615 @@
+{
+ "covered": 618,
+ "gaps": [],
+ "composition": {
+  "button": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "chip": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "marker": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "field": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "select": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "switch": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "segmented": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "filter": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "dialog": {
+   "declared": [],
+   "found": [
+    "button"
+   ],
+   "missing": [
+    "Button"
+   ],
+   "unseen": []
+  },
+  "sheet": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "menu": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "notice": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "banner": {
+   "declared": [],
+   "found": [
+    "button"
+   ],
+   "missing": [
+    "Button"
+   ],
+   "unseen": []
+  },
+  "toast": {
+   "declared": [],
+   "found": [
+    "button"
+   ],
+   "missing": [
+    "Button"
+   ],
+   "unseen": []
+  },
+  "card": {
+   "declared": [],
+   "found": [
+    "button",
+    "chip"
+   ],
+   "missing": [
+    "Button",
+    "Chip"
+   ],
+   "unseen": []
+  },
+  "avatar": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "account-trigger": {
+   "declared": [],
+   "found": [
+    "avatar"
+   ],
+   "missing": [
+    "Avatar"
+   ],
+   "unseen": []
+  },
+  "stat": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "tile": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "empty-state": {
+   "declared": [],
+   "found": [
+    "button"
+   ],
+   "missing": [
+    "Button"
+   ],
+   "unseen": []
+  },
+  "link": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "skip-link": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "brand": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "list-row": {
+   "declared": [
+    "marker",
+    "chip",
+    "avatar"
+   ],
+   "found": [
+    "chip",
+    "marker"
+   ],
+   "missing": [],
+   "unseen": [
+    "Avatar"
+   ]
+  },
+  "queue": {
+   "declared": [
+    "list-row",
+    "filter",
+    "empty-state"
+   ],
+   "found": [
+    "filter",
+    "empty-state",
+    "list-row"
+   ],
+   "missing": [],
+   "unseen": []
+  },
+  "message": {
+   "declared": [
+    "chip",
+    "avatar"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": [
+    "Chip",
+    "Avatar"
+   ]
+  },
+  "composer": {
+   "declared": [
+    "button",
+    "field",
+    "notice"
+   ],
+   "found": [
+    "button"
+   ],
+   "missing": [],
+   "unseen": [
+    "Field",
+    "Notice"
+   ]
+  },
+  "draft-card": {
+   "declared": [
+    "card",
+    "button",
+    "chip"
+   ],
+   "found": [
+    "button"
+   ],
+   "missing": [],
+   "unseen": [
+    "Card",
+    "Chip"
+   ]
+  },
+  "ami-status": {
+   "declared": [],
+   "found": [
+    "button"
+   ],
+   "missing": [
+    "Button"
+   ],
+   "unseen": []
+  },
+  "side-item": {
+   "declared": [
+    "marker",
+    "stat"
+   ],
+   "found": [
+    "marker"
+   ],
+   "missing": [],
+   "unseen": [
+    "Stat"
+   ]
+  },
+  "side-find": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "field-row": {
+   "declared": [
+    "field",
+    "switch",
+    "button"
+   ],
+   "found": [
+    "button"
+   ],
+   "missing": [],
+   "unseen": [
+    "Field",
+    "Switch"
+   ]
+  },
+  "person-row": {
+   "declared": [
+    "avatar",
+    "chip"
+   ],
+   "found": [
+    "avatar"
+   ],
+   "missing": [],
+   "unseen": [
+    "Chip"
+   ]
+  },
+  "steps": {
+   "declared": [],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "banner-pattern": {
+   "declared": [
+    "banner",
+    "button"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": [
+    "Banner",
+    "Button"
+   ]
+  },
+  "email-frame": {
+   "declared": [],
+   "found": [
+    "button",
+    "chip"
+   ],
+   "missing": [
+    "Button",
+    "Chip"
+   ],
+   "unseen": []
+  },
+  "widget-frame": {
+   "declared": [
+    "avatar",
+    "button",
+    "field"
+   ],
+   "found": [
+    "button",
+    "field"
+   ],
+   "missing": [],
+   "unseen": [
+    "Avatar"
+   ]
+  },
+  "app-shell": {
+   "declared": [
+    "skip-link",
+    "brand",
+    "side-find",
+    "side-item",
+    "ami-status",
+    "account-trigger",
+    "avatar"
+   ],
+   "found": [
+    "card",
+    "account-trigger",
+    "skip-link",
+    "brand",
+    "queue",
+    "message",
+    "ami-status",
+    "side-item",
+    "side-find"
+   ],
+   "missing": [],
+   "unseen": []
+  },
+  "site-frame": {
+   "declared": [
+    "brand",
+    "link"
+   ],
+   "found": [
+    "button"
+   ],
+   "missing": [],
+   "unseen": [
+    "Brand",
+    "Link"
+   ]
+  },
+  "email-page": {
+   "declared": [
+    "email-frame"
+   ],
+   "found": [
+    "email-frame"
+   ],
+   "missing": [],
+   "unseen": []
+  },
+  "widget-page": {
+   "declared": [
+    "widget-frame"
+   ],
+   "found": [
+    "button",
+    "field"
+   ],
+   "missing": [],
+   "unseen": [
+    "Chat widget"
+   ]
+  },
+  "auth-frame": {
+   "declared": [
+    "brand",
+    "field",
+    "button"
+   ],
+   "found": [
+    "field",
+    "card"
+   ],
+   "missing": [],
+   "unseen": [
+    "Brand"
+   ]
+  },
+  "onboard-frame": {
+   "declared": [
+    "brand",
+    "field",
+    "button"
+   ],
+   "found": [
+    "button",
+    "field"
+   ],
+   "missing": [],
+   "unseen": [
+    "Brand"
+   ]
+  },
+  "screen-account-menu": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-ami": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-ami-paused": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-ami-rule-added": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-ami-rule-removed": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-ami-rule-too-long": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-app-error": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-app-not-found": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-cancel": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-cancelled": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-cancelled-ended": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-card-added": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-card-changed": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-fledgling": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-past-due": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-payment-fixed": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-receipt": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-seat-added": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-teammate": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-billing-trial": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-bottom-menu-phone": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-chat-widget": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-chat-widget-conversation": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-chat-widget-launcher": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-chat-widget-not-allowed": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-chat-widget-not-set-up": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-chat-widget-waiting": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-disconnect": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-manage-chat-widget": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-manage-github": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-manage-gmail": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-manage-notion": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-manage-slack": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-manage-stripe": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-permission-github": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-permission-stripe": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-permission-stripe-bad-key": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-site-added": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-slack-refused": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-snippet-copied": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connector-stripe-live": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connectors": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connectors-needs-attention": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-connectors-one-off": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-customer-help": {
+   "declared": [
+    "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-ami-reply": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-chat-reply": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-flock-update": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-holding-reply": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-invite": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-payment-failed": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-person-reply": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-receipt": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-sign-in": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-email-trial-ending": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-feedback": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-feedback-new": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-feedback-notes": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-feedback-sent": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-find-no-match-phone": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-find-phone": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-find-results-phone": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock-link-issue": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock-link-issue-refused": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock-no-issue": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock-return-flight-off": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock-update-sent": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flock-write-update": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flocks-hunch-dismissed": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flocks-hunch-made": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-flocks-list": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff-ami-cant": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff-ami-start": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff-conversation": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff-looped-in": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff-sent-by-wren": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-handoff-write": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-after-onboarding": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-ami-paused": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-cant-be-done": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-done-reopen": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-draft": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-empty-queue": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-find": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-find-no-match": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-limit-near": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-limit-reached": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-low-confidence": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-move": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-not-sent": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-over-seats": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-past-due": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-pigeonhole": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-sent": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-sent-undo": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-snooze": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-snoozed": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-take-over": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-inbox-trial-ending": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-invite-accept": {
+   "declared": [
+    "auth-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-invite-expired": {
+   "declared": [
+    "auth-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-address": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-address-gmail-history": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-autonomy": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-connectors": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-done": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-pigeonholes": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-onboarding-pigeonholes-after-gmail": {
+   "declared": [
+    "onboard-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-page-menu-phone": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-pigeonhole-added": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-pigeonhole-edit": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-pigeonhole-name-taken": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-pigeonhole-new": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-pigeonhole-settings": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-rename-workspace": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-return-flight": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-return-flight-by-hand": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-return-flight-email": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-return-flight-partial": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-sign-in": {
+   "declared": [
+    "auth-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-sign-in-expired": {
+   "declared": [
+    "auth-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-sign-in-sent": {
+   "declared": [
+    "auth-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-changelog": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-changelog-signed-in": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-home": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-home-signed-in": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-menu-phone": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-not-found": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-privacy": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-site-terms": {
+   "declared": [
+    "site-frame"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-slack-reply": {
+   "declared": [
+    "email-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team-invite-fledgling": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team-invite-flock": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team-invite-refused-member": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team-invite-refused-not-email": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team-invite-sent": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-team-teammate": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  }
+ },
+ "copies": [
+  "Banner, Page banner: all draw .pg-banner",
+  "Chat widget, Widget page: all draw .pg-widget"
+ ],
+ "shared": [
+  {
+   "block": "pg-input",
+   "in": [
+    "Field",
+    "Dialog",
+    "Composer",
+    "Chat widget",
+    "Widget page",
+    "Sign-in frame",
+    "Onboarding frame"
+   ]
+  },
+  {
+   "block": "pg-wordmark",
+   "in": [
+    "Brand",
+    "Email",
+    "App shell",
+    "Email page",
+    "Sign-in frame",
+    "Onboarding frame"
+   ]
+  },
+  {
+   "block": "pg-t-meta",
+   "in": [
+    "Field",
+    "Composer",
+    "Onboarding frame"
+   ]
+  },
+  {
+   "block": "pg-on-ink",
+   "in": [
+    "Card",
+    "App shell",
+    "Onboarding frame"
+   ]
+  }
+ ]
+}
