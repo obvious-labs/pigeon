@@ -87,6 +87,7 @@ export async function applyBillingEvent(db: AnyDb, event: BillingEvent): Promise
         conversationLimit: 100,
         cancelAt: null,
         paymentRetryUntil: null,
+        stripeSubscriptionId: null,
       });
       return { eventId: event.id, applied: true };
     }

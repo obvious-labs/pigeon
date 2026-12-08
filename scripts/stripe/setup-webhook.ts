@@ -1,116 +1,67 @@
 /**
- * Stripe webhook plumbing (decision 0006, AGENTS.md principle 8): register
- * Pigeon's billing webhook endpoint for the current environment — never a
- * dashboard click. The real script calls Stripe's API with the test key;
- * this module is the pure core the script and its test share.
+ * The Stripe webhook setup script (decision 0006): a thin CLI over the
+ * pure core in src/integrations/billing/webhook-setup.ts. Reads argv and
+ * env, prints the plan's steps; the core holds every rule.
  *
- * Usage (after the real adapter lands):
- *   tsx scripts/stripe/setup-webhook.ts            # register
- *   tsx scripts/stripe/setup-webhook.ts --dry-run  # print what it would do
- *   tsx scripts/stripe/setup-webhook.ts --teardown # remove the endpoint
+ * Usage:
+ *   pnpm tsx scripts/stripe/setup-webhook.ts --base-url=https://<env-host>            # register
+ *   pnpm tsx scripts/stripe/setup-webhook.ts --base-url=https://<env-host> --dry-run  # print only
+ *   pnpm tsx scripts/stripe/setup-webhook.ts --base-url=https://<env-host> --teardown # remove
+ *
+ * Needs STRIPE_TEST_SECRET_KEY (the test key for the environment) and a
+ * StripeWebhookApi — the real adapter supplies one when its connection
+ * package lands; until then the script prints the plan and exits 2.
  */
-import type { BillingEventType } from '@/core/billing/webhook-events';
+import { runWebhookRegistration, type StripeWebhookApi } from '@/integrations/billing/webhook-setup';
 
-export const WEBHOOK_PATH = '/api/webhooks/stripe';
-
-/** The events the endpoint subscribes to (decision 0006). */
-export const WEBHOOK_EVENTS: BillingEventType[] = [
-  'checkout.session.completed',
-  'invoice.paid',
-  'invoice.payment_failed',
-  'customer.subscription.updated',
-  'customer.subscription.deleted',
-];
-
-export interface WebhookTarget {
-  /** The environment's base URL, e.g. https://pigeon.vercel.app. */
+interface CliArgs {
   baseUrl: string;
-  /** The Stripe secret key for the environment; must be test mode. */
-  secretKey: string;
-}
-
-export interface WebhookEndpointPlan {
-  url: string;
-  events: string[];
-  /** The endpoint id Stripe returned, when known. */
-  endpointId?: string;
-}
-
-export interface WebhookPlanResult {
-  action: 'register' | 'teardown';
   dryRun: boolean;
-  endpoint: WebhookEndpointPlan;
-  /** The lines the script prints, so the test pins the output. */
-  steps: string[];
+  teardown: boolean;
 }
 
-/** A live Stripe key never reaches this script (W-77, env guards). */
-function assertTestKey(secretKey: string): void {
-  if (secretKey.startsWith('sk_live_')) {
-    throw new Error('Refusing to register a webhook with a live Stripe key.');
+function parseArgs(argv: string[]): CliArgs {
+  const args: CliArgs = { baseUrl: '', dryRun: false, teardown: false };
+  for (const arg of argv) {
+    if (arg === '--dry-run') args.dryRun = true;
+    else if (arg === '--teardown') args.teardown = true;
+    else if (arg.startsWith('--base-url=')) args.baseUrl = arg.slice('--base-url='.length);
   }
-}
-
-export function planWebhookRegistration(
-  target: WebhookTarget,
-  options: { dryRun?: boolean; teardown?: boolean } = {},
-): WebhookPlanResult {
-  assertTestKey(target.secretKey);
-  const url = `${target.baseUrl.replace(/\/$/, '')}${WEBHOOK_PATH}`;
-  const action = options.teardown ? 'teardown' : 'register';
-  const steps: string[] = [];
-  if (action === 'register') {
-    steps.push(`Registering Stripe webhook endpoint ${url}`);
-    steps.push(`Subscribing to: ${WEBHOOK_EVENTS.join(', ')}`);
-    steps.push('Storing the signing secret as STRIPE_WEBHOOK_SECRET for this environment');
-  } else {
-    steps.push(`Removing the Stripe webhook endpoint ${url}`);
+  if (!args.baseUrl) {
+    throw new Error('Usage: setup-webhook.ts --base-url=https://<env-host> [--dry-run] [--teardown]');
   }
-  if (options.dryRun) {
-    steps.push('Dry run: nothing was changed.');
+  return args;
+}
+
+async function main(): Promise<number> {
+  const args = parseArgs(process.argv.slice(2));
+  const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
+  if (!secretKey) {
+    console.error('STRIPE_TEST_SECRET_KEY is not set; cannot reach Stripe.');
+    return 2;
   }
-  return { action, dryRun: options.dryRun ?? false, endpoint: { url, events: [...WEBHOOK_EVENTS] }, steps };
+  // The real StripeWebhookApi arrives with the adapter's connection
+  // package; until then the plan is printed and the script exits 2.
+  const api: StripeWebhookApi = {
+    async createWebhookEndpoint() {
+      throw new Error('The Stripe Billing adapter is not connected yet.');
+    },
+    async deleteWebhookEndpoint() {
+      throw new Error('The Stripe Billing adapter is not connected yet.');
+    },
+  };
+  const plan = await runWebhookRegistration(
+    { baseUrl: args.baseUrl, secretKey },
+    api,
+    { dryRun: args.dryRun, teardown: args.teardown },
+  );
+  for (const step of plan.steps) console.log(step);
+  return plan.dryRun ? 0 : 2;
 }
 
-/** The registration Stripe's API would perform, as the script's shape. */
-export interface RegisteredEndpoint {
-  endpointId: string;
-  url: string;
-  events: string[];
-}
-
-export interface StripeWebhookApi {
-  createWebhookEndpoint(input: {
-    url: string;
-    events: string[];
-  }): Promise<RegisteredEndpoint>;
-  deleteWebhookEndpoint(endpointId: string): Promise<void>;
-}
-
-/**
- * Runs the plan against Stripe's API. In a dry run nothing is called; the
- * printed steps are the whole effect. The real adapter supplies the API.
- */
-export async function runWebhookRegistration(
-  target: WebhookTarget,
-  api: StripeWebhookApi,
-  options: { dryRun?: boolean; teardown?: boolean } = {},
-): Promise<WebhookPlanResult> {
-  const plan = planWebhookRegistration(target, options);
-  if (plan.dryRun) return plan;
-  if (plan.action === 'register') {
-    const endpoint = await api.createWebhookEndpoint({
-      url: plan.endpoint.url,
-      events: plan.endpoint.events,
-    });
-    plan.endpoint.endpointId = endpoint.endpointId;
-    plan.steps.push(`Registered endpoint ${endpoint.endpointId}`);
-  } else {
-    if (!plan.endpoint.endpointId) {
-      throw new Error('Teardown needs the endpoint id to remove.');
-    }
-    await api.deleteWebhookEndpoint(plan.endpoint.endpointId);
-    plan.steps.push(`Removed endpoint ${plan.endpoint.endpointId}`);
-  }
-  return plan;
-}
+main()
+  .then((code) => process.exit(code))
+  .catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });

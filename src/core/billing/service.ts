@@ -122,6 +122,8 @@ export async function downgradeToFledgling(
     trialEndsAt: null,
     cancelAt: null,
     paymentRetryUntil: null,
+    // No active Stripe subscription remains; a fresh checkout makes a new one.
+    stripeSubscriptionId: null,
   });
   return { ok: true, reason: decision.reason };
 }
