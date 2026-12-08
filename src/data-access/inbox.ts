@@ -613,6 +613,36 @@ export async function getConnectorByKind(
   return rows[0];
 }
 
+/**
+ * The connector carrying a snippet key (C-10): the key names the workspace,
+ * so the widget API resolves it without knowing the workspace ahead.
+ */
+export async function getConnectorByWidgetKey(
+  db: AnyDb,
+  widgetKey: string,
+): Promise<typeof connector.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(connector)
+    .where(and(eq(connector.kind, 'chat_widget'), eq(connector.widgetKey, widgetKey)))
+    .limit(1);
+  return rows[0];
+}
+
+/** The membership row for a user's job title, undefined outside the workspace. */
+export async function getMemberByUser(
+  db: AnyDb,
+  organizationId: string,
+  userId: string,
+): Promise<typeof member.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1);
+  return rows[0];
+}
+
 /** The sites allowed to show the chat for one connector (C-10). */
 export async function listAllowedWidgetSites(
   db: AnyDb,

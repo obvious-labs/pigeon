@@ -1,0 +1,482 @@
+/**
+ * The visitor chat domain (track 14): a conversation started from the
+ * embedded widget, authorized by the connector's site allow-list and key
+ * (C-10), answered by Ami when the hole's autonomy is Send (C-7), handed to
+ * a person on request (C-8), and answered by email when the visitor left an
+ * address and closed the page (C-9).
+ *
+ * Visitor-specific functions live here, beside the team conversation domain;
+ * the shared queue, detail and revision modules a team builder relies on are
+ * consumed, never rewritten.
+ */
+import { randomUUID } from 'node:crypto';
+
+import {
+  addMessage,
+  createConversation,
+  getConnectorByWidgetKey,
+  getConversation,
+  getConversationByVisitorToken,
+  getCustomer,
+  getMemberByUser,
+  getOrganization,
+  getPigeonholeById,
+  getPigeonholeByNameKey,
+  getUserById,
+  listActivity,
+  listAllowedWidgetSites,
+  listMessages,
+  moveConversationState,
+  recordActivity,
+  setCustomerEmail,
+  upsertVisitorCustomer,
+} from '@/data-access/inbox';
+import type { AnyDb } from '@/data-access/types';
+import { ChatReplyEmail } from '@/emails/customer';
+import { renderEmail } from '@/emails/render';
+import type { AmiModel } from '@/integrations/ami/types';
+import type { EmailConnector } from '@/integrations/email/types';
+import type { conversation, pigeonhole } from '@/db/schema';
+
+/** The hole a visitor chat lands in when the model's sort names no hole. */
+const DEFAULT_HOLE_NAME_KEY = 'how-to';
+/** The hole a handed-off chat moves to (C-8). */
+const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
+/** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
+const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
+/** The activity detail that marks C-9's email as already sent. */
+const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
+
+/** Refusal copy for every unauthorized widget start (C-10). */
+export const NOT_SET_UP_COPY = 'This chat is not set up';
+
+/** Ami's holding line when the hole's leash is not Send (W-28). */
+export const HOLDING_LINE_COPY =
+  "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.";
+
+/** One chat message as the widget renders it, oldest first. */
+export interface VisitorChatMessage {
+  id: string;
+  /** visitor | ami | person — the bubble style follows it. */
+  role: 'visitor' | 'ami' | 'person';
+  body: string;
+  createdAt: string;
+}
+
+/** What the send and the poll return: the thread and whose turn it is. */
+export interface VisitorChatState {
+  conversationId: string;
+  /** 'ami' while Ami holds the thread; 'person' once it is handed off. */
+  phase: 'ami' | 'person';
+  messages: VisitorChatMessage[];
+}
+
+/** Authorized, or the refusal copy the widget shows (C-10). */
+export type VisitorAuthorization =
+  | { ok: true; organizationId: string }
+  | { ok: false; reason: string };
+
+/**
+ * The site check behind C-10: the workspace's connected chat-widget
+ * connector must carry the snippet's key, and the requesting origin must be
+ * on its allow-list. The origin is the host page's, taken from the Referer
+ * header server-side, never from a body the host page controls.
+ */
+export async function authorizeVisitorSite(
+  db: AnyDb,
+  input: { widgetKey: string | undefined; origin: string | undefined },
+): Promise<VisitorAuthorization> {
+  if (input.widgetKey === undefined || input.widgetKey === '') {
+    return { ok: false, reason: NOT_SET_UP_COPY };
+  }
+  // The key names the workspace: exactly one connector carries it.
+  const connectorRow = await getConnectorByWidgetKey(db, input.widgetKey);
+  if (!connectorRow || connectorRow.state !== 'connected') {
+    return { ok: false, reason: NOT_SET_UP_COPY };
+  }
+  const origin = input.origin?.replace(/\/$/, '');
+  if (!origin) {
+    return { ok: false, reason: NOT_SET_UP_COPY };
+  }
+  const allowed = await listAllowedWidgetSites(db, connectorRow.id);
+  if (!allowed.some((site) => site.replace(/\/$/, '') === origin)) {
+    return { ok: false, reason: NOT_SET_UP_COPY };
+  }
+  return { ok: true, organizationId: connectorRow.organizationId };
+}
+
+/** The hole a visitor chat lands in when the model's sort names no hole. */
+async function resolveSortedHole(
+  db: AnyDb,
+  organizationId: string,
+  sortedId: string,
+): Promise<typeof pigeonhole.$inferSelect> {
+  // The double sorts to a pigeonhole id; the seeded holes are addressed by
+  // name key, so an id that matches no row resolves as a key instead.
+  const byKey = await getPigeonholeByNameKey(
+    db,
+    organizationId,
+    sortedId.replace(/_/g, '-').toLowerCase(),
+  );
+  if (byKey) {
+    return byKey;
+  }
+  const byId = await getPigeonholeById(db, organizationId, sortedId);
+  if (byId) {
+    return byId;
+  }
+  const fallback = await getPigeonholeByNameKey(db, organizationId, DEFAULT_HOLE_NAME_KEY);
+  if (!fallback) {
+    throw new Error(`no ${DEFAULT_HOLE_NAME_KEY} pigeonhole in workspace ${organizationId}`);
+  }
+  return fallback;
+}
+
+function firstLine(text: string): string {
+  const line = text.trim().split('\n')[0] ?? '';
+  return line.length > 60 ? `${line.slice(0, 57)}...` : line;
+}
+
+/**
+ * A visitor message sent from the widget: the first message sorts the chat
+ * with Ami and files it in the sorted hole; the reply follows the hole's
+ * leash (C-7 at Send, the holding line otherwise).
+ */
+export async function sendVisitorMessage(
+  db: AnyDb,
+  ami: AmiModel,
+  input: { organizationId: string; visitorToken: string; text: string },
+): Promise<VisitorChatState> {
+  const existing = await getConversationByVisitorToken(
+    db,
+    input.organizationId,
+    input.visitorToken,
+  );
+  const conversationRow =
+    existing ??
+    (await startVisitorConversation(db, ami, input));
+
+  await addMessage(db, {
+    id: randomUUID(),
+    conversationId: conversationRow.id,
+    organizationId: input.organizationId,
+    direction: 'incoming',
+    channel: 'chat',
+    body: input.text,
+  });
+
+  const hole = await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId);
+  if (!hole) {
+    throw new Error(`conversation ${conversationRow.id} names a missing pigeonhole`);
+  }
+  await replyWithinLeash(db, ami, {
+    organizationId: input.organizationId,
+    conversationId: conversationRow.id,
+    text: input.text,
+    autonomy: hole.autonomy,
+  });
+
+  return readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken);
+}
+
+/** The first message: a visitor customer, Ami's sort, the conversation row. */
+async function startVisitorConversation(
+  db: AnyDb,
+  ami: AmiModel,
+  input: { organizationId: string; visitorToken: string; text: string },
+): Promise<typeof conversation.$inferSelect> {
+  const customerRow = await upsertVisitorCustomer(db, input.organizationId, input.visitorToken);
+  const outcome = await ami.sort({ conversationId: 'new-visitor-chat', text: input.text });
+  const hole = await resolveSortedHole(db, input.organizationId, outcome.pigeonholeId);
+  return createConversation(db, {
+    id: randomUUID(),
+    organizationId: input.organizationId,
+    pigeonholeId: hole.id,
+    customerId: customerRow.id,
+    subject: firstLine(input.text),
+    status: 'needs_you',
+    sortConfidence: outcome.confidence,
+    visitorToken: input.visitorToken,
+  });
+}
+
+/** Ami's answer follows the hole's leash: Send answers at once (C-7). */
+async function replyWithinLeash(
+  db: AnyDb,
+  ami: AmiModel,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    text: string;
+    autonomy: string;
+  },
+): Promise<void> {
+  if (input.autonomy !== 'send') {
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: input.conversationId,
+      organizationId: input.organizationId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: HOLDING_LINE_COPY,
+      sentByType: 'ami',
+    });
+    return;
+  }
+  const outcome = await ami.draft({
+    conversationId: input.conversationId,
+    text: input.text,
+    context: [],
+  });
+  await addMessage(db, {
+    id: randomUUID(),
+    conversationId: input.conversationId,
+    organizationId: input.organizationId,
+    direction: 'outgoing',
+    channel: 'chat',
+    body: outcome.text,
+    sentByType: 'ami',
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    action: 'sent',
+    actorType: 'ami',
+    detail: 'chat reply sent in the widget',
+  });
+}
+
+/** The Ami bubble a handoff leaves in the chat, naming the hole's person. */
+export function handoffChatLine(personFirstName: string | undefined): string {
+  const who = personFirstName ?? 'the team';
+  return `Of course. I have passed this to ${who} with everything so far, so you will not need to repeat yourself.`;
+}
+
+/**
+ * "Talk to a person" (C-8): the conversation moves to Needs a human by its
+ * name key, the handoff is logged, and Ami's chat-side line promises a
+ * person's answer. The visitor keeps polling the same thread; a person's
+ * reply through the conversation domain arrives in it.
+ */
+export async function handVisitorToPerson(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; visitorToken: string },
+): Promise<VisitorChatState> {
+  const conversationRow = await mustGetVisitorConversation(
+    db,
+    input.organizationId,
+    input.conversationId,
+    input.visitorToken,
+  );
+  const hole = await getPigeonholeByNameKey(db, input.organizationId, HANDOFF_HOLE_NAME_KEY);
+  if (!hole) {
+    throw new Error(`no ${HANDOFF_HOLE_NAME_KEY} pigeonhole in workspace ${input.organizationId}`);
+  }
+  await moveConversationState(db, {
+    organizationId: input.organizationId,
+    conversationId: conversationRow.id,
+    pigeonholeId: hole.id,
+    status: 'needs_you',
+    handoffReason: 'contract_question',
+  });
+  const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;
+  await addMessage(db, {
+    id: randomUUID(),
+    conversationId: conversationRow.id,
+    organizationId: input.organizationId,
+    direction: 'outgoing',
+    channel: 'chat',
+    body: handoffChatLine(owner?.name.split(' ')[0] ?? undefined),
+    sentByType: 'ami',
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: conversationRow.id,
+    action: 'handed_off',
+    actorType: 'ami',
+    detail: `moved to ${hole.name} at the visitor's request`,
+  });
+  return readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken);
+}
+
+/** The visitor's conversation, undefined when the token does not own it. */
+async function mustGetVisitorConversation(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+  visitorToken: string,
+): Promise<typeof conversation.$inferSelect> {
+  const conversationRow = await getConversation(db, organizationId, conversationId);
+  if (!conversationRow || conversationRow.visitorToken !== visitorToken) {
+    throw new VisitorChatNotFoundError();
+  }
+  return conversationRow;
+}
+
+/** Thrown when a token reaches for a conversation it does not own. */
+export class VisitorChatNotFoundError extends Error {
+  constructor() {
+    super('no visitor conversation for this token');
+    this.name = 'VisitorChatNotFoundError';
+  }
+}
+
+/**
+ * The poll behind the widget's live thread: every message on the
+ * conversation, gated on the visitor token, with roles the widget renders.
+ */
+export async function readVisitorChat(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+  visitorToken: string,
+): Promise<VisitorChatState> {
+  const conversationRow = await mustGetVisitorConversation(
+    db,
+    organizationId,
+    conversationId,
+    visitorToken,
+  );
+  const [rows, hole] = await Promise.all([
+    listMessages(db, organizationId, conversationId),
+    getPigeonholeById(db, organizationId, conversationRow.pigeonholeId),
+  ]);
+  return {
+    conversationId: conversationRow.id,
+    phase: hole?.nameKey === HANDOFF_HOLE_NAME_KEY ? 'person' : 'ami',
+    messages: rows.map((row) => ({
+      id: row.id,
+      role:
+        row.direction === 'incoming'
+          ? ('visitor' as const)
+          : row.sentByType === 'user'
+            ? ('person' as const)
+            : ('ami' as const),
+      body: row.body,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  };
+}
+
+/** The visitor left an email address (C-9's precondition). */
+export async function attachVisitorEmail(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; visitorToken: string; email: string },
+): Promise<void> {
+  const conversationRow = await mustGetVisitorConversation(
+    db,
+    input.organizationId,
+    input.conversationId,
+    input.visitorToken,
+  );
+  await setCustomerEmail(db, {
+    organizationId: input.organizationId,
+    customerId: conversationRow.customerId,
+    email: input.email,
+  });
+}
+
+/** The visitor's real address, or null while they gave none (C-9). */
+function realEmail(email: string | null): string | null {
+  if (!email || email.endsWith(SYNTHETIC_EMAIL_DOMAIN)) {
+    return null;
+  }
+  return email;
+}
+
+/**
+ * C-9's fallback: the visitor closed the page after leaving an address, and
+ * a person's reply went unseen. The reply goes out as the ChatReplyEmail
+ * from the person at the workspace, at the workspace's support address
+ * (Q-10), with the visitor's own words quoted. Idempotent through the
+ * activity log, because pagehide can fire twice.
+ */
+export async function emailFallbackIfClosed(
+  db: AnyDb,
+  email: EmailConnector,
+  input: { organizationId: string; conversationId: string; visitorToken: string },
+): Promise<{ sent: boolean }> {
+  const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
+  if (!conversationRow || conversationRow.visitorToken !== input.visitorToken) {
+    return { sent: false };
+  }
+  const alreadySent = (await listActivity(db, input.organizationId, input.conversationId)).some(
+    (entry) => entry.detail === FALLBACK_SENT_DETAIL,
+  );
+  if (alreadySent) {
+    return { sent: false };
+  }
+  const customerRow = await getCustomer(db, input.organizationId, conversationRow.customerId);
+  const address = realEmail(customerRow?.email ?? null);
+  if (!address) {
+    return { sent: false };
+  }
+  const rows = await listMessages(db, input.organizationId, input.conversationId);
+  const personReply = rows.findLast(
+    (row) => row.direction === 'outgoing' && row.sentByType === 'user',
+  );
+  if (!personReply) {
+    return { sent: false };
+  }
+  const [org, sender, visitorMessage] = await Promise.all([
+    getOrganization(db, input.organizationId),
+    personReply.sentByUserId
+      ? getMemberName(db, input.organizationId, personReply.sentByUserId)
+      : Promise.resolve({ name: 'The team', title: null }),
+    Promise.resolve(rows.findLast((row) => row.direction === 'incoming')),
+  ]);
+  if (!org) {
+    return { sent: false };
+  }
+  const rendered = await renderEmail(
+    ChatReplyEmail({
+      firstName: (customerRow?.name ?? 'there').split(' ')[0] ?? 'there',
+      paragraphs: [personReply.body],
+      signOff: sender.name.split(' ')[0] ?? 'The team',
+      title: sender.title ?? '',
+      note: `You left this address in the chat on ${org.name}'s help page, so the answer came here. Reply to this email to keep talking.`,
+      subject: `Your chat with ${org.name}`,
+      quoted: {
+        who: customerRow?.name ?? 'You',
+        when: visitorMessage
+          ? visitorMessage.createdAt.toLocaleString('en-US', { timeZone: 'UTC' })
+          : '',
+        body: visitorMessage?.body ?? '',
+      },
+    }),
+  );
+  await email.send({
+    from: `${sender.name} at ${org.name} <support@${slug(org.name)}.example>`,
+    to: address,
+    subject: `Your chat with ${org.name}`,
+    html: rendered.html,
+    text: rendered.text,
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: conversationRow.id,
+    action: 'sent',
+    actorType: 'ami',
+    detail: FALLBACK_SENT_DETAIL,
+  });
+  return { sent: true };
+}
+
+/** The replying person's name and title inside the workspace. */
+async function getMemberName(
+  db: AnyDb,
+  organizationId: string,
+  userId: string,
+): Promise<{ name: string; title: string | null; workspaceName: string }> {
+  const userRow = await getUserById(db, userId);
+  if (!userRow) {
+    return { name: 'The team', title: null, workspaceName: 'Pigeon' };
+  }
+  const memberRow = await getMemberByUser(db, organizationId, userId);
+  return { name: userRow.name, title: memberRow?.jobTitle ?? null, workspaceName: 'Pigeon' };
+}
+
+/** Lowercase letters only: the support address host from the workspace name. */
+function slug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z]+/g, '') || 'workspace';
+}
