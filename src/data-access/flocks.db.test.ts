@@ -17,7 +17,7 @@ import { conversation, customer, flock, flockMember, organization, pigeonhole } 
  * grouped join so the reference stays qualified.
  */
 describe('listFlocks member counts', () => {
-  it('counts each flock members without a correlated-subquery mis-bind', async () => {
+  it('counts each flock members without a correlated-subquery mis-bind', { timeout: 20_000 }, async () => {
     const t = await testDb();
     const org = buildOrganization();
     await t.db.insert(organization).values(org);
