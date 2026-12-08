@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ShellFrame } from '@/ui/shell/ShellFrame';
 import { requireAuthSession } from '@/auth/session';
+import { signOutAction } from './sign-out-action';
 
 /**
  * The signed-in app shell wraps the app route group only. Public pages live
@@ -11,5 +12,7 @@ import { requireAuthSession } from '@/auth/session';
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireAuthSession();
-  return <ShellFrame>{children}</ShellFrame>;
+  return (
+    <ShellFrame onSignOut={signOutAction}>{children}</ShellFrame>
+  );
 }

@@ -11,6 +11,8 @@ export type { SidebarActiveView } from './Sidebar';
 export interface AppShellProps {
   /** The pathname from the page, so the shell can mark the current item. */
   pathname: string;
+  /** Destroys the session; supplied by the app layer (ui imports no layers). */
+  onSignOut: () => Promise<void>;
   children: ReactNode;
 }
 
@@ -29,7 +31,7 @@ function activeView(pathname: string): SidebarActiveView {
  * up; the phone bar (brand, centered Pages) and the Find and Menu dock below
  * it. The menus hold the same destinations at both widths.
  */
-export function AppShell({ pathname, children }: AppShellProps) {
+export function AppShell({ pathname, onSignOut, children }: AppShellProps) {
   const view = activeView(pathname);
   const hole = currentPigeonholeSlug(pathname);
 
@@ -38,8 +40,8 @@ export function AppShell({ pathname, children }: AppShellProps) {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Sidebar activeView={view} activePigeonholeSlug={hole} />
-      <PhoneFrame />
+      <Sidebar activeView={view} activePigeonholeSlug={hole} onSignOut={onSignOut} />
+      <PhoneFrame onSignOut={onSignOut} />
       <main className="shell-main" id="main" tabIndex={-1}>
         {children}
       </main>
