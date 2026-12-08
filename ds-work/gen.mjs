@@ -1,6 +1,11 @@
 import fs from 'node:fs'
+import path from 'node:path'
+import url from 'node:url'
 
-const states = JSON.parse(fs.readFileSync('/home/user/work/ds-work/states.json', 'utf8'))
+// All ds-work files live next to this script, so generation runs from any checkout.
+const HERE = path.dirname(url.fileURLToPath(import.meta.url))
+
+const states = JSON.parse(fs.readFileSync(path.join(HERE, 'states.json'), 'utf8'))
 
 const A = 'answer.html', B = 'billing.html', C = 'connect.html', CU = 'customer.html',
   E = 'emails.html', F = 'first-run.html', FL = 'flock.html', H = 'handoff.html',
@@ -502,35 +507,49 @@ const layoutOf = (screenId, file) => {
   return ['app-shell']
 }
 
-const byScreen = new Map()
+// ---------- SCREENS (one per live-states nav anchor) ----------
+// Every anchor in a prototype's live-states nav is its own screen (todo_0BwqaKAl,
+// Dec 8 2026). A desktop anchor X gets a Desktop sample pinning X and, when the
+// same file's nav offers X-phone, a Phone sample pinning it; a phone-only anchor
+// gets a Phone sample only. The prototypes' data-screens attributes are page
+// groupings, not screens: anchor coverage is the source of truth.
+const byAnchor = new Map()
 for (const st of states) {
-  if (!byScreen.has(st.screen)) byScreen.set(st.screen, [])
-  byScreen.get(st.screen).push(st)
+  if (!byAnchor.has(st.state)) byAnchor.set(st.state, [])
+  byAnchor.get(st.state).push(st)
 }
 
-const screenIds = [...byScreen.keys()].sort()
-for (const id of screenIds) {
-  const list = byScreen.get(id)
-  const desktop = list.find(x => x.width === 0) ?? list[0]
-  const phone = list.find(x => x.width === 390 && x !== desktop)
-  const group = groupOf(id, desktop.file)
-  const layout = layoutOf(id, desktop.file)
-  const short = (desktop.label || id).replace(/^.*?:\s*/, '')
-  const samples = [s(desktop.file, desktop.state, ':scope', 0, short.slice(0, 90) || 'Desktop', 'Desktop')]
-  if (phone) samples.push(s(phone.file, phone.state, ':scope', 0, (phone.label || '').replace(/^.*?:\s*/, '').slice(0, 90) || 'Phone', 'Phone'))
-  // The checker wants a screen sample for every file the screen is drawn in
-  const pascal = w => w.replace(/[^a-z0-9]+(.)?/g, (_, c) => (c || '').toUpperCase()).replace(/^./, c => c.toUpperCase())
-  const seenFiles = new Set(samples.map(x => x.file + '@' + (x.story === 'Phone' ? '390' : '0')))
-  for (const combo of list) {
-    const key = combo.file + '@' + combo.width
-    if (seenFiles.has(key)) continue
-    seenFiles.add(key)
-    samples.push(s(combo.file, combo.state, ':scope', 0,
-      (combo.label || '').replace(/^.*?:\s*/, '').slice(0, 90) || 'In another file',
-      pascal(combo.file.replace('.html', '')) + (combo.width === 390 ? 'Phone' : '')))
+const pascal = w => w.replace(/[^a-z0-9]+(.)?/g, (_, c) => (c || '').toUpperCase()).replace(/^./, c => c.toUpperCase())
+const shortLabel = (st, fallback) => (st.label || '').replace(/^.*?:\s*/, '').slice(0, 90) || fallback
+
+for (const anchor of [...byAnchor.keys()].sort()) {
+  // A -phone twin is pinned by its desktop anchor's Phone sample, never a screen of its own.
+  if (anchor.endsWith('-phone') && byAnchor.has(anchor.slice(0, -'-phone'.length))) continue
+  const desktopList = byAnchor.get(anchor).filter(x => x.width !== 390)
+  // A phone-only anchor's own entries are its Phone samples; a desktop anchor's
+  // Phone samples come from its -phone twin's entries.
+  const phoneList = desktopList.length ? (byAnchor.get(anchor + '-phone') ?? []) : byAnchor.get(anchor)
+  const first = desktopList[0] ?? phoneList[0]
+  const group = groupOf(anchor, first.file)
+  const layout = layoutOf(anchor, first.file)
+  const samples = []
+  const filesWith = [...new Set([...desktopList, ...phoneList].map(x => x.file))]
+  for (const [fi, file] of filesWith.entries()) {
+    const desktop = desktopList.find(x => x.file === file)
+    const phone = phoneList.find(x => x.file === file)
+    const add = (st, story) => samples.push(s(st.file, st.state, ':scope', 0, shortLabel(st, story), story))
+    // The first file names its exports Desktop/Phone; a second file drawing the
+    // same anchor (e.g. return-flight-email in emails and flock) names them after itself.
+    if (fi === 0) {
+      if (desktop) add(desktop, 'Desktop')
+      if (phone) add(phone, 'Phone')
+    } else {
+      if (desktop) add(desktop, pascal(file.replace('.html', '')))
+      if (phone) add(phone, pascal(file.replace('.html', '')) + 'Phone')
+    }
   }
   things.push({
-    id: `screen-${id}`, kind: 'screen', name: id, group,
+    id: `screen-${anchor}`, kind: 'screen', name: anchor, group,
     ...(layout.length ? { parts: layout } : {}),
     samples,
   })
@@ -556,7 +575,7 @@ const out = {
   patterns: things,
 }
 
-fs.writeFileSync('/home/user/work/ds-work/patterns.json', JSON.stringify(out, null, 2))
+fs.writeFileSync(path.join(HERE, 'patterns.json'), JSON.stringify(out, null, 2))
 console.log('wrote patterns.json with', things.length, 'things:',
   things.filter(t => t.kind === 'component').length, 'components,',
   things.filter(t => t.kind === 'pattern').length, 'patterns,',

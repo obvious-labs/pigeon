@@ -49,10 +49,10 @@ Props: `tone` (primary, secondary, quiet); `size` (md, lg, sm).
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Filled` | Filled, the screen's one primary action | `tone: primary` | `answer.html#inbox` | 63×44 |
-| `Secondary` | Secondary | `tone: secondary`, `size: md` | `answer.html#inbox` | 96×44 |
-| `Quiet` | Quiet, inside a card | `tone: quiet` | `tune.html#ami` | 81×44 |
+| `Secondary` | Secondary | `tone: secondary`, `size: md` | `answer.html#inbox` | 98×44 |
+| `Quiet` | Quiet, inside a card | `tone: quiet` | `tune.html#ami` | 80×44 |
 | `Large` | Large, for auth forms | `tone: primary`, `size: lg` | `first-run.html#sign-in` | 310×52 |
-| `Small` | Small, in a card row | `tone: secondary`, `size: sm` | `tune.html#ami` | 61×44 |
+| `Small` | Small, in a card row | `tone: secondary`, `size: sm` | `tune.html#ami` | 62×44 |
 
 ## Components/Chip
 
@@ -85,9 +85,9 @@ Props: `tone` (neutral, violet, green, solid).
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Neutral` | Neutral | `tone: neutral` | `answer.html#inbox` | 89×24 |
-| `Violet` | Violet, Ami is waiting for a person | `tone: violet` | `answer.html#inbox` | 88×24 |
+| `Violet` | Violet, Ami is waiting for a person | `tone: violet` | `answer.html#inbox` | 87×24 |
 | `Green` | Green, sent alone | `tone: green` | `answer.html#inbox` | 89×24 |
-| `Solid` | Solid, handed to a person | `tone: solid` | `answer.html#inbox` | 80×24 |
+| `Solid` | Solid, handed to a person | `tone: solid` | `answer.html#inbox` | 82×24 |
 
 ## Components/Marker
 
@@ -282,7 +282,7 @@ Props: `pressed` (boolean).
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Pressed` | Pressed, the current filter | `pressed: true` | `answer.html#inbox` | 44×44 |
-| `Unpressed` | Unpressed | `pressed: false` | `answer.html#inbox` | 93×44 |
+| `Unpressed` | Unpressed | `pressed: false` | `answer.html#inbox` | 54×44 |
 
 ## Components/Dialog
 
@@ -311,7 +311,7 @@ Props: `pressed` (boolean).
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a dialog (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Button (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -436,7 +436,7 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a notice (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Button (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -470,12 +470,12 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a toast (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Button (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Sent` | Update sent |  | `flock.html#flock-update-sent` | 211×41 |
-| `Undo` | Sent, with Undo |  | `tune.html#ami-rule-removed` | 333×65 |
+| `Sent` | Update sent |  | `flock.html#flock-update-sent` | 208×41 |
+| `Undo` | Sent, with Undo |  | `tune.html#ami-rule-removed` | 332×65 |
 
 ## Components/Card
 
@@ -503,7 +503,7 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a card (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button, Chip. Import them; don't restyle them here.
+Built from: Button (seen in the samples), Chip (seen in the samples). Import them; don't restyle them here.
 
 Props: `surface` (default, strong, wash, message, on-ink).
 
@@ -570,7 +570,7 @@ Props: `surface` (default, strong, wash, message, on-ink).
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a menu (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Avatar. Import them; don't restyle them here.
+Built from: Avatar (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -636,8 +636,8 @@ Props: `tone` (default, on-ink).
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Default` | A connected connector |  | `connect.html#connectors` | 101×44 |
-| `Onboarding` | Choosing connectors in onboarding |  | `first-run.html#onboarding-connectors` | 180×64 |
+| `Default` | A connected connector |  | `connect.html#connectors` | 102×44 |
+| `Onboarding` | Choosing connectors in onboarding |  | `first-run.html#onboarding-connectors` | 181×64 |
 
 ## Components/Empty state
 
@@ -665,7 +665,7 @@ Props: `tone` (default, on-ink).
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a empty state (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Button (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -760,7 +760,7 @@ Built from: Button. Import them; don't restyle them here.
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `OnInk` | On ink, in the sidebar |  | `answer.html#inbox` | 208×44 |
-| `OnPaper` | On paper, on the site |  | `visit.html#site-home` | 127×44 |
+| `OnPaper` | On paper, on the site |  | `visit.html#site-home` | 126×44 |
 
 ## Patterns/Inbox/Conversation row
 
@@ -789,7 +789,7 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a list row (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Marker, Chip. Import them; don't restyle them here.
+Built from: Marker, Chip, Avatar. Import them; don't restyle them here.
 
 Props: `state` (open, unread).
 
@@ -834,7 +834,7 @@ Props: `state` (filled, empty).
 | --- | --- | --- | --- | --- |
 | `Filled` | Filled | `state: filled` | `answer.html#inbox` | 321×1000 |
 | `Empty` | Empty | `state: empty` | `answer.html#inbox-empty-queue` | 321×1000 |
-| `Phone` | Phone list | `state: filled` | `answer.html#inbox-phone` | 390×6418 (phone) |
+| `Phone` | Phone list | `state: filled` | `answer.html#inbox-phone` | 390×6366 (phone) |
 
 ## Patterns/Inbox/Thread message
 
@@ -861,6 +861,8 @@ Props: `state` (filled, empty).
 **Roles and names.** A heading for its title; a list of cards is a <ul> when order or count matters.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a card (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
+
+Built from: Chip, Avatar. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -894,7 +896,7 @@ Props: `state` (filled, empty).
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a text input (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Button, Field, Notice. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -927,7 +929,7 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a card (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Card, Button, Chip. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -960,14 +962,14 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a notice (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Button (seen in the samples). Import them; don't restyle them here.
 
 Props: `state` (working, paused).
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Working` | Working | `state: working` | `answer.html#inbox` | 208×85 |
-| `Paused` | Paused | `state: paused` | `answer.html#inbox-ami-paused` | 208×156 |
+| `Paused` | Paused | `state: paused` | `answer.html#inbox-ami-paused` | 208×137 |
 
 ## Patterns/App shell/Sidebar item
 
@@ -996,7 +998,7 @@ Props: `state` (working, paused).
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a navigation (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Marker. Import them; don't restyle them here.
+Built from: Marker, Stat. Import them; don't restyle them here.
 
 Props: `current` (boolean); `kind` (view, pigeonhole).
 
@@ -1065,7 +1067,7 @@ Props: `current` (boolean); `kind` (view, pigeonhole).
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a text input (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button. Import them; don't restyle them here.
+Built from: Field, Switch, Button. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1098,7 +1100,7 @@ Built from: Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a list row (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Avatar. Import them; don't restyle them here.
+Built from: Avatar, Chip. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1138,7 +1140,7 @@ Built from: Avatar. Import them; don't restyle them here.
 
 *pattern.* The banner row at the top of a page's content.
 
-**Rules.** Full width of the content column; one action at most. Draws the same .pg-banner root as the Banner component by design: the pattern is that banner sized for a page top.
+**Rules.** Full width of the content column; one action at most.
 
 **When to use something else.** To confirm a finished action, use a toast. For a field error, use the field's error.
 
@@ -1159,6 +1161,8 @@ Built from: Avatar. Import them; don't restyle them here.
 **Roles and names.** role="status" for information, role="alert" only for urgent problems that appear without the person asking.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a notice (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
+
+Built from: Banner, Button. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1190,7 +1194,7 @@ Built from: Avatar. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a card (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button, Chip. Import them; don't restyle them here.
+Built from: Button (seen in the samples), Chip (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1224,7 +1228,7 @@ Built from: Button, Chip. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a dialog (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button, Field. Import them; don't restyle them here.
+Built from: Avatar, Button, Field. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1292,7 +1296,7 @@ Built from: Skip link, Brand, Sidebar find, Sidebar item, Ami status, Account tr
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a page frame (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button (seen in the samples). Import them; don't restyle them here.
+Built from: Brand, Link. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1337,7 +1341,7 @@ Built from: Email. Import them; don't restyle them here.
 
 *layout.* The customer-side page holding the chat widget.
 
-**Rules.** The widget floats over the demo site; the page exists to host it. Draws the same .pg-widget root as the Chat widget pattern by design: the layout is the page that hosts it.
+**Rules.** The widget floats over the demo site; the page exists to host it.
 
 **When to use something else.** For something outside the product, such as an email or a printable receipt, use a plain document layout instead.
 
@@ -1360,7 +1364,7 @@ Built from: Email. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a page frame (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Button (seen in the samples), Field (seen in the samples). Import them; don't restyle them here.
+Built from: Chat widget. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1394,7 +1398,7 @@ Built from: Button (seen in the samples), Field (seen in the samples). Import th
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a page frame (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Field, Button. Import them; don't restyle them here.
+Built from: Brand, Field, Button. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1428,7 +1432,7 @@ Built from: Field, Button. Import them; don't restyle them here.
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a page frame (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Built from: Field, Button. Import them; don't restyle them here.
+Built from: Brand, Field, Button. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -1455,6 +1459,50 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | /ami |  | `tune.html#ami` | 1440×1000 |
 | `Phone` | /ami (390 px) |  | `tune.html#ami-phone` | 390×844 (phone) |
 
+## Screens/Settings/ami-paused
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Ami paused, the switch off and Resume Ami, drawn for dec7 |  | `tune.html#ami-paused` | 1440×1000 |
+| `Phone` | Ami paused, the switch off and Resume Ami, drawn for dec7 (390 px) |  | `tune.html#ami-paused-phone` | 390×844 (phone) |
+
+## Screens/Settings/ami-rule-added
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | House rules, "Never offer a discount." added, drawn for dec7 |  | `tune.html#ami-rule-added` | 1440×1000 |
+| `Phone` | House rules, "Never offer a discount." added, drawn for dec7 (390 px) |  | `tune.html#ami-rule-added-phone` | 390×844 (phone) |
+
+## Screens/Settings/ami-rule-removed
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | House rules, a rule removed with Undo, drawn for dec7 |  | `tune.html#ami-rule-removed` | 1440×1000 |
+| `Phone` | House rules, a rule removed with Undo, drawn for dec7 (390 px) |  | `tune.html#ami-rule-removed-phone` | 390×844 (phone) |
+
+## Screens/Settings/ami-rule-too-long
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | House rules, a rule over 200 characters refused, drawn for dec7 |  | `tune.html#ami-rule-too-long` | 1440×1000 |
+| `Phone` | House rules, a rule over 200 characters refused, drawn for dec7 (390 px) |  | `tune.html#ami-rule-too-long-phone` | 390×844 (phone) |
+
 ## Screens/Inbox/app-error
 
 *screen.* 
@@ -1464,17 +1512,7 @@ Built from: App shell. Import them; don't restyle them here.
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Desktop` | "Something went wrong on our side", Refresh, drawn for dec7 |  | `answer.html#app-error` | 1440×1000 |
-
-## Screens/Inbox/app-error-phone
-
-*screen.* 
-
-Built from: App shell. Import them; don't restyle them here.
-
-| Export | Shows | Args | Prototype | Size |
-| --- | --- | --- | --- | --- |
-| `Desktop` | "Something went wrong on our side", Refresh, drawn for dec7 (390 px) |  | `answer.html#app-error-phone` | 390×844 (phone) |
-| `AnswerPhone` | "Something went wrong on our side", Refresh, drawn for dec7 (390 px) |  | `answer.html#app-error-phone` | 390×844 (phone) |
+| `Phone` | "Something went wrong on our side", Refresh, drawn for dec7 (390 px) |  | `answer.html#app-error-phone` | 390×844 (phone) |
 
 ## Screens/Inbox/app-not-found
 
@@ -1485,17 +1523,7 @@ Built from: App shell. Import them; don't restyle them here.
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Desktop` | signed in, "That page isn't here" with Back to the inbox, drawn for dec7 |  | `answer.html#app-not-found` | 1440×1000 |
-
-## Screens/Inbox/app-not-found-phone
-
-*screen.* 
-
-Built from: App shell. Import them; don't restyle them here.
-
-| Export | Shows | Args | Prototype | Size |
-| --- | --- | --- | --- | --- |
-| `Desktop` | signed in, "That page isn't here" with Back to the inbox, drawn for dec7 (390 px) |  | `answer.html#app-not-found-phone` | 390×844 (phone) |
-| `AnswerPhone` | signed in, "That page isn't here" with Back to the inbox, drawn for dec7 (390 px) |  | `answer.html#app-not-found-phone` | 390×844 (phone) |
+| `Phone` | signed in, "That page isn't here" with Back to the inbox, drawn for dec7 (390 px) |  | `answer.html#app-not-found-phone` | 390×844 (phone) |
 
 ## Screens/Billing/billing
 
@@ -1508,6 +1536,138 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | /billing, Bird Seed on Flock, as Wren |  | `billing.html#billing` | 1440×1000 |
 | `Phone` | /billing, Bird Seed on Flock, as Wren (390 px) |  | `billing.html#billing-phone` | 390×844 (phone) |
 
+## Screens/Billing/billing-cancel
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | "Cancel Flock?", the confirmation |  | `billing.html#billing-cancel` | 1440×1000 |
+| `Phone` | "Cancel Flock?", the confirmation (390 px) |  | `billing.html#billing-cancel-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-cancelled
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Flock cancelled, running until December 18 |  | `billing.html#billing-cancelled` | 1440×1000 |
+| `Phone` | Flock cancelled, running until December 18 (390 px) |  | `billing.html#billing-cancelled-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-cancelled-ended
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | December 19, Flock ended and Bird Seed is on Fledgling, as Wren, drawn for dec7 |  | `billing.html#billing-cancelled-ended` | 1440×1000 |
+| `Phone` | December 19, Flock ended and Bird Seed is on Fledgling, as Wren, drawn for dec7 (390 px) |  | `billing.html#billing-cancelled-ended-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-card-added
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | back from the payment provider during the trial, card added, drawn for dec7 |  | `billing.html#billing-card-added` | 1440×1000 |
+| `Phone` | back from the payment provider during the trial, card added, drawn for dec7 (390 px) |  | `billing.html#billing-card-added-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-card-changed
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | back from the payment provider with a new card, drawn for dec7 |  | `billing.html#billing-card-changed` | 1440×1000 |
+| `Phone` | back from the payment provider with a new card, drawn for dec7 (390 px) |  | `billing.html#billing-card-changed-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-fledgling
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | a new workspace on Fledgling, 84 of 100 conversations used |  | `billing.html#billing-fledgling` | 1440×1000 |
+| `Phone` | a new workspace on Fledgling (390 px) |  | `billing.html#billing-fledgling-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-past-due
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the last payment didn't go through |  | `billing.html#billing-past-due` | 1440×1000 |
+| `Phone` | the last payment didn't go through (390 px) |  | `billing.html#billing-past-due-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-payment-fixed
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | card updated after a declined payment, and the payment went through, drawn for dec7 |  | `billing.html#billing-payment-fixed` | 1440×1000 |
+| `Phone` | card updated after a declined payment, and the payment went through, drawn for dec7 (390 p |  | `billing.html#billing-payment-fixed-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-receipt
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the November 18 invoice opened as a receipt, drawn for dec7 |  | `billing.html#billing-receipt` | 1440×1000 |
+| `Phone` | the November 18 invoice opened as a receipt, drawn for dec7 (390 px) |  | `billing.html#billing-receipt-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-seat-added
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Kwame joined, so Flock is 6 seats from the next payment, drawn for dec7 |  | `billing.html#billing-seat-added` | 1440×1000 |
+| `Phone` | Kwame joined, so Flock is 6 seats from the next payment, drawn for dec7 (390 px) |  | `billing.html#billing-seat-added-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-teammate
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Kwame's view, Wren manages billing |  | `billing.html#billing-teammate` | 1440×1000 |
+| `Phone` | Kwame's view, Wren manages billing (390 px) |  | `billing.html#billing-teammate-phone` | 390×844 (phone) |
+
+## Screens/Billing/billing-trial
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the Flock trial, 9 days left |  | `billing.html#billing-trial` | 1440×1000 |
+| `Phone` | the Flock trial, 9 days left (390 px) |  | `billing.html#billing-trial-phone` | 390×844 (phone) |
+
 ## Screens/Inbox/bottom-menu-phone
 
 *screen.* 
@@ -1516,8 +1676,7 @@ Built from: App shell. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Desktop` | the Menu sheet (390 px) |  | `answer.html#bottom-menu-phone` | 390×844 (phone) |
-| `AnswerPhone` | the Menu sheet (390 px) |  | `answer.html#bottom-menu-phone` | 390×844 (phone) |
+| `Phone` | the Menu sheet (390 px) |  | `answer.html#bottom-menu-phone` | 390×844 (phone) |
 
 ## Screens/Chat widget/chat-widget
 
@@ -1527,8 +1686,63 @@ Built from: Widget page. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
+| `Desktop` | open and empty, the starter prompts and "Talk to a person" |  | `customer.html#chat-widget` | 1440×1000 |
+| `Phone` | open and empty, the starter prompts and "Talk to a person" (390 px) |  | `customer.html#chat-widget-phone` | 390×844 (phone) |
+
+## Screens/Chat widget/chat-widget-conversation
+
+*screen.* 
+
+Built from: Widget page. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | after a starter prompt, with Ami's answer |  | `customer.html#chat-widget-conversation` | 1440×1000 |
+| `Phone` | after a starter prompt, with Ami's answer (390 px) |  | `customer.html#chat-widget-conversation-phone` | 390×844 (phone) |
+
+## Screens/Chat widget/chat-widget-launcher
+
+*screen.* 
+
+Built from: Widget page. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
 | `Desktop` | a customer's page with the snippet, the launcher closed |  | `customer.html#chat-widget-launcher` | 1440×1000 |
 | `Phone` | a customer's page with the snippet, the launcher closed (390 px) |  | `customer.html#chat-widget-launcher-phone` | 390×844 (phone) |
+
+## Screens/Chat widget/chat-widget-not-allowed
+
+*screen.* 
+
+Built from: Widget page. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /widget from a site the team has not allowed |  | `customer.html#chat-widget-not-allowed` | 1440×1000 |
+| `Phone` | /widget from a site the team has not allowed (390 px) |  | `customer.html#chat-widget-not-allowed-phone` | 390×844 (phone) |
+
+## Screens/Chat widget/chat-widget-not-set-up
+
+*screen.* 
+
+Built from: Widget page. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /widget with no key, "This chat is not set up" |  | `customer.html#chat-widget-not-set-up` | 1440×1000 |
+| `Phone` | /widget with no key, "This chat is not set up" (390 px) |  | `customer.html#chat-widget-not-set-up-phone` | 390×844 (phone) |
+
+## Screens/Chat widget/chat-widget-waiting
+
+*screen.* 
+
+Built from: Widget page. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | after "Talk to a person", waiting for a person |  | `customer.html#chat-widget-waiting` | 1440×1000 |
+| `Phone` | after "Talk to a person", waiting for a person (390 px) |  | `customer.html#chat-widget-waiting-phone` | 390×844 (phone) |
 
 ## Screens/Connectors/connector-disconnect
 
@@ -1541,7 +1755,29 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | Gmail, what stops and what stays, drawn for dec7 |  | `connect.html#connector-disconnect` | 1440×1000 |
 | `Phone` | Gmail, what stops and what stays, drawn for dec7 (390 px) |  | `connect.html#connector-disconnect-phone` | 390×844 (phone) |
 
-## Screens/Connectors/connector-manage
+## Screens/Connectors/connector-manage-chat-widget
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Chat widget |  | `connect.html#connector-manage-chat-widget` | 1440×1000 |
+| `Phone` | Chat widget (390 px) |  | `connect.html#connector-manage-chat-widget-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-manage-github
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | GitHub |  | `connect.html#connector-manage-github` | 1440×1000 |
+| `Phone` | GitHub (390 px) |  | `connect.html#connector-manage-github-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-manage-gmail
 
 *screen.* 
 
@@ -1552,7 +1788,51 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | Gmail |  | `connect.html#connector-manage-gmail` | 1440×1000 |
 | `Phone` | Gmail (390 px) |  | `connect.html#connector-manage-gmail-phone` | 390×844 (phone) |
 
-## Screens/Connectors/connector-permission
+## Screens/Connectors/connector-manage-notion
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Notion |  | `connect.html#connector-manage-notion` | 1440×1000 |
+| `Phone` | Notion (390 px) |  | `connect.html#connector-manage-notion-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-manage-slack
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Slack |  | `connect.html#connector-manage-slack` | 1440×1000 |
+| `Phone` | Slack (390 px) |  | `connect.html#connector-manage-slack-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-manage-stripe
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Stripe |  | `connect.html#connector-manage-stripe` | 1440×1000 |
+| `Phone` | Stripe (390 px) |  | `connect.html#connector-manage-stripe-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-permission-github
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | GitHub |  | `connect.html#connector-permission-github` | 1440×1000 |
+| `Phone` | GitHub (390 px) |  | `connect.html#connector-permission-github-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-permission-stripe
 
 *screen.* 
 
@@ -1562,6 +1842,61 @@ Built from: App shell. Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `Desktop` | Stripe, "Paste a key" |  | `connect.html#connector-permission-stripe` | 1440×1000 |
 | `Phone` | Stripe, "Paste a key" (390 px) |  | `connect.html#connector-permission-stripe-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-permission-stripe-bad-key
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Stripe, a secret key typed, the refusal line |  | `connect.html#connector-permission-stripe-bad-key` | 1440×1000 |
+| `Phone` | Stripe, a secret key typed, the refusal line (390 px) |  | `connect.html#connector-permission-stripe-bad-key-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-site-added
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Chat widget, a second allowed site added, drawn for dec7 |  | `connect.html#connector-site-added` | 1440×1000 |
+| `Phone` | Chat widget, a second allowed site added, drawn for dec7 (390 px) |  | `connect.html#connector-site-added-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-slack-refused
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | back from Slack after saying no, drawn for dec7 |  | `connect.html#connector-slack-refused` | 1440×1000 |
+| `Phone` | back from Slack after saying no, drawn for dec7 (390 px) |  | `connect.html#connector-slack-refused-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-snippet-copied
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Chat widget, "Copy snippet" turned into "Copied", drawn for dec7 |  | `connect.html#connector-snippet-copied` | 1440×1000 |
+| `Phone` | Chat widget, "Copy snippet" turned into "Copied", drawn for dec7 (390 px) |  | `connect.html#connector-snippet-copied-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connector-stripe-live
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Stripe, a live account refused, drawn for dec7 |  | `connect.html#connector-stripe-live` | 1440×1000 |
+| `Phone` | Stripe, a live account refused, drawn for dec7 (390 px) |  | `connect.html#connector-stripe-live-phone` | 390×844 (phone) |
 
 ## Screens/Connectors/connectors
 
@@ -1574,7 +1909,7 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | /connectors, 6 of 6 connected |  | `connect.html#connectors` | 1440×1000 |
 | `Phone` | /connectors, 6 of 6 connected (390 px) |  | `connect.html#connectors-phone` | 390×844 (phone) |
 
-## Screens/answer/context-menu-phone
+## Screens/Connectors/connectors-needs-attention
 
 *screen.* 
 
@@ -1582,8 +1917,19 @@ Built from: App shell. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Desktop` | Nell Abara, the Snooze sheet (Later today, Tomorrow morning, Next Monday), drawn for dec7  |  | `answer.html#inbox-snooze-phone` | 390×844 (phone) |
-| `Phone` | Nell Abara, the Move sheet, listing the other pigeonholes, drawn for dec7 (390 px) |  | `answer.html#inbox-move-phone` | 390×844 (phone) |
+| `Desktop` | Stripe needs attention, 5 of 6 connected, drawn for dec7 |  | `connect.html#connectors-needs-attention` | 1440×1000 |
+| `Phone` | Stripe needs attention, 5 of 6 connected, drawn for dec7 (390 px) |  | `connect.html#connectors-needs-attention-phone` | 390×844 (phone) |
+
+## Screens/Connectors/connectors-one-off
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Gmail disconnected, 5 of 6 connected, drawn for dec7 |  | `connect.html#connectors-one-off` | 1440×1000 |
+| `Phone` | Gmail disconnected, 5 of 6 connected, drawn for dec7 (390 px) |  | `connect.html#connectors-one-off-phone` | 390×844 (phone) |
 
 ## Screens/Chat widget/customer-help
 
@@ -1706,7 +2052,7 @@ Built from: Email page. Import them; don't restyle them here.
 | `Desktop` | to Wren, three days before the Flock trial ends with no card, drawn for dec7 |  | `emails.html#email-trial-ending` | 1440×1000 |
 | `Phone` | to Wren, three days before the Flock trial ends with no card, drawn for dec7 (390 px) |  | `emails.html#email-trial-ending-phone` | 390×844 (phone) |
 
-## Screens/Flocks/feedback-list
+## Screens/Flocks/feedback
 
 *screen.* 
 
@@ -1728,6 +2074,38 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | the "New note" dialog, drawn for dec7 |  | `flock.html#feedback-new` | 1440×1000 |
 | `Phone` | the "New note" dialog, drawn for dec7 (390 px) |  | `flock.html#feedback-new-phone` | 390×844 (phone) |
 
+## Screens/Flocks/feedback-notes
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /feedback, three notes from the team, newest first, drawn for dec7 |  | `flock.html#feedback-notes` | 1440×1000 |
+| `Phone` | /feedback, three notes from the team, newest first, drawn for dec7 (390 px) |  | `flock.html#feedback-notes-phone` | 390×844 (phone) |
+
+## Screens/Flocks/feedback-sent
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /feedback after "Send note", the new note on top as Received, drawn for dec7 |  | `flock.html#feedback-sent` | 1440×1000 |
+| `Phone` | /feedback after "Send note", the new note on top as Received, drawn for dec7 (390 px) |  | `flock.html#feedback-sent-phone` | 390×844 (phone) |
+
+## Screens/Inbox/find-no-match-phone
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Phone` | no match, "No matches" (390 px) |  | `answer.html#find-no-match-phone` | 390×844 (phone) |
+
 ## Screens/Inbox/find-phone
 
 *screen.* 
@@ -1736,7 +2114,16 @@ Built from: App shell. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Desktop` | the Find sheet, empty (390 px) |  | `answer.html#find-phone` | 390×844 (phone) |
+| `Phone` | the Find sheet, empty (390 px) |  | `answer.html#find-phone` | 390×844 (phone) |
+
+## Screens/Inbox/find-results-phone
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
 | `Phone` | "charged" typed, the matches (390 px) |  | `answer.html#find-results-phone` | 390×844 (phone) |
 
 ## Screens/Flocks/flock
@@ -1761,6 +2148,83 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | the "Link an issue" dialog |  | `flock.html#flock-link-issue` | 1440×1000 |
 | `Phone` | the "Link an issue" dialog (390 px) |  | `flock.html#flock-link-issue-phone` | 390×844 (phone) |
 
+## Screens/Flocks/flock-link-issue-refused
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the "Link an issue" dialog refusing an issue number GitHub does not know, drawn for dec7 |  | `flock.html#flock-link-issue-refused` | 1440×1000 |
+| `Phone` | the "Link an issue" dialog refusing an issue number GitHub does not know, drawn for dec7 ( |  | `flock.html#flock-link-issue-refused-phone` | 390×844 (phone) |
+
+## Screens/Flocks/flock-no-issue
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | "Dark mode, please", no linked issue |  | `flock.html#flock-no-issue` | 1440×1000 |
+| `Phone` | "Dark mode, please", no linked issue (390 px) |  | `flock.html#flock-no-issue-phone` | 390×844 (phone) |
+
+## Screens/Flocks/flock-return-flight-off
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | "Export to CSV fails on Safari", Return flight switched off, drawn for dec7 |  | `flock.html#flock-return-flight-off` | 1440×1000 |
+| `Phone` | "Export to CSV fails on Safari", Return flight switched off, drawn for dec7 (390 px) |  | `flock.html#flock-return-flight-off-phone` | 390×844 (phone) |
+
+## Screens/Flocks/flock-update-sent
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | "Export to CSV fails on Safari", "Update sent to 41 people.", drawn for dec7 |  | `flock.html#flock-update-sent` | 1440×1000 |
+| `Phone` | "Export to CSV fails on Safari", "Update sent to 41 people.", drawn for dec7 (390 px) |  | `flock.html#flock-update-sent-phone` | 390×844 (phone) |
+
+## Screens/Flocks/flock-write-update
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | "Export to CSV fails on Safari", "Write an update to all 41" open with the preview, drawn  |  | `flock.html#flock-write-update` | 1440×1000 |
+| `Phone` | "Export to CSV fails on Safari", "Write an update to all 41" open with the preview, drawn  |  | `flock.html#flock-write-update-phone` | 390×844 (phone) |
+
+## Screens/Flocks/flocks-hunch-dismissed
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /flocks, the hunch dismissed with "Not related", drawn for dec7 |  | `flock.html#flocks-hunch-dismissed` | 1440×1000 |
+| `Phone` | /flocks, the hunch dismissed with "Not related", drawn for dec7 (390 px) |  | `flock.html#flocks-hunch-dismissed-phone` | 390×844 (phone) |
+
+## Screens/Flocks/flocks-hunch-made
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /flocks, "Make it a flock" made "Can't paste images into invoices", drawn for dec7 |  | `flock.html#flocks-hunch-made` | 1440×1000 |
+| `Phone` | /flocks, "Make it a flock" made "Can't paste images into invoices", drawn for dec7 (390 px |  | `flock.html#flocks-hunch-made-phone` | 390×844 (phone) |
+
 ## Screens/Flocks/flocks-list
 
 *screen.* 
@@ -1781,6 +2245,73 @@ Built from: App shell. Import them; don't restyle them here.
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Desktop` | /inbox/needs-a-human, the first conversation open |  | `handoff.html#handoff` | 1440×1000 |
+| `Phone` | /inbox/needs-a-human, the list alone (390 px) |  | `handoff.html#handoff-phone` | 390×844 (phone) |
+
+## Screens/Handoff/handoff-ami-cant
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Ask Ami for a starting point while Ami is paused, the composer still works, drawn for dec7 |  | `handoff.html#handoff-ami-cant` | 1440×1000 |
+| `Phone` | Ask Ami for a starting point while Ami is paused, the composer still works, drawn for dec7 |  | `handoff.html#handoff-ami-cant-phone` | 390×844 (phone) |
+
+## Screens/Handoff/handoff-ami-start
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Ask Ami for a starting point pressed, Ami's draft in the composer to edit, drawn for dec7 |  | `handoff.html#handoff-ami-start` | 1440×1000 |
+| `Phone` | Ask Ami for a starting point pressed, Ami's draft in the composer to edit, drawn for dec7  |  | `handoff.html#handoff-ami-start-phone` | 390×844 (phone) |
+
+## Screens/Handoff/handoff-conversation
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | a Needs a human conversation open |  | `handoff.html#handoff-conversation` | 1440×1000 |
+| `Phone` | a Needs a human conversation (390 px) |  | `handoff.html#handoff-conversation-phone` | 390×844 (phone) |
+
+## Screens/Handoff/handoff-looped-in
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Marisol looped in, shown under Who's on it, nobody emailed, drawn for dec7 |  | `handoff.html#handoff-looped-in` | 1440×1000 |
+| `Phone` | Marisol looped in, nobody emailed, drawn for dec7 (390 px) |  | `handoff.html#handoff-looped-in-phone` | 390×844 (phone) |
+
+## Screens/Handoff/handoff-sent-by-wren
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | after Wren replies, Sent by Wren, still in Needs a human until done, drawn for dec7 |  | `handoff.html#handoff-sent-by-wren` | 1440×1000 |
+| `Phone` | after Wren replies, Sent by Wren, still in Needs a human until done, drawn for dec7 (390 p |  | `handoff.html#handoff-sent-by-wren-phone` | 390×844 (phone) |
+
+## Screens/Handoff/handoff-write
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Write the reply pressed, an empty composer that sends as Wren, drawn for dec7 |  | `handoff.html#handoff-write` | 1440×1000 |
+| `Phone` | Write the reply pressed, an empty composer that sends as Wren, drawn for dec7 (390 px) |  | `handoff.html#handoff-write-phone` | 390×844 (phone) |
 
 ## Screens/Inbox/inbox
 
@@ -1791,21 +2322,9 @@ Built from: App shell. Import them; don't restyle them here.
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Desktop` | /inbox/all, the first conversation open |  | `answer.html#inbox` | 1440×1000 |
-| `FirstRun` | the inbox right after onboarding |  | `first-run.html#inbox-after-onboarding` | 1440×1000 |
+| `Phone` | /inbox/all, the list alone, with the dock (390 px) |  | `answer.html#inbox-phone` | 390×844 (phone) |
 
-## Screens/Inbox/inbox-conversation-phone
-
-*screen.* 
-
-Built from: App shell. Import them; don't restyle them here.
-
-| Export | Shows | Args | Prototype | Size |
-| --- | --- | --- | --- | --- |
-| `Desktop` | Nell Abara, "I was charged twice this month", what Ami checked and Ami's draft (390 px) |  | `answer.html#inbox-draft-phone` | 390×844 (phone) |
-| `Phone` | Nell Abara, "Sent, and the refund is on its way" with Undo (10), nothing sent yet, drawn f |  | `answer.html#inbox-sent-undo-phone` | 390×844 (phone) |
-| `HandoffPhone` | a Needs a human conversation (390 px) |  | `handoff.html#handoff-conversation-phone` | 390×844 (phone) |
-
-## Screens/Inbox/inbox-list-phone
+## Screens/Inbox/inbox-after-onboarding
 
 *screen.* 
 
@@ -1813,10 +2332,237 @@ Built from: App shell. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Desktop` | Fledgling, 16 conversations left this month (drawn for billing) (390 px) |  | `answer.html#inbox-limit-near-phone` | 390×844 (phone) |
+| `Desktop` | the inbox right after onboarding |  | `first-run.html#inbox-after-onboarding` | 1440×1000 |
+| `Phone` | the inbox right after onboarding (390 px) |  | `first-run.html#inbox-after-onboarding-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-ami-paused
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Ami paused, Nell Abara's conversation with no draft, the composer still works, drawn for d |  | `answer.html#inbox-ami-paused` | 1440×1000 |
+| `Phone` | Ami paused, Nell Abara's conversation with no draft, the composer still works, drawn for d |  | `answer.html#inbox-ami-paused-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-cant-be-done
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, a teammate approved the same draft first, "That can't be done now", drawn for  |  | `answer.html#inbox-cant-be-done` | 1440×1000 |
+| `Phone` | Nell Abara, a teammate approved the same draft first, "That can't be done now", drawn for  |  | `answer.html#inbox-cant-be-done-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-done-reopen
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | a done conversation, "Marked done" and Reopen, from the Done filter |  | `answer.html#inbox-done-reopen` | 1440×1000 |
+| `Phone` | a done conversation, "Marked done" and Reopen, from the Done filter (390 px) |  | `answer.html#inbox-done-reopen-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-draft
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, "I was charged twice this month", what Ami checked and Ami's draft |  | `answer.html#inbox-draft` | 1440×1000 |
+| `Phone` | Nell Abara, "I was charged twice this month", what Ami checked and Ami's draft (390 px) |  | `answer.html#inbox-draft-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-empty-queue
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Kind words on the Needs you filter, nothing waiting, drawn for dec7 |  | `answer.html#inbox-empty-queue` | 1440×1000 |
+| `Phone` | Kind words on the Needs you filter, nothing waiting, drawn for dec7 (390 px) |  | `answer.html#inbox-empty-queue-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-find
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Find, "charged" typed, Nell Abara's conversation found, drawn for dec7 |  | `answer.html#inbox-find` | 1440×1000 |
+
+## Screens/Inbox/inbox-find-no-match
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Find, no match, "No matches", drawn for dec7 |  | `answer.html#inbox-find-no-match` | 1440×1000 |
+
+## Screens/Inbox/inbox-limit-near
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Fledgling, 16 conversations left this month (drawn for billing) |  | `answer.html#inbox-limit-near` | 1440×1000 |
+| `Phone` | Fledgling, 16 conversations left this month (drawn for billing) (390 px) |  | `answer.html#inbox-limit-near-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-limit-reached
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Fledgling, this month's 100 conversations used (drawn for billing) |  | `answer.html#inbox-limit-reached` | 1440×1000 |
+| `Phone` | Fledgling, this month's 100 conversations used (390 px, drawn for billing) |  | `answer.html#inbox-limit-reached-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-low-confidence
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Cedric Quennell, Ami 52% sure, "Needs you", no draft, Move offered, drawn for dec7 |  | `answer.html#inbox-low-confidence` | 1440×1000 |
+| `Phone` | Cedric Quennell, Ami 52% sure, "Needs you", no draft, Move offered, drawn for dec7 (390 px |  | `answer.html#inbox-low-confidence-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-move
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, the Move menu open, listing the other pigeonholes, drawn for dec7 |  | `answer.html#inbox-move` | 1440×1000 |
+| `Phone` | Nell Abara, the Move sheet, listing the other pigeonholes, drawn for dec7 (390 px) |  | `answer.html#inbox-move-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-not-sent
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, "The reply was not sent", the draft back with Try again, drawn for dec7 |  | `answer.html#inbox-not-sent` | 1440×1000 |
+| `Phone` | Nell Abara, "The reply was not sent", the draft back with Try again, drawn for dec7 (390 p |  | `answer.html#inbox-not-sent-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-over-seats
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Kwame's view, the team over Fledgling's 2 seats (drawn for billing) |  | `answer.html#inbox-over-seats` | 1440×1000 |
+| `Phone` | Kwame's view, the team over Fledgling's 2 seats (drawn for billing) (390 px) |  | `answer.html#inbox-over-seats-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-past-due
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the last payment didn't go through (drawn for billing) |  | `answer.html#inbox-past-due` | 1440×1000 |
 | `Phone` | the last payment didn't go through (drawn for billing) (390 px) |  | `answer.html#inbox-past-due-phone` | 390×844 (phone) |
-| `FirstRunPhone` | the inbox right after onboarding (390 px) |  | `first-run.html#inbox-after-onboarding-phone` | 390×844 (phone) |
-| `HandoffPhone` | /inbox/needs-a-human, the list alone (390 px) |  | `handoff.html#handoff-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-pigeonhole
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | one pigeonhole's queue, /inbox/billing |  | `answer.html#inbox-pigeonhole` | 1440×1000 |
+| `Phone` | one pigeonhole's queue, /inbox/billing (390 px) |  | `answer.html#inbox-pigeonhole-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-sent
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, Ami's reply sent from "Ami at Bird Seed", approved by Wren, $58.00 refunded, d |  | `answer.html#inbox-sent` | 1440×1000 |
+| `Phone` | Nell Abara, Ami's reply sent from "Ami at Bird Seed", approved by Wren, $58.00 refunded, d |  | `answer.html#inbox-sent-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-sent-undo
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, "Sent, and the refund is on its way" with Undo (10), nothing sent yet, drawn f |  | `answer.html#inbox-sent-undo` | 1440×1000 |
+| `Phone` | Nell Abara, "Sent, and the refund is on its way" with Undo (10), nothing sent yet, drawn f |  | `answer.html#inbox-sent-undo-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-snooze
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, the Snooze menu open (Later today, Tomorrow morning, Next Monday), drawn for d |  | `answer.html#inbox-snooze` | 1440×1000 |
+| `Phone` | Nell Abara, the Snooze sheet (Later today, Tomorrow morning, Next Monday), drawn for dec7  |  | `answer.html#inbox-snooze-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-snoozed
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Billing, the Snoozed filter, one row "Snoozed until tomorrow, 9:00 AM", drawn for dec7 |  | `answer.html#inbox-snoozed` | 1440×1000 |
+| `Phone` | Billing, the Snoozed filter, one row "Snoozed until tomorrow, 9:00 AM", drawn for dec7 (39 |  | `answer.html#inbox-snoozed-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-take-over
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Nell Abara, "Take it from here", the draft set aside and an empty composer, drawn for dec7 |  | `answer.html#inbox-take-over` | 1440×1000 |
+| `Phone` | Nell Abara, "Take it from here", the draft set aside and an empty composer, drawn for dec7 |  | `answer.html#inbox-take-over-phone` | 390×844 (phone) |
+
+## Screens/Inbox/inbox-trial-ending
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the Flock trial ends in 3 days without a card, "Add a card", drawn for dec7 |  | `answer.html#inbox-trial-ending` | 1440×1000 |
+| `Phone` | the Flock trial ends in 3 days without a card, "Add a card", drawn for dec7 (390 px) |  | `answer.html#inbox-trial-ending-phone` | 390×844 (phone) |
 
 ## Screens/First run/invite-accept
 
@@ -1850,6 +2596,17 @@ Built from: Onboarding frame. Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `Desktop` | step 1, "Your inbox", nothing entered |  | `first-run.html#onboarding-address` | 1440×1000 |
 | `Phone` | step 1, "Your inbox", nothing entered (390 px) |  | `first-run.html#onboarding-address-phone` | 390×844 (phone) |
+
+## Screens/First run/onboarding-address-gmail-history
+
+*screen.* 
+
+Built from: Onboarding frame. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Gmail connected, the past mail and the history choice |  | `first-run.html#onboarding-address-gmail-history` | 1440×1000 |
+| `Phone` | Gmail connected, the past mail and the history choice (390 px) |  | `first-run.html#onboarding-address-gmail-history-phone` | 390×844 (phone) |
 
 ## Screens/First run/onboarding-autonomy
 
@@ -1895,6 +2652,17 @@ Built from: Onboarding frame. Import them; don't restyle them here.
 | `Desktop` | step 2 with the seed's read |  | `first-run.html#onboarding-pigeonholes` | 1440×1000 |
 | `Phone` | step 2 with the seed's read (390 px) |  | `first-run.html#onboarding-pigeonholes-phone` | 390×844 (phone) |
 
+## Screens/First run/onboarding-pigeonholes-after-gmail
+
+*screen.* 
+
+Built from: Onboarding frame. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | step 2 after the Gmail trip, the fake inbox read |  | `first-run.html#onboarding-pigeonholes-after-gmail` | 1440×1000 |
+| `Phone` | step 2 after the Gmail trip, the fake inbox read (390 px) |  | `first-run.html#onboarding-pigeonholes-after-gmail-phone` | 390×844 (phone) |
+
 ## Screens/Inbox/page-menu-phone
 
 *screen.* 
@@ -1903,8 +2671,18 @@ Built from: App shell. Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Desktop` | the Pages sheet (390 px) |  | `answer.html#page-menu-phone` | 390×844 (phone) |
-| `AnswerPhone` | the Pages sheet (390 px) |  | `answer.html#page-menu-phone` | 390×844 (phone) |
+| `Phone` | the Pages sheet (390 px) |  | `answer.html#page-menu-phone` | 390×844 (phone) |
+
+## Screens/Settings/pigeonhole-added
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Partnerships added last, owned by Marisol, Draft only, drawn for dec7 |  | `tune.html#pigeonhole-added` | 1440×1000 |
+| `Phone` | Partnerships added last, owned by Marisol, Draft only, drawn for dec7 (390 px) |  | `tune.html#pigeonhole-added-phone` | 390×844 (phone) |
 
 ## Screens/Settings/pigeonhole-edit
 
@@ -1916,6 +2694,28 @@ Built from: App shell. Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `Desktop` | the "Edit Billing" dialog |  | `tune.html#pigeonhole-edit` | 1440×1000 |
 | `Phone` | the "Edit Billing" dialog (390 px) |  | `tune.html#pigeonhole-edit-phone` | 390×844 (phone) |
+
+## Screens/Settings/pigeonhole-name-taken
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the "New pigeonhole" dialog refusing a taken name, drawn for dec7 |  | `tune.html#pigeonhole-name-taken` | 1440×1000 |
+| `Phone` | the "New pigeonhole" dialog refusing a taken name, drawn for dec7 (390 px) |  | `tune.html#pigeonhole-name-taken-phone` | 390×844 (phone) |
+
+## Screens/Settings/pigeonhole-new
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | the "New pigeonhole" dialog |  | `tune.html#pigeonhole-new` | 1440×1000 |
+| `Phone` | the "New pigeonhole" dialog (390 px) |  | `tune.html#pigeonhole-new-phone` | 390×844 (phone) |
 
 ## Screens/Settings/pigeonhole-settings
 
@@ -1939,6 +2739,28 @@ Built from: App shell. Import them; don't restyle them here.
 | `Desktop` | the dialog, from the account menu |  | `tune.html#rename-workspace` | 1440×1000 |
 | `Phone` | the dialog, from Menu (390 px) |  | `tune.html#rename-workspace-phone` | 390×844 (phone) |
 
+## Screens/Flocks/return-flight
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Return flight, "Invoices missing the VAT number", landed, all told |  | `flock.html#return-flight` | 1440×1000 |
+| `Phone` | Return flight, "Invoices missing the VAT number", landed, all told (390 px) |  | `flock.html#return-flight-phone` | 390×844 (phone) |
+
+## Screens/Flocks/return-flight-by-hand
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | "Slack notifications arriving twice", landed and told by hand |  | `flock.html#return-flight-by-hand` | 1440×1000 |
+| `Phone` | "Slack notifications arriving twice", landed and told by hand (390 px) |  | `flock.html#return-flight-by-hand-phone` | 390×844 (phone) |
+
 ## Screens/Emails/return-flight-email
 
 *screen.* 
@@ -1951,6 +2773,17 @@ Built from: Email page. Import them; don't restyle them here.
 | `Phone` | the note to Dalia Winslow, "The VAT number bug you reported is fixed", from the live templ |  | `emails.html#return-flight-email-phone` | 390×844 (phone) |
 | `Flock` | the note to Dalia Winslow, "The VAT number bug you reported is fixed", from the live templ |  | `flock.html#return-flight-email` | 1440×1000 |
 | `FlockPhone` | the note to Dalia Winslow, "The VAT number bug you reported is fixed", from the live templ |  | `flock.html#return-flight-email-phone` | 390×844 (phone) |
+
+## Screens/Flocks/return-flight-partial
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Return flight, "Invoices missing the VAT number", landed, 3 of 14 notes not delivered, dra |  | `flock.html#return-flight-partial` | 1440×1000 |
+| `Phone` | Return flight, "Invoices missing the VAT number", landed, 3 of 14 notes not delivered, dra |  | `flock.html#return-flight-partial-phone` | 390×844 (phone) |
 
 ## Screens/First run/sign-in
 
@@ -1996,6 +2829,17 @@ Built from: Site frame. Import them; don't restyle them here.
 | `Desktop` | /changelog, signed out |  | `visit.html#site-changelog` | 1440×1000 |
 | `Phone` | /changelog, signed out (390 px) |  | `visit.html#site-changelog-phone` | 390×844 (phone) |
 
+## Screens/Site/site-changelog-signed-in
+
+*screen.* 
+
+Built from: Site frame. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | /changelog signed in |  | `visit.html#site-changelog-signed-in` | 1440×1000 |
+| `Phone` | /changelog signed in (390 px) |  | `visit.html#site-changelog-signed-in-phone` | 390×844 (phone) |
+
 ## Screens/Site/site-home
 
 *screen.* 
@@ -2006,6 +2850,27 @@ Built from: Site frame. Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `Desktop` | /, signed out |  | `visit.html#site-home` | 1440×1000 |
 | `Phone` | /, signed out (390 px) |  | `visit.html#site-home-phone` | 390×844 (phone) |
+
+## Screens/Site/site-home-signed-in
+
+*screen.* 
+
+Built from: Site frame. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | / signed in, the header's "Open Pigeon" |  | `visit.html#site-home-signed-in` | 1440×1000 |
+| `Phone` | / signed in, the header's "Open Pigeon" (390 px) |  | `visit.html#site-home-signed-in-phone` | 390×844 (phone) |
+
+## Screens/Site/site-menu-phone
+
+*screen.* 
+
+Built from: Site frame. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Phone` | the website's menu open (390 px) |  | `visit.html#site-menu-phone` | 390×844 (phone) |
 
 ## Screens/Site/site-not-found
 
@@ -2060,4 +2925,70 @@ Built from: App shell. Import them; don't restyle them here.
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
 | `Desktop` | /team, the team and the invitations |  | `team.html#team` | 1440×1000 |
+| `Phone` | /team, the team and the invitations (390 px) |  | `team.html#team-phone` | 390×844 (phone) |
+
+## Screens/Team/team-invite-fledgling
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | on Fledgling, a third person refused (drawn for billing) |  | `team.html#team-invite-fledgling` | 1440×1000 |
+| `Phone` | on Fledgling, a third person refused (drawn for billing) (390 px) |  | `team.html#team-invite-fledgling-phone` | 390×844 (phone) |
+
+## Screens/Team/team-invite-flock
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | on Flock, inviting adds a seat, the price before sending (drawn for billing) |  | `team.html#team-invite-flock` | 1440×1000 |
 | `Phone` | on Flock, inviting adds a seat, the price before sending (drawn for billing) (390 px) |  | `team.html#team-invite-flock-phone` | 390×844 (phone) |
+
+## Screens/Team/team-invite-refused-member
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | inviting someone already on the team, refused, drawn for dec7 |  | `team.html#team-invite-refused-member` | 1440×1000 |
+| `Phone` | inviting someone already on the team, refused, drawn for dec7 (390 px) |  | `team.html#team-invite-refused-member-phone` | 390×844 (phone) |
+
+## Screens/Team/team-invite-refused-not-email
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | an address that isn't an email, refused, drawn for dec7 |  | `team.html#team-invite-refused-not-email` | 1440×1000 |
+| `Phone` | an address that isn't an email, refused, drawn for dec7 (390 px) |  | `team.html#team-invite-refused-not-email-phone` | 390×844 (phone) |
+
+## Screens/Team/team-invite-sent
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | invitation sent to new@birdseed.example, listed as sent just now, drawn for dec7 |  | `team.html#team-invite-sent` | 1440×1000 |
+| `Phone` | invitation sent to new@birdseed.example, listed as sent just now, drawn for dec7 (390 px) |  | `team.html#team-invite-sent-phone` | 390×844 (phone) |
+
+## Screens/Team/team-teammate
+
+*screen.* 
+
+Built from: App shell. Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Desktop` | Kwame's view as a teammate, inviting still works, drawn for dec7 |  | `team.html#team-teammate` | 1440×1000 |
+| `Phone` | Kwame's view as a teammate, inviting still works, drawn for dec7 (390 px) |  | `team.html#team-teammate-phone` | 390×844 (phone) |

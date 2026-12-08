@@ -4,17 +4,17 @@ Measured from the prototypes by build; agree it with the build owner and save as
 
 | What | Found | Rule |
 | --- | --- | --- |
-| Sentences | 415 sentences on 115 screens; 9.8 words on average; 13 over 20 words | Keep: short sentences. |
-| Contractions | 292 | Keep: contractions read as human. |
-| Exclamation marks | 17 | Remove them. |
-| "Please" and "sorry" | 50 and 8 | Use only when the product truly failed someone. |
+| Sentences | 588 sentences on 277 screens; 9.3 words on average; 15 over 20 words | Keep: short sentences. |
+| Contractions | 284 | Keep: contractions read as human. |
+| Exclamation marks | 43 | Remove them. |
+| "Please" and "sorry" | 86 and 21 | Use only when the product truly failed someone. |
 | Em dashes | 0 | Keep: none. |
-| Serial comma | 35 with, 63 without | Rule: no serial comma. |
-| Title Case labels | Back to Inbox; Back to Billing; Next Monday; Cancel Flock; Keep Flock; Keep Gmail; Disconnect Gmail; Connect Gmail | Check these: sentence case is the default (proper nouns excepted). |
-| Button verbs | Menu (2275), Pages (2125), Find (2125), Done (1879), Manage (1642), Back (1246), I (1120), Send (1116), Write (1030), Move (1019), details (981), Needs (975) | Rule: buttons start with a verb. |
+| Serial comma | 103 with, 86 without | Rule: use the serial comma. |
+| Title Case labels | Back to Inbox; Cancel Flock; Keep Flock; Keep Gmail; Disconnect Gmail; Connect Stripe; Connect GitHub; Continue to GitHub | Check these: sentence case is the default (proper nouns excepted). |
+| Button verbs | Menu (212), Pages (198), Find (198), Manage (198), I (136), Send (121), Done (112), Back (78), Draft (76), Ask (76), Write (70), Move (66) | Rule: buttons start with a verb. |
 | Dates | November 3; December 1; December 18; November 18 | Rule: "November 3" style. |
 | Times | 10:36 AM; 10:31 AM; 10:20 AM; 10:16 AM | Rule: "10:36 AM" style. |
 | Money | $58.00; $200; $29; $145.00 | Rule: "$58.00" style. |
 | Relative time | yesterday; Yesterday; just now |  |
 
-Button and action labels: Menu · Pages · Find conversations, messages, pages · Done · Manage · I want this · Move · Write the reply · details · Snooze · All · Needs you · Ami handled · Snoozed · Send · Ask first · Sign out · Show more · Back to Inbox · Draft · Mark done · Back to Billing · Start free · Approve and send · Remove · Draft only · Open flock · Back · Cancel · Close · Edit draft · Take it from here · Not fixing this · Sign in · Open Pigeon · Connect Stripe · Connect · Rename workspace · Continue · New note
+Button and action labels: Menu · Pages · Find conversations, messages, pages · Manage · I want this · Done · Send · Ask first · Write the reply · Move · details · Snooze · All · Needs you · Ami handled · Snoozed · Draft · Start free · Remove · Sign out · Show more · Back to Inbox · Cancel · Draft only · Mark done · Close · Back to Billing · Open flock · Back to Needs a human · Approve and send · Change card · Cancel Flock · Connect Stripe · Not fixing this · Send invite · Sign in · Back · Open Pigeon · Manage connectors · Disconnect
