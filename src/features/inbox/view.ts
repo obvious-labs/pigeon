@@ -14,6 +14,7 @@ import {
 import type { ConversationRow } from '@/core/conversations/rows';
 
 import { chipToneFor } from './chip-tone';
+import { HOLDING_REPLY_CONTEXT } from '@/core/conversations/copy';
 import { markerForHole } from './holes';
 import type { ChipTone } from '../../../design/system/components/Chip';
 import type { MarkerKind } from '../../../design/system/components/Marker';
@@ -44,26 +45,31 @@ export function toQueueRowView(
     row.snoozedUntil !== null && row.snoozedUntil.getTime() > now.getTime()
       ? row.snoozedUntil
       : null;
+  // The prototype's #inbox-snoozed row keeps the message snippet and turns
+  // the chip into the snooze's words: "Snoozed until tomorrow, 9:00 AM".
+  const chipLabel = snoozedUntil
+    ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now)}`
+    : row.chip;
   return {
     id: row.id,
     href: `/inbox/${hole.nameKey}/${row.id}`,
-    label: `${row.customerName} in ${hole.name}. ${row.subject}. ${row.chip}. ${time}.`,
+    label: `${row.customerName} in ${hole.name}. ${row.subject}. ${chipLabel}. ${time}.`,
     name: row.customerName,
     markerKind: markerForHole(hole.nameKey),
     markerTitle: hole.name,
     time,
     subject: row.subject,
-    snippet: snoozedUntil
-      ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now)}`
-      : row.messageStart,
-    chipLabel: row.chip,
-    chipTone: chipToneFor(row.chip),
+    snippet: row.messageStart,
+    chipLabel,
+    chipTone: snoozedUntil ? 'neutral' : chipToneFor(row.chip),
   };
 }
 
 /** One thread message, display-ready (W-16). */
 export interface ThreadMessageView {
   who: string;
+  /** Muted words after the name, e.g. "sent a holding reply" (#inbox-done-reopen). */
+  context?: string;
   time: string;
   body: string;
   from: 'person' | 'ami' | 'team';
@@ -73,7 +79,8 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
   return detail.messages.map((message) => {
     const time = formatMessageTime(message.createdAt);
     const via = `via ${channelLabel(message.channel)}`;
-    if (message.direction !== 'out') {
+    // The message table stores 'incoming'/'outgoing'.
+    if (message.direction !== 'outgoing') {
       return {
         who: detail.customer.name,
         time: `${time} ${via}`,
@@ -82,7 +89,13 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
       };
     }
     if (message.sentBy === 'Ami') {
-      return { who: 'Ami', time, body: message.body, from: 'ami' };
+      return {
+        who: 'Ami',
+        context: message.holdingReply ? HOLDING_REPLY_CONTEXT : undefined,
+        time,
+        body: message.body,
+        from: 'ami',
+      };
     }
     return {
       who: message.sentBy ?? 'Team',

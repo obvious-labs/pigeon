@@ -13,6 +13,7 @@ import {
   connector,
   conversation,
   customer,
+  handoff,
   member,
   message,
   organization,
@@ -73,6 +74,22 @@ export async function getConversation(
     .from(conversation)
     .where(
       and(eq(conversation.organizationId, organizationId), eq(conversation.id, conversationId)),
+    )
+    .limit(1);
+  return rows[0];
+}
+
+/** The handoff note Ami wrote for one conversation, or null (W-35, W-36). */
+export async function getHandoffForConversation(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<typeof handoff.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(handoff)
+    .where(
+      and(eq(handoff.organizationId, organizationId), eq(handoff.conversationId, conversationId)),
     )
     .limit(1);
   return rows[0];

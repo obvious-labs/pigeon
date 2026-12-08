@@ -151,6 +151,37 @@
   display: flex;
 }
 
+/* The Needs-a-human queue's line under its count (#inbox-done-reopen),
+   drawn with the answer prototype's own .pg-queue-sub rule. */
+.pg-queue-sub {
+  padding: var(--space-6) var(--space-5);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+/* The notice cards under the thread (#inbox-snoozed, #inbox-done-reopen):
+   the prototype's .pg-plain-notice rules over the design system's card. */
+.pg-plain-notice {
+  gap: var(--space-3);
+  flex-flow: wrap;
+  align-items: baseline;
+}
+
+.pg-plain-notice b {
+  flex: 0 0 auto;
+}
+
+.pg-plain-notice > div {
+  margin-top: var(--space-2);
+}
+
+/* The empty detail pane (#inbox-empty-queue) fills the row beside the list. */
+.pg-inbox > .pg-empty {
+  flex: 1 1 auto;
+}
+
 /* Find's results panel, from answer.css; the panel hangs off the field. */
 .pg-side-find-wrap {
   position: relative;

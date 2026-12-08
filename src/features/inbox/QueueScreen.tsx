@@ -29,6 +29,8 @@ export interface QueueScreenProps {
   title: string;
   /** The open count in words, e.g. "61 open". */
   count: string;
+  /** A quiet line under the count, e.g. the Needs-a-human queue's note. */
+  sub?: string;
   filters: QueueFilterView[];
   rows: QueueRowView[];
   /** The open conversation's row href, marked aria-current. */
@@ -42,6 +44,7 @@ export interface QueueScreenProps {
 export function QueueScreen({
   title,
   count,
+  sub,
   filters,
   rows,
   activeHref,
@@ -55,6 +58,7 @@ export function QueueScreen({
         <h1 className="pg-queue-title">{title}</h1>
         <span className="pg-queue-count">{count}</span>
       </header>
+      {sub ? <p className="pg-queue-sub">{sub}</p> : null}
       <fieldset aria-label="Show" className="pg-queue-pills">
         {filters.map((filter) => (
           <Filter

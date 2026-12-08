@@ -9,6 +9,7 @@ import {
   getActiveDraft,
   getConversation,
   getCustomer,
+  getHandoffForConversation,
   getPigeonholeById,
   getUserById,
   listMessages,
@@ -24,6 +25,8 @@ export interface ThreadMessage {
   /** 'Ami', the sender's name, or null for an incoming message. */
   sentBy: string | null;
   createdAt: Date;
+  /** True for the conversation's own holding reply (#inbox-done-reopen). */
+  holdingReply: boolean;
 }
 
 /** The customer panel (W-16): company, plan, customer since, conversations. */
@@ -46,6 +49,10 @@ export interface ConversationDetail {
   /** Percent 0-100; null when a person sorted the conversation (W-16). */
   sortConfidence: number | null;
   assignedTo: { id: string; name: string } | null;
+  /** Set while snoozed (W-17); null once the snooze has passed. */
+  snoozedUntil: Date | null;
+  /** When Ami's holding reply went out; null when none was sent (W-34). */
+  holdingReplySentAt: Date | null;
   messages: ThreadMessage[];
   /** The one active Ami draft on the conversation, read-only (W-16). */
   draft: { body: string } | null;
@@ -71,14 +78,19 @@ export async function getConversationDetail(
     throw new Error(`conversation ${conversationId} names a missing customer`);
   }
 
-  const [assignee, messageRows, conversationCount, draft] = await Promise.all([
+  const [assignee, messageRows, conversationCount, draft, handoffRow] = await Promise.all([
     conversationRow.assignedToId
       ? getUserById(db, conversationRow.assignedToId)
       : Promise.resolve(undefined),
     listMessages(db, organizationId, conversationId),
     countCustomerConversations(db, organizationId, conversationRow.customerId),
     getActiveDraft(db, conversationId),
+    getHandoffForConversation(db, organizationId, conversationId),
   ]);
+
+  // The holding reply lives on the handoff note (W-34, C-4), not the
+  // conversation row: when Ami stepped back it stamped the moment there.
+  const holdingReplySentAt = handoffRow?.holdingReplySentAt ?? null;
 
   const messages: ThreadMessage[] = [];
   for (const row of messageRows) {
@@ -89,6 +101,12 @@ export async function getConversationDetail(
       const sender = await getUserById(db, row.sentByUserId);
       sentBy = sender?.name ?? null;
     }
+    // The holding reply is Ami's outgoing message stamped at the
+    // handoff's holdingReplySentAt (the seed pairs the two).
+    const holdingReply =
+      row.sentByType === 'ami' &&
+      holdingReplySentAt !== null &&
+      row.createdAt.getTime() === holdingReplySentAt.getTime();
     messages.push({
       id: row.id,
       direction: row.direction,
@@ -96,6 +114,7 @@ export async function getConversationDetail(
       body: row.body,
       sentBy,
       createdAt: row.createdAt,
+      holdingReply,
     });
   }
 
@@ -106,6 +125,8 @@ export async function getConversationDetail(
     pigeonhole: { id: hole.id, name: hole.name, color: hole.color },
     sortConfidence: conversationRow.sortConfidence,
     assignedTo: assignee ?? null,
+    snoozedUntil: conversationRow.snoozedUntil,
+    holdingReplySentAt: holdingReplySentAt,
     messages,
     draft: draft ? { body: draft.body } : null,
     customer: {

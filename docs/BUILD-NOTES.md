@@ -83,6 +83,13 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The queue's filter pills never wrap (decision 0013, build owner): one horizontal scroll row with a hidden scrollbar, a dynamically toggled edge fade, focus scrolling pills into view, and no vertical-wheel trap. The prototype's `.pg-queue-pills` carries the same rule with a static trailing fade.
 - The invite card's empty email field carries a format placeholder, `colleague@birdseed.example` (decision 0014, build owner): no pattern or story composes that card, so the placeholder lands in the prototype alone; the built team screen inherits it when its package next touches the form.
 
+### Learned by the inbox copy-fidelity pass (T3 fix, 2026-12-08)
+
+- The audit's paraphrase said "header note" for #inbox-snoozed, but the prototype draws the snoozed and done notes as `pg-plain-notice` cards **under the thread** (`data-testid="snoozed-notice"` / `"done-notice"`), not header chips — read the template markup, not the audit prose, for structure. The snoozed row's chip likewise carries the snooze words while the snippet keeps the message text, the reverse of what the built mapper did.
+- The prototype draws the empty-queue state once (Kind words on Needs you); the sentence varies by hole name and open count, not by per-hole strings. Undrawn hole-and-filter pairs keep the built generic words rather than invented variants.
+- "Promised a reply today" has no schema column; the domain truth is `conversation.holdingReplySentAt`, and the chip's words say today, so it renders only while the holding reply went out on the current UTC day (the demo clock is UTC). The holding reply message itself is identified as the outgoing `ami` message stamped at that timestamp — the seed pairs the two.
+- The done state's header draws Move alone; Reopen lives inside the done notice, per the prototype. The queue's filter pills stay in the built screen even though that one prototype state omits them — a static screen has no way back out of a filter, a working app does.
+
 ### Learned by the conversation-domain package (T3, 2026-12-08)
 
 - The brief's `src/domain` path is the repo's `src/core` layer (AGENTS.md layering): queries live in `src/data-access`, the Bird Seed shapes and derivations (chips, detail, find, revision) in `src/core`.

@@ -105,38 +105,44 @@ export function ConversationTools({
 
   return (
     <div className="pg-conversation-tools">
-      <button type="button" className="pg-btn pg-btn--tool" onClick={toggleDone}>
-        {isDone ? 'Reopen' : 'Done'}
-      </button>
-      <span className="pg-move">
-        <button
-          type="button"
-          className="pg-btn pg-btn--tool"
-          aria-haspopup="menu"
-          aria-expanded={openMenu === 'snooze' || undefined}
-          onClick={() => setOpenMenu(openMenu === 'snooze' ? null : 'snooze')}
-        >
-          Snooze
+      {/* The done state keeps Move alone: Reopen lives in the done notice
+          under the thread, as #inbox-done-reopen draws it. */}
+      {!isDone ? (
+        <button type="button" className="pg-btn pg-btn--tool" onClick={toggleDone}>
+          Done
         </button>
-        {openMenu === 'snooze' ? (
-          phone ? (
-            <Sheet title="Snooze until" onClose={close}>
-              {snoozeChoices.map((choice) => (
-                <button
-                  key={choice.key}
-                  type="button"
-                  className="pg-menu-item"
-                  onClick={() => snoozeChoice_(choice.key)}
-                >
-                  {choice.label}
-                </button>
-              ))}
-            </Sheet>
-          ) : (
-            snoozeMenu
-          )
-        ) : null}
-      </span>
+      ) : null}
+      {!isDone ? (
+        <span className="pg-move">
+          <button
+            type="button"
+            className="pg-btn pg-btn--tool"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === 'snooze' || undefined}
+            onClick={() => setOpenMenu(openMenu === 'snooze' ? null : 'snooze')}
+          >
+            Snooze
+          </button>
+          {openMenu === 'snooze' ? (
+            phone ? (
+              <Sheet title="Snooze until" onClose={close}>
+                {snoozeChoices.map((choice) => (
+                  <button
+                    key={choice.key}
+                    type="button"
+                    className="pg-menu-item"
+                    onClick={() => snoozeChoice_(choice.key)}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </Sheet>
+            ) : (
+              snoozeMenu
+            )
+          ) : null}
+        </span>
+      ) : null}
       <span className="pg-move">
         <button
           type="button"
