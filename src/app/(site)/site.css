@@ -1269,6 +1269,13 @@ img {
   background: var(--green);
   border-radius: 50%;
 }
+
+/* The status line follows /api/health; the design system has no red token,
+   so the failing dot uses the prototype's literal ink for a failed state. */
+.site-footer-fact[data-status='down'] .site-footer-dot,
+.cl-footer-fact[data-status='down'] .cl-footer-dot {
+  background: #d64545;
+}
 .site-footer-links,
 .cl-footer-links {
   gap: var(--space-6);
