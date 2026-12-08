@@ -1,6 +1,12 @@
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ESLint, type Linter } from 'eslint';
 import config from '../../eslint.config';
+
+/** Repo root, derived so the test passes on any checkout path, not just this sandbox's. */
+const ROOT = resolve(fileURLToPath(import.meta.url), '../../..');
+const fixturePath = (relative: string) => join(ROOT, relative);
 
 /**
  * Proves the boundary rules bite: deliberately wrong imports fail, allowed
@@ -21,7 +27,7 @@ function messagesFor(result: ESLint.LintResult, ruleId: string): string[] {
 describe('lint boundary rules', () => {
   it('an app file may import core', async () => {
     const result = await lintAt(
-      '/home/user/work/pigeon/src/app/page.test-fixture.ts',
+      fixturePath('src/app/page.test-fixture.ts'),
       `import { getEnv } from '@/env'\nexport const x = getEnv\n`,
     );
     expect(result.errorCount).toBe(0);
@@ -29,7 +35,7 @@ describe('lint boundary rules', () => {
 
   it('an app file may not import the db schema or driver', async () => {
     const result = await lintAt(
-      '/home/user/work/pigeon/src/app/page.test-fixture.ts',
+      fixturePath('src/app/page.test-fixture.ts'),
       `import { schemaProbe } from '@/db/schema/schema'\nimport postgres from 'postgres'\n`,
     );
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(2);
@@ -37,7 +43,7 @@ describe('lint boundary rules', () => {
 
   it('a core file may not import the driver', async () => {
     const result = await lintAt(
-      '/home/user/work/pigeon/src/core/example.test-fixture.ts',
+      fixturePath('src/core/example.test-fixture.ts'),
       `import postgres from 'postgres'\n`,
     );
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
@@ -45,7 +51,7 @@ describe('lint boundary rules', () => {
 
   it('a core file may not import the framework', async () => {
     const result = await lintAt(
-      '/home/user/work/pigeon/src/core/example.test-fixture.ts',
+      fixturePath('src/core/example.test-fixture.ts'),
       `import { useRouter } from 'next/navigation'\n`,
     );
     expect(messagesFor(result, 'no-restricted-imports').length).toBeGreaterThan(0);
@@ -53,7 +59,7 @@ describe('lint boundary rules', () => {
 
   it('a db file may not import core', async () => {
     const result = await lintAt(
-      '/home/user/work/pigeon/src/db/index.test-fixture.ts',
+      fixturePath('src/db/index.test-fixture.ts'),
       `import { something } from '@/core/example'\n`,
     );
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
@@ -61,17 +67,14 @@ describe('lint boundary rules', () => {
 
   it('only src/env.ts reads process.env', async () => {
     const result = await lintAt(
-      '/home/user/work/pigeon/src/core/example.test-fixture.ts',
+      fixturePath('src/core/example.test-fixture.ts'),
       `export const x = process.env.HOME\n`,
     );
     expect(messagesFor(result, 'no-restricted-properties')).toHaveLength(1);
   });
 
   it('src/env.ts itself is allowed to read process.env', async () => {
-    const result = await lintAt(
-      '/home/user/work/pigeon/src/env.ts',
-      `export const x = process.env\n`,
-    );
+    const result = await lintAt(fixturePath('src/env.ts'), `export const x = process.env\n`);
     expect(messagesFor(result, 'no-restricted-properties')).toHaveLength(0);
   });
 });
