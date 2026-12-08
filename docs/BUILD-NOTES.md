@@ -52,6 +52,15 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - Vitest 5's default reporter crashes on Node 20 (`Map.groupBy`), masking assertion failures; run tests with `PATH=~/node24/bin:$PATH` or read failures through `--reporter=json --outputFile=...`.
 - `noUncheckedIndexedAccess` is on: seed lookups go through `lookup`/`pickEvery` helpers that fail loudly instead of seeding `undefined` rows.
 
+### Learned by the patterns package (F5-restart, 2026-12-08)
+
+- The task brief's `src/design-system/patterns` path does not exist; the established layout (PRs #2/#4/#6) is `design/system/` with pattern implementations in `design/system/patterns/` and contract stories in `design/system/stories/patterns/`. Followed that layout.
+- Contract stories must match the prototype reference stories word for word; the exact captions, story names, and design parameters were extracted programmatically from `design/system/stories/reference/**` rather than retyped. Reference story files are `.js` (not `.jsx`) and carry the story contract inside generated `FRAMES` constants.
+- Eight pattern rows landed on `feat/patterns-batch`: conversation row, thread message, Ami draft, composer (reply + flock update), page banner, setting row, person row, and email. Ami status and sidebar item got pattern-level stories reusing their PR #4 components, because the component stories' names differ from the reference pattern story names.
+- Two plan rows remain open pending PR #9's batch-2 components: **conversation list** (needs Filter + Empty state) and **chat widget** (needs Field). Their stories land on top once #9 merges.
+- The conversation-row reference draws its chips with a `pg-chip--row` sizing class; the Chip component has no size prop, so the pattern's stylesheet carries that sizing scoped under `.pg-row > .pg-chip`.
+- The email pattern reuses Brand's `pg-wordmark` stylesheet rather than duplicating the wordmark rules, and the page banner intentionally draws the same `.pg-banner` root the Banner component will draw (per the extraction plan).
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
