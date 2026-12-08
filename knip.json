@@ -3,5 +3,5 @@
   "entry": ["src/**/*.test.ts", "scripts/vercel/*.ts"],
   "project": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.css"],
   "ignore": ["src/db/index.ts"],
-  "ignoreDependencies": ["tailwindcss"]
+  "ignoreDependencies": []
 }
