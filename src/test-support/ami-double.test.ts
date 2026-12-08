@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LookupProvider } from '@/integrations/ami/types';
 import { AdapterFaultError } from '@/integrations/faults';
 import { createAmiDouble, type AmiSorting } from './ami-double';
@@ -73,10 +73,19 @@ describe('the Ami model double', () => {
   });
 
   it('can be made slow', async () => {
-    const ami = createAmiDouble();
-    ami.switches.respondAfter(20);
-    const start = Date.now();
-    await ami.sort({ conversationId: 'c1', text: 'hi' });
-    expect(Date.now() - start).toBeGreaterThanOrEqual(20);
+    // Deterministic: the mocked clock ticks only when advanced, so the
+    // elapsed-time assertion can never flake on scheduler or load jitter.
+    vi.useFakeTimers();
+    try {
+      const ami = createAmiDouble();
+      ami.switches.respondAfter(20);
+      const start = Date.now();
+      const sorted = ami.sort({ conversationId: 'c1', text: 'hi' });
+      await vi.advanceTimersByTimeAsync(20);
+      await sorted;
+      expect(Date.now() - start).toBe(20);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
