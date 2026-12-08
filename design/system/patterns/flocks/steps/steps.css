@@ -1,0 +1,44 @@
+/* Progress steps — cut from design/prototypes/flock.html#flock (the rules are
+   identical in every prototype that draws them, e.g. first-run.html). */
+
+.pg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3h);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-steps li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 400;
+  line-height: var(--leading-body);
+}
+
+.pg-steps li::before {
+  content: '';
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.pg-steps li[aria-current='step']::before {
+  background: var(--violet);
+}
+
+.pg-steps li[aria-current='step'] b {
+  color: var(--violet);
+}
+
+.pg-steps li[data-state='next']::before {
+  border: 2px solid var(--text-meta);
+  background: none;
+}
