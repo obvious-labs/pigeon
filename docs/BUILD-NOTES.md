@@ -6,6 +6,8 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 - Greenfield on 2026-12-08: single initial commit, no tooling. The scaffold package sets the stack (decisions 0001-0002) and the repo's `AGENTS.md`.
 - All eleven prototypes share a byte-identical `:root` token block (md5 6dc42c95, 114 tokens); extract the design system from `answer.html` first (see `design/system/EXTRACTION-PLAN.md` on `feat/design-system`).
+- Design-system `compare` refs: the reference screenshots for viewport-sized samples (screens, layouts, fixed overlays) include the prototypes' state-switcher notice and sometimes an unapplied state, so they read as false diffs; story renders are correct (details in `design/system/DECISIONS.md`, 2026-12-08). Component-level samples match cleanly — trust component `compare`, verify screens by eye.
+- Storybook: run it from the production build (`storybook build`), not the dev server — the dev server dies of V8 heap exhaustion while transforming the 197-story module graph on this sandbox. The preview config is a plain default export (`@storybook/react-vite/node` exports `defineMain` but not `definePreview`).
 - Copy rules verified clean on 2026-12-08: zero em dashes and zero banned words ("ticket", "tag", "label", "chatbot", "AI assistant", "undefined") in visible text across all prototypes. The prototypes embed the ban list themselves; grep hits on those arrays are not violations.
 - Q-6's demo numbers are load-bearing everywhere (Inbox 61, pigeonhole counts, W-41's daily numbers, invoice dates). Change nothing in the seed without checking every count it feeds.
 - The activity log (W-42) is append-only with who and what; treat any UPDATE/DELETE on it as a defect.

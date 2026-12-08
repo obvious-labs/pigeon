@@ -39,6 +39,19 @@ before asking the same question again.
   layout is the page that hosts the widget). Accepted as written exceptions;
   do not merge them into one thing.
 
+- **2026-12-08 — `compare` reference captures include prototype chrome; story
+  samples are correct.** Running `ds.mjs compare` against the built Storybook
+  reported 72 match / 124 differ, but inspection of the diff pairs shows the
+  story renders are the correct, clean product UI while the `ds-work/ref`
+  screenshots include the prototypes' own state-switcher notice ("Saved from
+  the live app … One state shows at a time") and, for some states, the
+  unapplied default view. Verified by inspection on `dialog--Confirm`,
+  `app-shell--Desktop` and `screen-site-privacy--Desktop`; component-level
+  samples (small element crops) match at 0.0% and are unaffected. Reference
+  screenshots are treated as unreliable for viewport-sized samples (screens,
+  layouts, fixed overlays); do not reshape samples or loosen `--threshold`
+  to chase them. Reported as a prototype-to-design-system skill bug.
+
 - **2026-12-08 — Drift recorded, not fixed.** Website text colors (#1b1b1b,
   #333), untokened body sizes (15/17/18/20/21px) and website display sizes
   (26–110px) stay as the prototypes drew them and are listed in
