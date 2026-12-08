@@ -174,11 +174,26 @@ function pickEvery<T>(list: T[], i: number): T {
   return value;
 }
 
+/**
+ * Unwrap the rows of a raw `db.execute` result. The two drivers disagree on
+ * the shape: PGlite resolves to `{ rows }`, postgres-js to the row array
+ * itself (a RowList). Normalizing here keeps truncateAll driver-agnostic.
+ */
+export function rowsOf<T>(result: unknown): T[] {
+  if (Array.isArray(result)) {
+    return result as T[];
+  }
+  const wrapped = result as { rows?: unknown } | null | undefined;
+  if (Array.isArray(wrapped?.rows)) {
+    return wrapped.rows as T[];
+  }
+  throw new Error('db.execute returned an unrecognized result shape');
+}
+
 /** Wipe every table, so a reset puts any workspace back in seconds. */
 async function truncateAll(db: AnyDb): Promise<void> {
   const result = await db.execute(sql`select tablename from pg_tables where schemaname = 'public'`);
-  const rows = (result as unknown as { rows: { tablename: string }[] }).rows;
-  const tables = rows.map((r) => `"${r.tablename}"`);
+  const tables = rowsOf<{ tablename: string }>(result).map((r) => `"${r.tablename}"`);
   if (tables.length === 0) {
     return;
   }

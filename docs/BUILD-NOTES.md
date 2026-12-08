@@ -52,6 +52,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The three How-to fill rows are builder output, not prototype copy (the roster leaves How-to three short of W-12's 23); they say so in a comment. If a prototype revision names those people, replace the fill.
 - Vitest 5's default reporter crashes on Node 20 (`Map.groupBy`), masking assertion failures; run tests with `PATH=~/node24/bin:$PATH` or read failures through `--reporter=json --outputFile=...`.
 - `noUncheckedIndexedAccess` is on: seed lookups go through `lookup`/`pickEvery` helpers that fail loudly instead of seeding `undefined` rows.
+- `pnpm db:reset` works on a deployed database, not only PGlite (fixed Dec 8): drizzle's `db.execute` resolves to `{ rows }` on PGlite but to the bare row array on postgres-js, so `truncateAll` crashed on Postgres with `Cannot read properties of undefined (reading 'map')`. `rowsOf` in `src/db/seed/seedWorkspace.ts` normalizes both shapes and fails loudly on anything else. Checker recipe: point `DATABASE_URL` at the disposable demo database (never production) and run `pnpm db:reset` — it truncates every table and re-applies the seed. Verified end to end on a local Postgres 17 over postgres-js (two consecutive resets, identical counts: 1 organization, 210 conversations, 329 messages) and on PGlite through the seed tests.
 
 ### Learned by the feedback package (T10, 2026-12-08)
 
