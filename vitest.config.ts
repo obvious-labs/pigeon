@@ -22,6 +22,12 @@ export default defineConfig({
           include: ['src/**/*.db.test.ts'],
         },
       },
+      {
+        test: {
+          name: 'design',
+          include: ['ds-work/**/*.test.ts'],
+        },
+      },
     ],
   },
 });
