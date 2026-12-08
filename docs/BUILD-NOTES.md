@@ -36,6 +36,14 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - knip fails the check gate on an unused barrel and unused factories — add exports only when a caller exists. The data-access barrel returns when the core layer imports it.
 - The migration was regenerated as a single `0000` (30 tables, sent-draft partial unique index) rather than layered on the scaffold probe's migration; `pnpm db:check` and the PGlite migrate smoke test both prove schema/migration agreement.
 
+### Learned by the Bird Seed package (F6, 2026-12-08)
+
+- Seed order matters: `flock_member` rows must land after the `flock` rows they reference; the inbox batch insert would violate the foreign key. Every child insert sits with its parent table in `src/db/seed/seedWorkspace.ts`.
+- Reset identity is what makes the reset a checker mechanism: `truncateAll` derives the table list from `pg_tables` at run time, so a schema change never leaves a wiped-but-not-truncated table behind.
+- The three How-to fill rows are builder output, not prototype copy (the roster leaves How-to three short of W-12's 23); they say so in a comment. If a prototype revision names those people, replace the fill.
+- Vitest 5's default reporter crashes on Node 20 (`Map.groupBy`), masking assertion failures; run tests with `PATH=~/node24/bin:$PATH` or read failures through `--reporter=json --outputFile=...`.
+- `noUncheckedIndexedAccess` is on: seed lookups go through `lookup`/`pickEvery` helpers that fail loudly instead of seeding `undefined` rows.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
