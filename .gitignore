@@ -26,3 +26,10 @@ OVERVIEW.txt
 .obvious/skills/
 .vercel
 .env*
+
+# prototype-to-design-system working area (rebuilt, not committed)
+ds-work/node_modules/
+ds-work/screenshots/
+ds-work/compare/
+ds-work/library/
+storybook-static/

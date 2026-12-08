@@ -1,0 +1,2971 @@
+{
+  "title": "Pigeon design system",
+  "root": "",
+  "intro": "Pigeon: the shared inbox for software teams. Every thing here is cut live from the eleven prototypes in design/prototypes/. Calm, warm, precise: ink on warm paper, violet for Ami, green for done. No shadows, no gradients, no dark theme, no icon-library icons.",
+  "notInScope": [
+    "Native mobile apps: the prototypes cover desktop and a 390 px phone web width only.",
+    "Loading states: no prototype draws one; flagged, not invented.",
+    "Dark mode: Q-1 rules it out; the dark values serve on-ink surfaces only."
+  ],
+  "excluded": [
+    "pg-col-sep: the column resize handle is part of the app shell, not a standalone component",
+    "pg-row-top: part of the conversation row",
+    "pg-row-subject: part of the conversation row",
+    "pg-row-snip: part of the conversation row",
+    "pg-row-time: part of the conversation row (mono text style)",
+    "pg-side-count: the mono count inside a sidebar item",
+    "pg-menu-item: a menu item inside the Menu component",
+    "pg-sheet-close: the close button inside the Sheet",
+    "pg-wordmark: the wordmark inside the Brand",
+    "pg-marker-on-ink: the on-ink marker color pair, a token context"
+  ],
+  "patterns": [
+    {
+      "id": "button",
+      "kind": "component",
+      "name": "Button",
+      "type": "button",
+      "use": "Every action. The plain filled style for the one main action on a screen, secondary for the rest, quiet for minor actions.",
+      "rules": "One filled (primary) button per screen. Destructive actions only inside a confirm dialog.",
+      "a11y": "A native button (or link styled as one) labelled by its words or aria-label; Enter and Space activate it; the focus ring comes from --focus-ring.",
+      "props": {
+        "tone": [
+          "primary",
+          "secondary",
+          "quiet"
+        ],
+        "size": [
+          "md",
+          "lg",
+          "sm"
+        ]
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-btn",
+          "nth": 1,
+          "caption": "Filled, the screen's one primary action",
+          "story": "Filled",
+          "props": {
+            "tone": "primary"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-btn--secondary",
+          "nth": 0,
+          "caption": "Secondary",
+          "story": "Secondary",
+          "props": {
+            "tone": "secondary",
+            "size": "md"
+          }
+        },
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-btn--quiet",
+          "nth": 0,
+          "caption": "Quiet, inside a card",
+          "story": "Quiet",
+          "props": {
+            "tone": "quiet"
+          }
+        },
+        {
+          "file": "first-run.html",
+          "state": "sign-in",
+          "selector": ".pg-btn--lg",
+          "nth": 0,
+          "caption": "Large, for auth forms",
+          "story": "Large",
+          "props": {
+            "tone": "primary",
+            "size": "lg"
+          }
+        },
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-btn--sm",
+          "nth": 0,
+          "caption": "Small, in a card row",
+          "story": "Small",
+          "props": {
+            "tone": "secondary",
+            "size": "sm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chip",
+      "kind": "component",
+      "name": "Chip",
+      "type": "chip",
+      "use": "A short status in words, on rows, messages and cards.",
+      "rules": "Status is in words, never color alone. Sentence case.",
+      "a11y": "Plain text (or a link) read as one short phrase; color carries no meaning on its own.",
+      "props": {
+        "tone": [
+          "neutral",
+          "violet",
+          "green",
+          "solid"
+        ]
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-chip",
+          "nth": 0,
+          "caption": "Neutral",
+          "story": "Neutral",
+          "props": {
+            "tone": "neutral"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-chip--violet",
+          "nth": 0,
+          "caption": "Violet, Ami is waiting for a person",
+          "story": "Violet",
+          "props": {
+            "tone": "violet"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-chip--green",
+          "nth": 0,
+          "caption": "Green, sent alone",
+          "story": "Green",
+          "props": {
+            "tone": "green"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-chip--solid",
+          "nth": 0,
+          "caption": "Solid, handed to a person",
+          "story": "Solid",
+          "props": {
+            "tone": "solid"
+          }
+        }
+      ]
+    },
+    {
+      "id": "marker",
+      "kind": "component",
+      "name": "Marker",
+      "type": "chip",
+      "use": "The 10 px round dot that colors a pigeonhole, on sidebar items and conversation rows.",
+      "rules": "Each pigeonhole keeps one marker color everywhere it appears.",
+      "a11y": "aria-hidden decoration; the pigeonhole name carries the meaning.",
+      "props": {
+        "kind": [
+          "bug",
+          "billing",
+          "how-to",
+          "feature-request",
+          "urgent",
+          "shooed"
+        ]
+      },
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-side-item--hole .pg-marker",
+          "nth": 0,
+          "caption": "In the sidebar, on ink",
+          "story": "OnInk",
+          "props": {
+            "kind": "bug"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-marker",
+          "nth": 0,
+          "caption": "On a conversation row",
+          "story": "OnRow",
+          "props": {
+            "kind": "bug"
+          }
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "kind": "component",
+      "name": "Field",
+      "type": "text-input",
+      "use": "A labelled text input, on forms and settings pages.",
+      "rules": "The label sits above the input. An error replaces the hint with one line that says what to do.",
+      "a11y": "A real <label> for the input; the error is tied to the input with aria-describedby and announces with it.",
+      "props": {
+        "state": [
+          "default",
+          "error"
+        ]
+      },
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-chat-widget",
+          "selector": ".pg-field",
+          "nth": 0,
+          "caption": "Labelled text field",
+          "story": "Default",
+          "props": {
+            "state": "default"
+          }
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-rule-too-long",
+          "selector": ".pg-field:has(.pg-field-error)",
+          "nth": 0,
+          "caption": "Field with an error",
+          "story": "Error",
+          "props": {
+            "state": "error"
+          }
+        }
+      ]
+    },
+    {
+      "id": "select",
+      "kind": "component",
+      "name": "Select",
+      "type": "select",
+      "use": "Choosing one person or option from a short list.",
+      "rules": "Options are people or Pigeon settings, never raw IDs.",
+      "a11y": "A native select with a visible label; arrow keys move through options.",
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-edit",
+          "selector": ".pg-select",
+          "nth": 0,
+          "caption": "Choosing the pigeonhole owner",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "switch",
+      "kind": "component",
+      "name": "Switch",
+      "type": "switch",
+      "use": "One setting that is on or off, such as Return flight or Pause Ami.",
+      "rules": "A switch changes something immediately; a row explains what it does.",
+      "a11y": "role=\"switch\" with aria-checked; the row text labels it; Space toggles.",
+      "props": {
+        "checked": "boolean"
+      },
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock",
+          "selector": ".pg-switch",
+          "nth": 0,
+          "caption": "On: Return flight armed",
+          "story": "On",
+          "props": {
+            "checked": true
+          }
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-return-flight-off",
+          "selector": ".pg-switch",
+          "nth": 0,
+          "caption": "Off",
+          "story": "Off",
+          "props": {
+            "checked": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "segmented",
+      "kind": "component",
+      "name": "Segmented",
+      "type": "segmented",
+      "use": "Choosing between two or three visible options, such as how to connect Stripe.",
+      "rules": "Two or three options only; more belongs in a select.",
+      "a11y": "aria-pressed on each segment; the group is one labelled control.",
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-permission-stripe",
+          "selector": ".pg-seg",
+          "nth": 0,
+          "caption": "Choosing how to connect",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "filter",
+      "kind": "component",
+      "name": "Filter pill",
+      "type": "chip",
+      "use": "One queue filter above the conversation list.",
+      "rules": "Filters sit in one row above the list; the pressed one is the current filter.",
+      "a11y": "aria-pressed marks the active filter; each pill is a button with clear words.",
+      "props": {
+        "pressed": "boolean"
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-filter",
+          "nth": 0,
+          "caption": "Pressed, the current filter",
+          "story": "Pressed",
+          "props": {
+            "pressed": true
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-filter",
+          "nth": 1,
+          "caption": "Unpressed",
+          "story": "Unpressed",
+          "props": {
+            "pressed": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "dialog",
+      "kind": "component",
+      "name": "Dialog",
+      "type": "dialog",
+      "use": "A confirm, a form or Find, centered over the page.",
+      "rules": "Destructive actions live in a dialog that says what will happen. One filled button per dialog.",
+      "a11y": "role=\"dialog\" with a title; focus moves in on open and returns on close; Escape closes.",
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-cancel",
+          "selector": ".pg-dialog",
+          "nth": 0,
+          "caption": "Confirm cancel, with the destructive action",
+          "story": "Confirm"
+        },
+        {
+          "file": "answer.html",
+          "state": "find-phone",
+          "selector": ".pg-dialog",
+          "nth": 0,
+          "caption": "Find on the phone",
+          "story": "PhoneFind"
+        }
+      ]
+    },
+    {
+      "id": "sheet",
+      "kind": "component",
+      "name": "Sheet",
+      "type": "sheet",
+      "use": "A phone menu (snooze, move, pages) rising from the bottom.",
+      "rules": "Sheets are a phone pattern; the same actions sit in a dialog or menu on desktop.",
+      "a11y": "role=\"dialog\" with a title and a labelled close button; focus is trapped while open.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-snooze-phone",
+          "selector": ".pg-phone-sheet",
+          "nth": 0,
+          "caption": "Snooze choices",
+          "story": "Snooze"
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "kind": "component",
+      "name": "Menu",
+      "type": "menu",
+      "use": "A short list of actions from a trigger, such as snooze or the account menu.",
+      "rules": "Items are verbs or places, with a sublabel only when it adds meaning.",
+      "a11y": "The trigger has aria-haspopup=\"menu\" and aria-expanded; arrow keys move, Escape closes.",
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "account-menu",
+          "selector": ".pg-menu",
+          "nth": 0,
+          "caption": "The account menu",
+          "story": "Account"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-snooze",
+          "selector": ".pg-menu",
+          "nth": 0,
+          "caption": "Snooze choices",
+          "story": "Snooze"
+        }
+      ]
+    },
+    {
+      "id": "notice",
+      "kind": "component",
+      "name": "Notice",
+      "type": "notice",
+      "use": "A short message inside a page or card, such as a bad API key.",
+      "rules": "One line of what happened, one of what to do next.",
+      "a11y": "Read as one block; errors use a role that announces.",
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-slack-refused",
+          "selector": ".pg-notice",
+          "nth": 0,
+          "caption": "Slack refused the connection",
+          "story": "Error"
+        }
+      ]
+    },
+    {
+      "id": "banner",
+      "kind": "component",
+      "name": "Banner",
+      "type": "notice",
+      "use": "A page-wide message at the top of the content, such as a trial ending.",
+      "rules": "A banner names the state and gives one action; it never blocks the page.",
+      "a11y": "The first thing read after the page title; announced as a status.",
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-card-added",
+          "selector": ".pg-banner",
+          "nth": 0,
+          "caption": "Card added, drawn for billing",
+          "story": "LimitNear"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-fledgling",
+          "selector": ".pg-banner",
+          "nth": 0,
+          "caption": "The Fledgling conversation count banner",
+          "story": "CountBanner"
+        }
+      ]
+    },
+    {
+      "id": "toast",
+      "kind": "component",
+      "name": "Toast",
+      "type": "toast",
+      "use": "Confirming a sent update, with Undo when it can be undone.",
+      "rules": "One sentence. If the action can be undone, Undo sits in the toast.",
+      "a11y": "Announced politely; Undo is a real button.",
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-update-sent",
+          "selector": ".pg-toast",
+          "nth": 0,
+          "caption": "Update sent",
+          "story": "Sent"
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-rule-removed",
+          "selector": ".pg-toast",
+          "nth": 0,
+          "caption": "Sent, with Undo",
+          "story": "Undo"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "kind": "component",
+      "name": "Card",
+      "type": "card",
+      "use": "A bordered surface grouping one thing: a message, a form section, a fact set.",
+      "rules": "No shadows, no gradients; a card separates with a border. On ink it switches to the on-ink palette.",
+      "a11y": "A section with a heading when it groups a topic.",
+      "props": {
+        "surface": [
+          "default",
+          "strong",
+          "wash",
+          "message",
+          "on-ink"
+        ]
+      },
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-card--strong",
+          "nth": 0,
+          "caption": "Strong, an emphasized section",
+          "story": "Strong",
+          "props": {
+            "surface": "strong"
+          }
+        },
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-card--wash",
+          "nth": 0,
+          "caption": "Wash, a violet tinted section",
+          "story": "Wash",
+          "props": {
+            "surface": "wash"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-card--message",
+          "nth": 0,
+          "caption": "Message card in the thread",
+          "story": "Message",
+          "props": {
+            "surface": "message"
+          }
+        },
+        {
+          "file": "billing.html",
+          "state": "billing",
+          "selector": ".pg-card--ink",
+          "nth": 0,
+          "caption": "On ink",
+          "story": "OnInk",
+          "props": {
+            "surface": "on-ink"
+          }
+        },
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-card",
+          "nth": 0,
+          "caption": "Default",
+          "story": "Default",
+          "props": {
+            "surface": "default"
+          }
+        }
+      ]
+    },
+    {
+      "id": "avatar",
+      "kind": "component",
+      "name": "Avatar",
+      "type": "avatar",
+      "use": "A person's initials in a colored circle.",
+      "rules": "Initials, never photos. The color pair is set per person.",
+      "a11y": "aria-hidden when the name is beside it; labelled with the name when alone.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-av",
+          "nth": 0,
+          "caption": "In the conversation",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "account-trigger",
+      "kind": "component",
+      "name": "Account trigger",
+      "type": "menu",
+      "use": "The person and their role at the foot of the sidebar; opens the account menu.",
+      "rules": "Sits at the very foot of the sidebar, on ink.",
+      "a11y": "aria-label with the name and \"account menu\"; aria-expanded when open.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-me",
+          "nth": 0,
+          "caption": "Wren, on ink",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "stat",
+      "kind": "component",
+      "name": "Stat",
+      "type": "stat",
+      "use": "One number and what it counts, in a row of stats.",
+      "rules": "The number is big; the label says what it counts, in words.",
+      "a11y": "Read as \"38 answered alone today\" from its parts.",
+      "props": {
+        "tone": [
+          "default",
+          "on-ink"
+        ]
+      },
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-stat--ink",
+          "nth": 0,
+          "caption": "On ink",
+          "story": "OnInk",
+          "props": {
+            "tone": "on-ink"
+          }
+        },
+        {
+          "file": "billing.html",
+          "state": "billing",
+          "selector": ".pg-stat",
+          "nth": 0,
+          "caption": "Default",
+          "story": "Default",
+          "props": {
+            "tone": "default"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tile",
+      "kind": "component",
+      "name": "Tile",
+      "type": "card",
+      "use": "One connector or link, with its mark, name and one line.",
+      "rules": "The mark is the brand's own; the line says what the connector does.",
+      "a11y": "The name is the accessible name; state is in words.",
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connectors",
+          "selector": ".pg-tile",
+          "nth": 0,
+          "caption": "A connected connector",
+          "story": "Default"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-connectors",
+          "selector": ".pg-tile",
+          "nth": 0,
+          "caption": "Choosing connectors in onboarding",
+          "story": "Onboarding"
+        }
+      ]
+    },
+    {
+      "id": "empty-state",
+      "kind": "component",
+      "name": "Empty state",
+      "type": "empty-state",
+      "use": "A queue or page with nothing in it.",
+      "rules": "Say what is empty in a sentence, then give the one next action.",
+      "a11y": "A heading and a line; the action is a real button.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-empty-queue",
+          "selector": ".pg-empty",
+          "nth": 0,
+          "caption": "The queue is empty",
+          "story": "QueueEmpty"
+        },
+        {
+          "file": "answer.html",
+          "state": "app-not-found",
+          "selector": ".pg-empty",
+          "nth": 0,
+          "caption": "A page that is not here",
+          "story": "NotFound"
+        }
+      ]
+    },
+    {
+      "id": "link",
+      "kind": "component",
+      "name": "Link",
+      "type": "link",
+      "use": "A violet in-text link.",
+      "rules": "Links say where they go; never \"click here\".",
+      "a11y": "Real <a> with an href; focus ring from --focus-ring.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-pigeonhole",
+          "selector": ".pg-link",
+          "nth": 0,
+          "caption": "Help link in the conversation",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "skip-link",
+      "kind": "component",
+      "name": "Skip link",
+      "type": "skip-link",
+      "use": "The first focusable thing on every signed-in page.",
+      "rules": "Visible only on focus; jumps to the main content.",
+      "a11y": "A real anchor to #main; focus:true sample shows its focus state.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-skip",
+          "nth": 0,
+          "caption": "On keyboard focus",
+          "story": "Focused",
+          "focus": true
+        }
+      ]
+    },
+    {
+      "id": "brand",
+      "kind": "component",
+      "name": "Brand",
+      "type": "chip",
+      "use": "The pigeon mark and wordmark, wherever Pigeon introduces itself.",
+      "rules": "The mark draws with ground/ink/orange tokens so it works on ink and on paper.",
+      "a11y": "Linked to the inbox with an aria-label; the mark is aria-hidden.",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-brand",
+          "nth": 0,
+          "caption": "On ink, in the sidebar",
+          "story": "OnInk"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-home",
+          "selector": ".pg-brand",
+          "nth": 0,
+          "caption": "On paper, on the site",
+          "story": "OnPaper"
+        }
+      ]
+    },
+    {
+      "id": "list-row",
+      "kind": "pattern",
+      "name": "Conversation row",
+      "group": "Inbox",
+      "type": "list-row",
+      "use": "One conversation in the queue.",
+      "rules": "Time in mono, subject bold, one-line snippet that truncates; the open row carries aria-current.",
+      "a11y": "A link row with aria-label \"name, time, subject\"; aria-current on the open row.",
+      "parts": [
+        "marker",
+        "chip",
+        "avatar"
+      ],
+      "props": {
+        "state": [
+          "open",
+          "unread"
+        ]
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-row",
+          "nth": 0,
+          "caption": "The open row",
+          "story": "Open",
+          "props": {
+            "state": "open"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-row",
+          "nth": 2,
+          "caption": "A waiting row",
+          "story": "Waiting",
+          "props": {
+            "state": "unread"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-phone",
+          "selector": ".pg-row",
+          "nth": 0,
+          "caption": "Phone row",
+          "story": "Phone",
+          "props": {
+            "state": "open"
+          }
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "kind": "pattern",
+      "name": "Conversation list",
+      "group": "Inbox",
+      "type": "list-row",
+      "use": "The list column: title, filters, rows, show more.",
+      "rules": "Filters in one row; rows truncate; Show more pages instead of scrolling forever.",
+      "a11y": "A labelled list; the count is in words.",
+      "parts": [
+        "list-row",
+        "filter",
+        "empty-state"
+      ],
+      "props": {
+        "state": [
+          "filled",
+          "empty"
+        ]
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-queue",
+          "nth": 0,
+          "caption": "Filled",
+          "story": "Filled",
+          "props": {
+            "state": "filled"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-empty-queue",
+          "selector": ".pg-queue",
+          "nth": 0,
+          "caption": "Empty",
+          "story": "Empty",
+          "props": {
+            "state": "empty"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-phone",
+          "selector": ".pg-queue",
+          "nth": 0,
+          "caption": "Phone list",
+          "story": "Phone",
+          "props": {
+            "state": "filled"
+          }
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "kind": "pattern",
+      "name": "Thread message",
+      "group": "Inbox",
+      "type": "card",
+      "use": "One message inside the conversation thread.",
+      "rules": "Who wrote it and when sit above the words; Ami's messages carry the violet treatment.",
+      "a11y": "Author and time are read before the body.",
+      "parts": [
+        "chip",
+        "avatar"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-msg",
+          "nth": 0,
+          "caption": "Ami's reply in the thread",
+          "story": "Ami"
+        }
+      ]
+    },
+    {
+      "id": "composer",
+      "kind": "pattern",
+      "name": "Composer",
+      "group": "Inbox",
+      "type": "text-input",
+      "use": "Writing a reply or a flock update.",
+      "rules": "Says who it sends as; one filled button to send.",
+      "a11y": "A labelled textarea; the send button states its action.",
+      "parts": [
+        "button",
+        "field",
+        "notice"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-take-over",
+          "selector": ".pg-composer",
+          "nth": 0,
+          "caption": "Reply as Wren",
+          "story": "Reply"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-write-update",
+          "selector": ".pg-composer",
+          "nth": 0,
+          "caption": "Writing a flock update",
+          "story": "Update"
+        }
+      ]
+    },
+    {
+      "id": "draft-card",
+      "kind": "pattern",
+      "name": "Ami draft",
+      "group": "Inbox",
+      "type": "card",
+      "use": "A reply Ami drafted, waiting for approval.",
+      "rules": "Shows the confidence and the source; Approve and send is the one filled button.",
+      "a11y": "The confidence is in words, not color alone.",
+      "parts": [
+        "card",
+        "button",
+        "chip"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-draft",
+          "selector": ".pg-draft",
+          "nth": 0,
+          "caption": "A draft with its confidence",
+          "story": "Default"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-draft-phone",
+          "selector": ".pg-draft",
+          "nth": 0,
+          "caption": "Phone draft",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "ami-status",
+      "kind": "pattern",
+      "name": "Ami status",
+      "group": "App shell",
+      "type": "notice",
+      "use": "The live Ami line at the foot of the sidebar.",
+      "rules": "One bold status line and one line of what it did today.",
+      "a11y": "A status that updates politely.",
+      "props": {
+        "state": [
+          "working",
+          "paused"
+        ]
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-ami-status",
+          "nth": 0,
+          "caption": "Working",
+          "story": "Working",
+          "props": {
+            "state": "working"
+          }
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-ami-paused",
+          "selector": ".pg-ami-status",
+          "nth": 0,
+          "caption": "Paused",
+          "story": "Paused",
+          "props": {
+            "state": "paused"
+          }
+        }
+      ]
+    },
+    {
+      "id": "side-item",
+      "kind": "pattern",
+      "name": "Sidebar item",
+      "group": "App shell",
+      "type": "navigation",
+      "use": "One view or pigeonhole in the sidebar.",
+      "rules": "Counts in mono; the current view carries aria-current; pigeonhole items carry their marker.",
+      "a11y": "aria-label \"name, count open\"; aria-current=\"page\" on the open view.",
+      "parts": [
+        "marker",
+        "stat"
+      ],
+      "props": {
+        "current": "boolean",
+        "kind": [
+          "view",
+          "pigeonhole"
+        ]
+      },
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-side-item",
+          "nth": 0,
+          "caption": "The current view",
+          "story": "Current",
+          "props": {
+            "current": true,
+            "kind": "view"
+          }
+        },
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".pg-side-item--hole",
+          "nth": 0,
+          "caption": "A pigeonhole with its marker",
+          "story": "Pigeonhole",
+          "props": {
+            "current": false,
+            "kind": "pigeonhole"
+          }
+        }
+      ]
+    },
+    {
+      "id": "side-find",
+      "kind": "pattern",
+      "name": "Sidebar find",
+      "group": "App shell",
+      "type": "search",
+      "use": "Find at the top of the sidebar.",
+      "rules": "A search field, never a button that opens a page.",
+      "a11y": "input type=\"search\" with aria-label=\"Find\".",
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-side-find",
+          "nth": 0,
+          "caption": "Empty find field",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "field-row",
+      "kind": "pattern",
+      "name": "Setting row",
+      "group": "Settings",
+      "type": "text-input",
+      "use": "One labelled setting with its control, on Ami and settings pages.",
+      "rules": "The label names the setting; the control sits right or below; a sublabel explains in one line.",
+      "a11y": "The row text labels the control.",
+      "parts": [
+        "field",
+        "switch",
+        "button"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ".ami-autonomy-row",
+          "nth": 0,
+          "caption": "Autonomy pills for one pigeonhole",
+          "story": "Autonomy"
+        }
+      ]
+    },
+    {
+      "id": "person-row",
+      "kind": "pattern",
+      "name": "Person row",
+      "group": "Team",
+      "type": "list-row",
+      "use": "One teammate on the team page.",
+      "rules": "Initials avatar, name, role; their state in words.",
+      "a11y": "Read as \"name, role, state\".",
+      "parts": [
+        "avatar",
+        "chip"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team",
+          "selector": ".team-member",
+          "nth": 0,
+          "caption": "A teammate row",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "kind": "pattern",
+      "name": "Steps",
+      "group": "Flocks",
+      "type": "notice",
+      "use": "The timeline of what happened in a flock.",
+      "rules": "Each step: when, then what, shortest first.",
+      "a11y": "An ordered list; times are read as words.",
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock",
+          "selector": ".pg-steps",
+          "nth": 0,
+          "caption": "A flock's timeline",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "banner-pattern",
+      "kind": "pattern",
+      "name": "Page banner",
+      "group": "Inbox",
+      "type": "notice",
+      "use": "The banner row at the top of a page's content.",
+      "rules": "Full width of the content column; one action at most.",
+      "a11y": "Announced as a status before the content.",
+      "parts": [
+        "banner",
+        "button"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing-card-added",
+          "selector": ".pg-banner",
+          "nth": 0,
+          "caption": "Card added, with its action",
+          "story": "Default"
+        }
+      ]
+    },
+    {
+      "id": "email-frame",
+      "kind": "pattern",
+      "name": "Email",
+      "group": "Emails",
+      "type": "card",
+      "use": "The envelope and card every Pigeon email is drawn in.",
+      "rules": "Envelope header states From and To; the card holds the words.",
+      "a11y": "Heading first; links are real links.",
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-sign-in",
+          "selector": ".em-mail",
+          "nth": 0,
+          "caption": "The sign-in email",
+          "story": "SignIn"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-receipt",
+          "selector": ".em-mail",
+          "nth": 0,
+          "caption": "A receipt",
+          "story": "Receipt"
+        }
+      ]
+    },
+    {
+      "id": "widget-frame",
+      "kind": "pattern",
+      "name": "Chat widget",
+      "group": "Chat widget",
+      "type": "dialog",
+      "use": "The customer-facing chat window on Bird Seed.",
+      "rules": "Says \"A person is on the way\" when a human takes over; starters are real questions.",
+      "a11y": "A labelled dialog with a close button; messages read oldest first.",
+      "parts": [
+        "avatar",
+        "button",
+        "field"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget",
+          "selector": ".pg-widget",
+          "nth": 0,
+          "caption": "Offering help",
+          "story": "Default"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-conversation",
+          "selector": ".pg-widget",
+          "nth": 0,
+          "caption": "In conversation",
+          "story": "Conversation"
+        }
+      ]
+    },
+    {
+      "id": "app-shell",
+      "kind": "layout",
+      "name": "App shell",
+      "type": "page-frame",
+      "use": "The frame every signed-in page sits in: ink sidebar, resizable columns, phone bar and dock.",
+      "rules": "Every signed-in screen renders inside it; a screen never draws its own sidebar, menu or header.",
+      "a11y": "Skip link first, then landmarks: nav Views, nav Pigeonholes, main #main.",
+      "parts": [
+        "skip-link",
+        "brand",
+        "side-find",
+        "side-item",
+        "ami-status",
+        "account-trigger",
+        "avatar"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ".pg-shell",
+          "nth": 0,
+          "caption": "Desktop, the inbox inside the shell",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-phone",
+          "selector": ".pg-shell",
+          "nth": 0,
+          "caption": "Phone, with bar and dock",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "site-frame",
+      "kind": "layout",
+      "name": "Site frame",
+      "type": "page-frame",
+      "use": "The public website frame: header, sections, footer.",
+      "rules": "Marketing copy only; sign-in links back to the app.",
+      "a11y": "A real header and footer; headings in order.",
+      "parts": [
+        "brand",
+        "link"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-home",
+          "selector": ".site-frame",
+          "nth": 0,
+          "caption": "The home page inside the site frame",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-home-phone",
+          "selector": ".site-frame",
+          "nth": 0,
+          "caption": "Phone",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "email-page",
+      "kind": "layout",
+      "name": "Email page",
+      "type": "page-frame",
+      "use": "The page frame for transactional email previews.",
+      "rules": "Centered card on paper; nothing interactive beyond links.",
+      "a11y": "One h1, the email subject.",
+      "parts": [
+        "email-frame"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-sign-in",
+          "selector": ".em-page",
+          "nth": 0,
+          "caption": "The email page",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-sign-in-phone",
+          "selector": ".em-page",
+          "nth": 0,
+          "caption": "Phone",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "widget-page",
+      "kind": "layout",
+      "name": "Widget page",
+      "type": "page-frame",
+      "use": "The customer-side page holding the chat widget.",
+      "rules": "The widget floats over the demo site; the page exists to host it.",
+      "a11y": "The widget is the labelled dialog; the page behind is inert.",
+      "parts": [
+        "widget-frame"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget",
+          "selector": ".pg-widget",
+          "nth": 0,
+          "caption": "Widget over the demo page",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-phone",
+          "selector": ".pg-widget",
+          "nth": 0,
+          "caption": "Phone",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "auth-frame",
+      "kind": "layout",
+      "name": "Sign-in frame",
+      "type": "page-frame",
+      "use": "The frame for sign-in, sent-link and expired-link pages, and invite acceptance.",
+      "rules": "A centered brand and card on paper; nothing competes with the one action.",
+      "a11y": "One h1; the form is labelled; errors announce.",
+      "parts": [
+        "brand",
+        "field",
+        "button"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "sign-in",
+          "selector": ".sign-in",
+          "nth": 0,
+          "caption": "Sign in to Pigeon",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "invite-accept",
+          "selector": ".sign-in",
+          "nth": 0,
+          "caption": "Accepting an invite",
+          "story": "InviteForm"
+        }
+      ]
+    },
+    {
+      "id": "onboard-frame",
+      "kind": "layout",
+      "name": "Onboarding frame",
+      "type": "page-frame",
+      "use": "The wizard frame for first-run onboarding: rail with steps, step content.",
+      "rules": "The rail shows where you are; one question per step.",
+      "a11y": "Steps are a labelled list; the current step is aria-current.",
+      "parts": [
+        "brand",
+        "field",
+        "button"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-address",
+          "selector": ".ob-wizard",
+          "nth": 0,
+          "caption": "The wizard around a step",
+          "story": "Wizard"
+        }
+      ]
+    },
+    {
+      "id": "screen-account-menu",
+      "kind": "screen",
+      "name": "account-menu",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "account-menu",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the sidebar's account menu",
+          "story": "Desktop"
+        }
+      ]
+    },
+    {
+      "id": "screen-ami",
+      "kind": "screen",
+      "name": "ami",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "ami",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/ami",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "ami-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/ami (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-app-error",
+      "kind": "screen",
+      "name": "app-error",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "app-error",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Something went wrong on our side\", Refresh, drawn for dec7",
+          "story": "Desktop"
+        }
+      ]
+    },
+    {
+      "id": "screen-app-error-phone",
+      "kind": "screen",
+      "name": "app-error-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "app-error-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Something went wrong on our side\", Refresh, drawn for dec7 (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "app-error-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Something went wrong on our side\", Refresh, drawn for dec7 (390 px)",
+          "story": "AnswerPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-app-not-found",
+      "kind": "screen",
+      "name": "app-not-found",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "app-not-found",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "signed in, \"That page isn't here\" with Back to the inbox, drawn for dec7",
+          "story": "Desktop"
+        }
+      ]
+    },
+    {
+      "id": "screen-app-not-found-phone",
+      "kind": "screen",
+      "name": "app-not-found-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "app-not-found-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "signed in, \"That page isn't here\" with Back to the inbox, drawn for dec7 (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "app-not-found-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "signed in, \"That page isn't here\" with Back to the inbox, drawn for dec7 (390 px)",
+          "story": "AnswerPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-billing",
+      "kind": "screen",
+      "name": "billing",
+      "group": "Billing",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "billing.html",
+          "state": "billing",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/billing, Bird Seed on Flock, as Wren",
+          "story": "Desktop"
+        },
+        {
+          "file": "billing.html",
+          "state": "billing-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/billing, Bird Seed on Flock, as Wren (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-bottom-menu-phone",
+      "kind": "screen",
+      "name": "bottom-menu-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "bottom-menu-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Menu sheet (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "bottom-menu-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Menu sheet (390 px)",
+          "story": "AnswerPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-chat-widget",
+      "kind": "screen",
+      "name": "chat-widget",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "chat-widget-launcher",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a customer's page with the snippet, the launcher closed",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "chat-widget-launcher-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a customer's page with the snippet, the launcher closed (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-disconnect",
+      "kind": "screen",
+      "name": "connector-disconnect",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-disconnect",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail, what stops and what stays, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-disconnect-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail, what stops and what stays, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-manage",
+      "kind": "screen",
+      "name": "connector-manage",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-manage-gmail",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-manage-gmail-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Gmail (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connector-permission",
+      "kind": "screen",
+      "name": "connector-permission",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connector-permission-stripe",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe, \"Paste a key\"",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connector-permission-stripe-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Stripe, \"Paste a key\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-connectors",
+      "kind": "screen",
+      "name": "connectors",
+      "group": "Connectors",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "connect.html",
+          "state": "connectors",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/connectors, 6 of 6 connected",
+          "story": "Desktop"
+        },
+        {
+          "file": "connect.html",
+          "state": "connectors-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/connectors, 6 of 6 connected (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-context-menu-phone",
+      "kind": "screen",
+      "name": "context-menu-phone",
+      "group": "answer",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-snooze-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, the Snooze sheet (Later today, Tomorrow morning, Next Monday), drawn for dec7 ",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-move-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, the Move sheet, listing the other pigeonholes, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-customer-help",
+      "kind": "screen",
+      "name": "customer-help",
+      "group": "Chat widget",
+      "parts": [
+        "widget-page"
+      ],
+      "samples": [
+        {
+          "file": "customer.html",
+          "state": "customer-help",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/help/export-to-csv, with the chat launcher",
+          "story": "Desktop"
+        },
+        {
+          "file": "customer.html",
+          "state": "customer-help-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/help/export-to-csv, with the chat launcher (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-ami-reply",
+      "kind": "screen",
+      "name": "email-ami-reply",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-ami-reply",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara gets Ami's reply in \"I was charged twice this month\", drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-ami-reply-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara gets Ami's reply in \"I was charged twice this month\", drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-chat-reply",
+      "kind": "screen",
+      "name": "email-chat-reply",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-chat-reply",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Tunde Afolabi closed the chat, and Wren's answer arrives by email, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-chat-reply-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Tunde Afolabi closed the chat, and Wren's answer arrives by email, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-flock-update",
+      "kind": "screen",
+      "name": "email-flock-update",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-flock-update",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara gets the update sent to the \"Export to CSV fails on Safari\" flock, drawn for de",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-flock-update-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara gets the update sent to the \"Export to CSV fails on Safari\" flock, drawn for de",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-holding-reply",
+      "kind": "screen",
+      "name": "email-holding-reply",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-holding-reply",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Viktor Elmgren gets the holding reply naming Wren, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-holding-reply-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Viktor Elmgren gets the holding reply naming Wren, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-invite",
+      "kind": "screen",
+      "name": "email-invite",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-invite",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Wren invites new@birdseed.example to Bird Seed, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-invite-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Wren invites new@birdseed.example to Bird Seed, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-payment-failed",
+      "kind": "screen",
+      "name": "email-payment-failed",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-payment-failed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Your last payment didn't go through.\", to Wren, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-payment-failed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Your last payment didn't go through.\", to Wren, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-person-reply",
+      "kind": "screen",
+      "name": "email-person-reply",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-person-reply",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Wren's reply to Viktor, in the same thread, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-person-reply-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Wren's reply to Viktor, in the same thread, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-receipt",
+      "kind": "screen",
+      "name": "email-receipt",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-receipt",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the November 18 receipt, Flock, 5 seats, $145.00, to Wren, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-receipt-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the November 18 receipt, Flock, 5 seats, $145.00, to Wren, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-sign-in",
+      "kind": "screen",
+      "name": "email-sign-in",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-sign-in",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Your sign-in link for Pigeon\", to Wren, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-sign-in-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Your sign-in link for Pigeon\", to Wren, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-email-trial-ending",
+      "kind": "screen",
+      "name": "email-trial-ending",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "email-trial-ending",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "to Wren, three days before the Flock trial ends with no card, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "email-trial-ending-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "to Wren, three days before the Flock trial ends with no card, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-feedback-list",
+      "kind": "screen",
+      "name": "feedback-list",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "feedback",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/feedback, a live screen with no pigeon-2 id",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "feedback-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/feedback, a live screen with no pigeon-2 id (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-feedback-new",
+      "kind": "screen",
+      "name": "feedback-new",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "feedback-new",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"New note\" dialog, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "feedback-new-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"New note\" dialog, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-find-phone",
+      "kind": "screen",
+      "name": "find-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "find-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Find sheet, empty (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "find-results-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"charged\" typed, the matches (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flock",
+      "kind": "screen",
+      "name": "flock",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", in the air, Return flight armed",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Export to CSV fails on Safari\", in the air, Return flight armed (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flock-link-issue",
+      "kind": "screen",
+      "name": "flock-link-issue",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flock-link-issue",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"Link an issue\" dialog",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flock-link-issue-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"Link an issue\" dialog (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-flocks-list",
+      "kind": "screen",
+      "name": "flocks-list",
+      "group": "Flocks",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "flock.html",
+          "state": "flocks-list",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks",
+          "story": "Desktop"
+        },
+        {
+          "file": "flock.html",
+          "state": "flocks-list-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-handoff",
+      "kind": "screen",
+      "name": "handoff",
+      "group": "Handoff",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "handoff.html",
+          "state": "handoff",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/needs-a-human, the first conversation open",
+          "story": "Desktop"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox",
+      "kind": "screen",
+      "name": "inbox",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/all, the first conversation open",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "inbox-after-onboarding",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the inbox right after onboarding",
+          "story": "FirstRun"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-conversation-phone",
+      "kind": "screen",
+      "name": "inbox-conversation-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-draft-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"I was charged twice this month\", what Ami checked and Ami's draft (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-sent-undo-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Nell Abara, \"Sent, and the refund is on its way\" with Undo (10), nothing sent yet, drawn f",
+          "story": "Phone"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-conversation-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a Needs a human conversation (390 px)",
+          "story": "HandoffPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-inbox-list-phone",
+      "kind": "screen",
+      "name": "inbox-list-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "inbox-limit-near-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "Fledgling, 16 conversations left this month (drawn for billing) (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "inbox-past-due-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the last payment didn't go through (drawn for billing) (390 px)",
+          "story": "Phone"
+        },
+        {
+          "file": "first-run.html",
+          "state": "inbox-after-onboarding-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the inbox right after onboarding (390 px)",
+          "story": "FirstRunPhone"
+        },
+        {
+          "file": "handoff.html",
+          "state": "handoff-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/needs-a-human, the list alone (390 px)",
+          "story": "HandoffPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-invite-accept",
+      "kind": "screen",
+      "name": "invite-accept",
+      "group": "First run",
+      "parts": [
+        "auth-frame"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "invite-accept",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the invitation link, signed out, Join Bird Seed on Pigeon, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "invite-accept-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the invitation link, signed out, Join Bird Seed on Pigeon, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-invite-expired",
+      "kind": "screen",
+      "name": "invite-expired",
+      "group": "First run",
+      "parts": [
+        "auth-frame"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "invite-expired",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "an invitation that was used or has expired, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "invite-expired-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "an invitation that was used or has expired, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-address",
+      "kind": "screen",
+      "name": "onboarding-address",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-address",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 1, \"Your inbox\", nothing entered",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-address-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 1, \"Your inbox\", nothing entered (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-autonomy",
+      "kind": "screen",
+      "name": "onboarding-autonomy",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-autonomy",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 4, \"The leash\"",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-autonomy-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 4, \"The leash\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-connectors",
+      "kind": "screen",
+      "name": "onboarding-connectors",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-connectors",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 3, 0 of 3 connected",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-connectors-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 3, 0 of 3 connected (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-done",
+      "kind": "screen",
+      "name": "onboarding-done",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-done",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"All set\", \"Ami is in the air.\"",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-done-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"All set\", \"Ami is in the air.\" (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-pigeonholes",
+      "kind": "screen",
+      "name": "onboarding-pigeonholes",
+      "group": "First run",
+      "parts": [
+        "onboard-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "onboarding-pigeonholes",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 2 with the seed's read",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "onboarding-pigeonholes-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "step 2 with the seed's read (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-page-menu-phone",
+      "kind": "screen",
+      "name": "page-menu-phone",
+      "group": "Inbox",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "answer.html",
+          "state": "page-menu-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Pages sheet (390 px)",
+          "story": "Desktop"
+        },
+        {
+          "file": "answer.html",
+          "state": "page-menu-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the Pages sheet (390 px)",
+          "story": "AnswerPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-pigeonhole-edit",
+      "kind": "screen",
+      "name": "pigeonhole-edit",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-edit",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"Edit Billing\" dialog",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-edit-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the \"Edit Billing\" dialog (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-pigeonhole-settings",
+      "kind": "screen",
+      "name": "pigeonhole-settings",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-settings",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/pigeonhole-settings",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "pigeonhole-settings-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/pigeonhole-settings (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-rename-workspace",
+      "kind": "screen",
+      "name": "rename-workspace",
+      "group": "Settings",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "tune.html",
+          "state": "rename-workspace",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the dialog, from the account menu",
+          "story": "Desktop"
+        },
+        {
+          "file": "tune.html",
+          "state": "rename-workspace-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the dialog, from Menu (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-return-flight-email",
+      "kind": "screen",
+      "name": "return-flight-email",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "return-flight-email",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the note to Dalia Winslow, \"The VAT number bug you reported is fixed\", from the live templ",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "return-flight-email-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the note to Dalia Winslow, \"The VAT number bug you reported is fixed\", from the live templ",
+          "story": "Phone"
+        },
+        {
+          "file": "flock.html",
+          "state": "return-flight-email",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the note to Dalia Winslow, \"The VAT number bug you reported is fixed\", from the live templ",
+          "story": "Flock"
+        },
+        {
+          "file": "flock.html",
+          "state": "return-flight-email-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "the note to Dalia Winslow, \"The VAT number bug you reported is fixed\", from the live templ",
+          "story": "FlockPhone"
+        }
+      ]
+    },
+    {
+      "id": "screen-sign-in",
+      "kind": "screen",
+      "name": "sign-in",
+      "group": "First run",
+      "parts": [
+        "auth-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "sign-in",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/sign-in, signed out",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "sign-in-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/sign-in, signed out (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-sign-in-expired",
+      "kind": "screen",
+      "name": "sign-in-expired",
+      "group": "First run",
+      "parts": [
+        "auth-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "sign-in-expired",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a link that cannot be used (/sign-in#token=…)",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "sign-in-expired-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a link that cannot be used (/sign-in#token=…) (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-sign-in-sent",
+      "kind": "screen",
+      "name": "sign-in-sent",
+      "group": "First run",
+      "parts": [
+        "auth-frame"
+      ],
+      "samples": [
+        {
+          "file": "first-run.html",
+          "state": "sign-in-sent",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Check your email\" after Send link",
+          "story": "Desktop"
+        },
+        {
+          "file": "first-run.html",
+          "state": "sign-in-sent-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "\"Check your email\" after Send link (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-changelog",
+      "kind": "screen",
+      "name": "site-changelog",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-changelog",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/changelog, signed out",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-changelog-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/changelog, signed out (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-home",
+      "kind": "screen",
+      "name": "site-home",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-home",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/, signed out",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-home-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/, signed out (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-not-found",
+      "kind": "screen",
+      "name": "site-not-found",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-not-found",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a page that isn't there, signed out, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-not-found-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "a page that isn't there, signed out, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-privacy",
+      "kind": "screen",
+      "name": "site-privacy",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-privacy",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/privacy, signed out, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-privacy-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/privacy, signed out, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-site-terms",
+      "kind": "screen",
+      "name": "site-terms",
+      "group": "Site",
+      "parts": [
+        "site-frame"
+      ],
+      "samples": [
+        {
+          "file": "visit.html",
+          "state": "site-terms",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/terms, signed out, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "visit.html",
+          "state": "site-terms-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/terms, signed out, drawn for dec7 (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-slack-reply",
+      "kind": "screen",
+      "name": "slack-reply",
+      "group": "Emails",
+      "parts": [
+        "email-page"
+      ],
+      "samples": [
+        {
+          "file": "emails.html",
+          "state": "slack-reply",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "#fieldnote-studio, Nell's question and the answer in the same thread, drawn for dec7",
+          "story": "Desktop"
+        },
+        {
+          "file": "emails.html",
+          "state": "slack-reply-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "#fieldnote-studio, Nell's question and the answer in the same thread, drawn for dec7 (390 ",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-team",
+      "kind": "screen",
+      "name": "team",
+      "group": "Team",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "team.html",
+          "state": "team",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/team, the team and the invitations",
+          "story": "Desktop"
+        },
+        {
+          "file": "team.html",
+          "state": "team-invite-flock-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "on Flock, inviting adds a seat, the price before sending (drawn for billing) (390 px)",
+          "story": "Phone"
+        }
+      ]
+    }
+  ]
+}
