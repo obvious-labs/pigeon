@@ -1,8 +1,8 @@
-# 0013: Queue filter pills scroll in one row, never wrap
+# 0013: queue filter pills scroll in one row, never wrap
 
-**Status:** accepted — December 8, 2026, decided by build owner Ashley Tomblin via chat.
+**Status:** accepted December 8, 2026, decided by build owner Ashley Tomblin via chat.
 
-**Context:** The prototype's `.pg-queue-pills` rule wrapped the show filters onto a second line when the queue column was narrow; the orphaned Done pill was never a deliberate design — the build owner saw it and rejected it.
+**Context:** The prototype's `.pg-queue-pills` rule wrapped the show filters onto a second line when the queue column was narrow; the orphaned Done pill was never a deliberate design, and the build owner saw it and rejected it.
 
 **Decision:** The queue's filter pill row (fieldset.pg-queue-pills in the conversation-list pattern) renders as a single horizontal row that never wraps. When the pills do not fit, the row scrolls horizontally with clean momentum scrolling and a hidden scrollbar. An edge fade on the trailing side is the scroll affordance (the conversation-list pattern toggles the fade from scroll position; the prototype draws the static trailing fade). The row stays keyboard reachable: focusing a pill scrolls it into view, and a vertical mouse wheel keeps scrolling the page instead of being trapped into horizontal scrolling.
 
