@@ -1,6 +1,7 @@
 import { Avatar } from '../../../design/system/components/Avatar';
 import { buttonClass } from '../../../design/system/components/Button';
 import { chipClass } from '../../../design/system/components/Chip';
+import { AutonomyDemo } from './_components/AutonomyDemo';
 import { isSignedIn } from './_components/session';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
@@ -85,19 +86,6 @@ const BULLETS = [
 ] as const;
 
 const AMI_PILLS = ['Stripe', 'Linear', 'GitHub', 'Slack', 'Notion', 'Sentry', 'Gmail'] as const;
-
-const AUTONOMY_ROWS = [
-  { name: 'Bug', pressed: 'Ask first', note: 'Ami sends after one tap of approval.' },
-  {
-    name: 'Billing',
-    pressed: 'Draft only',
-    note: 'Ami writes a draft and waits for a person to send it.',
-  },
-  { name: 'How-to', pressed: 'Send', note: 'Ami replies on its own and logs what it did.' },
-  { name: 'Feature request', pressed: 'Ask first', note: 'Ami sends after one tap of approval.' },
-] as const;
-
-const AUTONOMY_LEVELS = ['Draft only', 'Ask first', 'Send'] as const;
 
 const TEAM = [
   {
@@ -371,37 +359,7 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
-            <div className="site-autonomy-card">
-              <div className="site-autonomy-head">
-                <span className="site-autonomy-title">Ami&apos;s autonomy</span>
-                <span className="site-autonomy-where">Settings / Agent</span>
-              </div>
-              {AUTONOMY_ROWS.map((row) => (
-                <div className="site-autonomy-row" key={row.name}>
-                  <span className="site-autonomy-name">{row.name}</span>
-                  <div>
-                    <div aria-label={`Autonomy for ${row.name}`} className="pg-seg" role="group">
-                      {AUTONOMY_LEVELS.map((level) => {
-                        const pressed = level === row.pressed;
-                        return (
-                          <button
-                            aria-pressed={pressed}
-                            key={level}
-                            tabIndex={pressed ? 0 : -1}
-                            type="button"
-                          >
-                            {level}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p aria-live="polite" className="pg-t-meta">
-                      {row.note}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <AutonomyDemo />
           </div>
         </section>
         <section className="site-section site-section--flush-top site-connectors" id="connectors">
