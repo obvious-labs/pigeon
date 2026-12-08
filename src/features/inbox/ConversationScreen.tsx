@@ -11,6 +11,7 @@ import { AmiDraft } from '../../../design/system/patterns/inbox/ami-draft/AmiDra
 import { Avatar } from '../../../design/system/components/Avatar';
 import { Chip } from '../../../design/system/components/Chip';
 import { ThreadMessage } from '../../../design/system/patterns/inbox/thread-message/ThreadMessage';
+import { reopenConversationAction } from './actions';
 import type { QueueScreenProps } from './QueueScreen';
 import type { ConversationToolsProps } from './ConversationTools';
 import { QueueScreen } from './QueueScreen';
@@ -19,14 +20,27 @@ import { initialsOf } from './view';
 import type { ThreadMessageView } from './view';
 import './inbox.css';
 
+/** A notice card under the thread (the prototype's pg-plain-notice). */
+interface PlainNotice {
+  title: string;
+  words: string;
+}
+
 interface ConversationScreenData {
   subject: string;
   holeName: string;
   sortNote: string | null;
+  /** The assignee's name, for the "Assigned to ..." header chip. */
+  assigneeName: string | null;
+  /** "Promised a reply today", while Ami's holding reply stands. */
+  promisedChip: string | null;
   messages: ThreadMessageView[];
   draftBody: string | null;
   isDone: boolean;
-  snoozedUntil: string | null;
+  /** The snoozed conversation's notice (#inbox-snoozed). */
+  snoozedNotice: PlainNotice | null;
+  /** The done conversation's notice, with Reopen (#inbox-done-reopen). */
+  doneNotice: PlainNotice | null;
 }
 
 interface ConversationDetailsData {
@@ -65,7 +79,10 @@ export function ConversationScreen({
             <div className="pg-conversation-chips">
               <Chip>{conversation.holeName}</Chip>
               {conversation.sortNote ? <Chip>{conversation.sortNote}</Chip> : null}
-              {conversation.snoozedUntil ? <Chip>{conversation.snoozedUntil}</Chip> : null}
+              {conversation.assigneeName ? (
+                <Chip>Assigned to {conversation.assigneeName}</Chip>
+              ) : null}
+              {conversation.promisedChip ? <Chip>{conversation.promisedChip}</Chip> : null}
             </div>
           </div>
           <ConversationTools {...tools} isDone={conversation.isDone} />
@@ -76,6 +93,7 @@ export function ConversationScreen({
               key={index}
               who={message.who}
               from={message.from}
+              context={message.context}
               time={message.time}
               body={message.body}
             />
@@ -83,6 +101,29 @@ export function ConversationScreen({
         </div>
         {conversation.draftBody ? (
           <AmiDraft status="Waiting for your review" body={conversation.draftBody} />
+        ) : null}
+        {conversation.snoozedNotice ? (
+          <div className="pg-card pg-plain-notice">
+            <b>{conversation.snoozedNotice.title}</b>
+            <span>{conversation.snoozedNotice.words}</span>
+          </div>
+        ) : null}
+        {conversation.doneNotice ? (
+          <div className="pg-card pg-plain-notice">
+            <b>{conversation.doneNotice.title}</b>
+            <span>{conversation.doneNotice.words}</span>
+            <div>
+              <button
+                type="button"
+                className="pg-btn pg-btn--secondary pg-btn--sm"
+                onClick={() =>
+                  void reopenConversationAction({ conversationId: tools.conversationId })
+                }
+              >
+                Reopen
+              </button>
+            </div>
+          </div>
         ) : null}
       </section>
       <aside className="pg-inbox-details" aria-label="Customer details">

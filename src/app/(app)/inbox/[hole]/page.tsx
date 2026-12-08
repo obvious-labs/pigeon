@@ -2,6 +2,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
+import {
+  EMPTY_QUEUE_TITLE,
+  emptyQueueWords,
+  GENERIC_EMPTY_QUEUE,
+  NEEDS_A_HUMAN_QUEUE_SUB,
+  NO_CONVERSATION_OPEN,
+} from '@/core/conversations/copy';
 import { FILTERS, parseFilter } from '@/core/conversations/filters';
 import {
   countInboxRows,
@@ -12,6 +19,7 @@ import {
 } from '@/core/conversations/queue';
 import { resolveWorkspaceId } from '@/core/workspace';
 import { getDb } from '@/db';
+import { EmptyState } from '../../../../../design/system/components/EmptyState';
 import { QueueScreen } from '@/features/inbox/QueueScreen';
 import { toQueueRowView } from '@/features/inbox/view';
 import type { QueueRowView } from '@/features/inbox/view';
@@ -86,10 +94,16 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
     href: `/inbox/${hole}?filter=${choice.key}`,
   }));
 
-  const empty = {
-    title: 'Nothing here',
-    words: 'No conversations match this filter yet.',
-  };
+  // The prototype's #inbox-empty-queue draws a pigeonhole's queue empty on
+  // the Needs-you filter with its own words, the count naming the hole's
+  // open conversations. The pairs it does not draw keep the generic words.
+  const empty =
+    !isAll && filter === 'needs_you'
+      ? {
+          title: EMPTY_QUEUE_TITLE,
+          words: emptyQueueWords(holeView.name, holeView.open),
+        }
+      : GENERIC_EMPTY_QUEUE;
 
   const nextLimit = limit + DEFAULT_LIMIT;
   const showMoreHref =
@@ -101,12 +115,18 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
         <QueueScreen
           title={isAll ? 'Inbox' : holeView.name}
           count={filter === 'done' ? `${count} done` : `${count} open`}
+          sub={holeSummary?.nameKey === 'needs_a_human' ? NEEDS_A_HUMAN_QUEUE_SUB : undefined}
           filters={filters}
           rows={views}
           empty={empty}
           showMoreHref={showMoreHref}
         />
       </div>
+      {rows.length === 0 ? (
+        <EmptyState role="status" title={NO_CONVERSATION_OPEN.title}>
+          {NO_CONVERSATION_OPEN.words}
+        </EmptyState>
+      ) : null}
     </div>
   );
 }

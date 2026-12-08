@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
+import { doneNotice, promisedReplyChip, snoozedNotice } from '@/core/conversations/copy';
 import { getConversationDetail } from '@/core/conversations/detail';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
@@ -63,6 +64,13 @@ export default async function ConversationPage({ params }: ConversationPageProps
     .slice(0, QUEUE_LIMIT)
     .map((row) => toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now));
 
+  // The notices under the thread and the header chips, worded at request
+  // time so the snooze stays honest whenever the page renders.
+  const snoozedUntil =
+    detail.snoozedUntil !== null && detail.snoozedUntil.getTime() > now.getTime()
+      ? detail.snoozedUntil
+      : null;
+
   const snoozeChoices = snoozeOptions(now).map((choice) => ({
     key: choice.key,
     label: choice.label,
@@ -86,10 +94,15 @@ export default async function ConversationPage({ params }: ConversationPageProps
         holeName: detail.pigeonhole.name,
         sortNote:
           detail.sortConfidence === null ? null : `Sorted by Ami, ${detail.sortConfidence}% sure`,
+        assigneeName: detail.assignedTo?.name ?? null,
+        promisedChip: promisedReplyChip(detail.holdingReplySentAt, now),
         messages: toThreadMessageViews(detail),
         draftBody: detail.draft?.body ?? null,
         isDone: detail.status === 'done',
-        snoozedUntil: null,
+        snoozedNotice: snoozedUntil
+          ? snoozedNotice(snoozedUntil, now, detail.pigeonhole.name, detail.customer.name)
+          : null,
+        doneNotice: detail.status === 'done' ? doneNotice(detail.customer.name) : null,
       }}
       tools={{
         conversationId: detail.id,
