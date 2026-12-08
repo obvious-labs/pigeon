@@ -10,7 +10,7 @@ export interface TileProps {
   icon: ReactNode;
 }
 
-/** One connected thing or one choice, icon above its name. */
+/** One connected thing or one choice: icon beside its name. */
 export function Tile({ name, line, icon }: TileProps) {
   return (
     <div className="pg-tile">

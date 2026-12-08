@@ -18,8 +18,12 @@
   position: absolute;
 }
 
+.pg-skip:focus,
 .pg-skip:focus-visible {
   transform: none;
+}
+
+.pg-skip:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }

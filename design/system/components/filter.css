@@ -20,6 +20,7 @@
   padding: var(--space-1h) var(--space-3);
   border-radius: var(--radius-pill);
   border: var(--border);
+  border-color: var(--text-meta);
   background: var(--surface);
 }
 

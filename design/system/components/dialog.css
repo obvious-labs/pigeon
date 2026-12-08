@@ -23,7 +23,6 @@
 .pg-dialog-title {
   font-size: 20px; /* between --text-lg and --display-sm; no token at this size */
   font-weight: var(--weight-semibold);
-  margin: 0;
 }
 
 .pg-dialog-actions {
