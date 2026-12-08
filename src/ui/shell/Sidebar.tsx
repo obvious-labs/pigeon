@@ -89,7 +89,9 @@ export function Sidebar({ activeView, activePigeonholeSlug, onSignOut }: Sidebar
           expanded={accountOpen}
           onClick={() => setAccountOpen((open) => !open)}
         />
-        {accountOpen ? <AccountMenu onClose={() => setAccountOpen(false)} onSignOut={onSignOut} /> : null}
+        {accountOpen ? (
+          <AccountMenu onClose={() => setAccountOpen(false)} onSignOut={onSignOut} />
+        ) : null}
       </div>
     </aside>
   );
@@ -100,7 +102,13 @@ export function Sidebar({ activeView, activePigeonholeSlug, onSignOut }: Sidebar
  * (team.html, answer.html): the person's name over their workspace, then
  * Team, Billing, Replay setup, Rename workspace, Sign out.
  */
-function AccountMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: () => Promise<void> }) {
+function AccountMenu({
+  onClose,
+  onSignOut,
+}: {
+  onClose: () => void;
+  onSignOut: () => Promise<void>;
+}) {
   return (
     <div className="shell-menu-anchor">
       <Menu label={`${DEMO_PERSON.name}, account menu`}>

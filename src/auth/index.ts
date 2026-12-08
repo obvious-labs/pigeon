@@ -15,7 +15,8 @@ import { nextCookies } from 'better-auth/next-js';
 import { PIGEON_SENDER, SignInEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { getEnv, type Env } from '@/env';
-import { getDb, type PigeonDb } from '@/db';
+import { getDb } from '@/db';
+import type { AnyDb } from '@/data-access/types';
 import * as schema from '@/db/schema';
 import { createEmailConnector, type EmailConnector } from '@/integrations/email';
 import { resolveAdapterMode } from '@/integrations/modes';
@@ -24,7 +25,9 @@ import { resolveAdapterMode } from '@/integrations/modes';
 export const SIGN_IN_LINK_TTL_SECONDS = 15 * 60;
 
 export interface AuthWiring {
-  db: PigeonDb;
+  // AnyDb: the deployed wiring passes the postgres-js handle, the auth tests
+  // pass PGlite's — Better Auth's drizzle adapter speaks both (see AnyDb).
+  db: AnyDb;
   email: EmailConnector;
   baseUrl: string;
   secret: string;
@@ -55,9 +58,7 @@ export function createAuth(wiring: AuthWiring): Auth {
       magicLink({
         expiresIn: SIGN_IN_LINK_TTL_SECONDS,
         sendMagicLink: async ({ email, url }) => {
-          const rendered = await renderEmail(
-            SignInEmail({ address: email, signInUrl: url }),
-          );
+          const rendered = await renderEmail(SignInEmail({ address: email, signInUrl: url }));
           const result = await wiring.email.send({
             from: PIGEON_SENDER,
             to: email,
@@ -84,7 +85,7 @@ export function createAuth(wiring: AuthWiring): Auth {
  */
 const DEV_ONLY_AUTH_SECRET = 'dev-only-pigeon-sandbox-secret';
 
-export function authWiringFromEnv(env: Env, db: PigeonDb, email: EmailConnector): AuthWiring {
+function authWiringFromEnv(env: Env, db: AnyDb, email: EmailConnector): AuthWiring {
   if ((env.appEnv === 'preview' || env.appEnv === 'production') && !env.betterAuthSecret) {
     // Unreachable while the env guard holds; kept as a named check so the
     // wiring can never silently run secret-less on a deploy.

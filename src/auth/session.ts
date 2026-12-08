@@ -12,7 +12,7 @@ import { getSessionCookie } from 'better-auth/cookies';
 import { getAuth } from './index';
 
 /** The full session with its user, or null when nobody is signed in. */
-export async function getAuthSession() {
+async function getAuthSession() {
   return getAuth().api.getSession({ headers: await headers() });
 }
 

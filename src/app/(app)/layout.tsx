@@ -12,7 +12,5 @@ import { signOutAction } from './sign-out-action';
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireAuthSession();
-  return (
-    <ShellFrame onSignOut={signOutAction}>{children}</ShellFrame>
-  );
+  return <ShellFrame onSignOut={signOutAction}>{children}</ShellFrame>;
 }

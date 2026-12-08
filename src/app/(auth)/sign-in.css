@@ -205,7 +205,7 @@ img {
 
 .sign-in-or::before,
 .sign-in-or::after {
-  content: "";
+  content: '';
   border-top: var(--border);
   flex: 1 1 0%;
 }
