@@ -32,10 +32,14 @@ import {
   upsertVisitorCustomer,
 } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
+import { getEnv } from '@/env';
 import { ChatReplyEmail } from '@/emails/customer';
 import { renderEmail } from '@/emails/render';
+import { createAmiModel } from '@/integrations/ami';
 import type { AmiModel } from '@/integrations/ami/types';
+import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
+import { resolveAdapterMode } from '@/integrations/modes';
 import type { conversation, pigeonhole } from '@/db/schema';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
@@ -46,6 +50,16 @@ const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
 const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
 export const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
+
+/** The Ami model a route uses when no test supplies one (billing's pattern). */
+function defaultAmiModel(): AmiModel {
+  return createAmiModel(resolveAdapterMode(getEnv()));
+}
+
+/** The email connector a route uses when no test supplies one. */
+function defaultEmailConnector(): EmailConnector {
+  return createEmailConnector(resolveAdapterMode(getEnv()));
+}
 
 /** Refusal copy for every unauthorized widget start (C-10). */
 export const NOT_SET_UP_COPY = 'This chat is not set up';
@@ -68,6 +82,8 @@ export interface VisitorChatState {
   conversationId: string;
   /** 'ami' while Ami holds the thread; 'person' once it is handed off. */
   phase: 'ami' | 'person';
+  /** The hole person's first name once the chat is handed off (C-8). */
+  personName?: string;
   messages: VisitorChatMessage[];
 }
 
@@ -144,7 +160,7 @@ function firstLine(text: string): string {
  */
 export async function sendVisitorMessage(
   db: AnyDb,
-  ami: AmiModel,
+  ami: AmiModel = defaultAmiModel(),
   input: { organizationId: string; visitorToken: string; text: string },
 ): Promise<VisitorChatState> {
   const existing = await getConversationByVisitorToken(
@@ -280,13 +296,14 @@ export async function handVisitorToPerson(
     handoffReason: 'contract_question',
   });
   const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;
+  const personName = owner?.name.split(' ')[0] ?? undefined;
   await addMessage(db, {
     id: randomUUID(),
     conversationId: conversationRow.id,
     organizationId: input.organizationId,
     direction: 'outgoing',
     channel: 'chat',
-    body: handoffChatLine(owner?.name.split(' ')[0] ?? undefined),
+    body: handoffChatLine(personName),
     sentByType: 'ami',
   });
   await recordActivity(db, {
@@ -296,7 +313,10 @@ export async function handVisitorToPerson(
     actorType: 'ami',
     detail: `moved to ${hole.name} at the visitor's request`,
   });
-  return readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken);
+  return {
+    ...(await readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken)),
+    personName,
+  };
 }
 
 /** The visitor's conversation, undefined when the token does not own it. */
@@ -341,9 +361,12 @@ export async function readVisitorChat(
     listMessages(db, organizationId, conversationId),
     getPigeonholeById(db, organizationId, conversationRow.pigeonholeId),
   ]);
+  const isHandedOff = hole?.nameKey === HANDOFF_HOLE_NAME_KEY;
+  const owner = isHandedOff && hole?.ownerId ? await getUserById(db, hole.ownerId) : undefined;
   return {
     conversationId: conversationRow.id,
-    phase: hole?.nameKey === HANDOFF_HOLE_NAME_KEY ? 'person' : 'ami',
+    phase: isHandedOff ? 'person' : 'ami',
+    personName: owner?.name.split(' ')[0] ?? undefined,
     messages: rows.map((row) => ({
       id: row.id,
       role:
@@ -393,7 +416,7 @@ function realEmail(email: string | null): string | null {
  */
 export async function emailFallbackIfClosed(
   db: AnyDb,
-  email: EmailConnector,
+  email: EmailConnector = defaultEmailConnector(),
   input: { organizationId: string; conversationId: string; visitorToken: string },
 ): Promise<{ sent: boolean }> {
   const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
