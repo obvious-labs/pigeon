@@ -1,0 +1,101 @@
+import type { FormEvent, ReactNode } from 'react';
+import { buttonClass } from '../../components/Button';
+import { fieldClass } from '../../components/Field';
+import './chat-widget.css';
+
+export interface ChatWidgetFrameProps {
+  /** The agent's name in the dark header. */
+  title: string;
+  /** The one-line promise under the name. */
+  tagline: string;
+  /** The chat log: bubbles, the intro, or both. */
+  children: ReactNode;
+  /** Extra buttons above the composer, e.g. "Talk to a person". */
+  actions?: ReactNode;
+  /** Label on the send button. */
+  sendLabel?: string;
+  /** Where the widget lives, for the section's accessible name. */
+  label?: string;
+  onClose?: () => void;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+}
+
+/**
+ * The customer-facing chat window on Bird Seed.
+ * Cut from design/prototypes/customer.html (#chat-widget,
+ * #chat-widget-conversation).
+ */
+export function ChatWidgetFrame({
+  title,
+  tagline,
+  children,
+  actions,
+  sendLabel = 'Send',
+  label = 'Chat with Bird Seed',
+  onClose,
+  onSubmit,
+}: ChatWidgetFrameProps) {
+  return (
+    <section
+      className="pg-widget"
+      aria-label={label}
+      style={{
+        height: '100%',
+        width: '100%',
+        maxWidth: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div className="pg-widget-hd">
+        <button
+          type="button"
+          className="pg-widget-close"
+          aria-label="Close chat"
+          onClick={onClose}
+        >
+          ×
+        </button>
+        <b>{title}</b>
+        <span>{tagline}</span>
+      </div>
+      <div
+        className="pg-widget-body"
+        role="log"
+        aria-live="polite"
+        style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
+      >
+        {children}
+      </div>
+      {actions ? (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 'var(--space-2)',
+            padding: 'var(--space-3) var(--space-4) 0',
+          }}
+        >
+          {actions}
+        </div>
+      ) : null}
+      <form
+        className="pg-widget-form"
+        style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}
+        onSubmit={onSubmit}
+      >
+        <div className={fieldClass('sm')} style={{ flex: '1 1 auto' }}>
+          <textarea
+            className="pg-input"
+            aria-label="Write a message"
+            rows={1}
+            maxLength={2000}
+          />
+        </div>
+        <button className={buttonClass()} type="submit">
+          {sendLabel}
+        </button>
+      </form>
+    </section>
+  );
+}

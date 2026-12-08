@@ -52,6 +52,21 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - Vitest 5's default reporter crashes on Node 20 (`Map.groupBy`), masking assertion failures; run tests with `PATH=~/node24/bin:$PATH` or read failures through `--reporter=json --outputFile=...`.
 - `noUncheckedIndexedAccess` is on: seed lookups go through `lookup`/`pickEvery` helpers that fail loudly instead of seeding `undefined` rows.
 
+### Learned by the patterns package (F5-restart, 2026-12-08)
+
+- The task brief's `src/design-system/patterns` path does not exist; the established layout (PRs #2/#4/#6) is `design/system/` with pattern implementations in `design/system/patterns/` and contract stories in `design/system/stories/patterns/`. Followed that layout.
+- Contract stories must match the prototype reference stories word for word; the exact captions, story names, and design parameters were extracted programmatically from `design/system/stories/reference/**` rather than retyped. Reference story files are `.js` (not `.jsx`) and carry the story contract inside generated `FRAMES` constants.
+- Eight pattern rows landed on `feat/patterns-batch`: conversation row, thread message, Ami draft, composer (reply + flock update), page banner, setting row, person row, and email. Ami status and sidebar item got pattern-level stories reusing their PR #4 components, because the component stories' names differ from the reference pattern story names.
+- Two plan rows needed PR #9's batch-2 components: **conversation list** (Filter + Empty state) and **chat widget** (Field). PR #9 merged as 3eec5bf and both landed on top.
+- The plan's **field-row** ships under the name the reference stories use: "Setting row" (`Reference/Patterns/Settings/Setting row`, story "Autonomy pills for one pigeonhole"), implemented as SettingRow. The reference itself calls the pattern by the component name, so the plan id is a synonym, not a separate row.
+- Ami status and sidebar item got pattern directories under `patterns/app-shell/` with their contract stories importing the pattern implementations, matching the PR #6 side-find convention; the PR #4 components stay untouched for their component stories.
+- The conversation-row reference draws its chips with a `pg-chip--row` sizing class; the Chip component has no size prop, so the pattern's stylesheet carries that sizing scoped under `.pg-row > .pg-chip`.
+- The email pattern reuses Brand's `pg-wordmark` stylesheet rather than duplicating the wordmark rules, and the page banner intentionally draws the same `.pg-banner` root the Banner component will draw (per the extraction plan).
+- The prototype's #inbox queue draws 50 of its 61 open conversations before a Show more button; the contract story reproduces all 50 rows in order. The queue's Kind words and Needs a human rows draw marker colors from other pigeonholes; per the marker ruling (one color per pigeonhole everywhere), the pattern's rows use the semantic Marker kinds instead.
+- The chat widget's composer has no visible label, so it uses the exported `fieldClass('sm')` with an aria-labelled textarea, exactly as the prototype draws it; the send button is a raw submit button with `buttonClass()`, because the Button component always renders `type="button"`.
+- The queue's filter pills never wrap (decision 0013, build owner): one horizontal scroll row with a hidden scrollbar, a dynamically toggled edge fade, focus scrolling pills into view, and no vertical-wheel trap. The prototype's `.pg-queue-pills` carries the same rule with a static trailing fade.
+- The invite card's empty email field carries a format placeholder, `colleague@birdseed.example` (decision 0014, build owner): no pattern or story composes that card, so the placeholder lands in the prototype alone; the built team screen inherits it when its package next touches the form.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).

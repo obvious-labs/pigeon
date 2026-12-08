@@ -1,0 +1,105 @@
+/* Conversation list — authored from design/system/tokens.css, matching the
+   prototype's .pg-queue rules (answer.css #inbox, #inbox-empty-queue). The
+   shell-context column rules (.pg-shell-main:has(.pg-inbox) > .pg-queue)
+   belong to the app shell layout, not to this pattern. */
+
+.pg-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--content-max);
+  padding: var(--space-6) var(--gutter);
+  background: var(--surface-alt);
+}
+
+.pg-queue-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.pg-queue-title {
+  margin: 0; /* the prototypes' global reset; scoped here */
+  font:
+    var(--weight-extrabold) 28px/1.1 var(--font-display); /* the queue title */
+  letter-spacing: var(--tracking-display);
+}
+
+.pg-queue-count {
+  font: 400 12px var(--font-mono);
+  color: var(--text-meta);
+}
+
+/* The show filters sit in one horizontal row that scrolls when it does not
+   fit; they never wrap (docs/decisions/0013). The trailing edge fades as the
+   scroll affordance (toggled by the component), the scrollbar is hidden, and
+   a vertical mouse wheel keeps scrolling the page (handled in the component). */
+.pg-queue-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.pg-queue-pills > * {
+  flex: 0 0 auto;
+}
+
+.pg-queue-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.pg-queue-pills[data-fade-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16px);
+  mask-image: linear-gradient(to right, transparent 0, #000 16px);
+}
+
+.pg-queue-pills[data-fade-end] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+}
+
+.pg-queue-pills[data-fade-start][data-fade-end] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 16px,
+    #000 calc(100% - 16px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 16px,
+    #000 calc(100% - 16px),
+    transparent 100%
+  );
+}
+
+.pg-queue-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The page control under the rows; the prototype leaves it unstyled text. */
+.pg-show-more {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

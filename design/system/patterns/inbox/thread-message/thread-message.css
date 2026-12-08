@@ -1,0 +1,60 @@
+/* Thread message — cut from design/prototypes/answer.html (#inbox
+   conversation). Who wrote it and when sit above the words; Ami's and the
+   team's messages carry the violet treatment. */
+
+.pg-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pg-msg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+  padding: var(--space-4) var(--space-4h);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.pg-msg--ami,
+.pg-msg--team {
+  align-self: flex-end;
+  max-width: var(--message-max);
+  border-color: var(--line-soft);
+  background: var(--line-soft);
+}
+
+.pg-msg-who {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pg-msg-who-what {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pg-msg-muted {
+  color: var(--text-meta);
+  font-weight: 400;
+}
+
+.pg-msg-time {
+  font: 400 12px var(--font-mono);
+  color: var(--text-meta);
+}
+
+.pg-msg-body {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

@@ -1,0 +1,27 @@
+/* Setting row — cut from design/prototypes/tune.html (#ami autonomy rows).
+   The label names the setting; the control sits right or below; rows are
+   separated by a soft hairline. */
+
+.pg-setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pg-setting-row-label {
+  font-weight: 500;
+}
+
+.pg-setting-row-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}

@@ -264,7 +264,7 @@ img { max-width: 100%; }
 .pg-queue-title { font: 800 28px/1.1 var(--font-display); letter-spacing: var(--tracking-display); }
 .pg-queue-count { font: 400 12px var(--font-mono); color: var(--text-meta); }
 .pg-queue-count-skeleton { width: 3em; height: 14px; display: inline-block; }
-.pg-queue-pills { gap: var(--space-2); border: 0px; flex-wrap: wrap; min-width: 0px; margin: 0px; padding: 0px; display: flex; }
+.pg-queue-pills { gap: var(--space-2); border: 0px; flex-wrap: nowrap; min-width: 0px; margin: 0px; padding: 0px; display: flex; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%); }
 .pg-empty-actions { gap: var(--space-2); margin-top: var(--space-2); flex-wrap: wrap; display: flex; }
 .pg-queue-sub { padding: var(--space-6) var(--space-5); border: var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text-secondary); }
 .pg-row-skeleton { border-radius: var(--radius-sm); height: 52px; }

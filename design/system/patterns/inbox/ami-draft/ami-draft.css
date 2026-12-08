@@ -1,0 +1,56 @@
+/* Ami draft — cut from design/prototypes/answer.html (#inbox-draft). The
+   violet-bordered card a drafted reply waits in; the header names the
+   autonomy the pigeonhole is set to, in words, not color alone. */
+
+.pg-draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3h);
+  padding: var(--space-4h);
+  border: 1.5px solid var(--violet);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.pg-draft-hd {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.pg-draft-hd b {
+  color: var(--violet);
+}
+
+.pg-draft-body {
+  margin: 0;
+  font: 400 15px / 1.6 var(--font-body);
+  white-space: pre-wrap;
+}
+
+.pg-draft-act {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--ground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pg-draft-act input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
+  flex: 0 0 auto;
+}
+
+.pg-draft-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

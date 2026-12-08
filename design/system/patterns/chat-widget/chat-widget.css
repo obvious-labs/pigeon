@@ -1,0 +1,116 @@
+/* Chat widget frame — authored from design/system/tokens.css, matching the
+   prototype's .pg-widget rules (customer.css #chat-widget). The phone
+   full-bleed rules and the page placement belong to the widget page layout,
+   not to this pattern. */
+
+.pg-widget {
+  overflow: hidden;
+  max-width: var(--widget-max);
+  background: var(--surface-alt);
+  border: var(--border-strong);
+  border-radius: var(--radius-widget);
+}
+
+.pg-widget-hd {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3h) var(--space-4);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.pg-widget-hd span {
+  color: var(--dark-text-secondary);
+  font-size: 12px;
+}
+
+.pg-widget-close {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 32px;
+  height: 32px;
+  color: var(--ground);
+  font: 400 22px/1 var(--font-body);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 9999px;
+}
+
+.pg-widget-close:hover {
+  background: var(--dark-line);
+}
+
+.pg-widget-close:focus-visible {
+  outline: 2px solid var(--ground);
+  outline-offset: 2px;
+}
+
+.pg-widget-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2h);
+  padding: var(--space-4);
+  font-size: 14px;
+}
+
+.pg-widget-body p {
+  max-width: 85%;
+  padding: var(--space-2h) var(--space-3h);
+}
+
+.pg-widget-me {
+  align-self: flex-end;
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: var(--radius-bubble-own);
+}
+
+.pg-widget-ami {
+  align-self: flex-start;
+  background: var(--line-soft);
+  border-radius: var(--radius-bubble);
+}
+
+.pg-widget-person {
+  align-self: flex-start;
+  background: var(--green-panel);
+  border-radius: var(--radius-bubble);
+}
+
+/* The starter questions on the empty log. */
+.pg-widget-starters {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.pg-widget-starters .pg-btn {
+  white-space: normal;
+  text-align: center;
+}
+
+.pg-widget-form {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line-soft);
+}
+
+.pg-widget-form .pg-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pg-widget textarea.pg-input {
+  resize: none;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 16px;
+  line-height: 20px;
+}
