@@ -19,6 +19,8 @@ const envSchema = z.object({
   appUrl: z.string().url(),
   envId: z.string().min(1),
   databaseUrl: z.string().min(1),
+  /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
+  slackSignupWebhookUrl: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -104,6 +106,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     appUrl,
     envId: raw.ENV_ID ?? (appEnv === 'sandbox' ? 'local' : appEnv),
     databaseUrl,
+    slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
   });
   if (!parsed.success) {
     throw new EnvError(`Invalid environment: ${parsed.error.message}`);
