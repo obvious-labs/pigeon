@@ -30,6 +30,12 @@ export const flock = pgTable(
     status: text('status').notNull().default('in_the_air'),
     /** Ami's hunch raised this flock (K-2); null when a person made it. */
     hunchMessage: text('hunch_message'),
+    /**
+     * The problem's fingerprint (K-5): set from the hunch when Ami made the
+     * flock, derived from the title when a person did. A new message whose
+     * words match this fingerprint joins the flock once per person.
+     */
+    fingerprint: text('fingerprint'),
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     landedAt: timestamp('landed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -126,11 +132,36 @@ export const flockReturnFlightNote = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     channel: text('channel').notNull(),
     delivered: boolean('delivered').notNull().default(false),
+    /** Why a note was not delivered (K-11's list), null when delivered. */
+    failureReason: text('failure_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('flock_return_flight_note_unique').on(table.returnFlightId, table.conversationId),
   ],
+);
+
+/**
+ * The Return flight's own log (K-7): every arm, disarm, landing and update
+ * is one append-only row. The card reads it back as the change history.
+ */
+export const flockReturnFlightEvent = pgTable(
+  'flock_return_flight_event',
+  {
+    id: text('id').primaryKey(),
+    returnFlightId: text('return_flight_id')
+      .notNull()
+      .references(() => flockReturnFlight.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** armed | disarmed | landed | update_sent */
+    event: text('event').notNull(),
+    detail: text('detail'),
+    actorUserId: text('actor_user_id').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('flock_return_flight_event_rf_idx').on(table.returnFlightId, table.createdAt)],
 );
 
 /**
@@ -147,6 +178,8 @@ export const flockHunch = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     fingerprint: text('fingerprint').notNull(),
     sampleSize: integer('sample_size').notNull(),
+    /** The conversations the hunch's sample came from (K-2's "Make it a flock"). */
+    sampleConversationIds: text('sample_conversation_ids').array(),
     flockId: text('flock_id').references(() => flock.id, { onDelete: 'set null' }),
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

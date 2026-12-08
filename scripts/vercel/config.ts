@@ -35,12 +35,15 @@ export const vercelConfig: VercelConfig = {
   },
   // The billing schedules (decision 0007), all UTC: the conversation
   // count resets on the 1st (W-67), the trial reminder and the retry
-  // expiry check daily at distinct hours (W-71, W-74). Each path is a
+  // expiry check daily at distinct hours (W-71, W-74). The flock
+  // landing check (K-9) runs every five minutes so a merged pull
+  // request lands its flock within minutes. Each path is a
   // route that checks CRON_SECRET and calls one core function, so a
   // checker can run the same job on demand off the clock.
   crons: [
     { path: '/api/cron/billing-monthly-reset', schedule: '0 0 1 * *' },
     { path: '/api/cron/billing-trial-reminders', schedule: '0 12 * * *' },
     { path: '/api/cron/billing-retry-expiry', schedule: '0 6 * * *' },
+    { path: '/api/cron/flock-landings', schedule: '*/5 * * * *' },
   ],
 };

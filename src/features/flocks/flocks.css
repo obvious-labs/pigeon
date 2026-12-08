@@ -1,0 +1,559 @@
+/*
+ * The Flocks screens' layout CSS, authored from the flock prototype's
+ * .fl-* rules (design/prototypes/flock.html). The design-system components
+ * (Button, Card, Chip, Dialog, Field, Notice, Switch, Toast) and the Steps
+ * pattern are not restyled here; this file owns the page layout plus the
+ * shared pg-t-* typography, pg-bars trend and pg-banner classes the
+ * prototype's flock screens draw (the app does not import the reference
+ * pattern sheets). The phone breakpoint is 800px, as in every prototype.
+ */
+
+.fl-page {
+  max-width: var(--content-max);
+  flex-direction: column;
+  gap: 28px;
+  padding: 28px clamp(16px, 3vw, 40px) 40px;
+  display: flex;
+}
+
+.fl-head {
+  gap: var(--space-2);
+  flex-direction: column;
+  max-width: 640px;
+  display: flex;
+}
+
+.fl-head h1,
+.fl-head p {
+  margin: 0;
+}
+
+.fl-lead {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.fl-section {
+  gap: var(--space-3);
+  flex-direction: column;
+  display: flex;
+}
+
+.fl-label {
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-meta);
+  margin: 0;
+}
+
+/* The list card (K-1). */
+
+.fl-card {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.fl-count {
+  font-family: var(--font-display);
+  letter-spacing: -0.04em;
+  flex: 0 0 84px;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 0.9;
+}
+
+.fl-card-words {
+  gap: var(--space-2);
+  flex-direction: column;
+  flex: 999 1 320px;
+  min-width: 0;
+  display: flex;
+}
+
+.fl-card-words p {
+  margin: 0;
+}
+
+.fl-card-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.fl-card-title a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.fl-card-title a:hover {
+  text-decoration: underline;
+}
+
+.fl-chips {
+  flex-wrap: wrap;
+  gap: 6px;
+  display: flex;
+}
+
+.fl-trend {
+  flex: 0 0 120px;
+}
+
+.fl-landed {
+  gap: var(--space-3);
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.fl-landed li {
+  background: var(--green-tint);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px var(--space-5);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.fl-landed-title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fl-landed-title:hover {
+  text-decoration: underline;
+}
+
+.fl-landed-line {
+  color: var(--green-text);
+}
+
+/* The hunch banner (K-2), a fieldset so its two buttons move as one tab stop. */
+
+.fl-hunch {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* The detail page (K-4). */
+
+.fl-detail-head {
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.fl-detail-words {
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  display: flex;
+}
+
+.fl-detail-words h1 {
+  margin: 0;
+}
+
+.fl-crumb {
+  font: 400 12px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--violet);
+}
+
+.fl-crumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.fl-crumb a:hover {
+  text-decoration: underline;
+}
+
+.fl-people {
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  display: flex;
+}
+
+.fl-people .pg-t-number {
+  line-height: 0.8;
+}
+
+.fl-people-words {
+  color: var(--text-meta);
+  font-size: 15px;
+}
+
+.fl-cols {
+  gap: var(--space-6);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  display: flex;
+}
+
+.fl-col-main {
+  gap: var(--space-6);
+  flex-direction: column;
+  flex: 999 1 480px;
+  min-width: 0;
+  display: flex;
+}
+
+.fl-col-side {
+  gap: var(--space-6);
+  flex-direction: column;
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+}
+
+.fl-col-main > .pg-card,
+.fl-col-side > .pg-card {
+  gap: var(--space-4);
+}
+
+.fl-card-head {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  display: flex;
+}
+
+.fl-card-head h2,
+.fl-col-side h2,
+.fl-col-side h3,
+.fl-col-side p {
+  margin: 0;
+}
+
+.fl-issue-link {
+  color: var(--text-meta);
+}
+
+.fl-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Who's in the flock (K-4). */
+
+.fl-members {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  flex-direction: column;
+  display: flex;
+}
+
+.fl-members-head {
+  padding: 18px var(--space-5);
+}
+
+.fl-member-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fl-member {
+  padding: var(--space-3h) var(--space-5);
+  border-top: 1px solid var(--line-soft);
+  gap: var(--space-1) var(--space-4);
+  flex-wrap: wrap;
+  align-items: baseline;
+  display: flex;
+}
+
+.fl-member-name {
+  color: var(--ink);
+  flex: 0 0 150px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fl-member-name:hover {
+  text-decoration: underline;
+}
+
+.fl-member-quote {
+  min-width: 0;
+  color: var(--text-secondary);
+  flex: 999 1 220px;
+  margin: 0;
+}
+
+.fl-member-via {
+  color: var(--text-meta);
+}
+
+.fl-member-more {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+/* Return flight (K-7, K-8, K-9, K-11). */
+
+.fl-flight {
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  background: var(--neutral-tint, var(--line-soft));
+  flex-direction: column;
+  gap: 10px;
+  display: flex;
+}
+
+.fl-flight[data-armed='true'] {
+  background: var(--green-tint);
+}
+
+.fl-flight-head {
+  align-items: center;
+}
+
+.fl-preview {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-3h);
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+}
+
+.fl-preview p {
+  margin: 0;
+}
+
+.fl-preview-subject {
+  font-weight: 600;
+}
+
+.fl-preview-body {
+  color: var(--text-secondary);
+}
+
+.fl-plain-list,
+.fl-updates {
+  gap: var(--space-2);
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.fl-updates .fl-body {
+  color: var(--text-secondary);
+}
+
+.fl-stack {
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex-direction: column;
+  display: flex;
+}
+
+.fl-stack > * {
+  align-self: stretch;
+}
+
+.fl-stack > .pg-btn {
+  align-self: flex-start;
+}
+
+/* Other flocks (K-4). */
+
+.fl-others {
+  gap: var(--space-2);
+  flex-direction: column;
+  display: flex;
+}
+
+.fl-others ul {
+  gap: var(--space-2);
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.fl-others a {
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3h);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: var(--border);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  display: flex;
+}
+
+.fl-others a:hover {
+  border-color: var(--ink);
+}
+
+.fl-not-fixing {
+  margin-top: calc(var(--space-4) * -1);
+  align-self: flex-start;
+}
+
+/* The shared prototype classes the flocks screens draw and the app does
+   not yet own elsewhere (the site redefines its own pg-t-meta). */
+
+.pg-t-page {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pg-t-heading {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pg-t-meta {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.pg-t-label {
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-meta);
+  font-size: 11px;
+}
+
+.pg-t-data {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.pg-t-number {
+  font-family: var(--font-display);
+  letter-spacing: -0.04em;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pg-t-number--88 {
+  font-size: 88px;
+}
+
+.pg-bars {
+  gap: var(--space-4);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  height: 120px;
+  display: grid;
+}
+
+.pg-bars > div {
+  justify-content: flex-end;
+  gap: var(--space-1h);
+  height: 100%;
+  font-family: var(--font-mono);
+  flex-direction: column;
+  font-size: 12px;
+  display: flex;
+}
+
+.pg-bars i {
+  background: var(--ink);
+  border-radius: var(--radius-bar) var(--radius-bar) 0 0;
+  display: block;
+}
+
+.pg-bars > div:last-child i {
+  background: var(--violet);
+}
+
+.pg-bars--150 {
+  height: 150px;
+}
+
+.pg-bars--mini {
+  gap: var(--space-1);
+  height: 48px;
+}
+
+.pg-bars--mini i {
+  border-radius: 4px 4px 0 0;
+}
+
+.pg-banner {
+  background: var(--violet-tint);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4h) var(--space-5);
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3h);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.pg-banner > div:first-child {
+  gap: var(--space-1);
+  flex-direction: column;
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+}
+
+.pg-banner-line {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 800px) {
+  .fl-page {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+
+  .fl-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fl-card > * {
+    flex: 0 0 auto;
+  }
+
+  .fl-count {
+    font-size: 44px;
+  }
+
+  .fl-member-name {
+    flex-basis: 100%;
+  }
+}
