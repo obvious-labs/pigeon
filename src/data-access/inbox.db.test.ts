@@ -4,7 +4,6 @@ import {
   approveAndSendDraft,
   countQueue,
   createAmiDraft,
-  findConversations,
   getActiveDraft,
   listActivity,
   listMessages,
@@ -17,6 +16,7 @@ import {
   snoozeConversation,
   undoDraftSend,
 } from './inbox';
+import { findConversationRows } from './queue';
 import {
   buildActivityLogEntry,
   buildConversation,
@@ -132,7 +132,11 @@ describe('inbox data access (seeded PGlite)', () => {
         doneById: userId,
       });
       expect(await countQueue(db, orgId, holeId)).toBe(0);
-      await reopenConversation(db, orgId, row.id);
+      await reopenConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        reopenedById: userId,
+      });
       expect(await countQueue(db, orgId, holeId)).toBe(1);
     });
 
@@ -383,9 +387,9 @@ describe('inbox data access (seeded PGlite)', () => {
           }),
         )
         .returning();
-      const rows = await findConversations(db, orgId, 'refund');
-      expect(rows.map((r) => r.id)).toEqual([mine?.id]);
-      expect(await findConversations(db, orgId, 'nowhere')).toEqual([]);
+      const rows = await findConversationRows(db, orgId, 'refund');
+      expect(rows.map((r) => r.conversation.id)).toEqual([mine?.id]);
+      expect(await findConversationRows(db, orgId, 'nowhere')).toEqual([]);
     });
   });
 });

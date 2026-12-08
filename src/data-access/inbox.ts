@@ -6,7 +6,15 @@
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { activityLog, amiDraft, conversation, customer, message, pigeonhole } from '@/db/schema';
+import {
+  activityLog,
+  amiDraft,
+  conversation,
+  customer,
+  message,
+  pigeonhole,
+  user,
+} from '@/db/schema';
 import type { ActivityLogEntry, NewActivityLogEntry } from '@/db/schema';
 import type { AnyDb } from './types';
 
@@ -131,6 +139,78 @@ export async function moveConversation(
   return moved;
 }
 
+/** A pigeonhole by its case- and spacing-insensitive key (W-47, W-13). */
+export async function getPigeonholeByNameKey(
+  db: AnyDb,
+  organizationId: string,
+  nameKey: string,
+): Promise<typeof pigeonhole.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(pigeonhole)
+    .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.nameKey, nameKey)))
+    .limit(1);
+  return rows[0];
+}
+
+export async function getPigeonholeById(
+  db: AnyDb,
+  organizationId: string,
+  pigeonholeId: string,
+): Promise<typeof pigeonhole.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(pigeonhole)
+    .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.id, pigeonholeId)))
+    .limit(1);
+  return rows[0];
+}
+
+/** Pigeonholes whose name matches the Find query (W-19). */
+export async function findPigeonholesByName(
+  db: AnyDb,
+  organizationId: string,
+  query: string,
+): Promise<(typeof pigeonhole.$inferSelect)[]> {
+  const pattern = `%${query}%`;
+  return db
+    .select()
+    .from(pigeonhole)
+    .where(
+      and(eq(pigeonhole.organizationId, organizationId), sql`${pigeonhole.name} ilike ${pattern}`),
+    )
+    .orderBy(pigeonhole.sortOrder)
+    .limit(10);
+}
+
+/** The assignee's name for the conversation header (W-16). */
+export async function getUserById(
+  db: AnyDb,
+  userId: string,
+): Promise<{ id: string; name: string } | undefined> {
+  const rows = await db
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return rows[0];
+}
+
+/** Every conversation the customer has with the workspace (W-16). */
+export async function countCustomerConversations(
+  db: AnyDb,
+  organizationId: string,
+  customerId: string,
+): Promise<number> {
+  const rows = await db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(
+      and(eq(conversation.organizationId, organizationId), eq(conversation.customerId, customerId)),
+    );
+  return rows.length;
+}
+
 /** Snooze (W-17): the conversation leaves its queue until the time passes. */
 export async function snoozeConversation(
   db: AnyDb,
@@ -191,17 +271,31 @@ export async function markConversationDone(
 
 export async function reopenConversation(
   db: AnyDb,
-  organizationId: string,
-  conversationId: string,
+  input: { organizationId: string; conversationId: string; reopenedById: string },
 ): Promise<typeof conversation.$inferSelect | undefined> {
   const rows = await db
     .update(conversation)
     .set({ status: 'needs_you', doneAt: null, snoozedUntil: null })
     .where(
-      and(eq(conversation.organizationId, organizationId), eq(conversation.id, conversationId)),
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
     )
     .returning();
-  return rows[0];
+  const reopened = rows[0];
+  if (!reopened) {
+    return undefined;
+  }
+  // W-42: every action a person takes on a conversation gets one line.
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: reopened.id,
+    action: 'reopened',
+    actorType: 'user',
+    actorUserId: input.reopenedById,
+  });
+  return reopened;
 }
 
 /**
@@ -394,26 +488,6 @@ export async function listShooed(
   shooedPigeonholeId: string,
 ): Promise<(typeof conversation.$inferSelect)[]> {
   return listQueue(db, organizationId, shooedPigeonholeId);
-}
-
-/** Find within one workspace only (W-19). Text matches body and subject. */
-export async function findConversations(
-  db: AnyDb,
-  organizationId: string,
-  query: string,
-): Promise<(typeof conversation.$inferSelect)[]> {
-  const pattern = `%${query}%`;
-  return db
-    .select()
-    .from(conversation)
-    .where(
-      and(
-        eq(conversation.organizationId, organizationId),
-        sql`${conversation.subject} ilike ${pattern}`,
-      ),
-    )
-    .orderBy(desc(conversation.lastMessageAt))
-    .limit(20);
 }
 
 /** The waiting-to-catch-up state (W-33): conversations Ami has not sorted. */
