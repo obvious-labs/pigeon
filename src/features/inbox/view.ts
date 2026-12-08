@@ -79,7 +79,8 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
   return detail.messages.map((message) => {
     const time = formatMessageTime(message.createdAt);
     const via = `via ${channelLabel(message.channel)}`;
-    if (message.direction !== 'out') {
+    // The message table stores 'incoming'/'outgoing'.
+    if (message.direction !== 'outgoing') {
       return {
         who: detail.customer.name,
         time: `${time} ${via}`,

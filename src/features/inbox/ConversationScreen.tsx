@@ -18,6 +18,11 @@ import { QueueScreen } from './QueueScreen';
 import { ConversationTools } from './ConversationTools';
 import { initialsOf } from './view';
 import type { ThreadMessageView } from './view';
+// The snoozed and done notices are pg-card pg-plain-notice divs (the
+// prototype's markup); nothing else on this route imports Card, so the
+// card styles come along here — before inbox.css, so the .pg-plain-notice
+// rules win the cascade as they do in the prototype's answer.css.
+import '../../../design/system/components/card.css';
 import './inbox.css';
 
 /** A notice card under the thread (the prototype's pg-plain-notice). */

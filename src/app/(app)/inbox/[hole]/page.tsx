@@ -115,7 +115,7 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
         <QueueScreen
           title={isAll ? 'Inbox' : holeView.name}
           count={filter === 'done' ? `${count} done` : `${count} open`}
-          sub={holeSummary?.nameKey === 'needs_a_human' ? NEEDS_A_HUMAN_QUEUE_SUB : undefined}
+          sub={holeSummary?.nameKey === 'needs-a-human' ? NEEDS_A_HUMAN_QUEUE_SUB : undefined}
           filters={filters}
           rows={views}
           empty={empty}

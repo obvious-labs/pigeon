@@ -54,7 +54,7 @@ describe('toThreadMessageViews holding reply (#inbox-done-reopen)', () => {
     messages: [
       {
         id: 'msg-1',
-        direction: 'out',
+        direction: 'outgoing',
         channel: 'gmail',
         body: 'Hi Agnes, I have passed this to Wren.',
         sentBy: 'Ami',
@@ -63,7 +63,7 @@ describe('toThreadMessageViews holding reply (#inbox-done-reopen)', () => {
       },
       {
         id: 'msg-2',
-        direction: 'out',
+        direction: 'outgoing',
         channel: 'gmail',
         body: 'A later Ami message.',
         sentBy: 'Ami',

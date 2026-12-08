@@ -2,7 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
-import { doneNotice, promisedReplyChip, snoozedNotice } from '@/core/conversations/copy';
+import {
+  doneNotice,
+  NEEDS_A_HUMAN_QUEUE_SUB,
+  promisedReplyChip,
+  snoozedNotice,
+} from '@/core/conversations/copy';
 import { getConversationDetail } from '@/core/conversations/detail';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
@@ -85,6 +90,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
       queue={{
         title: isAll ? 'Inbox' : holeView.name,
         count: `${holeView.open} open`,
+        sub: holeSummary?.nameKey === 'needs-a-human' ? NEEDS_A_HUMAN_QUEUE_SUB : undefined,
         filters: [],
         rows: queueRows,
         activeHref: `/inbox/${holeParam}/${detail.id}`,
