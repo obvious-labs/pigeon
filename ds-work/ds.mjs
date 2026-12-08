@@ -279,6 +279,17 @@ async function show(page, dir, s) {
   await page.waitForTimeout(150);
   // Jump entrance animations (a sheet sliding in, a dialog fading in) to their end state.
   await page.evaluate(() => { for (const a of document.getAnimations()) { try { a.finish(); } catch {} } });
+  // Authoring chrome and capture plumbing are not part of any state: #live-states is the
+  // prototype authoring's own switcher nav, a state saved from the live app can carry Radix
+  // dialog plumbing (focus guards, and the aria-hidden Radix puts on the page behind a dialog,
+  // marked by its data-aria-hidden attribute), and the template[data-state] copies of every
+  // other state are inert payload. Strip them right after the state renders, so evidence,
+  // screenshots and serialized samples all show the state alone.
+  await page.evaluate(() => {
+    for (const n of document.querySelectorAll('#live-states, [data-obvious-note], [data-radix-focus-guard]')) n.remove();
+    for (const e of document.querySelectorAll('[data-aria-hidden]')) { e.removeAttribute('aria-hidden'); delete e.dataset.ariaHidden; }
+    for (const t of document.querySelectorAll('template')) t.remove();
+  });
 }
 
 // ---------- capture ----------
@@ -557,6 +568,11 @@ async function extract(dir, work, configPath, flags = {}) {
           .map((id) => document.getElementById(id)).filter((t) => t && !e.contains(t))
           .map((t) => `${t.outerHTML.match(/^<[^>]*>/)[0]}…</${t.tagName.toLowerCase()}>`).slice(0, 3);
         const c = e.cloneNode(true); const pos = getComputedStyle(e).position; c.setAttribute('data-ds-sample', pos === 'fixed' ? 'fixed' : /^(absolute|sticky)$/.test(pos) ? 'pinned' : '');
+        // The prototypes' own scripts are authoring runtime (the state switcher re-renders
+        // states[0] when no hash matches). In a story iframe they would replace the captured
+        // state with the file's first one: the frames show prototype markup and CSS, never
+        // prototype scripts. frameDoc's own focus script is added later, from o.focus.
+        for (const sc of c.querySelectorAll('script')) sc.remove();
         return { html: c.outerHTML, text: e.innerText, targets, w: Math.ceil(rc.width), h: Math.ceil(rc.height), anc,
           rootId: root.id || '', hc: h.getAttribute('class') || '', hs: h.getAttribute('style') || '', bc: bd.getAttribute('class') || '', bs: bd.getAttribute('style') || '',
           vw: innerWidth, vh: innerHeight, mh: Math.round(mh * 100) / 100, mw: Math.round(mw * 100) / 100, bg,
