@@ -5,6 +5,9 @@
 .ob-wizard {
   min-height: 100vh;
   display: flex;
+  /* The prototype paints the page ground under the whole wizard
+     (first-run.html body { background: var(--ground) }). */
+  background: var(--ground);
 }
 .ob-wizard {
   flex-direction: column;
@@ -17,6 +20,10 @@
 
 .ob-onboard-side {
   flex: 0 0 var(--onboarding-rail-width);
+  max-width: 100%;
+  /* A flex container so .pg-rail inside stretches to full height instead of
+     shrinking to its content. */
+  display: flex;
 }
 @media (max-width: 759px) {
   .ob-onboard-side {
@@ -81,6 +88,15 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+/* The prototype tightens the rail foot inside the wizard
+   (first-run.html:527): note and Sign out sit close, left-aligned. */
+.ob-onboard-side .pg-rail-foot {
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex-direction: column;
+  margin-top: auto;
+  display: flex;
+}
 .pg-rail-foot .ob-sign-out {
   color: var(--dark-text-secondary);
 }
@@ -98,17 +114,29 @@
   gap: var(--space-3);
 }
 
-.ob-rail-brand {
+/* The prototype's brand and rail-note hooks (first-run.html:525-526); the
+   mascot wrapper (.pg-rail-art) is styled by the rail's own gap. */
+.ob-onboard-brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2h);
   margin-bottom: var(--space-6);
 }
-.ob-rail-note {
-  color: var(--dark-text-secondary);
-  font-size: 13px;
+.ob-onboard-note {
+  color: var(--dark-text-meta);
+  font-size: 14px;
   line-height: 1.5;
   margin: 0;
+}
+.ob-sign-out {
+  margin-left: calc(var(--space-5) * -1);
+}
+
+/* Step 1's Back button: present in the DOM (the prototype keeps the markup
+   symmetric across steps) but invisible and inert (first-run.html:545). */
+.ob-hidden-control {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .ob-onboard-step {

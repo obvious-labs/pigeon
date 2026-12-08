@@ -125,20 +125,79 @@ export function SetupWizard(props: SetupWizardProps) {
   const rail = (
     <aside className="ob-onboard-side">
       <div className="pg-rail">
-        <div className="ob-rail-brand">
+        <div className="pg-rail-art">
+          <div className="ob-onboard-brand">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 40 40"
+              width="28"
+              height="28"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <circle cx="18" cy="20" r="14" fill="var(--ground)" />
+              <path d="M30 16 L39 20 L30 24 Z" fill="var(--ground)" />
+              <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
+              <circle cx="21" cy="17" r="2" fill="var(--ink)" />
+            </svg>
+            <span className="pg-wordmark">pigeon</span>
+          </div>
+          {/* Ami, the Pigeon mascot — the perched pigeon with the violet wing,
+              copied from the prototype's rail (first-run.html .pg-rail-art). */}
           <svg
-            aria-hidden="true"
-            viewBox="0 0 40 40"
-            width="28"
-            height="28"
-            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="Ami, the Pigeon mascot"
+            viewBox="0 0 240 200"
+            width="200"
+            height="167"
           >
-            <circle cx="18" cy="20" r="14" fill="var(--ground)" />
-            <path d="M30 16 L39 20 L30 24 Z" fill="var(--ground)" />
-            <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
-            <circle cx="21" cy="17" r="2" fill="var(--ink)" />
+            <path d="M38 118 L4 136 L12 150 L54 140 Z" fill="#3A3F4B" />
+            <path
+              d="M40 120 C40 84 78 66 118 70 C150 73 176 92 176 120 C176 150 146 166 108 166 C70 166 40 150 40 120 Z"
+              fill="#9AA3B2"
+            />
+            <path d="M56 114 C74 92 112 88 142 100 C134 130 104 148 60 140 Z" fill="#C9CFD9" />
+            <path
+              d="M82 140 L100 106"
+              stroke="#3A3F4B"
+              strokeWidth="7"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path
+              d="M104 136 L120 104"
+              stroke="#3A3F4B"
+              strokeWidth="7"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path
+              d="M138 86 C144 62 154 46 172 40 C192 44 198 68 190 90 C178 106 156 106 138 86 Z"
+              fill="#5B3FD9"
+            />
+            <path d="M146 92 C158 100 176 99 188 88 C186 102 170 112 154 106 Z" fill="#0B7A66" />
+            <circle cx="178" cy="44" r="24" fill="#7C8696" />
+            <path d="M199 39 L224 48 L199 55 Z" fill="#2B2F38" />
+            <circle cx="200" cy="42" r="5" fill="#F2F3EF" />
+            <circle cx="184" cy="40" r="7" fill="#F28C28" />
+            <circle cx="184" cy="40" r="3.2" fill="#15171C" />
+            <path
+              d="M100 164 L100 188 M100 188 L88 194 M100 188 L112 194 M126 162 L126 188 M126 188 L114 194 M126 188 L138 194"
+              stroke="#E0566F"
+              strokeWidth="5"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <rect
+              x="120"
+              y="170"
+              width="12"
+              height="10"
+              rx="2"
+              fill="#F2F3EF"
+              stroke="#15171C"
+              strokeWidth="1.5"
+            />
           </svg>
-          <span className="pg-wordmark">pigeon</span>
         </div>
         <ol>
           {SETUP_STEPS.map((label, index) => {
@@ -167,10 +226,16 @@ export function SetupWizard(props: SetupWizardProps) {
           })}
         </ol>
         <div className="pg-rail-foot">
-          <p className="ob-rail-note">
+          <p className="ob-onboard-note">
             Takes about four minutes. Ami won&rsquo;t send a single reply until you say so.
           </p>
-          <Button tone="quiet" size="lg" onClick={signOut} aria-label="Sign out">
+          <Button
+            tone="quiet"
+            size="lg"
+            className="ob-sign-out"
+            onClick={signOut}
+            aria-label="Sign out"
+          >
             Sign out
           </Button>
         </div>
@@ -282,8 +347,13 @@ export function SetupWizard(props: SetupWizardProps) {
 }
 
 function signOut(): void {
-  // Deliberately not awaited in render; the full reload to /sign-in follows.
-  void signOutAction();
+  // Deliberately not awaited in render; the action only destroys the session
+  // (see sign-out-action.ts) — once it resolves this client navigates whole-page
+  // to /sign-in, so the back button cannot resurrect the inbox from cached
+  // client state. Same contract as ShellFrame's signOutAndLeave.
+  void signOutAction().then(() => {
+    window.location.assign('/sign-in');
+  });
 }
 function StepEyebrow({ n }: { n: number }) {
   return <p className="pg-t-eyebrow ob-step-eyebrow">Step {n} of 4</p>;
