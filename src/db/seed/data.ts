@@ -122,6 +122,20 @@ export const CONNECTORS = [
 /** The chat widget's two allowed sites ("Installed on app and docs", W-57). */
 export const CHAT_WIDGET_SITES = ['https://app.birdseed.example', 'https://docs.birdseed.example'];
 
+/**
+ * The shared customer Slack channels (C-11): channel id to workspace via
+ * the Slack connector. #fieldnote-studio is shared with Fieldnote Studio,
+ * as the customer prototype draws it.
+ */
+export const SHARED_SLACK_CHANNELS = [
+  {
+    id: 'slc-fieldnote-studio',
+    channelId: 'C-fieldnote-studio',
+    name: '#fieldnote-studio',
+    company: 'Fieldnote Studio',
+  },
+] as const;
+
 /** The three house rules (Ami page, W-44), verbatim. */
 export const HOUSE_RULES = [
   'Never promise a date for a fix.',

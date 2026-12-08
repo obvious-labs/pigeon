@@ -8,6 +8,13 @@
       "when": 1796747514135,
       "tag": "0000_goofy_the_enforcers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796762763148,
+      "tag": "0001_cheerful_ken_ellis",
+      "breakpoints": true
     }
   ]
 }

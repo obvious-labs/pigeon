@@ -1,0 +1,262 @@
+/**
+ * Slack intake against a real (PGlite) database, with the scripted Slack
+ * connector double from PR #5: one message becomes one conversation per
+ * mapped workspace, thread replies join it, redelivery changes nothing,
+ * and the approved answer routes back into the same Slack thread.
+ */
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
+import { listMessages } from '@/data-access/inbox';
+import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import { createSlackDouble } from '@/test-support/slack-double';
+import { testDb } from '@/testing/testDb';
+import {
+  conversation,
+  connector,
+  customer,
+  organization,
+  pigeonhole,
+  slackChannel,
+} from '@/db/schema';
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new Error(`${what} missing from returning()`);
+  }
+  return value;
+}
+
+describe('slack intake (PGlite, Slack connector double)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+  let orgId: string;
+  let otherOrgId: string;
+  let holeId: string;
+
+  beforeEach(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+
+    const orgRows = await db
+      .insert(organization)
+      .values([buildOrganization(), buildOrganization()])
+      .returning();
+    const first = must(orgRows[0], 'organization');
+    const second = must(orgRows[1], 'organization');
+    orgId = first.id;
+    otherOrgId = second.id;
+
+    const holes = await db
+      .insert(pigeonhole)
+      .values([
+        buildPigeonhole({ organizationId: first.id, sortOrder: 0 }),
+        buildPigeonhole({ organizationId: second.id, sortOrder: 0 }),
+      ])
+      .returning();
+    holeId = must(holes[0], 'pigeonhole').id;
+
+    await seedSlackChannel(first.id, 'C-fieldnote-studio', '#fieldnote-studio');
+    await seedSlackChannel(second.id, 'C-other-shared', '#birdseed-support');
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  async function seedSlackChannel(
+    organizationId: string,
+    channelId: string,
+    name: string,
+    company = 'Fieldnote Studio',
+  ) {
+    const connectorRows = await db
+      .insert(connector)
+      .values({
+        id: `cnx-${channelId.toLowerCase()}`,
+        organizationId,
+        kind: 'slack',
+        state: 'connected',
+        externalAccount: 'Bird Seed HQ',
+      })
+      .returning();
+    const channelRows = await db
+      .insert(slackChannel)
+      .values({
+        id: `slc-${channelId.toLowerCase()}`,
+        organizationId,
+        connectorId: must(connectorRows[0], 'connector').id,
+        channelId,
+        name,
+        company,
+      })
+      .returning();
+    return must(channelRows[0], 'slack_channel');
+  }
+
+  const firstMessage = () => ({
+    channelId: 'C-fieldnote-studio',
+    threadId: '1728732000.000100',
+    author: 'Nell Abara',
+    text: 'How do I invite a teammate to our workspace?',
+    sentAt: '1728732000.000100',
+  });
+
+  it('turns a first shared-channel message into a conversation for the mapped workspace', async () => {
+    const result = await intakeSlackMessage(db, firstMessage());
+    if (!result.ok) {
+      throw new Error('intake refused a message it should accept');
+    }
+    expect(result).toMatchObject({ ok: true, organizationId: orgId, created: true });
+
+    const conversations = await db.select().from(conversation);
+    expect(conversations).toHaveLength(1);
+    expect(conversations[0]).toMatchObject({
+      organizationId: orgId,
+      subject: 'How do I invite a teammate to our workspace?',
+      customerId: expect.any(String),
+    });
+
+    const customers = await db.select().from(customer);
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({ name: 'Nell Abara', company: 'Fieldnote Studio' });
+
+    const messages = await listMessages(db, orgId, result.conversationId);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({
+      direction: 'incoming',
+      channel: 'slack',
+      body: 'How do I invite a teammate to our workspace?',
+    });
+  });
+
+  it('threads the second message of the same thread into the same conversation', async () => {
+    const first = await intakeSlackMessage(db, firstMessage());
+    const second = await intakeSlackMessage(db, {
+      ...firstMessage(),
+      text: 'Also: does it work on mobile?',
+      sentAt: '1728732100.000100',
+    });
+    if (!first.ok || !second.ok) {
+      throw new Error('intake refused a message it should accept');
+    }
+    expect(second.created).toBe(false);
+    expect(second.conversationId).toBe(first.ok ? first.conversationId : '');
+    const messages = await listMessages(db, orgId, second.conversationId);
+    expect(messages.map((m) => m.body)).toEqual([
+      'How do I invite a teammate to our workspace?',
+      'Also: does it work on mobile?',
+    ]);
+  });
+
+  it('is idempotent when Slack redelivers the same event', async () => {
+    const first = await intakeSlackMessage(db, firstMessage());
+    const second = await intakeSlackMessage(db, firstMessage());
+    if (!first.ok || !second.ok) {
+      throw new Error('intake refused a message it should accept');
+    }
+    expect(second.created).toBe(false);
+    expect(second.conversationId).toBe(first.ok ? first.conversationId : '');
+    const messages = await listMessages(db, orgId, second.conversationId);
+    expect(messages).toHaveLength(1);
+  });
+
+  it('ignores messages from channels no workspace shares', async () => {
+    const result = await intakeSlackMessage(db, {
+      ...firstMessage(),
+      channelId: 'C-unmapped',
+      author: 'Stranger',
+      text: 'Anyone there?',
+    });
+    expect(result).toEqual({ ok: false, reason: 'unknown_channel' });
+  });
+
+  it('answers the Slack url_verification handshake without touching data', async () => {
+    const outcome = await intakeSlackEvent(db, {
+      type: 'url_verification',
+      challenge: 'q9xT1challenge',
+    });
+    expect(outcome).toEqual({ action: 'challenge', challenge: 'q9xT1challenge' });
+  });
+
+  it('ignores edit subtypes so the thread keeps its original words', async () => {
+    const outcome = await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'How do I invite a teammate (edited)',
+        ts: '1728732000.000101',
+        subtype: 'message_changed',
+      },
+    });
+    expect(outcome).toMatchObject({ action: 'ignored' });
+    expect(await db.select().from(conversation)).toHaveLength(0);
+  });
+
+  describe('thread-reply routing', () => {
+    it('posts the answer back into the same Slack thread and stores it as Ami', async () => {
+      const intake = await intakeSlackMessage(db, firstMessage());
+      if (!intake.ok) {
+        throw new Error('intake refused a message it should accept');
+      }
+      const slack = createSlackDouble();
+      const sent = await postReplyToSlackThread(db, slack, {
+        organizationId: orgId,
+        conversationId: intake.conversationId,
+        text: 'Open Settings → Team and pick Invite.',
+      });
+      if (!sent.ok) {
+        throw new Error(`reply routing failed: ${sent.reason}`);
+      }
+      expect(slack.outbox).toEqual([
+        {
+          threadId: '1728732000.000100',
+          text: 'Open Settings → Team and pick Invite.',
+          postedAt: sent.postedAt,
+        },
+      ]);
+      const messages = await listMessages(db, orgId, intake.conversationId);
+      expect(messages[messages.length - 1]).toMatchObject({
+        direction: 'outgoing',
+        sentByType: 'ami',
+        body: 'Open Settings → Team and pick Invite.',
+      });
+    });
+
+    it('never routes another workspace’s conversation', async () => {
+      const intake = await intakeSlackMessage(db, firstMessage());
+      if (!intake.ok) {
+        throw new Error('intake refused a message it should accept');
+      }
+      const sent = await postReplyToSlackThread(db, createSlackDouble(), {
+        organizationId: otherOrgId,
+        conversationId: intake.conversationId,
+        text: 'wrong workspace',
+      });
+      expect(sent).toEqual({ ok: false, reason: 'not_found' });
+    });
+
+    it('refuses to route replies for conversations that did not arrive through Slack', async () => {
+      const customerRows = await db
+        .insert(customer)
+        .values({ id: 'cus-email', organizationId: orgId, name: 'Mail Customer' })
+        .returning();
+      await db.insert(conversation).values({
+        id: 'conv-email',
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        customerId: must(customerRows[0], 'customer').id,
+        subject: 'An email conversation',
+        status: 'open',
+      });
+      const sent = await postReplyToSlackThread(db, createSlackDouble(), {
+        organizationId: orgId,
+        conversationId: 'conv-email',
+        text: 'reply',
+      });
+      expect(sent).toEqual({ ok: false, reason: 'not_a_slack_conversation' });
+    });
+  });
+});

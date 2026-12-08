@@ -25,6 +25,12 @@ const envSchema = z.object({
   googleClientSecret: z.string().min(1).optional(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
+  /**
+   * Optional signing secret for the Slack events route (C-11). When set,
+   * every event callback's HMAC is verified; when unset, the emulated
+   * intake still works (CI, previews) but production refuses the route.
+   */
+  slackSigningSecret: z.string().min(1).optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
   // checker sends to run a job on demand (decision 0007). Optional so the
   // build and every other feature work without it; the routes refuse to
@@ -139,6 +145,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     googleClientId: raw.GOOGLE_OAUTH_CLIENT_ID,
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
+    slackSigningSecret: raw.SLACK_SIGNING_SECRET,
     cronSecret: raw.CRON_SECRET,
   });
   if (!parsed.success) {
