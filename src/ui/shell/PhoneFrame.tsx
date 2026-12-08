@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar } from '../../../design/system/components/Avatar';
 import { Brand } from '../../../design/system/components/Brand';
 import { Button } from '../../../design/system/components/Button';
 import { MenuItem } from '../../../design/system/components/Menu';
-import type { MarkerKind } from '../../../design/system/components/Marker';
 import { Marker } from '../../../design/system/components/Marker';
 import { DEMO_PERSON } from './account';
-import { NAV_VIEWS, PIGEONHOLES } from './navigation';
+import { NAV_VIEWS, PIGEONHOLES, markerForSlug } from './navigation';
+import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 
 type Sheet = 'pages' | 'menu' | 'find' | null;
@@ -92,9 +92,13 @@ function FindIcon() {
 export interface PhoneFrameProps {
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
+  /** Live workspace counts (W-13); without it the demo numbers show. */
+  counts?: ShellSidebarCounts;
+  /** Find's results for the sheet (W-19); without it the placeholder shows. */
+  findSheet?: ReactNode;
 }
 
-export function PhoneFrame({ onSignOut }: PhoneFrameProps) {
+export function PhoneFrame({ onSignOut, counts, findSheet }: PhoneFrameProps) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const previousActive = useRef<HTMLElement | null>(null);
 
@@ -178,22 +182,33 @@ export function PhoneFrame({ onSignOut }: PhoneFrameProps) {
             <span className="sheet-label" aria-hidden="true">
               Views
             </span>
-            {NAV_VIEWS.map((view) => (
-              <MenuItem key={view.href} href={view.href}>
-                <span>{view.name}</span>
-                <span className="phone-menu-count">{view.count}</span>
-              </MenuItem>
-            ))}
+            {NAV_VIEWS.map((view) => {
+              const live = counts && view.name === 'Inbox' ? String(counts.inboxOpen) : null;
+              return (
+                <MenuItem key={view.href} href={view.href}>
+                  <span>{view.name}</span>
+                  <span className="phone-menu-count">{live ?? view.count}</span>
+                </MenuItem>
+              );
+            })}
           </nav>
           <nav aria-label="Pigeonholes">
             <span className="sheet-label" aria-hidden="true">
               Pigeonholes
             </span>
-            {PIGEONHOLES.map((hole) => (
-              <MenuItem key={hole.slug} href={`/inbox/${hole.slug}`}>
-                <Marker kind={hole.marker as MarkerKind} />
+            {(counts?.holes.length
+              ? counts.holes
+              : PIGEONHOLES.map((hole) => ({
+                  id: hole.slug,
+                  name: hole.name,
+                  slug: hole.slug,
+                  open: hole.openCount,
+                }))
+            ).map((hole) => (
+              <MenuItem key={hole.id} href={`/inbox/${hole.slug}`}>
+                <Marker kind={markerForSlug(hole.slug)} />
                 {hole.name}
-                <span className="phone-menu-count">{hole.openCount}</span>
+                <span className="phone-menu-count">{hole.open}</span>
               </MenuItem>
             ))}
             <MenuItem href="/pigeonhole-settings">Edit pigeonholes</MenuItem>
@@ -254,9 +269,11 @@ export function PhoneFrame({ onSignOut }: PhoneFrameProps) {
               <CloseIcon />
             </button>
           </div>
-          <p className="sheet-label">
-            Find conversations, messages, pages. Search arrives with its package.
-          </p>
+          {findSheet ?? (
+            <p className="sheet-label">
+              Find conversations, messages, pages. Search arrives with its package.
+            </p>
+          )}
         </div>
       ) : null}
     </>

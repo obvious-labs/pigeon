@@ -8,11 +8,24 @@ import './shell.css';
 
 export type { SidebarActiveView } from './Sidebar';
 
+/** Live workspace data the shell renders instead of the demo numbers. */
+export interface ShellSidebarCounts {
+  /** Open conversations in the whole workspace (the Inbox view's count). */
+  inboxOpen: number;
+  holes: { id: string; name: string; slug: string; open: number }[];
+}
+
 export interface AppShellProps {
   /** The pathname from the page, so the shell can mark the current item. */
   pathname: string;
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
+  /** The workspace's live counts (W-13); without it the demo numbers show. */
+  sidebar?: ShellSidebarCounts;
+  /** Find's results panel, replacing the idle sidebar field. */
+  find?: ReactNode;
+  /** Find's results for the phone sheet, replacing its placeholder copy. */
+  findSheet?: ReactNode;
   children: ReactNode;
 }
 
@@ -31,7 +44,14 @@ function activeView(pathname: string): SidebarActiveView {
  * up; the phone bar (brand, centered Pages) and the Find and Menu dock below
  * it. The menus hold the same destinations at both widths.
  */
-export function AppShell({ pathname, onSignOut, children }: AppShellProps) {
+export function AppShell({
+  pathname,
+  onSignOut,
+  sidebar,
+  find,
+  findSheet,
+  children,
+}: AppShellProps) {
   const view = activeView(pathname);
   const hole = currentPigeonholeSlug(pathname);
 
@@ -40,8 +60,14 @@ export function AppShell({ pathname, onSignOut, children }: AppShellProps) {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Sidebar activeView={view} activePigeonholeSlug={hole} onSignOut={onSignOut} />
-      <PhoneFrame onSignOut={onSignOut} />
+      <Sidebar
+        activeView={view}
+        activePigeonholeSlug={hole}
+        onSignOut={onSignOut}
+        counts={sidebar}
+        find={find}
+      />
+      <PhoneFrame onSignOut={onSignOut} counts={sidebar} findSheet={findSheet} />
       <main className="shell-main" id="main" tabIndex={-1}>
         {children}
       </main>

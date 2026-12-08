@@ -49,3 +49,11 @@ export function currentPigeonholeSlug(pathname: string): string | undefined {
   const slug = pathname.slice('/inbox/'.length);
   return PIGEONHOLES.some((hole) => hole.slug === slug) ? slug : undefined;
 }
+
+/**
+ * The marker color a hole keeps everywhere (STORYBOOK.md rule). The eight
+ * built-ins keep the prototypes' colors; anything else is the custom marker.
+ */
+export function markerForSlug(slug: string): MarkerKind {
+  return PIGEONHOLES.find((hole) => hole.slug === slug)?.marker ?? 'custom';
+}

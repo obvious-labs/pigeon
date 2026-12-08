@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AccountTrigger } from '../../../design/system/components/AccountTrigger';
 import { AmiStatus } from '../../../design/system/components/AmiStatus';
 import { Brand } from '../../../design/system/components/Brand';
@@ -8,9 +8,9 @@ import { Menu, MenuItem, MenuLabel, MenuSublabel } from '../../../design/system/
 import { SideFind } from '../../../design/system/components/SideFind';
 import { SideItem } from '../../../design/system/components/SideItem';
 import { DEMO_PERSON } from './account';
-import { NAV_VIEWS, PIGEONHOLES } from './navigation';
-import type { MarkerKind } from '../../../design/system/components/Marker';
+import { NAV_VIEWS, PIGEONHOLES, markerForSlug } from './navigation';
 import { Marker } from '../../../design/system/components/Marker';
+import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 
 export type SidebarActiveView = 'inbox' | 'flocks' | 'ami' | 'connectors' | 'none';
@@ -20,6 +20,10 @@ export interface SidebarProps {
   activePigeonholeSlug?: string;
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
+  /** Live workspace counts (W-13); without it the demo numbers show. */
+  counts?: ShellSidebarCounts;
+  /** Find with results (W-19); without it the idle field shows. */
+  find?: ReactNode;
 }
 
 /**
@@ -28,25 +32,37 @@ export interface SidebarProps {
  * Feedback, and the account trigger with its menu. Same destinations and
  * words as the prototypes.
  */
-export function Sidebar({ activeView, activePigeonholeSlug, onSignOut }: SidebarProps) {
+export function Sidebar({
+  activeView,
+  activePigeonholeSlug,
+  onSignOut,
+  counts,
+  find,
+}: SidebarProps) {
   const [accountOpen, setAccountOpen] = useState(false);
 
   return (
     <aside className="shell-side">
       <Brand href="/inbox/all" />
-      <SideFind placeholder="Find" />
+      {find ?? <SideFind placeholder="Find" />}
       <nav aria-label="Views">
-        {NAV_VIEWS.map((view) => (
-          <SideItem
-            key={view.href}
-            href={view.href}
-            label={view.label}
-            current={view.name.toLowerCase() === activeView}
-            count={view.count}
-          >
-            {view.name}
-          </SideItem>
-        ))}
+        {NAV_VIEWS.map((view) => {
+          const live =
+            counts && view.name === 'Inbox'
+              ? { count: String(counts.inboxOpen), label: `Inbox, ${counts.inboxOpen} open` }
+              : null;
+          return (
+            <SideItem
+              key={view.href}
+              href={view.href}
+              label={live?.label ?? view.label}
+              current={view.name.toLowerCase() === activeView}
+              count={live?.count ?? view.count}
+            >
+              {view.name}
+            </SideItem>
+          );
+        })}
       </nav>
       <nav aria-label="Pigeonholes">
         <h2 className="side-head">
@@ -55,15 +71,23 @@ export function Sidebar({ activeView, activePigeonholeSlug, onSignOut }: Sidebar
             Edit
           </a>
         </h2>
-        {PIGEONHOLES.map((hole) => (
+        {(counts?.holes.length
+          ? counts.holes
+          : PIGEONHOLES.map((hole) => ({
+              id: hole.slug,
+              name: hole.name,
+              slug: hole.slug,
+              open: hole.openCount,
+            }))
+        ).map((hole) => (
           <SideItem
-            key={hole.slug}
+            key={hole.id}
             kind="pigeonhole"
             href={`/inbox/${hole.slug}`}
-            label={`${hole.name}, ${hole.openCount} open`}
+            label={`${hole.name}, ${hole.open} open`}
             current={hole.slug === activePigeonholeSlug}
-            marker={<Marker kind={hole.marker as MarkerKind} />}
-            count={String(hole.openCount)}
+            marker={<Marker kind={markerForSlug(hole.slug)} />}
+            count={String(hole.open)}
           >
             {hole.name}
           </SideItem>

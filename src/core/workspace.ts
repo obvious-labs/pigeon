@@ -7,6 +7,7 @@
 import { getWorkspaceIdForUser } from '@/data-access/workspace';
 import type { AnyDb } from '@/data-access/types';
 
+/** @public — the setup edge catches it by name (T2b's territory). */
 export class WorkspaceMissingError extends Error {
   constructor(userId: string) {
     super(`person ${userId} belongs to no workspace; setup is not finished`);

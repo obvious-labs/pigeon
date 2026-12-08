@@ -4,6 +4,7 @@
  * server action computes the same times the unit tests prove.
  */
 
+/** The Snooze menu's choice key. @public — the controller pages carry it through the URL. */
 export type SnoozeChoiceKey = 'later_today' | 'tomorrow_morning' | 'next_monday';
 
 export interface SnoozeChoice {
