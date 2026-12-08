@@ -1009,6 +1009,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     organizationId: ORGANIZATION_ID,
     fingerprint: HUNCH.fingerprint,
     sampleSize: HUNCH.sampleSize,
+    sampleConversationIds: [...HUNCH.conversationIds],
     flockId: null,
     dismissedAt: null,
     createdAt: onDay('2026-12-08', 9, 5),

@@ -490,17 +490,19 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       messageTexts: ['keyboard shortcuts do nothing', 'shortcuts stopped working', 'my shortcuts do nothing'],
       distinctCustomers: 3,
+      conversationIds: [first],
     });
     expect(raised.raised).toBe(true);
 
     const made = await makeFlockFromHunch(t.db, {
       organizationId: orgId,
-      hunchId: 'hunch_x',
-      title: 'Keyboard shortcuts do nothing',
-      conversationIds: [first],
+      hunchId: raised.hunchId!,
     });
     expect(made.ok).toBe(true);
     if (made.ok) {
+      // The title is the sample conversation's own subject.
+      expect(made.title).toBe('keyboard shortcuts do nothing');
+      expect(made.people).toBe(1);
       const flockMembers = await listFlockMembers(t.db, orgId, made.flockId);
       expect(flockMembers).toHaveLength(1);
       expect(flockMembers[0]!.customerName).toBe('Ada Lin');

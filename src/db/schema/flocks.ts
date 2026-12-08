@@ -132,6 +132,8 @@ export const flockReturnFlightNote = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     channel: text('channel').notNull(),
     delivered: boolean('delivered').notNull().default(false),
+    /** Why a note was not delivered (K-11's list), null when delivered. */
+    failureReason: text('failure_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -176,6 +178,8 @@ export const flockHunch = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     fingerprint: text('fingerprint').notNull(),
     sampleSize: integer('sample_size').notNull(),
+    /** The conversations the hunch's sample came from (K-2's "Make it a flock"). */
+    sampleConversationIds: text('sample_conversation_ids').array(),
     flockId: text('flock_id').references(() => flock.id, { onDelete: 'set null' }),
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

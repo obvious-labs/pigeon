@@ -383,10 +383,48 @@ export async function listOpenHunches(
     .orderBy(desc(flockHunch.createdAt));
 }
 
+/** One hunch by id, organization-scoped. */
+export async function getHunch(
+  db: AnyDb,
+  organizationId: string,
+  hunchId: string,
+): Promise<typeof flockHunch.$inferSelect | null> {
+  const rows = await db
+    .select()
+    .from(flockHunch)
+    .where(and(eq(flockHunch.organizationId, organizationId), eq(flockHunch.id, hunchId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** The subjects of a set of conversations, in the order given. */
+export async function listConversationSubjects(
+  db: AnyDb,
+  organizationId: string,
+  conversationIds: string[],
+): Promise<string[]> {
+  if (conversationIds.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .select({ id: conversation.id, subject: conversation.subject })
+    .from(conversation)
+    .where(and(eq(conversation.organizationId, organizationId), inArray(conversation.id, conversationIds)));
+  const byId = new Map(rows.map((row) => [row.id, row.subject]));
+  return conversationIds
+    .map((id) => byId.get(id))
+    .filter((subject): subject is string => subject !== null && subject !== undefined);
+}
+
 /** The hunch behind a fingerprint, created or existing. */
 export async function upsertHunch(
   db: AnyDb,
-  input: { organizationId: string; fingerprint: string; sampleSize: number },
+  input: {
+    organizationId: string;
+    fingerprint: string;
+    sampleSize: number;
+    sampleConversationIds?: string[];
+  },
 ): Promise<typeof flockHunch.$inferSelect> {
   const rows = await db
     .insert(flockHunch)
@@ -395,10 +433,11 @@ export async function upsertHunch(
       organizationId: input.organizationId,
       fingerprint: input.fingerprint,
       sampleSize: input.sampleSize,
+      sampleConversationIds: input.sampleConversationIds,
     })
     .onConflictDoUpdate({
       target: [flockHunch.organizationId, flockHunch.fingerprint],
-      set: { sampleSize: input.sampleSize },
+      set: { sampleSize: input.sampleSize, sampleConversationIds: input.sampleConversationIds },
     })
     .returning();
   const row = rows[0];
@@ -499,6 +538,7 @@ export async function recordReturnFlightNote(
     conversationId: string;
     channel: string;
     delivered: boolean;
+    failureReason?: string;
   },
 ): Promise<typeof flockReturnFlightNote.$inferSelect> {
   const rows = await db
@@ -510,6 +550,7 @@ export async function recordReturnFlightNote(
       organizationId: input.organizationId,
       channel: input.channel,
       delivered: input.delivered,
+      failureReason: input.failureReason,
     })
     .returning();
   const inserted = rows[0];

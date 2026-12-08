@@ -26,6 +26,8 @@ import {
   setReturnFlightArmed,
   upsertHunch,
   attachHunchToFlock,
+  getHunch,
+  listConversationSubjects,
 } from '@/data-access/flocks';
 import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
 import type { AnyDb } from '@/data-access/types';
@@ -207,6 +209,7 @@ export async function landFlock(
       conversationId: member.conversationId,
       channel: member.channel ?? 'gmail',
       delivered: delivery.delivered,
+      failureReason: delivery.reason,
     });
     notes.push({
       conversationId: member.conversationId,
@@ -261,18 +264,25 @@ export async function autoJoinFlock(
  */
 export async function raiseHunch(
   db: AnyDb,
-  input: { organizationId: string; messageTexts: string[]; distinctCustomers: number },
-): Promise<{ raised: boolean; fingerprint: string }> {
+  input: {
+    organizationId: string;
+    messageTexts: string[];
+    distinctCustomers: number;
+    /** The conversations the sample came from; "Make it a flock" joins them. */
+    conversationIds?: string[];
+  },
+): Promise<{ raised: boolean; fingerprint: string; hunchId: string | null }> {
   const fingerprint = fingerprintFromText(input.messageTexts.join(' '));
   if (!isHunchWorthy(input.distinctCustomers) || !fingerprint) {
-    return { raised: false, fingerprint };
+    return { raised: false, fingerprint, hunchId: null };
   }
-  await upsertHunch(db, {
+  const hunch = await upsertHunch(db, {
     organizationId: input.organizationId,
     fingerprint,
     sampleSize: input.messageTexts.length,
+    sampleConversationIds: input.conversationIds,
   });
-  return { raised: true, fingerprint };
+  return { raised: true, fingerprint, hunchId: hunch.id };
 }
 
 /** "Not related" (K-2): the hunch is dismissed and never raised again. */
@@ -288,23 +298,33 @@ export async function dismissHunchForever(
 }
 
 /**
- * "Make it a flock" (K-2): the hunch's messages become a flock in the
- * air, the hunch is marked as made, and the members join once per person.
+ * "Make it a flock" (K-2): the hunch's sample messages become a flock in
+ * the air, the hunch is marked as made, and the members join once per
+ * person. The title comes from the sample conversations' shared subject,
+ * so the banner needs to pass nothing but the hunch's id.
  */
 export async function makeFlockFromHunch(
   db: AnyDb,
   input: {
     organizationId: string;
     hunchId: string;
-    title: string;
-    conversationIds: string[];
   },
-): Promise<{ ok: true; flockId: string } | { ok: false; reason: 'not_found' }> {
+): Promise<
+  { ok: true; flockId: string; title: string; people: number } | { ok: false; reason: 'not_found' }
+> {
+  const hunch = await getHunch(db, input.organizationId, input.hunchId);
+  if (!hunch) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const conversationIds = hunch.sampleConversationIds ?? [];
+  const subjects = await listConversationSubjects(db, input.organizationId, conversationIds);
+  // The sample's first subject is the problem's name (K-2's banner line).
+  const title = subjects[0] ?? 'A problem Ami spotted';
   const created = await createFlock(db, {
     organizationId: input.organizationId,
-    title: input.title,
+    title,
   });
-  for (const conversationId of input.conversationIds) {
+  for (const conversationId of conversationIds) {
     await addFlockMember(db, {
       organizationId: input.organizationId,
       flockId: created.id,
@@ -316,7 +336,7 @@ export async function makeFlockFromHunch(
     hunchId: input.hunchId,
     flockId: created.id,
   });
-  return { ok: true, flockId: created.id };
+  return { ok: true, flockId: created.id, title, people: conversationIds.length };
 }
 
 export type LinkIssueResult =
@@ -455,6 +475,7 @@ export async function sendFlockUpdate(
       conversationId: member.conversationId,
       channel: member.channel ?? 'gmail',
       delivered: delivery.delivered,
+      failureReason: delivery.reason,
     });
   }
   await recordReturnFlightEvent(db, {
