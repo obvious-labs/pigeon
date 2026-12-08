@@ -67,6 +67,14 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The queue's filter pills never wrap (decision 0013, build owner): one horizontal scroll row with a hidden scrollbar, a dynamically toggled edge fade, focus scrolling pills into view, and no vertical-wheel trap. The prototype's `.pg-queue-pills` carries the same rule with a static trailing fade.
 - The invite card's empty email field carries a format placeholder, `colleague@birdseed.example` (decision 0014, build owner): no pattern or story composes that card, so the placeholder lands in the prototype alone; the built team screen inherits it when its package next touches the form.
 
+### Learned by the conversation-domain package (T3, 2026-12-08)
+
+- The brief's `src/domain` path is the repo's `src/core` layer (AGENTS.md layering): queries live in `src/data-access`, the Bird Seed shapes and derivations (chips, detail, find, revision) in `src/core`.
+- W-20's mechanism is recorded here as the choice of record: **short-interval polling of a workspace revision token**. Decision 0007 fixes Vercel's serverless primitives (`after()`, cron) and rules out an always-on server, so there is nothing to hold a websocket or SSE connection open on. Every client polls `getWorkspaceRevision` (one small query over indexed, organization-scoped aggregates of activityLog, message and conversation counts and latest timestamps) every few seconds and refetches when the opaque token changes — counts and lists catch up within seconds without new primitives. Snooze expiry needs no token at all: queue membership is computed from `snoozedUntil` at read time. Revisit if the product later gains a persistent realtime tier.
+- The revision token joins from `(select 1)` so the three scalar subqueries evaluate in one round trip; the token is opaque and must be compared with strict inequality, never parsed.
+- Drizzle's raw `sql` selections infer `string | null` even when the value domain is a union: keep the raw shape honest (`QueueRowRaw.lastOutgoingSender: string | null`) and narrow it to `'ami' | 'user' | null` in core (`toSenderKind`) instead of lying about the type at the data-access boundary.
+- knip's gate fails on exports with no caller: `ThreadMessage`, `CustomerSummary` and `toSenderKind` stay module-private until the UI package consumes them.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
