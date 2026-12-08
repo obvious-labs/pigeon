@@ -41,6 +41,14 @@ describe('lint boundary rules', () => {
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(2);
   });
 
+  it('an api route may open the database handle but not the schema or driver', async () => {
+    const result = await lintAt(
+      fixturePath('src/app/api/example/route.ts'),
+      `import { getDb } from '@/db/index'\nimport { organization } from '@/db/schema'\nimport postgres from 'postgres'\n`,
+    );
+    expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(2);
+  });
+
   it('a core file may not import the driver', async () => {
     const result = await lintAt(
       fixturePath('src/core/example.test-fixture.ts'),

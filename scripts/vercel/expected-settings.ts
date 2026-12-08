@@ -22,6 +22,9 @@ export const expectedSettings: ExpectedSettings = {
     // Injected per environment by the Neon Marketplace integration; the
     // doctor verifies the integration is connected rather than the value.
     { name: 'DATABASE_URL', targets: ['production', 'preview'] },
+    // The bearer secret Vercel cron sends to the /api/cron routes and a
+    // checker sends to run a job on demand (decision 0007).
+    { name: 'CRON_SECRET', targets: ['production', 'preview'] },
   ],
   git: {
     createDeployments: 'enabled',

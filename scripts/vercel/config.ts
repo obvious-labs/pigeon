@@ -17,6 +17,8 @@ export interface VercelConfig {
   installCommand: string;
   framework: string;
   functions: Record<string, { maxDuration: number }>;
+  /** The cron schedules (decision 0007), evaluated in UTC. */
+  crons: Array<{ path: string; cron: string }>;
 }
 
 export const vercelConfig: VercelConfig = {
@@ -31,4 +33,14 @@ export const vercelConfig: VercelConfig = {
     'src/app/**/route.ts': { maxDuration: 60 },
     'src/app/**/page.tsx': { maxDuration: 60 },
   },
+  // The billing schedules (decision 0007), all UTC: the conversation
+  // count resets on the 1st (W-67), the trial reminder and the retry
+  // expiry check daily at distinct hours (W-71, W-74). Each path is a
+  // route that checks CRON_SECRET and calls one core function, so a
+  // checker can run the same job on demand off the clock.
+  crons: [
+    { path: '/api/cron/billing-monthly-reset', cron: '0 0 1 * *' },
+    { path: '/api/cron/billing-trial-reminders', cron: '0 12 * * *' },
+    { path: '/api/cron/billing-retry-expiry', cron: '0 6 * * *' },
+  ],
 };
