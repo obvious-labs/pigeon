@@ -1,0 +1,38 @@
+/* Sidebar find — cut from design/prototypes/answer.html (drawn in every
+   shell state, e.g. #inbox). Sits on the ink sidebar, so it uses the on-ink
+   tokens: --raised field, --dark-line hairline, --ground text. */
+
+.pg-side-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pg-side-find-icon {
+  position: absolute;
+  left: var(--space-3);
+  display: inline-flex;
+  color: var(--dark-text-secondary);
+  pointer-events: none;
+}
+
+.pg-side-find-field {
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + 14px + var(--space-2));
+  border: 1px solid var(--dark-line);
+  border-radius: var(--radius-field);
+  background: var(--raised);
+  color: var(--ground);
+  font: 400 14px var(--font-body);
+}
+
+.pg-side-find-field::placeholder {
+  color: var(--dark-text-secondary);
+}
+
+/* The sidebar is an on-ink surface, so the ring uses the on-ink token. */
+.pg-side-find-field:focus-visible {
+  outline: var(--focus-ring-on-ink);
+  outline-offset: var(--focus-offset);
+}
