@@ -160,6 +160,12 @@ export async function sendInvitation(
     html: rendered.html,
     text: rendered.text,
   });
+  if (resolveAdapterMode(getEnv()) === 'emulated') {
+    // Emulated mode delivers to an in-memory outbox nobody can open, so the
+    // link would be unreachable in dev and previews; surface it in the log
+    // where a checker reads it (BUILD-NOTES, T8).
+    console.info(`[emulated email] invitation for ${address}: ${inviteUrl}`);
+  }
   return { ok: true, invitation, seatQuote: seatCheck.ok ? (seatCheck.quote ?? null) : null };
 }
 
