@@ -78,6 +78,7 @@ export async function getFlock(
 export interface FlockMemberRow {
   conversationId: string;
   customerId: string;
+  pigeonholeId: string;
   customerName: string;
   company: string | null;
   customerEmail: string | null;
@@ -97,6 +98,7 @@ export async function listFlockMembers(
     .select({
       conversationId: conversation.id,
       customerId: conversation.customerId,
+      pigeonholeId: conversation.pigeonholeId,
       customerName: customer.name,
       company: customer.company,
       customerEmail: customer.email,
