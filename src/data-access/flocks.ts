@@ -30,16 +30,18 @@ export interface FlockListRow {
 
 /** The workspace's flocks, in the air first by member count, then landed. */
 export async function listFlocks(db: AnyDb, organizationId: string): Promise<FlockListRow[]> {
+  // A grouped join, not a correlated sql subquery: drizzle renders a raw
+  // `${flock.id}` reference inside a select subquery unqualified, where it
+  // binds to flock_member's own id column and silently counts zero.
   const rows = await db
     .select({
       flockRow: flock,
-      memberCount: sql<number>`(
-        select count(*)::int from flock_member fm
-        where fm.flock_id = ${flock.id}
-      )`,
+      memberCount: sql<number>`count(${flockMember.id})::int`,
     })
     .from(flock)
+    .leftJoin(flockMember, eq(flockMember.flockId, flock.id))
     .where(and(eq(flock.organizationId, organizationId), ne(flock.status, 'dismissed')))
+    .groupBy(flock.id)
     .orderBy(desc(flock.createdAt));
   if (rows.length === 0) {
     return [];
