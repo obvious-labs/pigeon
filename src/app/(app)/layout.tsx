@@ -4,9 +4,11 @@ import { requireAuthSession } from '@/auth/session';
 import { getInboxSidebar } from '@/core/conversations/queue';
 import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
 import { getDb } from '@/db';
+import { findMemberByEmail } from '@/data-access/team';
 import { FindController } from '@/features/inbox/FindController';
 import { RevisionPoller } from '@/features/inbox/RevisionPoller';
 import { ShellFrame } from '@/ui/shell/ShellFrame';
+import { accountPersonFor } from '@/ui/shell/account';
 import { redirect } from 'next/navigation';
 import { signOutAction } from './sign-out-action';
 
@@ -38,9 +40,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     redirect('/onboarding');
   }
   const sidebar = await getInboxSidebar(db, organization.id);
+  // The account menu draws the signed-in person, not the demo person
+  // (Q-7's frame shows who is signed in): their name and job title from the
+  // session user and their membership row, their role as the fallback.
+  const membership = await findMemberByEmail(db, organization.id, session.user.email);
+  const person = accountPersonFor({
+    id: session.user.id,
+    name: session.user.name,
+    title: membership?.jobTitle ?? null,
+    role: membership?.role ?? 'member',
+    workspace: organization.name,
+  });
   return (
     <ShellFrame
       onSignOut={signOutAction}
+      person={person}
       sidebar={{
         inboxOpen: sidebar.inboxOpen,
         holes: sidebar.pigeonholes.map((hole) => ({

@@ -6,7 +6,7 @@ import { Brand } from '../../../design/system/components/Brand';
 import { Button } from '../../../design/system/components/Button';
 import { MenuItem } from '../../../design/system/components/Menu';
 import { Marker } from '../../../design/system/components/Marker';
-import { DEMO_PERSON } from './account';
+import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, markerForSlug } from './navigation';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
@@ -96,9 +96,14 @@ export interface PhoneFrameProps {
   counts?: ShellSidebarCounts;
   /** Find's results for the sheet (W-19); without it the placeholder shows. */
   findSheet?: ReactNode;
+  /** The signed-in session person; without it the demo person shows. */
+  person?: ShellPerson;
 }
 
-export function PhoneFrame({ onSignOut, counts, findSheet }: PhoneFrameProps) {
+export function PhoneFrame({ onSignOut, counts, findSheet, person }: PhoneFrameProps) {
+  // The signed-in person; DEMO_PERSON only when no session person was
+  // passed (shell previews), the Bird Seed demo workspace's Wren (Q-6).
+  const me = person ?? DEMO_PERSON;
   const [sheet, setSheet] = useState<Sheet>(null);
   const previousActive = useRef<HTMLElement | null>(null);
 
@@ -253,13 +258,13 @@ export function PhoneFrame({ onSignOut, counts, findSheet }: PhoneFrameProps) {
           <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
           <h3 className="sheet-label">Account</h3>
           <div className="pg-me">
-            <Avatar fill={DEMO_PERSON.avatarFill} ink={DEMO_PERSON.avatarInk}>
-              {DEMO_PERSON.initials}
+            <Avatar fill={me.avatarFill} ink={me.avatarInk}>
+              {me.initials}
             </Avatar>
             <span className="pg-me-words">
-              <b>{DEMO_PERSON.name}</b>
-              <small>{DEMO_PERSON.role}</small>
-              <small className="pg-menu-sublabel">{DEMO_PERSON.workspace}</small>
+              <b>{me.name}</b>
+              <small>{me.subtitle}</small>
+              <small className="pg-menu-sublabel">{me.workspace}</small>
             </span>
           </div>
           <MenuItem onClick={close}>Rename workspace</MenuItem>
