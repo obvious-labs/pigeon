@@ -3,6 +3,14 @@
  * prototype's `em-*` classes (design/prototypes/emails.html). Email HTML
  * uses inline styles: no external CSS reaches an inbox.
  *
+ * Email clients (Gmail in particular) strip flexbox, `gap` and CSS
+ * shorthands like `font`, so every shared piece here is built from
+ * `<table role="presentation">` markup with inline styles only. Do not
+ * reintroduce flex, gap or a `font:` shorthand: the rendered-output tests
+ * (`email-css.test.ts`) fail on them on purpose. The pieces keep the
+ * prototype's visual spacing with margins and cell padding instead of
+ * flex gaps.
+ *
  * Two families, per the prototype:
  * - Card emails (Pigeon's own mail: sign-in, invite, trial ending,
  *   payment failed, receipt) render on the ground background with a
@@ -11,6 +19,7 @@
  *   no card: just the letter, an optional note, and quoted history.
  */
 import type { CSSProperties } from 'react';
+import * as React from 'react';
 
 import { Text } from '@react-email/components';
 
@@ -24,6 +33,14 @@ const lineSoft = '#e6e8e1';
 const textMeta = '#565b66';
 
 const fontBody = 'Inter, Helvetica, Arial, sans-serif';
+const fontDisplay = '"Bricolage Grotesque", sans-serif';
+
+/**
+ * Spacing between a card's children, matching the prototype's flex
+ * `gap: var(--space-4)` (16px). Tables cannot gap, so Card wraps each
+ * child in a spacer div carrying this margin.
+ */
+const CARD_SPACING = 16;
 
 export const pageStyle: CSSProperties = {
   margin: '0 auto',
@@ -61,9 +78,14 @@ export const noteStyle: CSSProperties = {
   color: textMeta,
 };
 
-/** One quoted message in a plain email's history. */
-export const quoteStyle: CSSProperties = {
-  marginTop: '24px',
+/**
+ * One quoted message in a plain email's history. Email clients render the
+ * border and indent more reliably on a table cell than on a div, so the
+ * quote carries these as inline styles for the `td` that wraps it
+ * (see `Quote` in customer.tsx).
+ */
+export const quoteCellStyle: CSSProperties = {
+  paddingTop: '24px',
   paddingLeft: '12px',
   borderLeft: `2px solid ${lineSoft}`,
   fontSize: '14px',
@@ -87,13 +109,16 @@ export const quoteBodyStyle: CSSProperties = {
   marginTop: '8px',
 };
 
-/** The pigeon wordmark at the top of a card email. */
+/**
+ * The pigeon wordmark at the top of a card email, a mail-gap's space
+ * above the card (the prototype's `.em-mail` flex gap).
+ */
 export function Wordmark() {
   return (
     <Text
       style={{
-        margin: 0,
-        fontFamily: '"Bricolage Grotesque", sans-serif',
+        margin: '0 0 20px',
+        fontFamily: fontDisplay,
         letterSpacing: '-0.03em',
         fontSize: '22px',
         fontWeight: 800,
@@ -106,23 +131,47 @@ export function Wordmark() {
 
 /** The bordered card that holds a card email's body. */
 export function Card({ children }: { children: React.ReactNode }) {
+  // Email clients cannot gap, so each child carries the prototype's
+  // 16px flex gap as a spacer div's bottom margin (last child none:
+  // the cell's 28px padding closes the card).
+  const blocks = React.Children.toArray(children);
   return (
-    <div
+    <table
+      role="presentation"
+      cellPadding={0}
+      cellSpacing={0}
+      border={0}
+      width="100%"
       style={{
         background: surface,
         border: `1px solid ${line}`,
         borderRadius: '16px',
-        padding: '28px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        alignItems: 'flex-start',
-        fontSize: '15px',
-        lineHeight: '1.6',
+        borderCollapse: 'separate',
       }}
     >
-      {children}
-    </div>
+      <tbody>
+        <tr>
+          <td
+            style={{
+              padding: '28px',
+              fontSize: '15px',
+              lineHeight: '1.6',
+            }}
+          >
+            {blocks.map((block, index) => (
+              <div
+                key={index}
+                style={{
+                  marginBottom: index < blocks.length - 1 ? CARD_SPACING : 0,
+                }}
+              >
+                {block}
+              </div>
+            ))}
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -132,7 +181,7 @@ export function CardTitle({ children }: { children: React.ReactNode }) {
     <Text
       style={{
         margin: 0,
-        fontFamily: '"Bricolage Grotesque", sans-serif',
+        fontFamily: fontDisplay,
         letterSpacing: '-0.02em',
         fontSize: '26px',
         fontWeight: 800,
@@ -146,26 +195,42 @@ export function CardTitle({ children }: { children: React.ReactNode }) {
 
 /** The pill button under a card's body (the prototype's `pg-btn pg-btn--lg`). */
 export function Button({ href, children }: { href: string; children: React.ReactNode }) {
+  // The anchor renders inside a table cell so the pill keeps its shape in
+  // clients that ignore inline-flex; the padding lives on the anchor and
+  // the height on the cell.
   return (
-    <a
-      href={href}
-      style={{
-        minHeight: '52px',
-        padding: '0 28px',
-        whiteSpace: 'nowrap',
-        borderRadius: '999px',
-        font: `600 16px ${fontBody}`,
-        border: `1.5px solid ${ink}`,
-        background: ink,
-        color: ground,
-        textDecoration: 'none',
-        display: 'inline-flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-      }}
+    <table
+      role="presentation"
+      cellPadding={0}
+      cellSpacing={0}
+      border={0}
+      style={{ margin: `${CARD_SPACING}px 0` }}
     >
-      {children}
-    </a>
+      <tbody>
+        <tr>
+          <td align="center" style={{ background: ink, borderRadius: '999px', height: '52px' }}>
+            <a
+              href={href}
+              style={{
+                display: 'inline-block',
+                padding: '15px 28px',
+                borderRadius: '999px',
+                fontFamily: fontBody,
+                fontSize: '16px',
+                fontWeight: 600,
+                lineHeight: '22px',
+                border: `1.5px solid ${ink}`,
+                background: ink,
+                color: ground,
+                textDecoration: 'none',
+              }}
+            >
+              {children}
+            </a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -180,8 +245,7 @@ export function Chip({ children }: { children: React.ReactNode }) {
         color: '#0b5f50',
         fontSize: '12px',
         fontWeight: 500,
-        display: 'inline-flex',
-        alignItems: 'center',
+        display: 'inline-block',
       }}
     >
       {children}
@@ -194,49 +258,51 @@ export interface Fact {
   value: string;
 }
 
-/** The receipt's label-and-value rows (the prototype's `em-facts`). */
+/**
+ * The receipt's label-and-value rows (the prototype's `em-facts`), as a
+ * classic two-cell-per-row table: label left, value right-aligned, a soft
+ * rule between rows, and the bolder total row at the foot.
+ */
 export function Facts({ rows, total }: { rows: Fact[]; total?: Fact }) {
+  const cellShared: CSSProperties = {
+    paddingTop: '10px',
+    paddingBottom: '10px',
+    borderBottom: `1px solid ${lineSoft}`,
+    verticalAlign: 'top',
+  };
+
   return (
-    <dl
+    <table
+      role="presentation"
+      cellPadding={0}
+      cellSpacing={0}
+      border={0}
+      width="100%"
       style={{
-        margin: 0,
-        alignSelf: 'stretch',
+        margin: `${CARD_SPACING}px 0`,
+        borderCollapse: 'collapse',
         borderTop: `1px solid ${lineSoft}`,
-        display: 'flex',
-        flexDirection: 'column',
       }}
     >
-      {rows.map((row) => (
-        <div
-          key={row.label}
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: '18px',
-            padding: '10px 0',
-            borderBottom: `1px solid ${lineSoft}`,
-          }}
-        >
-          <dt style={{ color: '#454a55' }}>{row.label}</dt>
-          <dd style={{ margin: 0, textAlign: 'right', fontWeight: 500 }}>{row.value}</dd>
-        </div>
-      ))}
-      {total ? (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: '18px',
-            padding: '10px 0',
-          }}
-        >
-          <dt style={{ color: ink, fontWeight: 600 }}>{total.label}</dt>
-          <dd style={{ margin: 0, textAlign: 'right', color: ink, fontWeight: 600 }}>
-            {total.value}
-          </dd>
-        </div>
-      ) : null}
-    </dl>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label}>
+            <td style={{ ...cellShared, color: '#454a55', textAlign: 'left' }}>{row.label}</td>
+            <td style={{ ...cellShared, textAlign: 'right', fontWeight: 500 }}>{row.value}</td>
+          </tr>
+        ))}
+        {total ? (
+          <tr>
+            <td style={{ ...cellShared, color: ink, fontWeight: 600, textAlign: 'left' }}>
+              {total.label}
+            </td>
+            <td style={{ ...cellShared, color: ink, fontWeight: 600, textAlign: 'right' }}>
+              {total.value}
+            </td>
+          </tr>
+        ) : null}
+      </tbody>
+    </table>
   );
 }
 
@@ -245,7 +311,7 @@ export function Footer({ children }: { children: React.ReactNode }) {
   return (
     <Text
       style={{
-        margin: '0 8px',
+        margin: '20px 8px 0',
         padding: 0,
         color: textMeta,
         fontSize: '12px',
