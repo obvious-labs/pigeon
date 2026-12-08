@@ -10,9 +10,11 @@ import {
   verifyGmailState,
 } from '@/integrations/gmail/oauth';
 import { createGmailConnector } from '@/integrations/gmail';
+import { createSignupAlertSender } from '@/integrations/signup-alert';
+import type { SignupAlertSender } from '@/integrations/signup-alert/types';
 import { createAmiModel } from '@/integrations/ami';
 import { resolveAdapterMode, type AdapterMode } from '@/integrations/modes';
-import type { Env } from '@/env';
+import { getEnv, type Env } from '@/env';
 import type { AnyDb } from '@/data-access/types';
 import {
   firstFreeSlug,
@@ -58,11 +60,16 @@ export function asSetupStep(value: number): SetupStep {
  * (Acme from ops@acme.example, Sam's workspace from a personal address),
  * seeded with the eight built-in pigeonholes, owner-membered to the user,
  * parked on setup step 1. An existing membership is returned untouched, so
- * the flow is idempotent across sign-ins.
+ * the flow is idempotent across sign-ins. On creation (never on the
+ * untouched return) the team channel gets the OD-3 sign-up alert.
  */
 export async function ensureWorkspaceForUser(
   db: AnyDb,
   user: { id: string; email: string },
+  input?: {
+    /** Test override: the scripted double stands in for the alert sender. */
+    signupAlertEmulated?: SignupAlertSender;
+  },
 ): Promise<OrganizationRow> {
   const existing = await listOrganizationsForUser(db, user.id);
   const first = existing[0];
@@ -84,6 +91,19 @@ export async function ensureWorkspaceForUser(
       sortOrder: index,
     })),
   );
+
+  // The sign-up alert (OD-3) fires only on creation, strictly after the
+  // workspace rows are committed: a Slack delay never delays workspace
+  // creation, and the fail-safe sender never rejects, so it cannot fail
+  // sign-up.
+  const signupAlert =
+    input?.signupAlertEmulated ??
+    createSignupAlertSender({ webhookUrl: getEnv().slackSignupWebhookUrl });
+  await signupAlert.notifyWorkspaceSignup({
+    workspaceName: organization.name,
+    actorEmail: user.email,
+    signedUpAt: organization.createdAt.toISOString(),
+  });
   return organization;
 }
 

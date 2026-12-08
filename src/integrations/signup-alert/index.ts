@@ -11,11 +11,10 @@ export type { SignupAlertSender, WorkspaceSignup } from './types';
  * in src/env.ts) and no mode dispatch — there is nothing to emulate beyond
  * the scripted double in src/test-support/signup-alert-double.ts.
  *
- * Hook point: the T2a/T2b sign-in/setup flow (PR #17) has not merged, so no
- * workspace-creation path exists on main yet. When it lands, the route or
- * core function that creates the workspace calls
+ * Hook point: `ensureWorkspaceForUser` (src/core/setup/service.ts, the W-5
+ * first-sign-in workspace creation) builds the sender per call with
  * `createSignupAlertSender({ webhookUrl: getEnv().slackSignupWebhookUrl })`
- * once and awaits `notifyWorkspaceSignup` after the workspace is committed.
+ * and awaits `notifyWorkspaceSignup` after the workspace is committed.
  * The call never rejects, so it cannot fail sign-up.
  */
 

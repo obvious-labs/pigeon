@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   completeGmailConsent,
@@ -18,6 +18,7 @@ import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createGmailDouble } from '@/test-support/gmail-double';
+import { createSignupAlertDouble } from '@/test-support/signup-alert-double';
 
 /**
  * The setup domain over PGlite, with the scripted Gmail and Ami doubles
@@ -91,6 +92,45 @@ describe('setup service over PGlite with the scripted doubles', () => {
 
       const holes = await listPigeonholes(db, second.id);
       expect(holes).toHaveLength(8);
+    });
+
+    it('alerts the team channel with the workspace name and actor email (OD-3)', async () => {
+      const signupAlert = createSignupAlertDouble();
+      const organization = await ensureWorkspaceForUser(
+        db,
+        { id: userId, email: 'ops@acme.example' },
+        { signupAlertEmulated: signupAlert },
+      );
+      expect(signupAlert.outbox).toHaveLength(1);
+      const sent = signupAlert.outbox[0]!;
+      expect(sent.signup.workspaceName).toBe('Acme');
+      expect(sent.signup.actorEmail).toBe('ops@acme.example');
+      expect(sent.signup.signedUpAt).toBe(organization.createdAt.toISOString());
+      expect(sent.text).toBe('New workspace: Acme signed up by ops@acme.example');
+    });
+
+    it('alerts only on creation, never on the untouched idempotent return', async () => {
+      const signupAlert = createSignupAlertDouble();
+      await ensureWorkspaceForUser(
+        db,
+        { id: userId, email: 'ops@acme.example' },
+        { signupAlertEmulated: signupAlert },
+      );
+      await ensureWorkspaceForUser(
+        db,
+        { id: userId, email: 'ops@acme.example' },
+        { signupAlertEmulated: signupAlert },
+      );
+      expect(signupAlert.outbox).toHaveLength(1);
+    });
+
+    it('fires no alert when the webhook is unset (the sender is inert, OD-3)', async () => {
+      // The default path builds the real sender from getEnv(); the vitest
+      // environment derives appEnv ci with no SLACK_SIGNUP_WEBHOOK_URL
+      // configured, so the sender is inert and fetch is never reached.
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      await ensureWorkspaceForUser(db, { id: userId, email: 'ops@acme.example' });
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 
