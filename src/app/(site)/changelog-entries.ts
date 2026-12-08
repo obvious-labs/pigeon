@@ -1,8 +1,8 @@
 /**
- * The published changelog entries, newest first (P-4). The prototypes are the
- * only design input and visit.html draws these six entries; new entries are
- * added here at the top when they ship. The page reads nothing else, so the
- * changelog is the same signed in or out and nobody can edit it from the app.
+ * The published changelog entries, newest first (P-4). One entry per
+ * user-visible feature, dated the day it shipped; new entries are added here
+ * at the top when they ship. The page reads nothing else, so the changelog is
+ * the same signed in or out and nobody can edit it from the app.
  */
 export interface ChangelogEntry {
   date: string;
@@ -13,40 +13,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
   {
-    date: '2026-11-29',
+    date: '2026-12-08',
+    label: 'New',
+    heading: 'Find any conversation, and keep the queue in order',
+    text: "The inbox has its working core: conversations queue up in order, filters narrow them down, and Find reaches every message in your workspace. Snooze a conversation, hand it to a teammate, or close it when it's done.",
+  },
+  {
+    date: '2026-12-08',
     label: 'Fixed',
-    heading: 'The chat widget stays on the site that installed it',
-    text: "The chat widget keeps to the host that installed it, so Pigeon's own launcher no longer appears on Pigeon's own pages. A widget you install shows up only where you pointed it.",
+    heading: 'Each Needs a human row says why it stopped',
+    text: 'When a conversation in the Needs a human queue shows a reason chip, the chip stays with its row instead of drifting onto the line below it.',
   },
   {
-    date: '2026-11-27',
+    date: '2026-12-08',
     label: 'New',
-    heading: 'Sign in with Google, or make an account',
-    text: 'You can now start Pigeon with a Google account, and your workspace is ready the moment you do. Email links keep working, so use whichever is faster for you.',
+    heading: 'Reset the demo, load it again',
+    text: 'The Bird Seed demo workspace now loads with its people, conversations and counts in place, and you can reset it to that exact state any time. Perfect for trying Pigeon on realistic mail without touching your own.',
   },
   {
-    date: '2026-11-25',
+    date: '2026-12-08',
     label: 'New',
-    heading: 'Flocks and Return flight',
-    text: 'When several customers write in about one problem, Pigeon gathers their messages into a flock with a count and links it to the GitHub issue that tracks the fix. When the issue ships, Return flight writes back to every person in the flock.',
+    heading: 'A public site, with this changelog',
+    text: "Pigeon's website is up: what the product does, how much it costs, and this changelog. The terms and privacy pages are here too, written the way a support lead or an engineer would want to read them.",
   },
   {
-    date: '2026-11-24',
+    date: '2026-12-08',
     label: 'New',
-    heading: 'Connect Gmail, GitHub, Slack, Stripe and Notion',
-    text: 'Gmail brings your support email in, Slack answers your shared channels, GitHub tracks the fix, and Stripe and Notion give Ami the billing facts and the pages it reads before it drafts a reply. Connect them on the Connectors screen.',
+    heading: 'The app works on your desk and in your hand',
+    text: 'The signed-in frame adapts to every width: on a desktop the sidebar carries your queues and pigeonholes; on a phone a top bar and a bottom bar take their place, with Find and the menu one tap away.',
   },
   {
-    date: '2026-11-23',
+    date: '2026-12-08',
     label: 'New',
-    heading: 'Ami sorts every message and drafts the first reply',
-    text: 'Every message that lands is sorted into a pigeonhole before anyone reads it, and Ami writes the first draft from your docs, your past replies and your connected tools. You choose, pigeonhole by pigeonhole, how much it does alone.',
-  },
-  {
-    date: '2026-11-21',
-    label: 'New',
-    heading: 'Pigeon is live',
-    text: 'Pigeon opened at trypigeon.app today. Sign in with your email, connect a channel, and watch the first messages sort themselves. This changelog is where we say what shipped, and when.',
+    heading: 'The ground it all stands on',
+    text: "The first version of Pigeon's codebase is live behind checks that run on every change, so what you use tomorrow is as solid as what you use today.",
   },
 ];
 
