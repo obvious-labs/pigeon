@@ -1,0 +1,117 @@
+/* The Team page (track 8), cut from design/prototypes/team.html (#team).
+   Raw values live in the design system's tokens; nothing here invents one. */
+
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--content-max);
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+.team-title {
+  margin: 0;
+}
+
+.team-band {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.team-members {
+  flex: 999 1 320px;
+  min-width: 0;
+}
+
+.team-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.team-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 20px;
+  border-top: var(--border);
+}
+
+.team-member:first-child {
+  border-top: 0;
+}
+
+.team-member-words {
+  display: flex;
+  flex-direction: column;
+  flex: 999 1 220px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.team-member-words span {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.team-member-email {
+  font-family: var(--font-mono);
+  color: var(--text-meta);
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+
+.team-invite-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.team-invite-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.team-invite-error a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.team-head {
+  margin: 0;
+}
+
+.team-empty {
+  color: var(--text-meta);
+  margin: 0;
+  padding: 14px 20px 18px;
+  font-size: 13px;
+}
+
+.team-invitation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 14px 20px;
+  border-top: var(--border);
+}
+
+.team-invitation code {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  flex: 999 1 200px;
+  font-size: 12.5px;
+}
+
+.team-invitation span {
+  color: var(--text-meta);
+  font-size: 13px;
+}

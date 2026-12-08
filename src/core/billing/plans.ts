@@ -6,6 +6,9 @@
 import type { Plan, PlanId } from '@/integrations/billing/types';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 
+/** Core-facing re-export: app code names plans without importing integrations. */
+export type { Plan, PlanId };
+
 /** @public — rendered by the billing screens (later package). */
 export const FLEDGLING: Plan = {
   id: 'fledgling',
