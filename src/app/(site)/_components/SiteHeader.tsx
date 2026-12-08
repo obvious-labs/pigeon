@@ -86,6 +86,11 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
                 href={link.href}
                 key={link.label}
                 aria-current={link.current === true ? 'page' : undefined}
+                onClick={() => {
+                  // Section anchors land under the fixed sheet, so close it
+                  // before the browser scrolls; route links navigate anyway.
+                  if (link.href.startsWith('#')) setOpen(false);
+                }}
               >
                 {link.label}
               </a>
