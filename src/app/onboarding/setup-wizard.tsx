@@ -354,19 +354,40 @@ function StepInbox(props: StepInboxProps) {
           {props.connectedNotice && (
             <p className="pg-t-meta">Gmail connected. Choose what Ami reads first, below.</p>
           )}
-          <p className="pg-t-meta ob-pills-lead">Bring in past mail?</p>
-          <Segmented
-            label="Bring in past mail?"
-            options={PAST_MAIL_OPTIONS.map((option) => option.label)}
-            selected={PAST_MAIL_OPTIONS.findIndex((option) => option.value === props.pastChoice)}
-            onSelect={(index) => {
-              const option = PAST_MAIL_OPTIONS[index];
-              if (option) props.setPastChoice(option.value);
-            }}
-          />
-          <p className="pg-t-meta ob-address-note">
-            {PAST_MAIL_OPTIONS.find((option) => option.value === props.pastChoice)?.note}
-          </p>
+          <section className="ob-history" aria-label="Your past mail">
+            <p className="ob-history-heading">Bring in past mail?</p>
+            <ul className="ob-samples-list ob-history-preview">
+              <li className="ob-sample">
+                <span className="ob-sample-words">
+                  <b>Desmond Ijeoma</b>
+                  <span>Invoice export shows the wrong total</span>
+                </span>
+                <small className="pg-t-meta">Nov 12, 10:32 AM</small>
+              </li>
+              <li className="ob-sample">
+                <span className="ob-sample-words">
+                  <b>Nell Abara</b>
+                  <span>I was charged twice this month</span>
+                </span>
+                <small className="pg-t-meta">Nov 12, 10:31 AM</small>
+              </li>
+            </ul>
+            <fieldset className="ob-choices">
+              <legend className="pg-visually-hidden">Your past mail</legend>
+              {PAST_MAIL_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="pg-choice"
+                  aria-pressed={props.pastChoice === option.value}
+                  onClick={() => props.setPastChoice(option.value)}
+                >
+                  <b>{option.label}</b>
+                  <span>{option.note}</span>
+                </button>
+              ))}
+            </fieldset>
+          </section>
         </>
       )}
       <hr className="ob-rule" />
@@ -417,11 +438,11 @@ function StepPigeonholes(props: StepPigeonholesProps) {
       <StepEyebrow n={2} />
       <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
         {props.read
-          ? `Ami read your last ${props.read.sorted} messages. Here's how they sort.`
+          ? `Ami read your last ${props.read.sorted} messages.`
           : 'Ami sorts your mail into pigeonholes.'}
       </h1>
       <p className="pg-t-lead ob-onboard-lead">
-        Rename, merge, or add pigeonholes whenever you like.
+        Here&rsquo;s how they sort. Rename, merge, or add pigeonholes whenever you like.
       </p>
       {props.readError && (
         <p className="ob-step-error" role="alert">
