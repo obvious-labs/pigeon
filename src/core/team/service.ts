@@ -7,11 +7,13 @@
 import { z } from 'zod';
 
 import {
+  backfillUserName,
   countMembers,
   findMemberByEmail,
   findUserByEmail,
   getInvitationDetail,
   insertInvitation,
+  insertInviteeUser,
   insertMember,
   listPendingInvitations,
   markInvitationAccepted,
@@ -196,24 +198,17 @@ export async function acceptInvitation(
     return { ok: false, outcome: 'email_mismatch' };
   }
 
-  // The invitee may have signed in fresh (no user row yet) or already have
-  // one (invited by a different address spelling). Look them up by email.
-  let invitee = await findUserByEmail(db, found.invitation.email);
-  if (!invitee) {
-    const inserted = await db
-      .insert((await import('@/db/schema')).user)
-      .values({
-        id: crypto.randomUUID(),
-        name: found.invitation.email.split('@')[0] ?? found.invitation.email,
-        email: found.invitation.email,
-        emailVerified: true,
-      })
-      .returning();
-    const row = inserted[0];
-    if (!row) {
-      throw new Error('Invitee user insert returned no row');
+  const invitee = await findUserByEmail(db, found.invitation.email);
+  let inviteeId: string;
+  if (invitee) {
+    inviteeId = invitee.id;
+    // Magic-link sign-in creates the user row with an empty name before the
+    // invitation is accepted; backfill it so the roster has a name to show.
+    if (invitee.name === '') {
+      await backfillUserName(db, invitee.id, found.invitation.email);
     }
-    invitee = { id: row.id, name: row.name, email: row.email };
+  } else {
+    inviteeId = await insertInviteeUser(db, found.invitation.email);
   }
 
   const accepted = await markInvitationAccepted(db, found.invitation.id);
@@ -223,13 +218,13 @@ export async function acceptInvitation(
   }
   await insertMember(db, {
     organizationId: found.invitation.organizationId,
-    userId: invitee.id,
+    userId: inviteeId,
     role: found.invitation.role ?? 'member',
   });
   return {
     ok: true,
     organizationId: found.invitation.organizationId,
-    email: invitee.email,
+    email: invitee?.email ?? found.invitation.email,
     workspaceName: found.workspaceName,
   };
 }

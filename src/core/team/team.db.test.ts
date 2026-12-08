@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { eq } from 'drizzle-orm';
+
 import {
   acceptInvitation,
   alreadyOnTeamRefusal,
@@ -244,5 +246,38 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       'Invited by Wren Castellanos, sent today',
     );
     expect(invitationSentWords(sentAt, nextDay, 'Wren Castellanos')).toMatch(/^Sent /);
+  });
+
+  it('names an invitee whose row magic-link sign-in created empty (W-61)', async () => {
+    const { org, inviter } = await seedWorkspace();
+    const sent = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'backfill@birdseed.example',
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    // What Better Auth's magic-link flow creates before acceptance.
+    const created = await db.db
+      .insert(user)
+      .values(buildUser({ email: 'backfill@birdseed.example', name: '' }))
+      .returning();
+    expect(created[0]!.name).toBe('');
+
+    const accepted = await acceptInvitation(db.db, {
+      invitationId: sent.invitation.id,
+      actingEmail: 'backfill@birdseed.example',
+    });
+    expect(accepted.ok).toBe(true);
+
+    const named = await db.db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.email, 'backfill@birdseed.example'));
+    expect(named[0]!.name).toBe('backfill');
   });
 });

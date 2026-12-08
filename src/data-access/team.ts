@@ -165,6 +165,35 @@ export async function findUserByEmail(
   return rows[0];
 }
 
+/**
+ * Magic-link sign-in creates the user row with an empty name; this fills it
+ * from the local part of the address so the roster has a name to show.
+ */
+export async function backfillUserName(db: AnyDb, userId: string, email: string): Promise<void> {
+  await db
+    .update(user)
+    .set({ name: email.split('@')[0] ?? email })
+    .where(eq(user.id, userId));
+}
+
+/** Creates the invitee's user row when no sign-in has made one yet. */
+export async function insertInviteeUser(db: AnyDb, email: string): Promise<string> {
+  const inserted = await db
+    .insert(user)
+    .values({
+      id: randomUUID(),
+      name: email.split('@')[0] ?? email,
+      email,
+      emailVerified: true,
+    })
+    .returning();
+  const row = inserted[0];
+  if (!row) {
+    throw new Error('Invitee user insert returned no row');
+  }
+  return row.id;
+}
+
 export async function insertInvitation(
   db: AnyDb,
   input: Omit<NewInvitation, 'id'>,
