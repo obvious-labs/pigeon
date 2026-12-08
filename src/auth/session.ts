@@ -1,0 +1,37 @@
+/**
+ * Session helpers (decision 0003): the thin edge a server component or route
+ * uses to read the session — one call here, never inline Better Auth calls in
+ * pages. requireAuthSession redirects signed-out visitors to /sign-in (W-10's
+ * signed-out half).
+ */
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+
+import { getSessionCookie } from 'better-auth/cookies';
+
+import { getAuth } from './index';
+
+/** The full session with its user, or null when nobody is signed in. */
+export async function getAuthSession() {
+  return getAuth().api.getSession({ headers: await headers() });
+}
+
+/** The session, or a redirect to /sign-in when there is none. */
+export async function requireAuthSession() {
+  const session = await getAuthSession();
+  if (!session) {
+    redirect('/sign-in');
+  }
+  return session;
+}
+
+/**
+ * Signed-in awareness for the public (site) group: cookie presence only, so a
+ * site page can render "Open the inbox" instead of "Sign in" without touching
+ * the database (P-2 keeps the public site up when the app is down). Site-side
+ * consumption is coordinated through the lead agent; this is the tested helper
+ * the pages will call.
+ */
+export function hasSessionHeaders(requestHeaders: Headers): boolean {
+  return getSessionCookie(requestHeaders) !== null;
+}

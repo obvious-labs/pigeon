@@ -1,0 +1,223 @@
+/* Sign-in styles, extracted verbatim from design/prototypes/first-run.html
+   (the base sheet's element rules, the pg-* classes the screen uses, and the
+   .sign-in sheet, capture 2026-12-08). Tokens and fonts come from the design
+   system; the design-system components supersede these as they land. */
+
+@import '../../../design/system/fonts.css';
+@import '../../../design/system/tokens.css';
+
+/* Base element rules (first-run.html base sheet). */
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-body);
+  margin: 0px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+a {
+  color: var(--ink);
+}
+
+a:hover {
+  color: var(--violet);
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0px;
+}
+
+img {
+  max-width: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The pg-* classes the sign-in screen renders (first-run.html base sheet). */
+
+.pg-btn {
+  min-height: var(--control-height);
+  padding: 0 var(--space-5);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+  border: 1.5px solid var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+  display: inline-flex;
+}
+
+.pg-btn:hover {
+  background: var(--raised);
+  color: var(--ground);
+}
+
+.pg-btn--lg {
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-7);
+  font-size: 16px;
+}
+
+.pg-btn--secondary {
+  color: var(--ink);
+  background: none;
+}
+
+.pg-btn--secondary:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.pg-btn--quiet {
+  color: var(--text-secondary);
+  background: none;
+  border-color: rgba(0, 0, 0, 0);
+  font-weight: 500;
+}
+
+.pg-btn--quiet:hover {
+  background: var(--line-soft);
+  color: var(--text-secondary);
+}
+
+.pg-card {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  gap: var(--space-2);
+  flex-direction: column;
+  min-width: 0px;
+  display: flex;
+}
+
+.pg-field {
+  gap: var(--space-2);
+  flex-direction: column;
+  max-width: 360px;
+  display: flex;
+}
+
+.pg-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pg-input,
+.pg-select {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-field);
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 15px var(--font-body);
+  max-width: 100%;
+}
+
+.pg-field .pg-input {
+  min-height: var(--control-height-lg);
+  font-size: 16px;
+}
+
+.pg-wordmark {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* The sign-in screen (first-run.html .sign-in sheet). */
+
+.sign-in {
+  min-height: 100vh;
+  padding: var(--space-10) var(--space-4);
+}
+
+.sign-in-card {
+  width: min(400px, -32px + 100vw);
+  padding: var(--space-8) var(--space-6);
+  margin: 0px auto;
+}
+
+.sign-in-brand {
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  display: flex;
+}
+
+.sign-in-title {
+  margin: 0 0 var(--space-1);
+}
+
+.sign-in-outcome {
+  gap: var(--space-2);
+  flex-direction: column;
+  display: flex;
+}
+
+.sign-in-line {
+  margin: 0 0 var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.sign-in-field {
+  margin-bottom: var(--space-4);
+}
+
+.sign-in-submit {
+  flex-direction: column;
+  display: flex;
+}
+
+.sign-in-or {
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  color: var(--text-meta);
+  font-size: 13px;
+  display: flex;
+}
+
+.sign-in-or::before,
+.sign-in-or::after {
+  content: "";
+  border-top: var(--border);
+  flex: 1 1 0%;
+}
+
+.sign-in-google {
+  box-sizing: border-box;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.sign-in-google-mark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
