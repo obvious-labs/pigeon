@@ -11,6 +11,15 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The activity log (W-42) is append-only with who and what; treat any UPDATE/DELETE on it as a defect.
 - Verification mechanisms (test sign-in, clock override, fault switches) are off-production only, with stated boundaries the deploy-parity check proves (decision 0010).
 
+### Learned by the scaffold package (F1, 2026-12-08)
+
+- Toolchain pins: Node 24.x (Active LTS; 22 is in maintenance), pnpm 10.34.9, TypeScript 6.0.3 — 7.x is real but typescript-eslint 8.75.0's peer range excludes it — Next 16.5.1, drizzle-orm 0.45.4, drizzle-kit 0.31.11, vitest 5.1.2, @electric-sql/pglite 0.6.2, Tailwind 4.3.5.
+- pnpm 10 blocks postinstall scripts by default; `esbuild` is whitelisted in `package.json` → `pnpm.onlyBuiltDependencies`. When a dependency ships a build script and fails oddly at runtime, this is why — add it there deliberately.
+- ESLint 10's `no-restricted-imports` schema uses `{ group: [pattern], message }` objects, not the old `{ name }` form. The boundary rules live in `eslint.config.ts`; `src/testing/boundaries.test.ts` proves each zone's verdict.
+- `design/prototypes/`, `docs/`, and `acceptance-criteria.md` are in `.prettierignore`. An early `pnpm format` reformatted the prototypes before the ignore landed; they were restored. Never remove those ignore entries — spec sources are read verbatim.
+- For the data-model package: `src/db/schema/schema.ts` (`schema_probe` table) and its migration `drizzle/0000_*` exist only to prove the generate → migrate → check loop. Replace the table, regenerate the migration, and keep `pnpm db:check` green. Factories belong in `src/testing/` so tests and the future seed share them (see AGENTS.md "Where things go").
+- knip auto-detects the Next.js plugin, so `src/app` entries are redundant in `knip.json`. Deliberate exceptions go in its `ignore` list (`src/db/index.ts` is one — nothing imports `getDb()` until the first feature lands).
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
