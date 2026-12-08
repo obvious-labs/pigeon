@@ -1,0 +1,73 @@
+/**
+ * The website footer, drawn from visit.html: the home page's dark call-and-
+ * facts footer, and the changelog/legal pages' single-row facts footer.
+ * Signed in, the home footer's one action becomes "Open Pigeon" (P-3).
+ *
+ * The on-ink action uses the prototype's pg-btn--light class: the library's
+ * Button has no light tone on main (primary/secondary/quiet), and design
+ * system internals are out of scope. Recorded in docs/BUILD-NOTES.md.
+ */
+export type SiteFooterVariant = 'home' | 'doc';
+
+export interface SiteFooterProps {
+  variant: SiteFooterVariant;
+  signedIn?: boolean;
+}
+
+export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
+  if (variant === 'doc') {
+    return (
+      <footer className="cl-footer">
+        <div className="cl-footer-row">
+          <span className="cl-footer-fact">
+            <span aria-hidden="true" className="cl-footer-dot" />
+            All birds flying
+          </span>
+          <span className="cl-footer-fact">trypigeon.app</span>
+          <span className="cl-footer-fact cl-footer-links">
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+          </span>
+        </div>
+      </footer>
+    );
+  }
+
+  return (
+    <footer className="site-footer pg-on-ink">
+      <div className="site-frame site-footer-inner">
+        <div className="site-footer-call">
+          <div className="site-footer-words">
+            <h2 className="site-h2">Clear the rooftop.</h2>
+            <p className="site-sub site-sub--on-ink site-sub--wide">
+              Point your support@ address at Pigeon and watch the first hundred messages sort themselves.
+            </p>
+          </div>
+          {signedIn === true ? (
+            <a className="pg-btn pg-btn--light pg-btn--xl" href="/inbox/all">
+              Open Pigeon
+            </a>
+          ) : (
+            <a className="pg-btn pg-btn--light pg-btn--xl" href="/sign-in?intent=start">
+              Start free
+            </a>
+          )}
+        </div>
+        <div className="site-footer-facts">
+          <span className="site-footer-fact" data-status="ok">
+            <span aria-hidden="true" className="site-footer-dot" /> All birds flying
+          </span>
+          <span className="site-footer-fact">trypigeon.app</span>
+          <span className="site-footer-fact site-footer-links">
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+          </span>
+          <span className="site-footer-fact">Made in Brooklyn, 2024</span>
+        </div>
+        <div aria-hidden="true" className="site-wordmark-giant">
+          pigeon
+        </div>
+      </div>
+    </footer>
+  );
+}
