@@ -1,0 +1,13 @@
+# 0011: Where checkers verify: PR preview first, main as the final confirmation
+
+**Status:** accepted 2026-12-08, on the build owner's request in chat (recorded as work order OD-1 revision 2, approverKind human_implicit). Supersedes the venue rule in 0010 ("checkers verify on the combined build... not only on a single pull request's preview"); 0010's check setup, evidence naming, axe tags, widths and one-writer-per-status rules remain in force.
+
+**Context:** The dependency graph already forces every track's prerequisites to merge before that track starts, so a PR's Vercel preview deployment contains every dependency the track's criteria need. Waiting for merge, main CI and the production deploy before a checker could start serialized roughly 20-40 minutes of dead time per track (the build owner's estimate). The signed acceptance criteria still require verification on the deployed main deployment, and the team norms require a final re-check on the release candidate from a fresh seed.
+
+**Decision:** We will run each track's checker against that track's pull request's Vercel preview deployment, pinned to a specific per-commit deployment URL, as soon as the preview is up. The final re-check on the release candidate, deployed from a fresh seed, remains the formal verification on main, the confirmation pass for every criterion, and the only release gate.
+
+**Consequences:** Per-track verification starts one CI-plus-deploy cycle earlier and runs in parallel with the rest of the build. Preview churn is the cost: a builder's push redeploys the preview mid-walk, so checkers pin the exact deployment URL in their evidence and re-walk if the PR head has moved. A later track breaking an earlier one surfaces only at the final re-check, which the signed plan already provided for. Tracker rows carry "verified on preview" until the release-candidate walk confirms them "verified"; the release gate never opens on preview evidence alone.
+
+**Confirmation:** Every checker brief names the pinned preview URL in its evidence; the final re-check's tracker pass is the audit that preview verdicts held on main. The lead agent reviews each checker's evidence links against the PR head before recording "verified".
+
+**Revisit when:** A preview deployment cannot host a verification mechanism (seed, reset, test sign-in, fault switch or clock override) that its criteria need, in which case that criterion returns to checking on main only, recorded per criterion in the tracker.
