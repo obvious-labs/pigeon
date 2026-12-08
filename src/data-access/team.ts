@@ -70,17 +70,6 @@ export async function listPendingInvitations(
   return rows;
 }
 
-export async function getInvitation(
-  db: AnyDb,
-  invitationId: string,
-): Promise<InvitationRow | undefined> {
-  const rows = await db
-    .select()
-    .from(invitation)
-    .where(eq(invitation.id, invitationId));
-  return rows[0];
-}
-
 /**
  * The invitation row with its workspace and inviter's name, whatever its
  * status — the join route's read: pending shows the join screen, anything
@@ -116,25 +105,17 @@ export async function getInvitationDetail(
   };
 }
 
-/** The membership row for one person in one workspace. */
-export async function findMembershipByUserId(
-  db: AnyDb,
-  userId: string,
-): Promise<{ organizationId: string; role: string } | undefined> {
-  const rows = await db
-    .select({ organizationId: member.organizationId, role: member.role })
-    .from(member)
-    .where(eq(member.userId, userId));
-  return rows[0];
-}
-
 /** The workspace row: the team page's name and support address. */
 export async function getOrganization(
   db: AnyDb,
   organizationId: string,
 ): Promise<{ id: string; name: string; supportAddress: string | null } | undefined> {
   const rows = await db
-    .select({ id: organization.id, name: organization.name, supportAddress: organization.supportAddress })
+    .select({
+      id: organization.id,
+      name: organization.name,
+      supportAddress: organization.supportAddress,
+    })
     .from(organization)
     .where(eq(organization.id, organizationId));
   return rows[0];
@@ -158,7 +139,9 @@ export async function findMemberByEmail(
     })
     .from(member)
     .innerJoin(user, eq(member.userId, user.id))
-    .where(and(eq(member.organizationId, organizationId), sql`lower(${user.email}) = lower(${email})`));
+    .where(
+      and(eq(member.organizationId, organizationId), sql`lower(${user.email}) = lower(${email})`),
+    );
   return rows[0];
 }
 
@@ -210,10 +193,7 @@ export async function markInvitationAccepted(
   return updated[0];
 }
 
-export async function insertMember(
-  db: AnyDb,
-  input: Omit<NewMember, 'id'>,
-): Promise<MemberRow> {
+export async function insertMember(db: AnyDb, input: Omit<NewMember, 'id'>): Promise<MemberRow> {
   const inserted = await db
     .insert(member)
     .values({ ...input, id: randomUUID() })

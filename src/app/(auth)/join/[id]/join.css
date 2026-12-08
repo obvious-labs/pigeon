@@ -1,0 +1,14 @@
+/* The /join invitation screens (track 8), cut from the emails prototype's
+   invite-accept and invite-expired states. Chrome (sign-in.css) comes from
+   the (auth) layout; only this page's extra line is styled here. */
+
+.join-signin-line {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.join-signin-line a {
+  color: inherit;
+  text-decoration: underline;
+}

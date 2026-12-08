@@ -26,6 +26,15 @@ export async function requireAuthSession() {
 }
 
 /**
+ * The session without a redirect, for the one public page that must know
+ * whether its visitor is signed in (the /join invitation screen): null when
+ * signed out, so the page renders its signed-out half itself.
+ */
+export async function readAuthSession() {
+  return getAuthSession();
+}
+
+/**
  * Signed-in awareness for the public (site) group: cookie presence only, so a
  * site page can render "Open the inbox" instead of "Sign in" without touching
  * the database (P-2 keeps the public site up when the app is down). Site-side

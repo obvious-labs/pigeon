@@ -1,5 +1,106 @@
-import { PlaceholderPage } from '@/ui/shell/PlaceholderPage';
+import { Card } from '../../../../design/system/components/Card';
+import { Avatar } from '../../../../design/system/components/Avatar';
+import { PersonRow } from '../../../../design/system/patterns/team/person-row/PersonRow';
+import { requireAuthSession } from '@/auth/session';
+import { resolveWorkspaceId } from '@/core/workspace';
+import { invitationSentWords } from '@/core/team/service';
+import { listMembersWithUsers, listPendingInvitations } from '@/data-access/team';
+import { getDb } from '@/db';
 
-export default function TeamPage() {
-  return <PlaceholderPage title="Team" />;
+import { InviteForm } from './invite-form';
+import { sendInviteAction } from './send-invite-action';
+import './team.css';
+
+/**
+ * The Team page (track 8, W-60): the roster and the invite card, the
+ * prototype's /team screen. Every read is scoped to the session person's
+ * workspace — an invitation list from another workspace is unreachable by
+ * construction, because the query starts from resolveWorkspaceId (W-63).
+ */
+
+/** The prototype's avatar pairs, cycled by the member's id. */
+const AVATAR_PALETTE = [
+  { fill: '#C9CFD9', ink: '#15171C' },
+  { fill: '#5B3FD9', ink: '#FFFFFF' },
+  { fill: '#15171C', ink: '#F2F3EF' },
+  { fill: '#F28C28', ink: '#15171C' },
+  { fill: '#0B7A66', ink: '#FFFFFF' },
+] as const;
+
+function avatarFor(id: string): { fill: string; ink: string } {
+  const hash = [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length] ?? AVATAR_PALETTE[0];
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+}
+
+export default async function TeamPage() {
+  const { user } = await requireAuthSession();
+  const db = getDb();
+  const organizationId = await resolveWorkspaceId(db, user.id);
+  const [members, invitations] = await Promise.all([
+    listMembersWithUsers(db, organizationId),
+    listPendingInvitations(db, organizationId),
+  ]);
+  const now = new Date();
+
+  return (
+    <div className="team">
+      <h1 className="team-title">Team</h1>
+      <div className="team-band">
+        <section aria-label="Team members" className="team-members">
+          <Card>
+            {members.map((person) => {
+              const colors = avatarFor(person.userId);
+              return (
+                <PersonRow
+                  key={person.memberId}
+                  avatar={
+                    <Avatar fill={colors.fill} ink={colors.ink}>
+                      {initialsOf(person.name)}
+                    </Avatar>
+                  }
+                  name={person.name}
+                  role={person.jobTitle ?? person.role}
+                  email={person.email}
+                />
+              );
+            })}
+          </Card>
+        </section>
+        <div className="team-side">
+          <section aria-label="Invite a colleague" className="team-invite">
+            <div className="pg-card pg-card--ink pg-on-ink team-invite-card">
+              <h2>Invite a colleague</h2>
+              <p>They get an email and join with one click.</p>
+              <InviteForm action={sendInviteAction} />
+            </div>
+          </section>
+          <section aria-labelledby="team-invitations-heading">
+            <Card>
+              <h2 id="team-invitations-heading" className="team-head">
+                Invitations
+              </h2>
+              {invitations.length === 0 ? (
+                <p className="team-empty">Nobody is invited yet.</p>
+              ) : (
+                invitations.map((row) => (
+                  <div className="team-invitation" key={row.id}>
+                    <code>{row.email}</code>
+                    <span>{invitationSentWords(row.createdAt, now, row.inviterName)}</span>
+                  </div>
+                ))
+              )}
+            </Card>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
 }

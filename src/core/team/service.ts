@@ -5,7 +5,6 @@
  * (AGENTS.md). Refusals carry the prototype's exact words.
  */
 import { z } from 'zod';
-import { randomUUID } from 'node:crypto';
 
 import {
   countMembers,
@@ -14,19 +13,24 @@ import {
   getInvitationDetail,
   insertInvitation,
   insertMember,
-  listMembersWithUsers,
   listPendingInvitations,
   markInvitationAccepted,
   type InvitationRow,
 } from '@/data-access/team';
 import type { AnyDb } from '@/data-access/types';
-import { user } from '@/db/schema';
 import { InviteEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { checkInviteSeats, FLEDGLING_SEAT_REFUSAL } from '@/core/billing/seats';
+import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
 import type { PlanId } from '@/integrations/billing/types';
+import { resolveAdapterMode } from '@/integrations/modes';
 import { getEnv } from '@/env';
+
+/** The email connector an invitation send uses when no test supplies one. */
+export function defaultEmailConnector(): EmailConnector {
+  return createEmailConnector(resolveAdapterMode(getEnv()));
+}
 
 /** An invitation lives a week; the invitee can join any time inside it. */
 export const INVITATION_TTL_DAYS = 7;
@@ -36,27 +40,40 @@ export const NOT_AN_EMAIL = 'Enter an email address, like name@example.com.';
 
 /** Already-on-team refusal: the prototype bolds the person's name. */
 export function alreadyOnTeamRefusal(name: string): { lead: string; rest: string } {
-  return { lead: `${name} is already on the team.`, rest: ' Check the address, or invite someone new.' };
+  return {
+    lead: `${name} is already on the team.`,
+    rest: ' Check the address, or invite someone new.',
+  };
 }
 
 /**
  * The prototype's invitation-list time words: "Sent just now" inside the
  * hour, "sent today" inside the day it was sent, otherwise the date.
  */
-export function invitationSentWords(sentAt: Date, now: Date): string {
+export function invitationSentWords(sentAt: Date, now: Date, inviterName?: string | null): string {
   const ageMs = now.getTime() - sentAt.getTime();
   if (ageMs < 60 * 60 * 1000) return 'Sent just now';
   const sameDay =
     sentAt.getFullYear() === now.getFullYear() &&
     sentAt.getMonth() === now.getMonth() &&
     sentAt.getDate() === now.getDate();
-  if (sameDay) return `Invited by the team, sent today`;
+  if (sameDay) return `Invited by ${inviterName ?? 'a teammate'}, sent today`;
   return `Sent ${sentAt.toLocaleDateString('en-US', { timeZone: 'UTC' })}`;
 }
 
 export type SendInvitationResult =
-  | { ok: true; invitation: InvitationRow }
-  | { ok: false; code: 'not_an_email' | 'already_on_team' | 'already_invited' | 'over_fledgling_seats'; message: string; refusedName?: string };
+  | {
+      ok: true;
+      invitation: InvitationRow;
+      /** The Flock seat quote for Billing (W-72); null on Fledgling. */
+      seatQuote: { increase: string; newTotal: string } | null;
+    }
+  | {
+      ok: false;
+      code: 'not_an_email' | 'already_on_team' | 'already_invited' | 'over_fledgling_seats';
+      message: string;
+      refusedName?: string;
+    };
 
 const emailSchema = z.string().trim().toLowerCase().email();
 
@@ -143,7 +160,7 @@ export async function sendInvitation(
     html: rendered.html,
     text: rendered.text,
   });
-  return { ok: true, invitation };
+  return { ok: true, invitation, seatQuote: seatCheck.ok ? (seatCheck.quote ?? null) : null };
 }
 
 /** How accepting turned out — the join action's discriminated result. */
@@ -203,5 +220,10 @@ export async function acceptInvitation(
     userId: invitee.id,
     role: found.invitation.role ?? 'member',
   });
-  return { ok: true, organizationId: found.invitation.organizationId, email: invitee.email, workspaceName: found.workspaceName };
+  return {
+    ok: true,
+    organizationId: found.invitation.organizationId,
+    email: invitee.email,
+    workspaceName: found.workspaceName,
+  };
 }
