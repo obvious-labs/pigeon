@@ -1,0 +1,19 @@
+/* The /widget page: full-viewport host for the chat pattern. The pattern's
+   own rules live in design/system/patterns/chat-widget/chat-widget.css and
+   load with the ChatWidgetFrame component; this sheet only sizes the page. */
+
+@import '../../../design/system/fonts.css';
+@import '../../../design/system/tokens.css';
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--surface-alt);
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}

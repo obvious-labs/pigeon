@@ -1,0 +1,327 @@
+/**
+ * The visitor chat domain against a real (PGlite) database, with the Ami
+ * and email doubles from PR #5: a first message sorts and files the chat
+ * (C-6), How-to at Send answers in seconds (C-7), "Talk to a person" moves
+ * it to Needs a human and a person's reply lands in the same thread (C-8),
+ * and the email fallback goes out when the visitor left an address and
+ * closed the page (C-9) — twice-fired pagehide included.
+ */
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+
+import {
+  attachVisitorEmail,
+  authorizeVisitorSite,
+  emailFallbackIfClosed,
+  handVisitorToPerson,
+  readVisitorChat,
+  sendVisitorMessage,
+  NOT_SET_UP_COPY,
+} from './visitor';
+import { addMessage, moveConversationState } from '@/data-access/inbox';
+import { createAmiDouble } from '@/test-support/ami-double';
+import { createEmailDouble } from '@/test-support/email-double';
+import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
+import { testDb } from '@/testing/testDb';
+import { chatWidgetSite, connector, member, organization, pigeonhole, user } from '@/db/schema';
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new Error(`${what} missing from returning()`);
+  }
+  return value;
+}
+
+describe('visitor chat (PGlite, Ami and email doubles)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+  let orgId: string;
+  let wrenId: string;
+  let howToId: string;
+  let needsHumanId: string;
+  const widgetKey = 'wk-test-birdseed';
+
+  beforeEach(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+
+    const orgRows = await db
+      .insert(organization)
+      .values(buildOrganization({ name: 'Bird Seed' }))
+      .returning();
+    orgId = must(orgRows[0], 'organization').id;
+
+    const wrenRows = await db
+      .insert(user)
+      .values(buildUser({ name: 'Wren Castellanos' }))
+      .returning();
+    const wren = must(wrenRows[0], 'Wren');
+    wrenId = wren.id;
+
+    const holeRows = await db
+      .insert(pigeonhole)
+      .values([
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'How-to',
+          nameKey: 'how-to',
+          autonomy: 'send',
+          sortOrder: 0,
+        }),
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Needs a human',
+          nameKey: 'needs-a-human',
+          autonomy: 'draft_only',
+          ownerId: wren.id,
+          sortOrder: 7,
+        }),
+      ])
+      .returning();
+    howToId = must(
+      holeRows.find((hole) => hole.nameKey === 'how-to'),
+      'How-to',
+    ).id;
+    needsHumanId = must(
+      holeRows.find((hole) => hole.nameKey === 'needs-a-human'),
+      'Needs a human',
+    ).id;
+
+    await db.insert(member).values(
+      buildMember({
+        organizationId: orgId,
+        userId: wren.id,
+        role: 'owner',
+      }),
+    );
+
+    const connectorRows = await db
+      .insert(connector)
+      .values({
+        id: `cnx-widget-${orgId.slice(0, 8)}`,
+        organizationId: orgId,
+        kind: 'chat_widget',
+        state: 'connected',
+        widgetKey,
+      })
+      .returning();
+    await db.insert(chatWidgetSite).values({
+      id: randomUUID(),
+      organizationId: orgId,
+      connectorId: must(connectorRows[0], 'widget connector').id,
+      origin: 'https://docs.birdseed.example',
+    });
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  it('refuses anything not on the allow-list with the C-10 copy', async () => {
+    const noKey = await authorizeVisitorSite(db, {
+      widgetKey: undefined,
+      origin: 'https://docs.birdseed.example',
+    });
+    expect(noKey).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+
+    const unknownKey = await authorizeVisitorSite(db, {
+      widgetKey: 'wk-nope',
+      origin: 'https://docs.birdseed.example',
+    });
+    expect(unknownKey).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+
+    const unallowed = await authorizeVisitorSite(db, { widgetKey, origin: 'https://evil.example' });
+    expect(unallowed).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+
+    const allowed = await authorizeVisitorSite(db, {
+      widgetKey,
+      origin: 'https://docs.birdseed.example',
+    });
+    expect(allowed).toEqual({ ok: true, organizationId: orgId });
+  });
+
+  it('files the first message in the sorted hole and answers at once at Send (C-6, C-7)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(state.phase).toBe('ami');
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages[0]).toMatchObject({
+      role: 'visitor',
+      body: 'How do I import my seed catalog?',
+    });
+    expect(state.messages[1]).toMatchObject({
+      role: 'ami',
+      body: 'Here is a starting point for your reply.',
+    });
+  });
+
+  it('leaves the holding line instead of drafting when the hole is not at Send (W-28)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(state.phase).toBe('ami');
+
+    // Second message on a hole downgraded below Send: the leash holds.
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
+    const after = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'And how do I export it?',
+    });
+    expect(after.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.",
+    });
+  });
+
+  it('hands off to Needs a human and a person reply lands in the same thread (C-8)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const before = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'Can you delete my account?',
+    });
+    expect(before.phase).toBe('ami');
+
+    const handed = await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: before.conversationId,
+      visitorToken: 'visitor-token-1',
+    });
+    expect(handed.phase).toBe('person');
+    expect(handed.messages.at(-1)?.role).toBe('ami');
+    expect(handed.messages.at(-1)?.body).toContain('Wren');
+
+    // Wren replies through the shared conversation domain; the visitor's
+    // poll sees it in the same thread.
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: before.conversationId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Hi, Wren here — deleting your account now.',
+      sentByType: 'user',
+      sentByUserId: wrenId,
+    });
+    const after = await readVisitorChat(db, orgId, before.conversationId, 'visitor-token-1');
+    expect(after.phase).toBe('person');
+    expect(after.messages.at(-1)).toMatchObject({
+      role: 'person',
+      body: 'Hi, Wren here — deleting your account now.',
+    });
+  });
+
+  it('refuses a poll with the wrong visitor token', async () => {
+    const ami = createAmiDouble();
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'Hello?',
+    });
+    await expect(
+      readVisitorChat(db, orgId, state.conversationId, 'visitor-token-other'),
+    ).rejects.toThrow();
+  });
+
+  it('sends the email fallback once when the visitor left an address and closed the page (C-9)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'needs-a-human', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'Our export keeps failing',
+    });
+    expect(state.phase).toBe('person');
+
+    await attachVisitorEmail(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-1',
+      email: 'nell@fieldnote.example',
+    });
+
+    // No send before a person has replied.
+    const emailDouble = createEmailDouble();
+    const quiet = await emailFallbackIfClosed(db, emailDouble, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-1',
+    });
+    expect(quiet.sent).toBe(false);
+    expect(emailDouble.outbox).toHaveLength(0);
+
+    await moveConversationState(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      pigeonholeId: needsHumanId,
+      status: 'needs_you',
+    });
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: state.conversationId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Fixed in the latest release — try exporting again.',
+      sentByType: 'user',
+      sentByUserId: wrenId,
+    });
+
+    const sent = await emailFallbackIfClosed(db, emailDouble, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-1',
+    });
+    expect(sent.sent).toBe(true);
+    expect(emailDouble.outbox).toHaveLength(1);
+    const sent_email = must(emailDouble.outbox[0], 'sent email');
+    expect(sent_email.to).toBe('nell@fieldnote.example');
+    expect(sent_email.subject).toBe('Your chat with Bird Seed');
+    expect(sent_email.text).toContain('Fixed in the latest release');
+
+    // pagehide can fire twice; the activity log holds the send.
+    const again = await emailFallbackIfClosed(db, emailDouble, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-1',
+    });
+    expect(again.sent).toBe(false);
+    expect(emailDouble.outbox).toHaveLength(1);
+  });
+
+  it('does not send the fallback while the visitor only gave the synthetic address', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'needs-a-human', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-1',
+      text: 'Our export keeps failing',
+    });
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: state.conversationId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Fixed in the latest release.',
+      sentByType: 'user',
+      sentByUserId: wrenId,
+    });
+    const emailDouble = createEmailDouble();
+    const result = await emailFallbackIfClosed(db, emailDouble, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-1',
+    });
+    expect(result.sent).toBe(false);
+    expect(emailDouble.outbox).toHaveLength(0);
+  });
+});

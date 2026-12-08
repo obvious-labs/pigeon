@@ -99,6 +99,13 @@ export const conversation = pgTable(
     sortConfidence: integer('sort_confidence'),
     /** Set for Needs a human rows (W-34): contract_question | upset_twice | legal_and_security. */
     handoffReason: text('handoff_reason'),
+    /**
+     * Chat-widget conversations only (C-6): the random token the visitor's
+     * iframe holds in its own sessionStorage. The widget API gates every
+     * visitor read and write on it, so a visitor reaches only their own
+     * thread without an account.
+     */
+    visitorToken: text('visitor_token'),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -106,6 +113,7 @@ export const conversation = pgTable(
   (table) => [
     index('conversation_org_pigeonhole_idx').on(table.organizationId, table.pigeonholeId),
     index('conversation_org_status_idx').on(table.organizationId, table.status),
+    index('conversation_visitor_token_idx').on(table.visitorToken),
   ],
 );
 

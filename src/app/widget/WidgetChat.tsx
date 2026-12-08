@@ -1,0 +1,364 @@
+'use client';
+
+/**
+ * The visitor-facing chat (C-6, C-7, C-8, C-9): the states of the customer
+ * prototype's chat-widget screens, driven by the widget API. Copy is
+ * exact: "Ami", "Bird Seed's AI agent. A person is one tap away.", the
+ * three starters, "Talk to a person", "Thanks, that works".
+ */
+import { useEffect, useState, type FormEvent } from 'react';
+
+import { ChatWidgetFrame } from '../../../design/system/patterns/chat-widget/ChatWidgetFrame';
+import { buttonClass } from '../../../design/system/components/Button';
+
+/** A chat message as the widget page receives it from the API. */
+interface ChatMessage {
+  id: string;
+  role: 'visitor' | 'ami' | 'person';
+  body: string;
+  createdAt: string;
+}
+
+/** What /api/widget/messages answers with. */
+interface ChatState {
+  conversationId: string;
+  phase: 'ami' | 'person';
+  personName?: string;
+  messages: ChatMessage[];
+}
+
+export interface WidgetChatProps {
+  authorization: { allowed: true } | { allowed: false; reason: string };
+  widgetKey: string;
+}
+
+const STARTERS = [
+  'I have a question about billing',
+  "Something isn't working",
+  'How do I get started?',
+];
+
+/** One tap away: the tagline from the prototype's dark header. */
+const TAGLINE = "Bird Seed's AI agent. A person is one tap away.";
+/** The offer under an answer at Send (C-7). */
+const THANKS_COPY = 'Thanks, that works';
+const TALK_COPY = 'Talk to a person';
+/** The note under a handed-off chat (C-8). */
+const WAITING_NOTE = 'A person will answer here.';
+/** Ask the visitor for an address so C-9's email can reach them. */
+const EMAIL_PROMPT = 'If you leave your email, the answer can reach you after you close this page.';
+const EMAIL_PLACEHOLDER = 'you@company.example';
+const EMAIL_SAVE = 'Save my email';
+
+/** Ami's line when a send failed (Q-4: short, and says what to do next). */
+const ERROR_LINE = "That didn't go through. Try again in a moment.";
+
+/** The visitor token names the thread; it lives in sessionStorage. */
+function visitorToken(): string {
+  const KEY = 'pigeon-visitor-token';
+  let token = sessionStorage.getItem(KEY);
+  if (!token) {
+    token = crypto.randomUUID();
+    sessionStorage.setItem(KEY, token);
+  }
+  return token;
+}
+
+export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [phase, setPhase] = useState<'empty' | 'sending' | 'ami' | 'person'>('empty');
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+  const [emailSaved, setEmailSaved] = useState(false);
+
+  const api = (path: string) => `/api/widget/${path}?key=${encodeURIComponent(widgetKey)}`;
+
+  // While a person holds the thread, poll so their reply arrives in the
+  // same chat (C-8). The effect re-runs on each message change, spacing
+  // the next poll 4 seconds behind the last.
+  useEffect(() => {
+    if (phase !== 'person' || !conversationId) return;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `${api('messages')}&conversationId=${encodeURIComponent(conversationId)}&visitorToken=${encodeURIComponent(visitorToken())}`,
+        );
+        if (response.ok) {
+          const state = (await response.json()) as ChatState;
+          setMessages(state.messages);
+        }
+      } catch {
+        // The next poll catches it; a missed poll is not an error to show.
+      }
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [phase, conversationId, messages.length]);
+
+  // C-9: the visitor closed the page with an address on file after a
+  // person's reply went unseen. A keepalive beacon survives the unload;
+  // the domain's activity-log guard keeps a twice-fired pagehide from
+  // sending twice.
+  useEffect(() => {
+    const fire = () => {
+      if (!conversationId || !emailSaved) return;
+      void fetch(api('fallback'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ visitorToken: visitorToken(), conversationId }),
+      });
+    };
+    window.addEventListener('pagehide', fire);
+    return () => {
+      window.removeEventListener('pagehide', fire);
+      fire();
+    };
+  }, [conversationId, emailSaved]);
+
+  if (!authorization.allowed) {
+    return (
+      <section
+        className="pg-widget"
+        aria-label="Chat not available"
+        style={{
+          height: '100%',
+          width: '100%',
+          maxWidth: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div className="pg-widget-hd">
+          <b>Ami</b>
+        </div>
+        <div
+          className="pg-widget-body"
+          style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
+        >
+          <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
+            <b style={{ display: 'block', fontSize: 16 }}>This chat is not set up</b>
+            <span style={{ color: 'var(--text-secondary)', display: 'block' }}>
+              The site&apos;s chat cannot start right now. Try again later.
+            </span>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const readBody = async (response: Response): Promise<ChatState> => {
+    if (!response.ok) throw new Error(String(response.status));
+    return (await response.json()) as ChatState;
+  };
+
+  const send = async (text: string) => {
+    if (!text.trim() || phase === 'sending') return;
+    setPhase('sending');
+    const optimistic: ChatMessage = {
+      id: `local-${Date.now()}`,
+      role: 'visitor',
+      body: text,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((current) => [...current, optimistic]);
+    try {
+      const state = await readBody(
+        await fetch(api('messages'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ visitorToken: visitorToken(), text }),
+        }),
+      );
+      setMessages(state.messages);
+      setConversationId(state.conversationId);
+      setPhase(state.phase);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        {
+          id: `err-${Date.now()}`,
+          role: 'ami',
+          body: ERROR_LINE,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      setPhase('empty');
+    }
+  };
+
+  const handToPerson = async () => {
+    if (!conversationId || phase === 'sending') return;
+    setPhase('sending');
+    try {
+      const state = await readBody(
+        await fetch(api('handoff'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ visitorToken: visitorToken(), conversationId }),
+        }),
+      );
+      setMessages(state.messages);
+      setPhase('person');
+    } catch {
+      setMessages((current) => [
+        ...current,
+        {
+          id: `err-${Date.now()}`,
+          role: 'ami',
+          body: ERROR_LINE,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      setPhase('ami');
+    }
+  };
+
+  const saveEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const field = event.currentTarget.elements.namedItem('email');
+    if (!(field instanceof HTMLInputElement) || !conversationId) return;
+    const address = field.value.trim();
+    if (!address) return;
+    const response = await fetch(api('email'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ visitorToken: visitorToken(), conversationId, email: address }),
+    });
+    if (response.ok) {
+      setEmailSaved(true);
+    }
+  };
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // The frame's composer is its only textarea; it carries no name.
+    const field = event.currentTarget.querySelector('textarea');
+    if (field) {
+      void send(field.value);
+      event.currentTarget.reset();
+    }
+  };
+
+  const bubbles = messages.map((message) => (
+    <p
+      key={message.id}
+      className={
+        message.role === 'visitor'
+          ? 'pg-widget-me'
+          : message.role === 'person'
+            ? 'pg-widget-person'
+            : 'pg-widget-ami'
+      }
+      style={{ margin: 0, overflowWrap: 'anywhere' }}
+    >
+      {message.body}
+    </p>
+  ));
+
+  const lastIsAmiAnswer =
+    bubbles.at(-1)?.key?.startsWith('err') === false && messages.at(-1)?.role === 'ami';
+
+  return (
+    <ChatWidgetFrame
+      title="Ami"
+      tagline={TAGLINE}
+      label="Chat with Bird Seed"
+      onSubmit={onSubmit}
+      actions={
+        phase === 'person' ? (
+          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+            {WAITING_NOTE}
+          </span>
+        ) : (
+          <>
+            {lastIsAmiAnswer ? (
+              <button
+                className={buttonClass('secondary', 'sm')}
+                type="button"
+                onClick={() => void send(THANKS_COPY)}
+              >
+                {THANKS_COPY}
+              </button>
+            ) : null}
+            <button
+              className={buttonClass('secondary', 'sm')}
+              type="button"
+              onClick={() => void handToPerson()}
+              disabled={phase === 'sending' || !conversationId}
+            >
+              {TALK_COPY}
+            </button>
+            {conversationId && emailSaved ? (
+              <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+                Saved. The answer reaches you by email.
+              </span>
+            ) : null}
+          </>
+        )
+      }
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--space-2h)',
+          flex: '1 1 auto',
+          minHeight: 0,
+        }}
+      >
+        {bubbles.length === 0 ? (
+          <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
+            <b style={{ display: 'block', fontSize: 16 }}>Ask a question</b>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              Ami answers first. Choose Talk to a person at any time.
+            </span>
+            <div className="pg-widget-starters">
+              {STARTERS.map((starter) => (
+                <button
+                  key={starter}
+                  className={buttonClass('secondary', 'sm')}
+                  type="button"
+                  onClick={() => void send(starter)}
+                >
+                  {starter}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          bubbles
+        )}
+        {phase === 'sending' ? (
+          <p className="pg-widget-ami" style={{ margin: 0 }}>
+            Ami is writing
+          </p>
+        ) : null}
+      </div>
+      {phase === 'person' && conversationId && !emailSaved ? (
+        <form
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 'var(--space-2)',
+            padding: 'var(--space-3) var(--space-4) 0',
+          }}
+          onSubmit={(event) => void saveEmail(event)}
+        >
+          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+            {EMAIL_PROMPT}
+          </span>
+          <input
+            name="email"
+            type="email"
+            className="pg-input"
+            placeholder={EMAIL_PLACEHOLDER}
+            aria-label="Your email address"
+            style={{ flex: '1 1 auto', minWidth: 0 }}
+          />
+          <button className={buttonClass('secondary', 'sm')} type="submit">
+            {EMAIL_SAVE}
+          </button>
+        </form>
+      ) : null}
+    </ChatWidgetFrame>
+  );
+}

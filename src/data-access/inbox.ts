@@ -9,9 +9,13 @@ import { randomUUID } from 'node:crypto';
 import {
   activityLog,
   amiDraft,
+  chatWidgetSite,
+  connector,
   conversation,
   customer,
+  member,
   message,
+  organization,
   pigeonhole,
   user,
 } from '@/db/schema';
@@ -501,4 +505,250 @@ export async function listUnsorted(
     .where(
       and(eq(conversation.organizationId, organizationId), isNull(conversation.sortConfidence)),
     );
+}
+
+/**
+ * The chat widget's visitor rows (C-6): find or create the anonymous customer
+ * behind a visitor token, and find a conversation by that token. Both are
+ * inserts and reads only — the rest of the conversation lifecycle stays in
+ * the shared functions above.
+ */
+
+export async function upsertVisitorCustomer(
+  db: AnyDb,
+  organizationId: string,
+  visitorToken: string,
+): Promise<typeof customer.$inferSelect> {
+  // The synthetic email is the upsert key: unique per token, so the same
+  // visitor always resolves to one customer row (Postgres does not treat
+  // NULL emails as duplicates). attachVisitorEmail replaces it when the
+  // visitor gives a real address.
+  const syntheticEmail = `chat-visitor-${visitorToken}@chat.pigeon.invalid`;
+  const rows = await db
+    .insert(customer)
+    .values({
+      id: randomUUID(),
+      organizationId,
+      name: `Chat visitor ${visitorToken.slice(0, 8)}`,
+      email: syntheticEmail,
+    })
+    .onConflictDoNothing()
+    .returning();
+  const inserted = rows[0];
+  if (inserted) {
+    return inserted;
+  }
+  // A concurrent insert with the same (org, email) key raced us; read it.
+  const existing = await getCustomerByEmail(db, organizationId, syntheticEmail);
+  if (!existing) {
+    throw new Error('visitor customer insert returned no row');
+  }
+  return existing;
+}
+
+/** The visitor's conversation by token, undefined when there is none yet. */
+export async function getConversationByVisitorToken(
+  db: AnyDb,
+  organizationId: string,
+  visitorToken: string,
+): Promise<typeof conversation.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        eq(conversation.visitorToken, visitorToken),
+      ),
+    )
+    .limit(1);
+  return rows[0];
+}
+
+/** A customer by the placeholder email the visitor upsert built, or undefined. */
+export async function getCustomerByEmail(
+  db: AnyDb,
+  organizationId: string,
+  email: string,
+): Promise<typeof customer.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(customer)
+    .where(and(eq(customer.organizationId, organizationId), eq(customer.email, email)))
+    .limit(1);
+  return rows[0];
+}
+
+/** The workspace row, undefined when the id is another workspace's. */
+export async function getOrganization(db: AnyDb, organizationId: string) {
+  const rows = await db
+    .select()
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1);
+  return rows[0];
+}
+
+/** The workspace id a signed-in user belongs to, undefined when they do not. */
+export async function getOrganizationIdByUser(
+  db: AnyDb,
+  userId: string,
+): Promise<string | undefined> {
+  const rows = await db
+    .select({ organizationId: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, userId))
+    .limit(1);
+  return rows[0]?.organizationId;
+}
+
+/** A connector of one kind in the workspace, undefined when it is not connected. */
+export async function getConnectorByKind(
+  db: AnyDb,
+  organizationId: string,
+  kind: string,
+): Promise<typeof connector.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(connector)
+    .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, kind)))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * The connector carrying a snippet key (C-10): the key names the workspace,
+ * so the widget API resolves it without knowing the workspace ahead.
+ */
+export async function getConnectorByWidgetKey(
+  db: AnyDb,
+  widgetKey: string,
+): Promise<typeof connector.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(connector)
+    .where(and(eq(connector.kind, 'chat_widget'), eq(connector.widgetKey, widgetKey)))
+    .limit(1);
+  return rows[0];
+}
+
+/** The membership row for a user's job title, undefined outside the workspace. */
+export async function getMemberByUser(
+  db: AnyDb,
+  organizationId: string,
+  userId: string,
+): Promise<typeof member.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1);
+  return rows[0];
+}
+
+/** The sites allowed to show the chat for one connector (C-10). */
+export async function listAllowedWidgetSites(db: AnyDb, connectorId: string): Promise<string[]> {
+  const rows = await db
+    .select({ origin: chatWidgetSite.origin })
+    .from(chatWidgetSite)
+    .where(eq(chatWidgetSite.connectorId, connectorId));
+  return rows.map((row) => row.origin);
+}
+
+/** Insert a conversation row (the visitor domain creates its own). */
+export async function createConversation(
+  db: AnyDb,
+  values: typeof conversation.$inferInsert,
+): Promise<typeof conversation.$inferSelect> {
+  const rows = await db.insert(conversation).values(values).returning();
+  const inserted = rows[0];
+  if (!inserted) {
+    throw new Error('conversation insert returned no row');
+  }
+  return inserted;
+}
+
+/**
+ * Insert a message and bump the conversation's lastMessageAt, so queue
+ * ordering and the "seconds ago" stamps follow it.
+ */
+export async function addMessage(
+  db: AnyDb,
+  values: typeof message.$inferInsert,
+): Promise<typeof message.$inferSelect> {
+  const rows = await db.insert(message).values(values).returning();
+  const inserted = rows[0];
+  if (!inserted) {
+    throw new Error('message insert returned no row');
+  }
+  await db
+    .update(conversation)
+    .set({ lastMessageAt: inserted.createdAt })
+    .where(eq(conversation.id, inserted.conversationId));
+  return inserted;
+}
+
+/**
+ * Move a conversation and set its state without logging activity — the
+ * caller logs, so Ami-driven and visitor-driven moves record their own
+ * actor. (moveConversation above logs a user move; this one does not.)
+ */
+export async function moveConversationState(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    pigeonholeId?: string;
+    status?: string;
+    handoffReason?: string | null;
+  },
+): Promise<typeof conversation.$inferSelect | undefined> {
+  const rows = await db
+    .update(conversation)
+    .set({
+      pigeonholeId: input.pigeonholeId,
+      status: input.status,
+      handoffReason: input.handoffReason,
+    })
+    .where(
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
+    )
+    .returning();
+  return rows[0];
+}
+
+/** Replace the customer's email (the visitor leaving an address, C-9). */
+export async function setCustomerEmail(
+  db: AnyDb,
+  input: { organizationId: string; customerId: string; email: string },
+): Promise<typeof customer.$inferSelect | undefined> {
+  const rows = await db
+    .update(customer)
+    .set({ email: input.email })
+    .where(
+      and(eq(customer.organizationId, input.organizationId), eq(customer.id, input.customerId)),
+    )
+    .returning();
+  return rows[0];
+}
+
+/** Close a conversation from the visitor side ("Thanks, that works"). */
+export async function closeConversation(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string },
+): Promise<typeof conversation.$inferSelect | undefined> {
+  const rows = await db
+    .update(conversation)
+    .set({ status: 'done', doneAt: new Date() })
+    .where(
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
+    )
+    .returning();
+  return rows[0];
 }
