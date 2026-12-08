@@ -57,9 +57,11 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The task brief's `src/design-system/patterns` path does not exist; the established layout (PRs #2/#4/#6) is `design/system/` with pattern implementations in `design/system/patterns/` and contract stories in `design/system/stories/patterns/`. Followed that layout.
 - Contract stories must match the prototype reference stories word for word; the exact captions, story names, and design parameters were extracted programmatically from `design/system/stories/reference/**` rather than retyped. Reference story files are `.js` (not `.jsx`) and carry the story contract inside generated `FRAMES` constants.
 - Eight pattern rows landed on `feat/patterns-batch`: conversation row, thread message, Ami draft, composer (reply + flock update), page banner, setting row, person row, and email. Ami status and sidebar item got pattern-level stories reusing their PR #4 components, because the component stories' names differ from the reference pattern story names.
-- Two plan rows remain open pending PR #9's batch-2 components: **conversation list** (needs Filter + Empty state) and **chat widget** (needs Field). Their stories land on top once #9 merges.
+- Two plan rows needed PR #9's batch-2 components: **conversation list** (Filter + Empty state) and **chat widget** (Field). PR #9 merged as 3eec5bf and both landed on top.
 - The conversation-row reference draws its chips with a `pg-chip--row` sizing class; the Chip component has no size prop, so the pattern's stylesheet carries that sizing scoped under `.pg-row > .pg-chip`.
 - The email pattern reuses Brand's `pg-wordmark` stylesheet rather than duplicating the wordmark rules, and the page banner intentionally draws the same `.pg-banner` root the Banner component will draw (per the extraction plan).
+- The prototype's #inbox queue draws 50 of its 61 open conversations before a Show more button; the contract story reproduces all 50 rows in order. The queue's Kind words and Needs a human rows draw marker colors from other pigeonholes; per the marker ruling (one color per pigeonhole everywhere), the pattern's rows use the semantic Marker kinds instead.
+- The chat widget's composer has no visible label, so it uses the exported `fieldClass('sm')` with an aria-labelled textarea, exactly as the prototype draws it; the send button is a raw submit button with `buttonClass()`, because the Button component always renders `type="button"`.
 
 ## Open questions
 
