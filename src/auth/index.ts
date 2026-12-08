@@ -1,0 +1,115 @@
+/**
+ * The Better Auth instance (decision 0003): single-use emailed sign-in links
+ * valid 15 minutes (W-1, W-2), Google asking only for name and email (W-4),
+ * and Drizzle over the schema from PR #7. The factory takes its database
+ * handle, email connector and credentials as arguments so the db tests build
+ * the same wiring against PGlite and the emulated connector; getAuth() is the
+ * lazily-created production instance, never constructed at import (next build
+ * runs before any secret exists).
+ */
+import { betterAuth, type BetterAuthOptions, type Auth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { magicLink } from 'better-auth/plugins/magic-link';
+import { nextCookies } from 'better-auth/next-js';
+
+import { PIGEON_SENDER, SignInEmail } from '@/emails/pigeon';
+import { renderEmail } from '@/emails/render';
+import { getEnv, type Env } from '@/env';
+import { getDb } from '@/db';
+import type { AnyDb } from '@/data-access/types';
+import * as schema from '@/db/schema';
+import { createEmailConnector, type EmailConnector } from '@/integrations/email';
+import { resolveAdapterMode } from '@/integrations/modes';
+
+/** The magic-link lifetime: 15 minutes, per W-2 and the emails prototype. */
+export const SIGN_IN_LINK_TTL_SECONDS = 15 * 60;
+
+export interface AuthWiring {
+  // AnyDb: the deployed wiring passes the postgres-js handle, the auth tests
+  // pass PGlite's — Better Auth's drizzle adapter speaks both (see AnyDb).
+  db: AnyDb;
+  email: EmailConnector;
+  baseUrl: string;
+  secret: string;
+  google?: { clientId: string; clientSecret: string };
+  trustedOrigins?: string[];
+}
+
+export function createAuth(wiring: AuthWiring): Auth {
+  const options: BetterAuthOptions = {
+    appName: 'Pigeon',
+    baseURL: wiring.baseUrl,
+    secret: wiring.secret,
+    trustedOrigins: wiring.trustedOrigins,
+    database: drizzleAdapter(wiring.db, { provider: 'pg', schema }),
+    emailAndPassword: { enabled: false },
+    socialProviders: wiring.google
+      ? {
+          google: {
+            clientId: wiring.google.clientId,
+            clientSecret: wiring.google.clientSecret,
+            // Google's profile scope is the name; email and openid complete
+            // the minimal set W-4 allows. Nothing beyond identity is asked.
+            scope: ['openid', 'email', 'profile'],
+          },
+        }
+      : {},
+    plugins: [
+      magicLink({
+        expiresIn: SIGN_IN_LINK_TTL_SECONDS,
+        sendMagicLink: async ({ email, url }) => {
+          const rendered = await renderEmail(SignInEmail({ address: email, signInUrl: url }));
+          const result = await wiring.email.send({
+            from: PIGEON_SENDER,
+            to: email,
+            subject: 'Your sign-in link for Pigeon',
+            html: rendered.html,
+            text: rendered.text,
+          });
+          if (!result.ok) {
+            throw new Error(`The sign-in email to ${email} was not sent`);
+          }
+        },
+      }),
+      nextCookies(),
+    ],
+  };
+
+  return betterAuth(options);
+}
+
+/**
+ * A sandbox/CI fallback so the instance can construct without a secret.
+ * Deployed environments demand a real one at boot in src/env.ts; cookies
+ * signed with this value never leave a sandbox.
+ */
+const DEV_ONLY_AUTH_SECRET = 'dev-only-pigeon-sandbox-secret';
+
+function authWiringFromEnv(env: Env, db: AnyDb, email: EmailConnector): AuthWiring {
+  if ((env.appEnv === 'preview' || env.appEnv === 'production') && !env.betterAuthSecret) {
+    // Unreachable while the env guard holds; kept as a named check so the
+    // wiring can never silently run secret-less on a deploy.
+    throw new Error('BETTER_AUTH_SECRET is missing on a deployed environment');
+  }
+  return {
+    db,
+    email,
+    baseUrl: env.appUrl,
+    secret: env.betterAuthSecret ?? DEV_ONLY_AUTH_SECRET,
+    google:
+      env.googleClientId && env.googleClientSecret
+        ? { clientId: env.googleClientId, clientSecret: env.googleClientSecret }
+        : undefined,
+  };
+}
+
+let instance: Auth | undefined;
+
+/** The production auth instance. Created lazily on first use; never at import. */
+export function getAuth(): Auth {
+  const env = getEnv();
+  instance ??= createAuth(
+    authWiringFromEnv(env, getDb(), createEmailConnector(resolveAdapterMode(env))),
+  );
+  return instance;
+}

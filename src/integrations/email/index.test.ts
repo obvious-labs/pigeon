@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createEmailConnector } from './index';
-import { AdapterNotImplementedError } from '../errors';
+import { EnvError } from '@/env';
 import type { EmailConnector } from './types';
 
 describe('the email adapter', () => {
@@ -48,8 +48,10 @@ describe('the email adapter', () => {
     expect(result.id).toBe('scripted');
   });
 
-  it('refuses non-emulated modes until the Resend adapter lands', () => {
-    expect(() => createEmailConnector('development')).toThrow(AdapterNotImplementedError);
-    expect(() => createEmailConnector('production')).toThrow(AdapterNotImplementedError);
+  it('builds the real Resend connector for deployed modes and demands the key', () => {
+    // The test environment has no RESEND_API_KEY, so the deployed modes fail
+    // loudly instead of silently trying to send with nothing.
+    expect(() => createEmailConnector('development')).toThrow(/RESEND_API_KEY/);
+    expect(() => createEmailConnector('production')).toThrow(EnvError);
   });
 });

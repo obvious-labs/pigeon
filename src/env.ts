@@ -19,6 +19,10 @@ const envSchema = z.object({
   appUrl: z.string().url(),
   envId: z.string().min(1),
   databaseUrl: z.string().min(1),
+  betterAuthSecret: z.string().min(1).optional(),
+  resendApiKey: z.string().min(1).optional(),
+  googleClientId: z.string().min(1).optional(),
+  googleClientSecret: z.string().min(1).optional(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
 });
@@ -101,11 +105,34 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
         ? `https://${raw.VERCEL_URL}`
         : 'http://localhost:3000');
 
+  /**
+   * Deployed environments sign in for real: magic links go out through Resend
+   * and Google OAuth needs its pair (decision 0003, 0004). CI and sandboxes
+   * emulate instead, so no credential is required there. Failing at boot —
+   * not mid-request — is the env.ts contract.
+   */
+  if (appEnv === 'preview' || appEnv === 'production') {
+    for (const name of [
+      'BETTER_AUTH_SECRET',
+      'RESEND_API_KEY',
+      'GOOGLE_OAUTH_CLIENT_ID',
+      'GOOGLE_OAUTH_CLIENT_SECRET',
+    ] as const) {
+      if (raw[name] === undefined || raw[name] === '') {
+        throw new EnvError(`${name} is required when APP_ENV is ${appEnv}`);
+      }
+    }
+  }
+
   const parsed = envSchema.safeParse({
     appEnv,
     appUrl,
     envId: raw.ENV_ID ?? (appEnv === 'sandbox' ? 'local' : appEnv),
     databaseUrl,
+    betterAuthSecret: raw.BETTER_AUTH_SECRET,
+    resendApiKey: raw.RESEND_API_KEY,
+    googleClientId: raw.GOOGLE_OAUTH_CLIENT_ID,
+    googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
   });
   if (!parsed.success) {

@@ -18,6 +18,8 @@ export type SidebarActiveView = 'inbox' | 'flocks' | 'ami' | 'connectors' | 'non
 export interface SidebarProps {
   activeView: SidebarActiveView;
   activePigeonholeSlug?: string;
+  /** Destroys the session; supplied by the app layer (ui imports no layers). */
+  onSignOut: () => Promise<void>;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface SidebarProps {
  * Feedback, and the account trigger with its menu. Same destinations and
  * words as the prototypes.
  */
-export function Sidebar({ activeView, activePigeonholeSlug }: SidebarProps) {
+export function Sidebar({ activeView, activePigeonholeSlug, onSignOut }: SidebarProps) {
   const [accountOpen, setAccountOpen] = useState(false);
 
   return (
@@ -87,7 +89,9 @@ export function Sidebar({ activeView, activePigeonholeSlug }: SidebarProps) {
           expanded={accountOpen}
           onClick={() => setAccountOpen((open) => !open)}
         />
-        {accountOpen ? <AccountMenu onClose={() => setAccountOpen(false)} /> : null}
+        {accountOpen ? (
+          <AccountMenu onClose={() => setAccountOpen(false)} onSignOut={onSignOut} />
+        ) : null}
       </div>
     </aside>
   );
@@ -98,7 +102,13 @@ export function Sidebar({ activeView, activePigeonholeSlug }: SidebarProps) {
  * (team.html, answer.html): the person's name over their workspace, then
  * Team, Billing, Replay setup, Rename workspace, Sign out.
  */
-function AccountMenu({ onClose }: { onClose: () => void }) {
+function AccountMenu({
+  onClose,
+  onSignOut,
+}: {
+  onClose: () => void;
+  onSignOut: () => Promise<void>;
+}) {
   return (
     <div className="shell-menu-anchor">
       <Menu label={`${DEMO_PERSON.name}, account menu`}>
@@ -110,7 +120,7 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
         <MenuItem href="/billing">Billing</MenuItem>
         <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
         <MenuItem onClick={onClose}>Rename workspace</MenuItem>
-        <MenuItem onClick={onClose}>Sign out</MenuItem>
+        <MenuItem onClick={onSignOut}>Sign out</MenuItem>
       </Menu>
     </div>
   );

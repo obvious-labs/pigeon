@@ -89,7 +89,12 @@ function FindIcon() {
  * that hold the SAME views, pigeonholes and account items as the desktop
  * sidebar, in the same order and with the same words.
  */
-export function PhoneFrame() {
+export interface PhoneFrameProps {
+  /** Destroys the session; supplied by the app layer (ui imports no layers). */
+  onSignOut: () => Promise<void>;
+}
+
+export function PhoneFrame({ onSignOut }: PhoneFrameProps) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const previousActive = useRef<HTMLElement | null>(null);
 
@@ -231,7 +236,7 @@ export function PhoneFrame() {
             </span>
           </div>
           <MenuItem onClick={close}>Rename workspace</MenuItem>
-          <MenuItem onClick={close}>Sign out</MenuItem>
+          <MenuItem onClick={onSignOut}>Sign out</MenuItem>
         </div>
       ) : null}
 

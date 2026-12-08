@@ -7,9 +7,27 @@ import type { ReactNode } from 'react';
 /**
  * The client bridge between the App Router and the shell: layouts do not
  * receive the pathname, so this frame reads it and hands it to AppShell,
- * which marks the current sidebar item and pigeonhole.
+ * which marks the current sidebar item and pigeonhole. `onSignOut` arrives
+ * from the app layout as a server action; after it resolves the frame does a
+ * full navigation to /sign-in so no cached app view survives the session
+ * (W-11: the back button must not resurrect the inbox).
  */
-export function ShellFrame({ children }: { children: ReactNode }) {
+export function ShellFrame({
+  children,
+  onSignOut,
+}: {
+  children: ReactNode;
+  onSignOut: () => Promise<void>;
+}) {
   const pathname = usePathname();
-  return <AppShell pathname={pathname}>{children}</AppShell>;
+  const signOutAndLeave = () =>
+    onSignOut().then(() => {
+      window.location.assign('/sign-in');
+    });
+
+  return (
+    <AppShell pathname={pathname} onSignOut={signOutAndLeave}>
+      {children}
+    </AppShell>
+  );
 }
