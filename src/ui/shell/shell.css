@@ -277,6 +277,20 @@ body {
     inset: 0;
   }
 
+  /*
+   * An open sheet is modal (PhoneFrame adds .pg-sheet-lock to <html> for
+   * every sheet — Pages, Find, Menu): the page behind must not scroll, so
+   * the document itself locks while a sheet is open. The sheet keeps its
+   * own internal scroll (overflow-y above), and nothing moves the scroll
+   * offset, so closing restores the position. Scoped to the phone widths;
+   * on desktop the sheets never open.
+   */
+  html.pg-sheet-lock,
+  html.pg-sheet-lock body {
+    overscroll-behavior: none;
+    overflow: hidden;
+  }
+
   .sheet {
     box-sizing: border-box;
     z-index: 31;

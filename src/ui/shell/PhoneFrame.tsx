@@ -113,6 +113,18 @@ export function PhoneFrame({ onSignOut, counts, findSheet }: PhoneFrameProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [sheet]);
 
+  // An open sheet is modal (the answer prototype's sheet states render the
+  // page behind inert): lock the document scroll so wheel and touch never
+  // chain to the inbox behind. The sheet scrolls internally when its content
+  // overflows. Removing the class on every close path — the close button,
+  // the scrim tap, Escape, unmount — releases the lock with the scroll
+  // position untouched, because overflow never moves the scroll offset.
+  useEffect(() => {
+    if (!sheet) return;
+    document.documentElement.classList.add('pg-sheet-lock');
+    return () => document.documentElement.classList.remove('pg-sheet-lock');
+  }, [sheet]);
+
   const openSheet = (next: Exclude<Sheet, null>) => {
     previousActive.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;

@@ -54,6 +54,11 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - `noUncheckedIndexedAccess` is on: seed lookups go through `lookup`/`pickEvery` helpers that fail loudly instead of seeding `undefined` rows.
 - `pnpm db:reset` works on a deployed database, not only PGlite (fixed Dec 8): drizzle's `db.execute` resolves to `{ rows }` on PGlite but to the bare row array on postgres-js, so `truncateAll` crashed on Postgres with `Cannot read properties of undefined (reading 'map')`. `rowsOf` in `src/db/seed/seedWorkspace.ts` normalizes both shapes and fails loudly on anything else. Checker recipe: point `DATABASE_URL` at the disposable demo database (never production) and run `pnpm db:reset` — it truncates every table and re-applies the seed. Verified end to end on a local Postgres 17 over postgres-js (two consecutive resets, identical counts: 1 organization, 210 conversations, 329 messages) and on PGlite through the seed tests.
 
+### Learned by the shell scroll-lock fix (Dec 8, 2026)
+
+- Local signed-in verification recipe, reusable by any checker (decision 0010's test sign-in is not built yet): run Postgres locally (`initdb` + `pg_ctl`), `pnpm db:reset` against it, insert a `session` row with a chosen token, and set the cookie to `<token>.<HMAC-SHA256(token, secret)>` — sign with Better Auth's own `makeSignature` (node_modules/better-auth/dist/crypto/index.mjs) against `DEV_ONLY_AUTH_SECRET` when `BETTER_AUTH_SECRET` is unset. The dev email double accepts magic-link sends into an in-memory outbox and the URL is never shown, so this is the only way to reach the signed-in shell locally.
+- The phone sheets (Pages, Find, Menu) are hand-rolled dialogs, so nothing gave them a Radix-style scroll lock: `overscroll-behavior: contain` on a non-scrollable sheet does nothing, and wheel/touch chain to the document behind. The lock is a contract — PhoneFrame toggles `pg-sheet-lock` on `<html>`, shell.css answers it inside the phone media query — pinned by `src/ui/shell/shell-scroll-lock.test.ts`.
+
 ### Learned by the feedback package (T10, 2026-12-08)
 
 - The feedback notes live in `src/db/schema/connectors.ts` (with the widget tables), not in an inbox or flocks file; import through the `@/db/schema` barrel (`src/db/schema.ts` shadows the `schema/` directory), whose exports other files share.
