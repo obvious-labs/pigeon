@@ -14,7 +14,7 @@ import {
 } from '@/data-access/inbox';
 
 /** One message of the thread, oldest first (W-16). */
-interface ThreadMessage {
+export interface ThreadMessage {
   id: string;
   direction: string;
   /** The "via ..." channel: gmail | slack | chat (W-16). */
@@ -26,9 +26,10 @@ interface ThreadMessage {
 }
 
 /** The customer panel (W-16): company, plan, customer since, conversations. */
-interface CustomerSummary {
+export interface CustomerSummary {
   id: string;
   name: string;
+  email: string | null;
   company: string | null;
   plan: string | null;
   customerSince: Date | null;
@@ -105,6 +106,7 @@ export async function getConversationDetail(
     customer: {
       id: customerRow.id,
       name: customerRow.name,
+      email: customerRow.email,
       company: customerRow.company,
       plan: customerRow.plan,
       customerSince: customerRow.customerSince,
