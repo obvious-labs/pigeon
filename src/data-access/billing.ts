@@ -85,6 +85,7 @@ export async function putCard(
     .insert(paymentCard)
     .values({ id: randomUUID(), organizationId, ...card })
     .returning();
+  if (!rows[0]) throw new Error(`Card row for ${organizationId} vanished after insert`);
   return rows[0];
 }
 
@@ -98,12 +99,13 @@ export async function listInvoices(db: AnyDb, organizationId: string): Promise<I
 
 /**
  * Records an invoice exactly as Stripe charged it (W-73, W-77). Idempotent
- * on the Stripe invoice id, so a webhook replay cannot double-write.
+ * on the Stripe invoice id, so a webhook replay cannot double-write. The
+ * caller supplies the invoice's fields; id and organizationId are set here.
  */
 export async function recordInvoice(
   db: AnyDb,
   organizationId: string,
-  data: typeof invoice.$inferInsert,
+  data: Omit<typeof invoice.$inferInsert, 'id' | 'organizationId'>,
 ): Promise<InvoiceRow> {
   const rows = await db
     .insert(invoice)
@@ -115,7 +117,10 @@ export async function recordInvoice(
     .select()
     .from(invoice)
     .where(
-      and(eq(invoice.organizationId, organizationId), eq(invoice.stripeInvoiceId, data.stripeInvoiceId)),
+      and(
+        eq(invoice.organizationId, organizationId),
+        eq(invoice.stripeInvoiceId, data.stripeInvoiceId),
+      ),
     );
   if (!existing[0]) throw new Error(`Invoice ${data.stripeInvoiceId} vanished after upsert`);
   return existing[0];

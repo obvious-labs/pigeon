@@ -13,10 +13,18 @@ import {
   startTrial,
 } from './service';
 import { applyBillingEvent, type BillingEvent } from './webhook-events';
-import { listInvoices, getSubscription, getCard, getOrCreateSubscription, updateSubscription, putCard } from '@/data-access/billing';
+import {
+  listInvoices,
+  getSubscription,
+  getCard,
+  getOrCreateSubscription,
+  updateSubscription,
+  putCard,
+} from '@/data-access/billing';
 import { buildOrganization } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { organization } from '@/db/schema';
+import { createBillingConnector } from '@/integrations/billing';
 import { createBillingDouble, type BillingDouble } from '@/test-support/billing-double';
 import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
@@ -31,7 +39,11 @@ const OWNER = {
 describe('billing service over PGlite with the emulated Stripe Billing', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
-  let billing: BillingDouble;
+  let billing: BillingAdapter;
+  // The double's own handle, for its test-only hooks (seedSubscription,
+  // declineNextPayment). Every service call goes through the connector
+  // seam below, exactly as production would.
+  let double: BillingDouble;
   let email: EmailDouble;
   let orgId: string;
 
@@ -39,7 +51,8 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
-    billing = createBillingDouble();
+    double = createBillingDouble();
+    billing = createBillingConnector('emulated', double);
     email = createEmailDouble();
     const orgs = await db.insert(organization).values(buildOrganization()).returning();
     orgId = orgs[0]!.id;
@@ -132,7 +145,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       // The stored row has no field a number could hide in.
       expect(Object.keys(card ?? {})).not.toContain('number');
       // The adapter double has nowhere to put one either.
-      expect(billing.sessions).toHaveLength(0);
+      expect(double.sessions).toHaveLength(0);
     });
 
     it('moves a trial to Flock when its card checkout completes', async () => {
@@ -162,7 +175,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
   describe('cancellation (W-75)', () => {
     /** Put the workspace on Flock in both Pigeon's row and the double. */
     async function seedFlock(seats: number, periodEnd: string) {
-      billing.seedSubscription({ organizationId: orgId, seats, currentPeriodEnd: periodEnd });
+      double.seedSubscription({ organizationId: orgId, seats, currentPeriodEnd: periodEnd });
       await updateSubscription(db, orgId, {
         plan: 'flock',
         stripeSubscriptionId: 'sub_double_seeded',
@@ -173,7 +186,11 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
         conversationLimit: 1_000_000,
         currentPeriodEnd: new Date(periodEnd),
       });
-      await putCard(db, orgId, { stripePaymentMethodId: 'pm_double_1', brand: 'Visa', last4: '4242' });
+      await putCard(db, orgId, {
+        stripePaymentMethodId: 'pm_double_1',
+        brand: 'Visa',
+        last4: '4242',
+      });
     }
 
     it('runs to the period end, is undoable, and keeps the card', async () => {
@@ -184,9 +201,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       expect(row?.cancelAt?.toISOString()).toBe('2026-12-18T00:00:00.000Z');
       expect(row?.plan).toBe('flock'); // still Flock until the day
       expect(await getCard(db, orgId)).toBeDefined(); // the card stays
-      expect((await billing.getSubscription(orgId))?.cancelAt).toBe(
-        '2026-12-18T00:00:00.000Z',
-      );
+      expect((await billing.getSubscription(orgId))?.cancelAt).toBe('2026-12-18T00:00:00.000Z');
 
       const resumed = await resumeFlock(db, billing, orgId);
       expect(resumed.ok).toBe(true);
@@ -255,8 +270,12 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
     });
 
     it('retries after a card update and stores what Stripe charged, to the cent (W-74, W-77)', async () => {
-      billing.seedSubscription({ organizationId: orgId, seats: 4, currentPeriodEnd: '2027-01-07T00:00:00.000Z' });
-      billing.declineNextPayment();
+      double.seedSubscription({
+        organizationId: orgId,
+        seats: 4,
+        currentPeriodEnd: '2027-01-07T00:00:00.000Z',
+      });
+      double.declineNextPayment();
       const failed = await retryPaymentAfterCardUpdate(db, billing, orgId);
       expect(failed.paid).toBe(false);
       await changeCard(db, billing, orgId, 'pm_double_2');

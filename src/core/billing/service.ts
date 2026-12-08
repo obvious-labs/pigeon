@@ -70,8 +70,7 @@ export async function startTrial(
 }
 
 export type CancelResult =
-  | { ok: true; cancelAt: Date }
-  | { ok: false; code: 'not_on_flock' | 'already_cancelled' };
+  { ok: true; cancelAt: Date } | { ok: false; code: 'not_on_flock' | 'already_cancelled' };
 
 /** "Cancel Flock" (W-75): runs to the period's end, undoable until then. */
 export async function cancelFlock(

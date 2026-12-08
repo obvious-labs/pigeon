@@ -12,7 +12,10 @@ import type { BillingAdapter } from './types';
 
 export * from './types';
 
-export function createBillingConnector(mode: AdapterMode, emulated?: BillingAdapter): BillingAdapter {
+export function createBillingConnector(
+  mode: AdapterMode,
+  emulated?: BillingAdapter,
+): BillingAdapter {
   if (mode === 'emulated') return emulated ?? createBillingDouble();
   throw new AdapterNotImplementedError('Stripe Billing', mode);
 }

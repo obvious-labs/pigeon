@@ -25,8 +25,7 @@ export interface SubscriptionSnapshot {
 }
 
 export type TrialStartOutcome =
-  | { ok: true; trialEndsAt: Date }
-  | { ok: false; code: 'already_trialed' | 'not_on_fledgling' };
+  { ok: true; trialEndsAt: Date } | { ok: false; code: 'already_trialed' | 'not_on_fledgling' };
 
 /**
  * "Try Flock free for 14 days" (W-69): starts at once, no card, and a
@@ -62,8 +61,7 @@ export function shouldSendTrialReminder(
 }
 
 export type DowngradeOutcome =
-  | { ok: true; plan: PlanId; reason: DowngradeReason }
-  | { ok: false; code: 'already_on_fledgling' };
+  { ok: true; plan: PlanId; reason: DowngradeReason } | { ok: false; code: 'already_on_fledgling' };
 
 /**
  * The downgrade (W-71, W-74, W-75): back to Fledgling with nothing deleted.
@@ -106,17 +104,13 @@ export function isMemberLockedOut(
 }
 
 export type CancelOutcome =
-  | { ok: true; cancelAt: Date }
-  | { ok: false; code: 'not_on_flock' | 'already_cancelled' };
+  { ok: true; cancelAt: Date } | { ok: false; code: 'not_on_flock' | 'already_cancelled' };
 
 /**
  * "Cancel Flock" (W-75): runs to the end of the period already paid, is
  * undoable until that day, and keeps the card for "Start Flock again".
  */
-export function decideCancel(
-  row: SubscriptionSnapshot,
-  now: Date = new Date(),
-): CancelOutcome {
+export function decideCancel(row: SubscriptionSnapshot, now: Date = new Date()): CancelOutcome {
   if (row.plan !== 'flock') return { ok: false, code: 'not_on_flock' };
   if (row.cancelAt !== null) return { ok: false, code: 'already_cancelled' };
   const cancelAt = row.currentPeriodEnd ?? new Date(now);

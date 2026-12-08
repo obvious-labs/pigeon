@@ -8,14 +8,9 @@
 import type { AnyDb } from '@/data-access/types';
 import { recordInvoice, updateSubscription } from '@/data-access/billing';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
+import type { BillingEventType } from '@/integrations/billing/types';
 
-/** The events Pigeon's billing endpoint subscribes to (decision 0006). */
-export type BillingEventType =
-  | 'checkout.session.completed'
-  | 'invoice.paid'
-  | 'invoice.payment_failed'
-  | 'customer.subscription.deleted'
-  | 'customer.subscription.updated';
+export type { BillingEventType };
 
 export interface BillingEvent {
   /** Stripe's event id; replays carry the same id. */

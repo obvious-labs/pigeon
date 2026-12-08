@@ -12,7 +12,10 @@
  * StripeWebhookApi — the real adapter supplies one when its connection
  * package lands; until then the script prints the plan and exits 2.
  */
-import { runWebhookRegistration, type StripeWebhookApi } from '@/integrations/billing/webhook-setup';
+import {
+  runWebhookRegistration,
+  type StripeWebhookApi,
+} from '@/integrations/billing/webhook-setup';
 
 interface CliArgs {
   baseUrl: string;
@@ -28,7 +31,9 @@ function parseArgs(argv: string[]): CliArgs {
     else if (arg.startsWith('--base-url=')) args.baseUrl = arg.slice('--base-url='.length);
   }
   if (!args.baseUrl) {
-    throw new Error('Usage: setup-webhook.ts --base-url=https://<env-host> [--dry-run] [--teardown]');
+    throw new Error(
+      'Usage: setup-webhook.ts --base-url=https://<env-host> [--dry-run] [--teardown]',
+    );
   }
   return args;
 }
@@ -50,11 +55,10 @@ async function main(): Promise<number> {
       throw new Error('The Stripe Billing adapter is not connected yet.');
     },
   };
-  const plan = await runWebhookRegistration(
-    { baseUrl: args.baseUrl, secretKey },
-    api,
-    { dryRun: args.dryRun, teardown: args.teardown },
-  );
+  const plan = await runWebhookRegistration({ baseUrl: args.baseUrl, secretKey }, api, {
+    dryRun: args.dryRun,
+    teardown: args.teardown,
+  });
   for (const step of plan.steps) console.log(step);
   return plan.dryRun ? 0 : 2;
 }

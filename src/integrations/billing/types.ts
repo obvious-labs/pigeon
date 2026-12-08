@@ -16,6 +16,14 @@ export const TRIAL_DAYS = 14;
 /** How long a failed payment is retried before the downgrade (W-74). */
 export const PAYMENT_RETRY_DAYS = 14;
 
+/** The events Pigeon's billing webhook endpoint subscribes to (decision 0006). */
+export type BillingEventType =
+  | 'checkout.session.completed'
+  | 'invoice.paid'
+  | 'invoice.payment_failed'
+  | 'customer.subscription.updated'
+  | 'customer.subscription.deleted';
+
 export type PlanId = 'fledgling' | 'flock_trial' | 'flock' | 'airforce';
 
 export interface Plan {

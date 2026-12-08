@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  AIRFORCE_EMAIL,
-  FLOCK,
-  formatUsd,
-  flockTotalCents,
-  seatIncreaseQuote,
-} from './plans';
+import { AIRFORCE_EMAIL, FLOCK, formatUsd, flockTotalCents, seatIncreaseQuote } from './plans';
 import {
   canRestartFlock,
   decideCancel,

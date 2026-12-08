@@ -42,9 +42,7 @@ describe('the Stripe webhook setup script (decision 0006)', () => {
     const plan = await runWebhookRegistration(TARGET, api);
     expect(plan.dryRun).toBe(false);
     expect(plan.endpoint.endpointId).toBe('we_double_1');
-    expect(api.calls).toEqual([
-      `create:${plan.endpoint.url}:${WEBHOOK_EVENTS.join('|')}`,
-    ]);
+    expect(api.calls).toEqual([`create:${plan.endpoint.url}:${WEBHOOK_EVENTS.join('|')}`]);
     expect(plan.steps.some((step) => step.includes('we_double_1'))).toBe(true);
   });
 
@@ -67,8 +65,8 @@ describe('the Stripe webhook setup script (decision 0006)', () => {
   });
 
   it('refuses a live Stripe key', () => {
-    expect(() =>
-      planWebhookRegistration({ ...TARGET, secretKey: 'sk_live_abc123' }),
-    ).toThrow('live Stripe key');
+    expect(() => planWebhookRegistration({ ...TARGET, secretKey: 'sk_live_abc123' })).toThrow(
+      'live Stripe key',
+    );
   });
 });

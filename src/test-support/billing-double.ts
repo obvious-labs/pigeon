@@ -39,7 +39,11 @@ export interface BillingDouble extends BillingAdapter {
    * Put the org on a live subscription, as a completed checkout would
    * (W-70): lets a test exercise cancel, resume and retry flows.
    */
-  seedSubscription(input: { organizationId: string; seats: number; currentPeriodEnd: string }): AdapterSubscription;
+  seedSubscription(input: {
+    organizationId: string;
+    seats: number;
+    currentPeriodEnd: string;
+  }): AdapterSubscription;
 }
 
 interface OrgState {
@@ -106,9 +110,7 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
       return { ...state.subscription };
     },
 
-    async createCheckoutSession(
-      request: CheckoutSessionRequest,
-    ): Promise<CheckoutSession> {
+    async createCheckoutSession(request: CheckoutSessionRequest): Promise<CheckoutSession> {
       await gate();
       const total = request.seats * FLOCK_SEAT_PRICE_CENTS;
       const firstPayment = new Date();
