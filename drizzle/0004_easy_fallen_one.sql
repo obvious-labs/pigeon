@@ -1,0 +1,2 @@
+ALTER TABLE "conversation" ADD COLUMN IF NOT EXISTS "visitor_token" text;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "conversation_visitor_token_idx" ON "conversation" USING btree ("visitor_token");
