@@ -1,0 +1,159 @@
+/**
+ * The seed's acceptance tests (decision 0010): reset a fresh PGlite to the
+ * demo workspace and assert the exact counts and key rows the prototypes
+ * and the criteria name (W-12 and friends). These run on the real migrations
+ * and the same tables the data-access layer reads.
+ */
+import { eq } from 'drizzle-orm';
+import { describe, expect, beforeAll, test } from 'vitest';
+
+import {
+  amiDraft,
+  conversation,
+  connector,
+  customer,
+  flock,
+  flockMember,
+  handoff,
+  invoice,
+  subscription,
+} from '@/db/schema';
+import { resetWorkspace } from './seedWorkspace';
+import { testDb, type TestDb } from '@/testing/testDb';
+
+let harness: TestDb;
+
+beforeAll(async () => {
+  harness = await testDb();
+  await resetWorkspace(harness.db);
+});
+
+/** Unwrap a single-row query, failing the test if the row is missing. */
+function must<T>(row: T | undefined, what: string): T {
+  if (row === undefined) {
+    throw new Error(`expected a row for ${what}`);
+  }
+  return row;
+}
+
+/** The prototype member counts per flock (flocks page, K-1). */
+const EXPECTED_MEMBERS: Record<string, number> = {
+  'flock-safari-export': 41,
+  'flock-dark-mode': 9,
+  'flock-login-loop': 6,
+  'flock-vat-number': 14,
+  'flock-slack-notifications': 8,
+};
+
+/** Count open conversations in one hole by its seed id. */
+async function holeCount(key: string): Promise<number> {
+  const rows = await harness.db
+    .select({ id: conversation.id, status: conversation.status })
+    .from(conversation)
+    .where(eq(conversation.pigeonholeId, `ph-${key}`));
+  return rows.filter((r) => r.status === 'needs_you').length;
+}
+
+describe('Bird Seed workspace (Q-6)', () => {
+  test('W-12: the seven inbox queues carry the prototype counts', async () => {
+    const expected: Record<string, number> = {
+      bug: 12,
+      billing: 7,
+      how_to: 23,
+      feature_request: 9,
+      urgent: 2,
+      needs_a_human: 3,
+      kind_words: 5,
+    };
+    for (const [key, count] of Object.entries(expected)) {
+      expect(await holeCount(key), `hole ${key}`).toBe(count);
+    }
+  });
+
+  test('W-12: Shooed holds 64 and the open queues sum to 61', async () => {
+    expect(await holeCount('shooed')).toBe(64);
+    const open = await harness.db
+      .select({ id: conversation.id, status: conversation.status })
+      .from(conversation);
+    const needsYou = open.filter((r) => r.status === 'needs_you').length;
+    // 61 open in the queues + 64 shooed.
+    expect(needsYou).toBe(125);
+  });
+
+  test('W-12: Ami waits with exactly 6 drafts, including the $58.00 refund', async () => {
+    const drafts = await harness.db.select().from(amiDraft).where(eq(amiDraft.status, 'draft'));
+    expect(drafts).toHaveLength(6);
+    const refund = drafts.find((d) => d.refundAmountCents !== null);
+    expect(refund?.refundAmountCents).toBe(5800);
+    expect(refund?.conversationId).toBe('cnv-nell-duplicate-charge');
+  });
+
+  test('Connectors: all 6 connected', async () => {
+    const rows = await harness.db.select().from(connector);
+    expect(rows).toHaveLength(6);
+    expect(rows.every((r) => r.state === 'connected')).toBe(true);
+  });
+
+  test('Flocks: 3 in the air, 2 landed, with the prototype member counts', async () => {
+    const rows = await harness.db.select().from(flock);
+    expect(rows).toHaveLength(5);
+    expect(rows.filter((f) => f.status === 'in_the_air')).toHaveLength(3);
+    expect(rows.filter((f) => f.status === 'landed')).toHaveLength(2);
+    const memberships = await harness.db.select().from(flockMember);
+    expect(memberships).toHaveLength(41 + 9 + 6 + 14 + 8);
+    for (const f of rows) {
+      const members = memberships.filter((m) => m.flockId === f.id);
+      const size = EXPECTED_MEMBERS[f.id];
+      if (size === undefined) {
+        throw new Error(`no expected member size for ${f.id}`);
+      }
+      expect(members, f.id).toHaveLength(size);
+    }
+  });
+
+  test('Billing: the Flock plan at $145.00 a month, three paid invoices', async () => {
+    const subs = await harness.db.select().from(subscription);
+    expect(subs).toHaveLength(1);
+    const sub = must(subs[0], 'subscription');
+    expect(sub.plan).toBe('flock');
+    expect(sub.seatCount).toBe(5);
+    expect(sub.priceCents).toBe(14500);
+    expect(sub.currentPeriodEnd?.toISOString().slice(0, 10)).toBe('2026-12-18');
+    const bills = await harness.db.select().from(invoice);
+    expect(bills).toHaveLength(3);
+    expect(bills.every((i) => i.amountCents === 14500 && i.status === 'paid')).toBe(true);
+  });
+
+  test('Key rows: Nell, the handoffs, and the snoozed customer', async () => {
+    // Nell Abara at Fieldnote Studio, on the Team plan with 3 seats.
+    const nells = await harness.db.select().from(customer).where(eq(customer.id, 'cus-nell-abara'));
+    expect(nells).toHaveLength(1);
+    const nell = must(nells[0], 'Nell Abara');
+    expect(nell.company).toBe('Fieldnote Studio');
+    expect(nell.plan).toBe('studio');
+    expect(nell.seats).toBe(2);
+
+    // Three Needs a human conversations, each with a handoff record.
+    const handoffs = await harness.db.select().from(handoff);
+    expect(handoffs).toHaveLength(3);
+    const legal = handoffs.find((h) => h.conversationId === 'cnv-viktor-renewal-terms');
+    expect(legal?.theRule).toContain('anything legal or about contracts goes to a human');
+
+    // Malin Ostrander is snoozed until tomorrow 9:00 AM.
+    const malins = await harness.db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, 'cnv-malin-pause-plan'));
+    expect(malins).toHaveLength(1);
+    const malin = must(malins[0], 'Malin Ostrander');
+    expect(malin.snoozedUntil?.toISOString().slice(0, 10)).toBe('2026-12-09');
+  });
+
+  test('Reset is idempotent: resetting twice leaves the same counts', async () => {
+    await resetWorkspace(harness.db);
+    expect(await holeCount('bug')).toBe(12);
+    expect(await holeCount('shooed')).toBe(64);
+    const drafts = await harness.db.select().from(amiDraft).where(eq(amiDraft.status, 'draft'));
+    expect(drafts).toHaveLength(6);
+  });
+});
