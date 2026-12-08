@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import type { ButtonProps } from './Button';
 import { Button } from './Button';
 import './ami-status.css';
 
