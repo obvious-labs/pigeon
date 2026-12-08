@@ -14,7 +14,7 @@ export default function PrivacyPage() {
           <p className="pg-t-eyebrow">Privacy</p>
           <h1 className="cl-h1">Your data, plainly.</h1>
           <p className="cl-line">
-            What Pigeon keeps, why it keeps it, and how to make it go away. Last updated Dec 7,
+            What Pigeon keeps, why it keeps it, and how to make it go away. Last updated Dec 8,
             2026.
           </p>
         </div>
@@ -44,6 +44,17 @@ export default function PrivacyPage() {
             Your customers&apos; data is used only to run your workspace: to sort messages, draft
             replies and tell people when their fix ships. It is never used to train models, and it
             is never sold.
+          </p>
+          <h2 className="cl-entry-heading">Gmail data</h2>
+          <p className="cl-entry-text">
+            When you connect Gmail, Pigeon reads it only to sort your mail and draft replies. Data
+            obtained through Google&apos;s restricted Gmail scopes is never used to develop,
+            improve, or train any generalized AI or machine learning model, is never sold, and is
+            never used for advertising.
+          </p>
+          <p className="cl-entry-text">
+            A person reads a Gmail message only when your team hands the conversation over, such as
+            when a teammate takes over a reply.
           </p>
           <h2 className="cl-entry-heading">How long we keep it</h2>
           <p className="cl-entry-text">
