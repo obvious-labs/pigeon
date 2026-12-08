@@ -13,7 +13,7 @@ import { buttonClass } from '../../../../design/system/components/Button';
  * The menu button and its sheet are the phone navigation (P-5): at 390 px the
  * link row is hidden and the sheet opens over the page.
  */
-export type SiteHeaderVariant = 'home' | 'doc';
+type SiteHeaderVariant = 'home' | 'doc';
 
 export interface SiteHeaderProps {
   variant: SiteHeaderVariant;
@@ -62,7 +62,11 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
           <Brand surface="on-paper" href={variant === 'home' ? '#top' : '/'} />
           <div className="site-header-links">
             {links.map((link) => (
-              <a href={link.href} key={link.label} aria-current={link.current === true ? 'page' : undefined}>
+              <a
+                href={link.href}
+                key={link.label}
+                aria-current={link.current === true ? 'page' : undefined}
+              >
                 {link.label}
               </a>
             ))}
@@ -78,7 +82,11 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
           </button>
           <div className="site-header-sheet" hidden={!open}>
             {links.map((link) => (
-              <a href={link.href} key={link.label} aria-current={link.current === true ? 'page' : undefined}>
+              <a
+                href={link.href}
+                key={link.label}
+                aria-current={link.current === true ? 'page' : undefined}
+              >
                 {link.label}
               </a>
             ))}

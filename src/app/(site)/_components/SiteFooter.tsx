@@ -7,7 +7,7 @@
  * Button has no light tone on main (primary/secondary/quiet), and design
  * system internals are out of scope. Recorded in docs/BUILD-NOTES.md.
  */
-export type SiteFooterVariant = 'home' | 'doc';
+type SiteFooterVariant = 'home' | 'doc';
 
 export interface SiteFooterProps {
   variant: SiteFooterVariant;
@@ -40,7 +40,8 @@ export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
           <div className="site-footer-words">
             <h2 className="site-h2">Clear the rooftop.</h2>
             <p className="site-sub site-sub--on-ink site-sub--wide">
-              Point your support@ address at Pigeon and watch the first hundred messages sort themselves.
+              Point your support@ address at Pigeon and watch the first hundred messages sort
+              themselves.
             </p>
           </div>
           {signedIn === true ? (

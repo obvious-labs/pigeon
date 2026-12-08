@@ -21,8 +21,8 @@ export default function ChangelogPage() {
           <p className="pg-t-eyebrow">Changelog</p>
           <h1 className="cl-h1">What landed.</h1>
           <p className="cl-line">
-            Everything we&apos;ve shipped, newest first. Most of it started as a message from one of you, and we say
-            which.
+            Everything we&apos;ve shipped, newest first. Most of it started as a message from one of
+            you, and we say which.
           </p>
         </div>
       </section>
@@ -43,7 +43,13 @@ export default function ChangelogPage() {
                 <time dateTime={entry.date}>{changelogDate(entry.date)}</time>
               </p>
               <div className="cl-entry-body">
-                <span className={entry.label === 'Fixed' ? `${chipClass('solid')}` : `${chipClass('neutral')} pg-chip--new`}>
+                <span
+                  className={
+                    entry.label === 'Fixed'
+                      ? `${chipClass('solid')}`
+                      : `${chipClass('neutral')} pg-chip--new`
+                  }
+                >
                   {entry.label}
                 </span>
                 <h2 className="cl-entry-heading">{entry.heading}</h2>
@@ -58,7 +64,10 @@ export default function ChangelogPage() {
           <div className="cl-panel-copy">
             <p className="cl-eyebrow-on-ink pg-t-eyebrow">Next up</p>
             <h2 className="cl-panel-heading">You decide what lands next.</h2>
-            <p className="cl-panel-line">The Jira connector is ahead with 23 votes. Vote from the Connectors page in your workspace.</p>
+            <p className="cl-panel-line">
+              The Jira connector is ahead with 23 votes. Vote from the Connectors page in your
+              workspace.
+            </p>
           </div>
           <a className={buttonClass('primary', 'lg')} href="/#connectors">
             See what&apos;s in the nest

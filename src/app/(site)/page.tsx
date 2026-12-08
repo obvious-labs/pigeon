@@ -1,6 +1,6 @@
-import { Avatar } from '../../../../design/system/components/Avatar';
-import { buttonClass } from '../../../../design/system/components/Button';
-import { chipClass } from '../../../../design/system/components/Chip';
+import { Avatar } from '../../../design/system/components/Avatar';
+import { buttonClass } from '../../../design/system/components/Button';
+import { chipClass } from '../../../design/system/components/Chip';
 import { isSignedIn } from './_components/session';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
@@ -18,8 +18,22 @@ import { SiteHeader } from './_components/SiteHeader';
  */
 
 const WALL_BOXES = [
-  { name: 'Bug', count: 12, items: [{ tone: 'violet', text: 'Export fails on Safari' }, { tone: 'violet', text: 'Login loop on mobile' }] },
-  { name: 'Billing', count: 7, items: [{ tone: 'green', text: 'Charged twice' }, { tone: 'green', text: 'Need an invoice' }] },
+  {
+    name: 'Bug',
+    count: 12,
+    items: [
+      { tone: 'violet', text: 'Export fails on Safari' },
+      { tone: 'violet', text: 'Login loop on mobile' },
+    ],
+  },
+  {
+    name: 'Billing',
+    count: 7,
+    items: [
+      { tone: 'green', text: 'Charged twice' },
+      { tone: 'green', text: 'Need an invoice' },
+    ],
+  },
   {
     name: 'How-to',
     count: 23,
@@ -36,25 +50,49 @@ const WALL_BOXES = [
 ] as const;
 
 const HOW_STEPS = [
-  { number: '01', title: 'It lands', body: 'Email, chat, and Slack all arrive in one inbox your whole team shares.' },
-  { number: '02', title: "It's pigeonholed", body: 'Every message is sorted on arrival. Nobody files anything by hand, ever again.' },
+  {
+    number: '01',
+    title: 'It lands',
+    body: 'Email, chat, and Slack all arrive in one inbox your whole team shares.',
+  },
+  {
+    number: '02',
+    title: "It's pigeonholed",
+    body: 'Every message is sorted on arrival. Nobody files anything by hand, ever again.',
+  },
   {
     number: '03',
     title: 'Ami answers',
     body: 'Ami drafts a reply from your docs and past threads, and checks Stripe, Sentry, and Notion for the facts.',
   },
-  { number: '04', title: 'Return flight', body: "When the fix ships, everyone who asked hears about it. You don't lift a wing." },
+  {
+    number: '04',
+    title: 'Return flight',
+    body: "When the fix ships, everyone who asked hears about it. You don't lift a wing.",
+  },
 ] as const;
 
-const FLOCK_STRIPS = ['Maria: "Export button does nothing??"', 'Tobias: "CSV download broken on my Mac"', 'Aiko: "Can\'t export since yesterday"'] as const;
+const FLOCK_STRIPS = [
+  'Maria: "Export button does nothing??"',
+  'Tobias: "CSV download broken on my Mac"',
+  'Aiko: "Can\'t export since yesterday"',
+] as const;
 
-const BULLETS = ['Answer the whole flock with one reply.', 'Rank your roadmap by real people, not loud ones.', 'Link a flock to an issue and forget about it.'] as const;
+const BULLETS = [
+  'Answer the whole flock with one reply.',
+  'Rank your roadmap by real people, not loud ones.',
+  'Link a flock to an issue and forget about it.',
+] as const;
 
 const AMI_PILLS = ['Stripe', 'Linear', 'GitHub', 'Slack', 'Notion', 'Sentry', 'Gmail'] as const;
 
 const AUTONOMY_ROWS = [
   { name: 'Bug', pressed: 'Ask first', note: 'Ami sends after one tap of approval.' },
-  { name: 'Billing', pressed: 'Draft only', note: 'Ami writes a draft and waits for a person to send it.' },
+  {
+    name: 'Billing',
+    pressed: 'Draft only',
+    note: 'Ami writes a draft and waits for a person to send it.',
+  },
   { name: 'How-to', pressed: 'Send', note: 'Ami replies on its own and logs what it did.' },
   { name: 'Feature request', pressed: 'Ask first', note: 'Ami sends after one tap of approval.' },
 ] as const;
@@ -62,18 +100,59 @@ const AUTONOMY_ROWS = [
 const AUTONOMY_LEVELS = ['Draft only', 'Ask first', 'Send'] as const;
 
 const TEAM = [
-  { initials: 'IB', fill: '#5B3FD9', ink: '#FFFFFF', name: 'Imani Brooks', title: 'CEO, co-founder', line: 'Answered 40,000 support emails by hand. Her grandfather raced pigeons in Baltimore.' },
-  { initials: 'RM', fill: '#15171C', ink: '#F2F3EF', name: 'Rafael Mendes', title: 'CTO, co-founder', line: 'A decade of email delivery infrastructure. Reads every change before it ships. Hates pagers.' },
-  { initials: 'PR', fill: '#F28C28', ink: '#15171C', name: 'Priya Raman', title: 'Founding engineer', line: 'Former search engineer who wrote the sorting model. Believes everything deserves a shortcut.' },
-  { initials: 'JL', fill: '#0B7A66', ink: '#FFFFFF', name: 'Jonas Lindqvist', title: 'Founding designer', line: 'Used to design transit maps. Drew Ami in an afternoon and has refined the beak ever since.' },
-  { initials: 'DA', fill: '#C9CFD9', ink: '#15171C', name: 'Dee Alvarez', title: 'Head of customers', line: "Former 911 dispatcher. Runs Pigeon's own support on Pigeon, so the bugs find her first." },
+  {
+    initials: 'IB',
+    fill: '#5B3FD9',
+    ink: '#FFFFFF',
+    name: 'Imani Brooks',
+    title: 'CEO, co-founder',
+    line: 'Answered 40,000 support emails by hand. Her grandfather raced pigeons in Baltimore.',
+  },
+  {
+    initials: 'RM',
+    fill: '#15171C',
+    ink: '#F2F3EF',
+    name: 'Rafael Mendes',
+    title: 'CTO, co-founder',
+    line: 'A decade of email delivery infrastructure. Reads every change before it ships. Hates pagers.',
+  },
+  {
+    initials: 'PR',
+    fill: '#F28C28',
+    ink: '#15171C',
+    name: 'Priya Raman',
+    title: 'Founding engineer',
+    line: 'Former search engineer who wrote the sorting model. Believes everything deserves a shortcut.',
+  },
+  {
+    initials: 'JL',
+    fill: '#0B7A66',
+    ink: '#FFFFFF',
+    name: 'Jonas Lindqvist',
+    title: 'Founding designer',
+    line: 'Used to design transit maps. Drew Ami in an afternoon and has refined the beak ever since.',
+  },
+  {
+    initials: 'DA',
+    fill: '#C9CFD9',
+    ink: '#15171C',
+    name: 'Dee Alvarez',
+    title: 'Head of customers',
+    line: "Former 911 dispatcher. Runs Pigeon's own support on Pigeon, so the bugs find her first.",
+  },
 ] as const;
 
 /** The pigeon mark on its own ink chip, as the chat widget tile draws it. */
 function ChatWidgetMark() {
   return (
     <span className="pg-tile-icon pg-tile-icon--own">
-      <svg aria-hidden="true" viewBox="0 0 40 40" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 40 40"
+        width="28"
+        height="28"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <circle cx="18" cy="20" r="14" fill="var(--ground)" />
         <path d="M30 16 L39 20 L30 24 Z" fill="var(--ground)" />
         <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
@@ -83,7 +162,17 @@ function ChatWidgetMark() {
   );
 }
 
-function Tile({ icon, alt, name, line }: { icon?: string; alt?: string; name: string; line: string }) {
+function Tile({
+  icon,
+  alt,
+  name,
+  line,
+}: {
+  icon?: string;
+  alt?: string;
+  name: string;
+  line: string;
+}) {
   return (
     <div className="pg-tile">
       {icon === undefined ? (
@@ -116,8 +205,9 @@ export default function HomePage() {
                 Every message finds its way <span className="site-h1-home">home.</span>
               </h1>
               <p className="site-lead">
-                Pigeon sorts every customer message into the right pigeonhole, drafts the answer, and tells people the
-                moment their fix ships. Your support@ address stops being a rooftop full of birds.
+                Pigeon sorts every customer message into the right pigeonhole, drafts the answer,
+                and tells people the moment their fix ships. Your support@ address stops being a
+                rooftop full of birds.
               </p>
               <div className="site-btn-row">
                 {openPigeon ? (
@@ -138,7 +228,9 @@ export default function HomePage() {
             <div className="site-collage">
               <div aria-hidden="true" className="site-landed">
                 <span className="site-landed-label">Just landed</span>
-                <span className="site-landed-quote">&quot;I was charged twice this month&quot;</span>
+                <span className="site-landed-quote">
+                  &quot;I was charged twice this month&quot;
+                </span>
                 <span className="site-landed-line">Sorted to Billing. Ami is drafting.</span>
               </div>
               <img
@@ -169,7 +261,9 @@ export default function HomePage() {
                     <span className="site-wall-name">Shooed</span>
                     <span className="site-wall-count">64</span>
                   </span>
-                  <span className="site-wall-plain">Spam and cold pitches never reach a person.</span>
+                  <span className="site-wall-plain">
+                    Spam and cold pitches never reach a person.
+                  </span>
                 </div>
               </div>
             </div>
@@ -196,7 +290,9 @@ export default function HomePage() {
           <div className="site-frame site-stack site-stack--wide">
             <div className="site-head">
               <p className="site-eyebrow">The flight path</p>
-              <h2 className="site-h2">From &quot;it&apos;s broken&quot; to &quot;it&apos;s fixed&quot;, in four flaps.</h2>
+              <h2 className="site-h2">
+                From &quot;it&apos;s broken&quot; to &quot;it&apos;s fixed&quot;, in four flaps.
+              </h2>
             </div>
             <div className="site-how-steps">
               {HOW_STEPS.map((step) => (
@@ -217,8 +313,9 @@ export default function HomePage() {
                 Forty-one emails. <span className="site-h2-accent">One problem.</span>
               </h2>
               <p className="site-sub site-sub--on-ink">
-                When many people write in about the same thing, Pigeon gathers them into a flock. Your team sees the
-                problem and how many people it&apos;s hurting, with the issue already linked.
+                When many people write in about the same thing, Pigeon gathers them into a flock.
+                Your team sees the problem and how many people it&apos;s hurting, with the issue
+                already linked.
               </p>
               <ul className="site-bullets">
                 {BULLETS.map((bullet) => (
@@ -242,8 +339,12 @@ export default function HomePage() {
                 </div>
                 <h3 className="site-h3">Export to CSV fails on Safari</h3>
                 <div className="site-chips">
-                  <span className={`${chipClass('neutral')} pg-chip--outline pg-chip--site`}>Linked to PGN-212</span>
-                  <span className={`${chipClass('neutral')} pg-chip--outline pg-chip--site`}>Started Monday</span>
+                  <span className={`${chipClass('neutral')} pg-chip--outline pg-chip--site`}>
+                    Linked to PGN-212
+                  </span>
+                  <span className={`${chipClass('neutral')} pg-chip--outline pg-chip--site`}>
+                    Started Monday
+                  </span>
                   <span className={`${chipClass('solid')} pg-chip--site`}>Fix in review</span>
                 </div>
               </div>
@@ -256,10 +357,12 @@ export default function HomePage() {
               <p className="site-eyebrow">Meet Ami</p>
               <h2 className="site-h2">An agent on exactly as long a leash as you like.</h2>
               <p className="site-sub">
-                Ami reads your docs, your past replies, and your connected tools before writing a word. You decide,
-                pigeonhole by pigeonhole, how much Ami does alone.
+                Ami reads your docs, your past replies, and your connected tools before writing a
+                word. You decide, pigeonhole by pigeonhole, how much Ami does alone.
               </p>
-              <p className="site-ami-note">Try the switches. This is the real settings screen, give or take a feather.</p>
+              <p className="site-ami-note">
+                Try the switches. This is the real settings screen, give or take a feather.
+              </p>
               <div className="site-ami-pills">
                 {AMI_PILLS.map((pill) => (
                   <span className="site-ami-pill" key={pill}>
@@ -281,7 +384,12 @@ export default function HomePage() {
                       {AUTONOMY_LEVELS.map((level) => {
                         const pressed = level === row.pressed;
                         return (
-                          <button aria-pressed={pressed} key={level} tabIndex={pressed ? 0 : -1} type="button">
+                          <button
+                            aria-pressed={pressed}
+                            key={level}
+                            tabIndex={pressed ? 0 : -1}
+                            type="button"
+                          >
                             {level}
                           </button>
                         );
@@ -302,8 +410,8 @@ export default function HomePage() {
               <p className="site-eyebrow">Connectors</p>
               <h2 className="site-h2">Connect the tools your team already uses.</h2>
               <p className="site-sub site-sub--wide">
-                Bring in messages from email and chat, give Ami the billing, docs, and error data it needs to answer,
-                and send bugs to your issue tracker.
+                Bring in messages from email and chat, give Ami the billing, docs, and error data it
+                needs to answer, and send bugs to your issue tracker.
               </p>
             </div>
             <div className="site-connectors-cards">
@@ -311,10 +419,20 @@ export default function HomePage() {
                 <div className="site-connectors-card">
                   <h3 className="site-h3">Incoming messages</h3>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-gmail.jpg" line="Receive and send email from your support address." name="Gmail" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-gmail.jpg"
+                      line="Receive and send email from your support address."
+                      name="Gmail"
+                    />
                   </div>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-slack.jpg" line="Answer messages from shared customer channels." name="Slack" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-slack.jpg"
+                      line="Answer messages from shared customer channels."
+                      name="Slack"
+                    />
                   </div>
                   <div className="site-connector-row">
                     <Tile line="Add live chat to your app and help center." name="Chat widget" />
@@ -325,13 +443,28 @@ export default function HomePage() {
                 <div className="site-connectors-card">
                   <h3 className="site-h3">Context for replies</h3>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-stripe.jpg" line="Look up charges, plans, and invoices, and issue refunds." name="Stripe" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-stripe.jpg"
+                      line="Look up charges, plans, and invoices, and issue refunds."
+                      name="Stripe"
+                    />
                   </div>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-notion.jpg" line="Answer from your help pages and link to them." name="Notion" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-notion.jpg"
+                      line="Answer from your help pages and link to them."
+                      name="Notion"
+                    />
                   </div>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-sentry.jpg" line="Attach the matching error to each bug report." name="Sentry" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-sentry.jpg"
+                      line="Attach the matching error to each bug report."
+                      name="Sentry"
+                    />
                     <span className={`${chipClass('neutral')} pg-chip--site`}>Coming soon</span>
                   </div>
                 </div>
@@ -340,11 +473,21 @@ export default function HomePage() {
                 <div className="site-connectors-card">
                   <h3 className="site-h3">Issue tracking</h3>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-linear.jpg" line="Create an issue from a flock and track its status." name="Linear" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-linear.jpg"
+                      line="Create an issue from a flock and track its status."
+                      name="Linear"
+                    />
                     <span className={`${chipClass('neutral')} pg-chip--site`}>Coming soon</span>
                   </div>
                   <div className="site-connector-row">
-                    <Tile alt="" icon="/site/connector-github.jpg" line="Notify customers when the fix is merged." name="GitHub" />
+                    <Tile
+                      alt=""
+                      icon="/site/connector-github.jpg"
+                      line="Notify customers when the fix is merged."
+                      name="GitHub"
+                    />
                   </div>
                 </div>
               </div>
@@ -367,8 +510,8 @@ export default function HomePage() {
                 &quot;We&apos;ll let you know when it&apos;s fixed.&quot; And then you do.
               </h2>
               <p className="site-sub site-sub--panel">
-                The promise every support team makes and almost nobody keeps. When the linked issue ships, Pigeon writes
-                back to every person in the flock.
+                The promise every support team makes and almost nobody keeps. When the linked issue
+                ships, Pigeon writes back to every person in the flock.
               </p>
             </div>
             <div className="site-return-note">
@@ -378,8 +521,8 @@ export default function HomePage() {
               </div>
               <h3 className="site-h3 site-h3--panel">The export bug you reported is fixed</h3>
               <p className="site-return-note-body">
-                Hi Maria, on Monday you told us the Export button did nothing in Safari. The fix went live a few minutes
-                ago. Thanks for flagging it, and sorry for the wait.
+                Hi Maria, on Monday you told us the Export button did nothing in Safari. The fix
+                went live a few minutes ago. Thanks for flagging it, and sorry for the wait.
               </p>
               <div className="site-return-chips">
                 <span className={`${chipClass('green')} pg-chip--site`}>PGN-212 shipped</span>
@@ -392,12 +535,12 @@ export default function HomePage() {
           <div className="site-why-frame">
             <p className="site-eyebrow site-eyebrow--on-violet">Why a pigeon</p>
             <p className="site-why-line">
-              In 1918 a carrier pigeon named Cher Ami flew one message through gunfire and saved 194 soldiers. Nobody
-              lost the thread. Nobody said &quot;per my last email.&quot;
+              In 1918 a carrier pigeon named Cher Ami flew one message through gunfire and saved 194
+              soldiers. Nobody lost the thread. Nobody said &quot;per my last email.&quot;
             </p>
             <p className="site-why-follow">
-              We named our agent after her. The standard is the same: the message gets through, to the one who can act
-              on it.
+              We named our agent after her. The standard is the same: the message gets through, to
+              the one who can act on it.
             </p>
           </div>
         </section>
@@ -445,11 +588,17 @@ export default function HomePage() {
                   <li>Ami drafts, you send</li>
                 </ul>
                 {openPigeon ? (
-                  <a className={`${buttonClass('secondary', 'md')} site-pricing-button`} href="/inbox/all">
+                  <a
+                    className={`${buttonClass('secondary', 'md')} site-pricing-button`}
+                    href="/inbox/all"
+                  >
                     Open Pigeon
                   </a>
                 ) : (
-                  <a className={`${buttonClass('secondary', 'md')} site-pricing-button`} href={startHref}>
+                  <a
+                    className={`${buttonClass('secondary', 'md')} site-pricing-button`}
+                    href={startHref}
+                  >
                     Start free
                   </a>
                 )}
@@ -471,11 +620,17 @@ export default function HomePage() {
                   <li>All six connectors, more coming</li>
                 </ul>
                 {openPigeon ? (
-                  <a className="pg-btn pg-btn--light pg-btn--md site-pricing-button" href="/inbox/all">
+                  <a
+                    className="pg-btn pg-btn--light pg-btn--md site-pricing-button"
+                    href="/inbox/all"
+                  >
                     Open Pigeon
                   </a>
                 ) : (
-                  <a className="pg-btn pg-btn--light pg-btn--md site-pricing-button" href={startHref}>
+                  <a
+                    className="pg-btn pg-btn--light pg-btn--md site-pricing-button"
+                    href={startHref}
+                  >
                     Try Flock free for 14 days
                   </a>
                 )}
@@ -495,11 +650,17 @@ export default function HomePage() {
                   <li>A named human (Dee)</li>
                 </ul>
                 {openPigeon ? (
-                  <a className={`${buttonClass('secondary', 'md')} site-pricing-button`} href="/inbox/all">
+                  <a
+                    className={`${buttonClass('secondary', 'md')} site-pricing-button`}
+                    href="/inbox/all"
+                  >
                     Open Pigeon
                   </a>
                 ) : (
-                  <a className={`${buttonClass('secondary', 'md')} site-pricing-button`} href="#top">
+                  <a
+                    className={`${buttonClass('secondary', 'md')} site-pricing-button`}
+                    href="#top"
+                  >
                     Send us a message
                   </a>
                 )}

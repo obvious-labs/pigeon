@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { buttonClass } from '../../../../design/system/components/Button';
+import { buttonClass } from '../../../design/system/components/Button';
 import { DocPage } from './_components/DocPage';
 
 export const metadata: Metadata = {
@@ -18,7 +18,9 @@ export default function NotFoundPage() {
         <div className="cl-column">
           <p className="pg-t-eyebrow">404</p>
           <h1 className="cl-h1">This page flew off.</h1>
-          <p className="cl-line">The link may be old, or the page moved. Try the home page or see what&apos;s new.</p>
+          <p className="cl-line">
+            The link may be old, or the page moved. Try the home page or see what&apos;s new.
+          </p>
           <div className="cl-notfound-links">
             <a className={buttonClass('secondary', 'md')} href="/">
               Go to the home page

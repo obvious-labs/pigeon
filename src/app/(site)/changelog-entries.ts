@@ -16,7 +16,7 @@ export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
     date: '2026-11-29',
     label: 'Fixed',
     heading: 'The chat widget stays on the site that installed it',
-    text: 'The chat widget keeps to the host that installed it, so Pigeon\'s own launcher no longer appears on Pigeon\'s own pages. A widget you install shows up only where you pointed it.',
+    text: "The chat widget keeps to the host that installed it, so Pigeon's own launcher no longer appears on Pigeon's own pages. A widget you install shows up only where you pointed it.",
   },
   {
     date: '2026-11-27',
@@ -50,7 +50,12 @@ export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
   },
 ];
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
 
 /** "Nov 29, 2026", the exact on-screen form the prototype shows. */
 export function changelogDate(isoDate: string): string {
