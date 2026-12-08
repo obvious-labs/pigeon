@@ -13,6 +13,8 @@ export interface ButtonProps {
   disabled?: boolean;
   onClick?: () => void;
   style?: CSSProperties;
+  /** Screen-scoped hook class (e.g. ob-sign-out) alongside the pg-btn classes. */
+  className?: string;
   'aria-label'?: string;
   children: ReactNode;
 }
@@ -33,13 +35,16 @@ export function Button({
   disabled,
   onClick,
   style,
+  className,
   'aria-label': ariaLabel,
   children,
 }: ButtonProps) {
   return (
     <button
       type="button"
-      className={buttonClass(tone, size, pressed === true)}
+      className={[buttonClass(tone, size, pressed === true), className]
+        .filter(Boolean)
+        .join(' ')}
       aria-pressed={pressed === undefined ? undefined : pressed}
       disabled={disabled}
       onClick={onClick}
