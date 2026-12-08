@@ -1,13 +1,10 @@
 'use server';
 
 import { requireAuthSession } from '@/auth/session';
+import { flockLiveConnectors } from '@/core/flocks/connectors';
 import { sendFlockUpdate } from '@/core/flocks/service';
 import { resolveWorkspaceId } from '@/core/workspace';
 import { getDb } from '@/db';
-import { getEnv } from '@/env';
-import { createEmailConnector } from '@/integrations/email';
-import { createSlackConnector } from '@/integrations/slack';
-import { resolveAdapterMode } from '@/integrations/modes';
 
 /**
  * The flock detail's update action (K-12): one written update goes to
@@ -24,16 +21,11 @@ export async function sendFlockUpdateAction(
   if (!organizationId) {
     throw new Error(`No workspace for user ${user.id}`);
   }
-  const mode = resolveAdapterMode(getEnv());
-  return sendFlockUpdate(
-    db,
-    { slack: createSlackConnector(mode), email: createEmailConnector(mode) },
-    {
-      organizationId,
-      flockId,
-      senderId: user.id,
-      senderName: user.name ?? 'A teammate',
-      body,
-    },
-  );
+  return sendFlockUpdate(db, flockLiveConnectors().delivery, {
+    organizationId,
+    flockId,
+    senderId: user.id,
+    senderName: user.name ?? 'A teammate',
+    body,
+  });
 }

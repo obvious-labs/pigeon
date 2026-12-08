@@ -5,8 +5,6 @@
  * a merged PR lands the flock and one personal note per person goes out
  * on the channel they used, nobody twice.
  */
-import { and, eq } from 'drizzle-orm';
-
 import {
   addFlockMember,
   createFlock,
@@ -31,7 +29,7 @@ import {
 } from '@/data-access/flocks';
 import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
 import type { AnyDb } from '@/data-access/types';
-import { flockReturnFlightEvent } from '@/db/schema';
+import type { flockReturnFlightEvent } from '@/db/schema';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
 import {
   returnFlightEmailSubject,

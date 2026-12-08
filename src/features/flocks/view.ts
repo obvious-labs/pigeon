@@ -101,7 +101,7 @@ function dayName(date: Date, now: Date): string {
 }
 
 /** "Gmail, Thu" — the channel the person wrote on, and the day. */
-export function memberVia(channel: string | null, at: Date, now: Date): string {
+export function memberVia(channel: string | null, at: Date, _now: Date): string {
   const name = channel === null ? 'Gmail' : (CHANNEL_NAMES[channel] ?? channel);
   const day = DAY_NAMES[at.getDay()]!.slice(0, 3);
   return `${name}, ${day}`;

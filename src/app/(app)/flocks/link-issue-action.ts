@@ -1,12 +1,10 @@
 'use server';
 
 import { requireAuthSession } from '@/auth/session';
+import { flockLiveConnectors } from '@/core/flocks/connectors';
 import { linkIssue } from '@/core/flocks/service';
 import { resolveWorkspaceId } from '@/core/workspace';
 import { getDb } from '@/db';
-import { getEnv } from '@/env';
-import { createGithubConnector } from '@/integrations/github';
-import { resolveAdapterMode } from '@/integrations/modes';
 
 /**
  * The flock detail's issue-link action (K-6): the number is validated
@@ -24,7 +22,7 @@ export async function linkIssueAction(
   if (!organizationId) {
     throw new Error(`No workspace for user ${user.id}`);
   }
-  return linkIssue(db, createGithubConnector(resolveAdapterMode(getEnv())), {
+  return linkIssue(db, flockLiveConnectors().github, {
     organizationId,
     flockId,
     repo,
