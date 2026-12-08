@@ -1,0 +1,127 @@
+/**
+ * Billing data access: the subscription row, the card on file, and the
+ * invoices, for the billing core (track 9). Every function takes
+ * `organizationId` and filters on it — scope by construction (AGENTS.md).
+ * Amounts are cents, integers; what Stripe charged is the only source (W-77).
+ */
+import { and, asc, eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+
+import { invoice, paymentCard, subscription } from '@/db/schema';
+import type { AnyDb } from './types';
+
+export type SubscriptionRow = typeof subscription.$inferSelect;
+export type InvoiceRow = typeof invoice.$inferSelect;
+export type CardRow = typeof paymentCard.$inferSelect;
+
+/** The one subscription row per workspace; created on first read (W-65). */
+export async function getOrCreateSubscription(
+  db: AnyDb,
+  organizationId: string,
+): Promise<SubscriptionRow> {
+  const existing = await db
+    .select()
+    .from(subscription)
+    .where(eq(subscription.organizationId, organizationId));
+  if (existing[0]) return existing[0];
+  const created = await db
+    .insert(subscription)
+    .values({ id: randomUUID(), organizationId })
+    .onConflictDoNothing()
+    .returning();
+  if (created[0]) return created[0];
+  const raced = await db
+    .select()
+    .from(subscription)
+    .where(eq(subscription.organizationId, organizationId));
+  if (!raced[0]) throw new Error(`No subscription row for ${organizationId}`);
+  return raced[0];
+}
+
+export async function getSubscription(
+  db: AnyDb,
+  organizationId: string,
+): Promise<SubscriptionRow | undefined> {
+  const rows = await db
+    .select()
+    .from(subscription)
+    .where(eq(subscription.organizationId, organizationId));
+  return rows[0];
+}
+
+export async function updateSubscription(
+  db: AnyDb,
+  organizationId: string,
+  changes: Partial<typeof subscription.$inferInsert>,
+): Promise<SubscriptionRow> {
+  // Webhook events and failure paths can arrive before any screen has read
+  // the workspace: create the row rather than lose the event (W-65).
+  await getOrCreateSubscription(db, organizationId);
+  const rows = await db
+    .update(subscription)
+    .set(changes)
+    .where(eq(subscription.organizationId, organizationId))
+    .returning();
+  if (!rows[0]) throw new Error(`No subscription row for ${organizationId}`);
+  return rows[0];
+}
+
+export async function getCard(db: AnyDb, organizationId: string): Promise<CardRow | undefined> {
+  const rows = await db
+    .select()
+    .from(paymentCard)
+    .where(eq(paymentCard.organizationId, organizationId));
+  return rows[0];
+}
+
+/** Replaces the card row, brand and last four only (W-70, W-80). */
+export async function putCard(
+  db: AnyDb,
+  organizationId: string,
+  card: { stripePaymentMethodId: string; brand: string; last4: string },
+): Promise<CardRow> {
+  await db.delete(paymentCard).where(eq(paymentCard.organizationId, organizationId));
+  const rows = await db
+    .insert(paymentCard)
+    .values({ id: randomUUID(), organizationId, ...card })
+    .returning();
+  if (!rows[0]) throw new Error(`Card row for ${organizationId} vanished after insert`);
+  return rows[0];
+}
+
+export async function listInvoices(db: AnyDb, organizationId: string): Promise<InvoiceRow[]> {
+  return db
+    .select()
+    .from(invoice)
+    .where(eq(invoice.organizationId, organizationId))
+    .orderBy(asc(invoice.createdAt));
+}
+
+/**
+ * Records an invoice exactly as Stripe charged it (W-73, W-77). Idempotent
+ * on the Stripe invoice id, so a webhook replay cannot double-write. The
+ * caller supplies the invoice's fields; id and organizationId are set here.
+ */
+export async function recordInvoice(
+  db: AnyDb,
+  organizationId: string,
+  data: Omit<typeof invoice.$inferInsert, 'id' | 'organizationId'>,
+): Promise<InvoiceRow> {
+  const rows = await db
+    .insert(invoice)
+    .values({ id: randomUUID(), organizationId, ...data })
+    .onConflictDoNothing({ target: invoice.stripeInvoiceId })
+    .returning();
+  if (rows[0]) return rows[0];
+  const existing = await db
+    .select()
+    .from(invoice)
+    .where(
+      and(
+        eq(invoice.organizationId, organizationId),
+        eq(invoice.stripeInvoiceId, data.stripeInvoiceId),
+      ),
+    );
+  if (!existing[0]) throw new Error(`Invoice ${data.stripeInvoiceId} vanished after upsert`);
+  return existing[0];
+}

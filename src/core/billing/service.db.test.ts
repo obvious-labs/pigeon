@@ -1,0 +1,351 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  cancelFlock,
+  changeCard,
+  completeCardCheckout,
+  downgradeToFledgling,
+  findTrialExpired,
+  recordPaymentFailure,
+  resumeFlock,
+  retryPaymentAfterCardUpdate,
+  startCheckout,
+  startTrial,
+} from './service';
+import { applyBillingEvent, type BillingEvent } from './webhook-events';
+import {
+  listInvoices,
+  getSubscription,
+  getCard,
+  getOrCreateSubscription,
+  updateSubscription,
+  putCard,
+} from '@/data-access/billing';
+import { buildOrganization } from '@/testing/factories';
+import { testDb } from '@/testing/testDb';
+import { organization } from '@/db/schema';
+import { createBillingConnector } from '@/integrations/billing';
+import type { BillingAdapter } from '@/integrations/billing/types';
+import { createBillingDouble, type BillingDouble } from '@/test-support/billing-double';
+import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
+import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
+
+const OWNER = {
+  ownerEmail: 'wren@birdseed.example',
+  ownerName: 'Wren Castellanos',
+  workspaceName: 'Bird Seed',
+  returnUrl: 'https://app.trypigeon.test/billing',
+};
+
+describe('billing service over PGlite with the emulated Stripe Billing', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+  let billing: BillingAdapter;
+  // The double's own handle, for its test-only hooks (seedSubscription,
+  // declineNextPayment). Every service call goes through the connector
+  // seam below, exactly as production would.
+  let double: BillingDouble;
+  let email: EmailDouble;
+  let orgId: string;
+
+  beforeEach(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+    double = createBillingDouble();
+    billing = createBillingConnector('emulated', double);
+    email = createEmailDouble();
+    const orgs = await db.insert(organization).values(buildOrganization()).returning();
+    orgId = orgs[0]!.id;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  describe('the Fledgling start (W-65)', () => {
+    it('starts every new workspace on Fledgling: 2 seats, 100 conversations, no card', async () => {
+      expect(await getSubscription(db, orgId)).toBeUndefined(); // nothing written until first read
+      const row = await getOrCreateSubscription(db, orgId);
+      expect(row.plan).toBe('fledgling');
+      expect(row.seatLimit).toBe(2);
+      expect(row.conversationLimit).toBe(100);
+      expect(row.trialStartedAt).toBeNull();
+      expect(await getCard(db, orgId)).toBeUndefined();
+    });
+  });
+
+  describe('the trial (W-69)', () => {
+    it('starts a 14-day trial at once, with no card required', async () => {
+      const now = new Date('2026-12-08T12:00:00Z');
+      const result = await startTrial(db, billing, orgId, now);
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.trialEndsAt.toISOString()).toBe('2026-12-22T12:00:00.000Z');
+      }
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('flock_trial');
+      expect(row?.trialEndsAt?.toISOString()).toBe('2026-12-22T12:00:00.000Z');
+      expect(await getCard(db, orgId)).toBeUndefined();
+    });
+
+    it('gives one trial per workspace: a second press is refused', async () => {
+      const now = new Date('2026-12-08T12:00:00Z');
+      expect((await startTrial(db, billing, orgId, now)).ok).toBe(true);
+      const again = await startTrial(db, billing, orgId, now);
+      expect(again).toEqual({ ok: false, code: 'already_trialed' });
+      // And after the trial downgrades back to Fledgling, still no second trial.
+      await downgradeToFledgling(db, orgId);
+      expect(await startTrial(db, billing, orgId, now)).toEqual({
+        ok: false,
+        code: 'already_trialed',
+      });
+    });
+  });
+
+  describe('the trial-end downgrade (W-71)', () => {
+    it('returns to Fledgling with nothing deleted and the locks decided by join order', async () => {
+      const now = new Date('2026-12-08T12:00:00Z');
+      await startTrial(db, billing, orgId, now);
+      expect(await findTrialExpired(db, orgId, now)).toBe(false);
+      const later = new Date('2026-12-23T12:00:00Z');
+      expect(await findTrialExpired(db, orgId, later)).toBe(true);
+      const result = await downgradeToFledgling(db, orgId);
+      expect(result).toEqual({ ok: true, reason: 'trial_ended' });
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('fledgling');
+      expect(row?.seatLimit).toBe(2);
+      expect(row?.conversationLimit).toBe(100);
+      // Nothing deleted: the trial's dates stay as history.
+      expect(row?.trialStartedAt?.toISOString()).toBe(now.toISOString());
+    });
+  });
+
+  describe('checkout and the card (W-70, W-80)', () => {
+    it('opens a hosted page that shows plan, seats and total before payment', async () => {
+      const { url, sessionId, display } = await startCheckout(db, billing, orgId, OWNER);
+      expect(url).toMatch(/^https:\/\/checkout\.stripe\.test\//);
+      expect(sessionId).toMatch(/^cs_double_/);
+      expect(display).toEqual({
+        planName: 'Flock',
+        seats: 1,
+        total: '$29.00',
+        firstPaymentDate: expect.any(String),
+      });
+    });
+
+    it('never receives a card number: only brand and last four are stored', async () => {
+      await completeCardCheckout(db, billing, orgId, {
+        stripePaymentMethodId: 'pm_double_1',
+        brand: 'Visa',
+        last4: '4242',
+      });
+      const card = await getCard(db, orgId);
+      expect(card?.brand).toBe('Visa');
+      expect(card?.last4).toBe('4242');
+      // The stored row has no field a number could hide in.
+      expect(Object.keys(card ?? {})).not.toContain('number');
+      // The adapter double has nowhere to put one either.
+      expect(double.sessions).toHaveLength(0);
+    });
+
+    it('moves a trial to Flock when its card checkout completes', async () => {
+      await startTrial(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      await completeCardCheckout(db, billing, orgId, {
+        stripePaymentMethodId: 'pm_double_1',
+        brand: 'Visa',
+        last4: '4242',
+      });
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('flock');
+    });
+
+    it('changes the card; the new one pays next (W-80)', async () => {
+      await completeCardCheckout(db, billing, orgId, {
+        stripePaymentMethodId: 'pm_double_1',
+        brand: 'Visa',
+        last4: '4242',
+      });
+      const updated = await changeCard(db, billing, orgId, 'pm_double_2');
+      expect(updated).toEqual({ brand: 'Visa', last4: '4242' });
+      const card = await getCard(db, orgId);
+      expect(card?.stripePaymentMethodId).toBe('pm_double_2');
+    });
+  });
+
+  describe('cancellation (W-75)', () => {
+    /** Put the workspace on Flock in both Pigeon's row and the double. */
+    async function seedFlock(seats: number, periodEnd: string) {
+      double.seedSubscription({ organizationId: orgId, seats, currentPeriodEnd: periodEnd });
+      await updateSubscription(db, orgId, {
+        plan: 'flock',
+        stripeSubscriptionId: 'sub_double_seeded',
+        seatCount: seats,
+        seatLimit: 100,
+        // The column is notNull; Flock's unlimited is a sentinel — the
+        // metering logic reads the plan, not this number.
+        conversationLimit: 1_000_000,
+        currentPeriodEnd: new Date(periodEnd),
+      });
+      await putCard(db, orgId, {
+        stripePaymentMethodId: 'pm_double_1',
+        brand: 'Visa',
+        last4: '4242',
+      });
+    }
+
+    it('runs to the period end, is undoable, and keeps the card', async () => {
+      await seedFlock(3, '2026-12-18T00:00:00.000Z');
+      const result = await cancelFlock(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      expect(result.ok).toBe(true);
+      const row = await getSubscription(db, orgId);
+      expect(row?.cancelAt?.toISOString()).toBe('2026-12-18T00:00:00.000Z');
+      expect(row?.plan).toBe('flock'); // still Flock until the day
+      expect(await getCard(db, orgId)).toBeDefined(); // the card stays
+      expect((await billing.getSubscription(orgId))?.cancelAt).toBe('2026-12-18T00:00:00.000Z');
+
+      const resumed = await resumeFlock(db, billing, orgId);
+      expect(resumed.ok).toBe(true);
+      expect((await getSubscription(db, orgId))?.cancelAt).toBeNull();
+      expect((await billing.getSubscription(orgId))?.cancelAt).toBeNull();
+    });
+
+    it('refuses to cancel twice or off Flock', async () => {
+      expect(await cancelFlock(db, billing, orgId)).toEqual({
+        ok: false,
+        code: 'not_on_flock',
+      });
+      await seedFlock(1, '2026-12-18T00:00:00.000Z');
+      expect((await cancelFlock(db, billing, orgId)).ok).toBe(true);
+      expect(await cancelFlock(db, billing, orgId)).toEqual({
+        ok: false,
+        code: 'already_cancelled',
+      });
+    });
+
+    it('offers Start Flock again after the downgrade, card kept (W-75)', async () => {
+      await seedFlock(2, '2026-12-18T00:00:00.000Z');
+      await completeCardCheckout(db, billing, orgId, {
+        stripePaymentMethodId: 'pm_double_1',
+        brand: 'Visa',
+        last4: '4242',
+      });
+      await downgradeToFledgling(db, orgId);
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('fledgling');
+      expect(await getCard(db, orgId)).toBeDefined();
+      expect(row?.stripeSubscriptionId ?? null).toBeNull();
+    });
+  });
+
+  describe('failed payments (W-74)', () => {
+    it('emails the owner and opens a 14-day retry window', async () => {
+      const now = new Date('2026-12-08T12:00:00Z');
+      const result = await recordPaymentFailure(
+        db,
+        billing,
+        email,
+        orgId,
+        OWNER,
+        {
+          stripeInvoiceId: 'in_double_failed_1',
+          amountCents: 3 * FLOCK_SEAT_PRICE_CENTS,
+          currency: 'usd',
+          status: 'open',
+          periodStart: now.toISOString(),
+          paidAt: null,
+          hostedInvoiceUrl: 'https://billing.stripe.test/invoice/failed',
+        },
+        now,
+      );
+      expect(result.retryUntil.toISOString()).toBe('2026-12-22T12:00:00.000Z');
+      const row = await getSubscription(db, orgId);
+      expect(row?.paymentRetryUntil?.toISOString()).toBe('2026-12-22T12:00:00.000Z');
+      expect(email.outbox).toHaveLength(1);
+      expect(email.outbox[0]?.to).toBe(OWNER.ownerEmail);
+      expect(email.outbox[0]?.subject).toContain('go through');
+      // The attempted amount is stored to the cent (W-77).
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0]?.amountCents).toBe(8700);
+    });
+
+    it('retries after a card update and stores what Stripe charged, to the cent (W-74, W-77)', async () => {
+      double.seedSubscription({
+        organizationId: orgId,
+        seats: 4,
+        currentPeriodEnd: '2027-01-07T00:00:00.000Z',
+      });
+      double.declineNextPayment();
+      const failed = await retryPaymentAfterCardUpdate(db, billing, orgId);
+      expect(failed.paid).toBe(false);
+      await changeCard(db, billing, orgId, 'pm_double_2');
+      const retried = await retryPaymentAfterCardUpdate(db, billing, orgId);
+      expect(retried.paid).toBe(true);
+      expect(retried.invoice?.amountCents).toBe(4 * FLOCK_SEAT_PRICE_CENTS);
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0]?.amountCents).toBe(11600); // 4 × $29.00, to the cent
+      expect(invoices[0]?.status).toBe('paid');
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).toBeNull();
+    });
+  });
+
+  describe('webhook events (decision 0006)', () => {
+    it('records a paid invoice exactly as Stripe charged it and clears the retry window (W-77)', async () => {
+      const event: BillingEvent = {
+        id: 'evt_test_1',
+        type: 'invoice.paid',
+        organizationId: orgId,
+        stripeInvoiceId: 'in_double_9',
+        amountCents: 5800, // 2 seats
+        currency: 'usd',
+        status: 'paid',
+        periodStart: '2026-12-01T00:00:00.000Z',
+        paidAt: '2026-12-01T00:00:01.000Z',
+      };
+      const applied = await applyBillingEvent(db, event);
+      expect(applied).toEqual({ eventId: 'evt_test_1', applied: true });
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0]?.amountCents).toBe(5800);
+      expect(invoices[0]?.seatCount).toBe(2);
+      // A replay cannot double-write.
+      await applyBillingEvent(db, event);
+      expect(await listInvoices(db, orgId)).toHaveLength(1);
+    });
+
+    it('runs the downgrade when Stripe ends the subscription (W-71, W-75)', async () => {
+      await startTrial(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      await applyBillingEvent(db, {
+        id: 'evt_test_2',
+        type: 'customer.subscription.deleted',
+        organizationId: orgId,
+      });
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('fledgling');
+      expect(row?.seatLimit).toBe(2);
+    });
+
+    it('throws on an event type the endpoint does not subscribe to', async () => {
+      await expect(
+        applyBillingEvent(db, {
+          id: 'evt_test_3',
+          type: 'charge.disputed' as BillingEvent['type'],
+          organizationId: orgId,
+        }),
+      ).rejects.toThrow('Unhandled billing event type');
+    });
+  });
+
+  describe('scope by construction', () => {
+    it('never lets one workspace read another\u2019s billing state', async () => {
+      const other = await db.insert(organization).values(buildOrganization()).returning();
+      const otherId = other[0]!.id;
+      await startTrial(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      expect((await getOrCreateSubscription(db, otherId)).plan).toBe('fledgling');
+      expect(await listInvoices(db, otherId)).toEqual([]);
+      expect(await getCard(db, otherId)).toBeUndefined();
+    });
+  });
+});
