@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Filter } from '../../../components/Filter';
 import './conversation-list.css';
 
@@ -35,13 +35,56 @@ export function ConversationList({
   empty,
   onShowMore,
 }: ConversationListProps) {
+  const pillsRef = useRef<HTMLFieldSetElement>(null);
+  const [fades, setFades] = useState({ start: false, end: false });
+
+  // The pills scroll in one row and never wrap (docs/decisions/0013).
+  useEffect(() => {
+    const pills = pillsRef.current;
+    if (!pills) return;
+    const update = () =>
+      setFades({
+        start: pills.scrollLeft > 1,
+        end: pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 1,
+      });
+    update();
+    pills.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    // A vertical mouse wheel keeps scrolling the page; the row never traps it
+    // into horizontal scrolling.
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaX === 0 && event.deltaY !== 0) {
+        event.preventDefault();
+        window.scrollBy({ top: event.deltaY });
+      }
+    };
+    pills.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      pills.removeEventListener('scroll', update);
+      pills.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
   return (
     <section className="pg-queue" aria-label="Conversations">
       <header className="pg-queue-head">
         <h1 className="pg-queue-title">{title}</h1>
         <span className="pg-queue-count">{count}</span>
       </header>
-      <fieldset aria-label="Show" className="pg-queue-pills">
+      <fieldset
+        aria-label="Show"
+        className="pg-queue-pills"
+        ref={pillsRef}
+        data-fade-start={fades.start ? '' : undefined}
+        data-fade-end={fades.end ? '' : undefined}
+        onFocusCapture={(event: FocusEvent<HTMLFieldSetElement>) => {
+          // Keyboard reachable: focusing a pill scrolls it into view.
+          if (event.target instanceof HTMLElement) {
+            event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+        }}
+      >
         {filters.map((filter) => (
           <Filter key={filter.label} pressed={filter.pressed}>
             {filter.label}

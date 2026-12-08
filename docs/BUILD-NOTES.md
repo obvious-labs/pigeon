@@ -64,6 +64,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The email pattern reuses Brand's `pg-wordmark` stylesheet rather than duplicating the wordmark rules, and the page banner intentionally draws the same `.pg-banner` root the Banner component will draw (per the extraction plan).
 - The prototype's #inbox queue draws 50 of its 61 open conversations before a Show more button; the contract story reproduces all 50 rows in order. The queue's Kind words and Needs a human rows draw marker colors from other pigeonholes; per the marker ruling (one color per pigeonhole everywhere), the pattern's rows use the semantic Marker kinds instead.
 - The chat widget's composer has no visible label, so it uses the exported `fieldClass('sm')` with an aria-labelled textarea, exactly as the prototype draws it; the send button is a raw submit button with `buttonClass()`, because the Button component always renders `type="button"`.
+- The queue's filter pills never wrap (decision 0013, build owner): one horizontal scroll row with a hidden scrollbar, a dynamically toggled edge fade, focus scrolling pills into view, and no vertical-wheel trap. The prototype's `.pg-queue-pills` carries the same rule with a static trailing fade.
 
 ## Open questions
 
