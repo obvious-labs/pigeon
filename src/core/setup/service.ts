@@ -1,0 +1,379 @@
+/**
+ * Setup's service (W-5..W-10): workspace creation on first sign-in, the
+ * Gmail consent round-trip, Ami's first read, the leash choices and the
+ * release. Route handlers call these; every db and adapter touch lives here
+ * or below (src/data-access, src/integrations).
+ */
+import {
+  buildGmailConsentUrl,
+  exchangeGmailCode,
+  verifyGmailState,
+} from '@/integrations/gmail/oauth';
+import { createGmailConnector } from '@/integrations/gmail';
+import { createAmiModel } from '@/integrations/ami';
+import { resolveAdapterMode, type AdapterMode } from '@/integrations/modes';
+import type { Env } from '@/env';
+import type { AnyDb } from '@/data-access/types';
+import {
+  firstFreeSlug,
+  getConnector,
+  getOrganization,
+  insertOrganization,
+  insertOwnerMember,
+  insertPigeonholes,
+  listOrganizationsForUser,
+  listPigeonholes,
+  updateOrganization,
+  updatePigeonholeAutonomy,
+  upsertConnector,
+  type ConnectorRow,
+  type OrganizationRow,
+} from '@/data-access/setup';
+import { BUILTIN_PIGEONHOLES } from './builtin-pigeonholes';
+import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
+import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from './validation';
+import { sortRecentMail, type SortRead } from './read';
+
+export type { SortRead };
+
+/** The setup steps, in the prototype's order (W-6). */
+export const SETUP_STEPS = ['Your inbox', 'Pigeonholes', 'Connectors', 'The leash'] as const;
+export type SetupStep = 1 | 2 | 3 | 4;
+
+/** The leash levels step 4 offers (W-9). The tune page (W-28) reuses them. */
+const AUTONOMY_LEVELS = ['draft_only', 'ask_first', 'send'] as const;
+export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
+
+export function isAutonomyLevel(value: string): value is AutonomyLevel {
+  return (AUTONOMY_LEVELS as readonly string[]).includes(value);
+}
+
+/** The persisted step is a raw integer from the row; clamp it to the four. */
+export function asSetupStep(value: number): SetupStep {
+  return (value >= 1 && value <= 4 ? value : 1) as SetupStep;
+}
+
+/**
+ * W-5: a first sign-in with no workspace creates one — named by the rule
+ * (Acme from ops@acme.example, Sam's workspace from a personal address),
+ * seeded with the eight built-in pigeonholes, owner-membered to the user,
+ * parked on setup step 1. An existing membership is returned untouched, so
+ * the flow is idempotent across sign-ins.
+ */
+export async function ensureWorkspaceForUser(
+  db: AnyDb,
+  user: { id: string; email: string },
+): Promise<OrganizationRow> {
+  const existing = await listOrganizationsForUser(db, user.id);
+  const first = existing[0];
+  if (first) return first;
+
+  const name = workspaceNameForEmail(user.email);
+  const slug = await firstFreeSlug(db, slugifyWorkspaceName(name));
+  const organization = await insertOrganization(db, { name, slug });
+  await insertOwnerMember(db, { organizationId: organization.id, userId: user.id });
+  await insertPigeonholes(
+    db,
+    organization.id,
+    BUILTIN_PIGEONHOLES.map((hole, index) => ({
+      name: hole.name,
+      nameKey: hole.key,
+      description: hole.description,
+      color: hole.color,
+      autonomy: hole.defaultAutonomy,
+      sortOrder: index,
+    })),
+  );
+  return organization;
+}
+
+/** The org's setup snapshot: the row, its holes, and the Gmail connector. */
+export interface SetupState {
+  organization: OrganizationRow;
+  pigeonholes: Awaited<ReturnType<typeof listPigeonholes>>;
+  gmail: ConnectorRow | undefined;
+  /** True when "Release Ami" has finished setup (W-10's redirect half). */
+  finished: boolean;
+}
+
+export async function getSetupState(
+  db: AnyDb,
+  organizationId: string,
+): Promise<SetupState | undefined> {
+  const organization = await getOrganization(db, organizationId);
+  if (!organization) return undefined;
+  const [pigeonholes, gmail] = await Promise.all([
+    listPigeonholes(db, organizationId),
+    getConnector(db, { organizationId, kind: 'gmail' }),
+  ]);
+  return { organization, pigeonholes, gmail, finished: organization.setupFinishedAt !== null };
+}
+
+/**
+ * True when the signed-in workspace still owes setup: any app page redirects
+ * to /onboarding while this holds (W-10's app half).
+ */
+export function isSetupIncomplete(state: Pick<SetupState, 'finished'>): boolean {
+  return !state.finished;
+}
+
+export interface ConsentStart {
+  ok: true;
+  url: string;
+}
+
+export interface ConsentStartRejected {
+  ok: false;
+  /** The criteria's exact words for a malformed address (W-7). */
+  error: string;
+}
+
+/**
+ * Step 1's opening move: validate the support address (malformed input is
+ * refused with the criteria's words before Google is ever opened), persist
+ * it, and return the consent URL. Real Google runs only outside emulated
+ * mode (decision 0008); the state is HMAC-signed, so the callback can tell
+ * forged states from expired ones.
+ */
+export async function startGmailConsent(
+  db: AnyDb,
+  input: {
+    mode?: AdapterMode;
+    env: Pick<
+      Env,
+      'appEnv' | 'googleClientId' | 'googleClientSecret' | 'betterAuthSecret' | 'appUrl'
+    >;
+    organizationId: string;
+    supportAddress: string;
+  },
+): Promise<ConsentStart | ConsentStartRejected> {
+  const address = input.supportAddress.trim();
+  if (!isValidSupportAddress(address)) {
+    return { ok: false, error: SUPPORT_ADDRESS_ERROR };
+  }
+  await updateOrganization(db, input.organizationId, { supportAddress: address });
+  const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
+  if (mode === 'emulated') {
+    // Emulated setup: no Google is opened; the callback route mints a
+    // tokenless connection for the scripted double.
+    return { ok: true, url: '/api/connectors/gmail/callback?state=emulated&code=emulated' };
+  }
+  if (!input.env.googleClientId || !input.env.googleClientSecret || !input.env.betterAuthSecret) {
+    return { ok: false, error: 'Google sign-in is not configured in this environment.' };
+  }
+  const url = buildGmailConsentUrl(
+    { googleClientId: input.env.googleClientId, googleClientSecret: input.env.googleClientSecret },
+    {
+      loginHint: address,
+      organizationId: input.organizationId,
+      appUrl: input.env.appUrl,
+      secret: input.env.betterAuthSecret,
+    },
+  );
+  return { ok: true, url };
+}
+
+export interface ConsentCallbackResult {
+  ok: boolean;
+  /** Where the browser goes next: step 2 on success, step 1 with an error. */
+  redirectTo: string;
+  error?: string;
+}
+
+/**
+ * Step 1's landing: verify the signed state, exchange the code for a token,
+ * store the connection with its read-and-send scopes, and advance to step 2.
+ * Every failure returns to step 1 with a sentence, never a stack (W-6).
+ */
+export async function completeGmailConsent(
+  db: AnyDb,
+  input: {
+    mode?: AdapterMode;
+    env: Pick<
+      Env,
+      'appEnv' | 'googleClientId' | 'googleClientSecret' | 'betterAuthSecret' | 'appUrl'
+    >;
+    organizationId: string;
+    code: string | undefined;
+    state: string | undefined;
+    now?: number;
+  },
+): Promise<ConsentCallbackResult> {
+  const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
+  const step1 = '/onboarding?step=1';
+  try {
+    if (!input.state || !input.code) {
+      return {
+        ok: false,
+        redirectTo: step1,
+        error: 'Google did not complete the connection. Try again.',
+      };
+    }
+    if (mode === 'emulated') {
+      // The scripted double needs no token and no Google round-trip; record
+      // the connection and move on. The signed-state check below is for
+      // real Google only.
+      await upsertConnector(db, {
+        organizationId: input.organizationId,
+        kind: 'gmail',
+        state: 'connected',
+        scopes: 'read,send',
+        externalAccount: 'emulated-support@example.com',
+      });
+      // Step 1 keeps the user for the past-mail choice; its Continue advances.
+      return { ok: true, redirectTo: '/onboarding?connected=1' };
+    }
+    if (!input.env.googleClientId || !input.env.googleClientSecret || !input.env.betterAuthSecret) {
+      return {
+        ok: false,
+        redirectTo: step1,
+        error: 'Google sign-in is not configured in this environment.',
+      };
+    }
+    const state = verifyGmailState(input.state, input.env.betterAuthSecret, input.now);
+    if (state.organizationId !== input.organizationId) {
+      return {
+        ok: false,
+        redirectTo: step1,
+        error: 'That connection was started in a different workspace. Try again.',
+      };
+    }
+    const token = await exchangeGmailCode(
+      {
+        googleClientId: input.env.googleClientId,
+        googleClientSecret: input.env.googleClientSecret,
+      },
+      { code: input.code, appUrl: input.env.appUrl },
+    );
+    await upsertConnector(db, {
+      organizationId: input.organizationId,
+      kind: 'gmail',
+      state: 'connected',
+      scopes: 'read,send',
+      externalAccount: token.grantedEmail,
+      accessToken: token.accessToken,
+    });
+    // Step 1 keeps the user for the past-mail choice; its Continue advances.
+    return { ok: true, redirectTo: '/onboarding?connected=1' };
+  } catch (error) {
+    // verifyGmailState and exchangeGmailCode throw sentences meant for the
+    // user (expired state, failed exchange); say them and go back to step 1.
+    return {
+      ok: false,
+      redirectTo: step1,
+      error: error instanceof Error ? error.message : 'The connection did not complete. Try again.',
+    };
+  }
+}
+
+/**
+ * Step 2's read (W-8): with Gmail connected, fetch recent mail through the
+ * mode's connector, sort it through the mode's Ami, persist the tallies, and
+ * return them. Emulated mode uses the scripted doubles; a deployed
+ * environment uses the real adapters (W-7's token, the gateway key).
+ */
+export async function runSetupRead(
+  db: AnyDb,
+  input: {
+    mode?: AdapterMode;
+    env: Pick<Env, 'appEnv' | 'aiGatewayApiKey' | 'aiGatewayModel'>;
+    organizationId: string;
+    gmailEmulated?: Parameters<typeof createGmailConnector>[1];
+    amiEmulated?: Parameters<typeof createAmiModel>[1];
+  },
+): Promise<{ organization: OrganizationRow; read: SortRead } | { error: string }> {
+  const organization = await getOrganization(db, input.organizationId);
+  if (!organization) return { error: 'Workspace not found.' };
+  const gmail = await getConnector(db, { organizationId: input.organizationId, kind: 'gmail' });
+  if (!gmail || gmail.state !== 'connected') {
+    return { error: 'Connect your support inbox first.' };
+  }
+  const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
+  const connector = createGmailConnector(mode, input.gmailEmulated, {
+    accessToken: gmail.accessToken ?? undefined,
+  });
+  const holes = await listPigeonholes(db, input.organizationId);
+  const ami = createAmiModel(mode, input.amiEmulated, {
+    apiKey: input.env.aiGatewayApiKey,
+    model: input.env.aiGatewayModel,
+    pigeonholes: holes.map((hole) => ({
+      id: hole.id,
+      name: hole.name,
+      description: hole.description,
+    })),
+  });
+  const messages = await connector.fetchMessages();
+  const read = await sortRecentMail(
+    messages,
+    ami,
+    (id) => holes.find((hole) => hole.id === id)?.name ?? id,
+  );
+  return { organization, read };
+}
+
+/**
+ * Step 4's write (W-9): set one pigeonhole's leash level. Unknown levels are
+ * refused loudly — the UI only offers the three.
+ */
+export async function setAutonomy(
+  db: AnyDb,
+  input: { organizationId: string; pigeonholeId: string; level: string },
+): Promise<void> {
+  if (!isAutonomyLevel(input.level)) {
+    throw new Error(`Unknown leash level: ${input.level}`);
+  }
+  await updatePigeonholeAutonomy(db, {
+    organizationId: input.organizationId,
+    pigeonholeId: input.pigeonholeId,
+    autonomy: input.level,
+  });
+}
+
+/** The step-1 "Bring in past mail?" choices (W-6). */
+const PAST_MAIL_CHOICES = ['from_now_on', 'last_7_days', 'last_30_days'] as const;
+export type PastMailChoice = (typeof PAST_MAIL_CHOICES)[number];
+
+export function isPastMailChoice(value: string): value is PastMailChoice {
+  return (PAST_MAIL_CHOICES as readonly string[]).includes(value);
+}
+
+/**
+ * The step-1 past-mail decision, recorded with the advance to step 2 (W-6).
+ * Unknown choices are refused loudly — the UI only offers the three.
+ */
+export async function savePastMailChoice(
+  db: AnyDb,
+  input: { organizationId: string; choice: PastMailChoice },
+): Promise<void> {
+  if (!isPastMailChoice(input.choice)) {
+    throw new Error(`Unknown past-mail choice: ${input.choice}`);
+  }
+  await updateOrganization(db, input.organizationId, {
+    setupPastMailChoices: input.choice,
+    setupStep: 2,
+  });
+}
+
+/** Step 4's last click (W-9, W-10): the leash comes off; setup is finished. */
+export async function releaseAmi(
+  db: AnyDb,
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await updateOrganization(db, organizationId, { setupFinishedAt: now });
+}
+
+/**
+ * Progress navigation (W-6): back works, any visited step can be reopened,
+ * and a reload reads the same row. Callers gate forward jumps to steps the
+ * workspace has actually reached.
+ */
+export async function goToSetupStep(
+  db: AnyDb,
+  input: { organizationId: string; step: number },
+): Promise<void> {
+  if (input.step < 1 || input.step > 4) {
+    throw new Error(`Setup step out of range: ${input.step}`);
+  }
+  await updateOrganization(db, input.organizationId, { setupStep: input.step });
+}

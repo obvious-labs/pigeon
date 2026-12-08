@@ -1,0 +1,276 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  completeGmailConsent,
+  ensureWorkspaceForUser,
+  getSetupState,
+  goToSetupStep,
+  isSetupIncomplete,
+  releaseAmi,
+  runSetupRead,
+  setAutonomy,
+  startGmailConsent,
+} from './service';
+import { SUPPORT_ADDRESS_ERROR } from './validation';
+import { getConnector, listOrganizationsForUser, listPigeonholes } from '@/data-access/setup';
+import { buildUser } from '@/testing/factories';
+import { testDb } from '@/testing/testDb';
+import { user } from '@/db/schema';
+import { createAmiDouble } from '@/test-support/ami-double';
+import { createGmailDouble } from '@/test-support/gmail-double';
+
+/**
+ * The setup domain over PGlite, with the scripted Gmail and Ami doubles
+ * (decision 0008's emulated mode): workspace creation on first sign-in
+ * (W-5), the consent round-trip (W-7), Ami's first read (W-8), the leash
+ * and release (W-9), and the setup-incomplete check behind W-10's redirect.
+ */
+
+const EMULATED_ENV = { appEnv: 'ci' as const, appUrl: 'https://app.trypigeon.test' };
+const REAL_ENV = {
+  appEnv: 'production' as const,
+  appUrl: 'https://app.trypigeon.test',
+  googleClientId: 'client-id',
+  googleClientSecret: 'client-secret',
+  betterAuthSecret: 'test-secret',
+};
+
+describe('setup service over PGlite with the scripted doubles', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let userId: string;
+
+  beforeEach(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    const users = await db.insert(user).values(buildUser()).returning();
+    userId = users[0]!.id;
+  });
+
+  describe('workspace creation on first sign-in (W-5)', () => {
+    it('names a work-address workspace after the company and seeds the eight pigeonholes', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      expect(organization.name).toBe('Acme');
+      expect(organization.slug).toBe('acme');
+      expect(organization.setupStep).toBe(1);
+      expect(organization.setupFinishedAt).toBeNull();
+
+      const holes = await listPigeonholes(db, organization.id);
+      expect(holes).toHaveLength(8);
+      // Rows come back unordered; the seeded set is what the criteria fix.
+      expect([...holes.map((hole) => hole.name)].sort()).toEqual(
+        [
+          'How-to',
+          'Bug',
+          'Billing',
+          'Feature request',
+          'Urgent',
+          'Needs a human',
+          'Kind words',
+          'Shooed',
+        ].sort(),
+      );
+      expect(holes.every((hole) => hole.description !== '')).toBe(true);
+
+      const orgs = await listOrganizationsForUser(db, userId);
+      expect(orgs).toHaveLength(1);
+    });
+
+    it('names a personal-address workspace after the person, never the mail provider', async () => {
+      const organization = await ensureWorkspaceForUser(db, { id: userId, email: 'sam@gmail.com' });
+      expect(organization.name).toBe("Sam's workspace");
+      expect(organization.name.toLowerCase()).not.toContain('gmail');
+    });
+
+    it('returns the same workspace untouched on the next sign-in', async () => {
+      const first = await ensureWorkspaceForUser(db, { id: userId, email: 'ops@acme.example' });
+      const second = await ensureWorkspaceForUser(db, { id: userId, email: 'ops@acme.example' });
+      expect(second.id).toBe(first.id);
+
+      const holes = await listPigeonholes(db, second.id);
+      expect(holes).toHaveLength(8);
+    });
+  });
+
+  describe('step 1: the consent round-trip (W-7)', () => {
+    it('refuses a malformed address with the criteria copy before anything opens', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const result = await startGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        supportAddress: 'not-an-email',
+      });
+      expect(result).toEqual({ ok: false, error: SUPPORT_ADDRESS_ERROR });
+      expect(SUPPORT_ADDRESS_ERROR).toContain('Enter an email address, like name@example.com');
+
+      const after = await getSetupState(db, organization.id);
+      expect(after?.organization.supportAddress).toBeNull();
+      expect(after?.gmail).toBeUndefined();
+    });
+
+    it('persists the address and hands back the local callback in emulated mode', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const result = await startGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        supportAddress: '  support@acme.example ',
+      });
+      expect(result).toMatchObject({ ok: true });
+      expect(
+        result.ok && result.url.startsWith('/api/connectors/gmail/callback?state=emulated'),
+      ).toBe(true);
+
+      const after = await getSetupState(db, organization.id);
+      expect(after?.organization.supportAddress).toBe('support@acme.example');
+    });
+
+    it('records the connection with read-and-send scopes and stays on step 1', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const result = await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        code: 'emulated',
+        state: 'emulated',
+      });
+      expect(result.ok).toBe(true);
+
+      const gmail = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+      expect(gmail?.state).toBe('connected');
+      expect(gmail?.scopes).toBe('read,send');
+
+      const after = await getSetupState(db, organization.id);
+      // The past-mail choice's Continue advances; consent only connects.
+      expect(after?.organization.setupStep).toBe(1);
+      expect(after?.gmail?.state).toBe('connected');
+    });
+
+    it('refuses a forged or expired state in real mode with a sentence', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const result = await completeGmailConsent(db, {
+        env: REAL_ENV,
+        organizationId: organization.id,
+        code: 'real-code',
+        state: 'forged.state.0.sig',
+      });
+      expect(result.ok).toBe(false);
+      expect(result.redirectTo).toBe('/onboarding?step=1');
+      expect(result.error).toBeTypeOf('string');
+    });
+  });
+
+  describe('step 2: Ami reads the recent mail (W-8)', () => {
+    it('sorts the scripted inbox through the Ami double and tallies by name', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        code: 'emulated',
+        state: 'emulated',
+      });
+
+      const holes = await listPigeonholes(db, organization.id);
+      const billing = holes.find((hole) => hole.nameKey === 'billing');
+      expect(billing).toBeDefined();
+      const gmail = createGmailDouble();
+      const ami = createAmiDouble({ sorting: { pigeonholeId: billing!.id, confidence: 95 } });
+
+      const result = await runSetupRead(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        gmailEmulated: gmail,
+        amiEmulated: ami,
+      });
+      if ('error' in result) throw new Error(result.error);
+      expect(result.read.sorted).toBe(1);
+      expect(result.read.tallies).toEqual([
+        { pigeonholeId: billing!.id, pigeonholeName: 'Billing', count: 1 },
+      ]);
+    });
+
+    it('refuses to read before the support inbox is connected', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const result = await runSetupRead(db, { env: EMULATED_ENV, organizationId: organization.id });
+      expect(result).toEqual({ error: 'Connect your support inbox first.' });
+    });
+  });
+
+  describe('step 4: the leash and the release (W-9, W-10)', () => {
+    it('sets one pigeonhole\u2019s autonomy and refuses unknown levels loudly', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const holes = await listPigeonholes(db, organization.id);
+      const billing = holes.find((hole) => hole.nameKey === 'billing')!;
+
+      await setAutonomy(db, {
+        organizationId: organization.id,
+        pigeonholeId: billing.id,
+        level: 'send',
+      });
+      const after = await listPigeonholes(db, organization.id);
+      expect(after.find((hole) => hole.id === billing.id)?.autonomy).toBe('send');
+
+      await expect(
+        setAutonomy(db, {
+          organizationId: organization.id,
+          pigeonholeId: billing.id,
+          level: 'autonomous',
+        }),
+      ).rejects.toThrow('Unknown leash level: autonomous');
+    });
+
+    it('before release setup is incomplete; after it, it is not', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const before = await getSetupState(db, organization.id);
+      expect(before && isSetupIncomplete(before)).toBe(true);
+
+      await releaseAmi(db, organization.id, new Date('2026-12-08T12:00:00Z'));
+      const after = await getSetupState(db, organization.id);
+      expect(after?.finished).toBe(true);
+      expect(after && isSetupIncomplete(after)).toBe(false);
+    });
+  });
+
+  describe('step navigation (W-6)', () => {
+    it('persists a reachable step and refuses one outside the four', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await goToSetupStep(db, { organizationId: organization.id, step: 3 });
+      const state = await getSetupState(db, organization.id);
+      expect(state?.organization.setupStep).toBe(3);
+
+      await expect(goToSetupStep(db, { organizationId: organization.id, step: 0 })).rejects.toThrow(
+        'Setup step out of range: 0',
+      );
+      await expect(goToSetupStep(db, { organizationId: organization.id, step: 5 })).rejects.toThrow(
+        'Setup step out of range: 5',
+      );
+    });
+  });
+});

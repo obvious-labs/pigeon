@@ -1,0 +1,218 @@
+/**
+ * Setup's data access: every SQL sentence the setup flow needs, scoped by
+ * organizationId by construction (AGENTS.md, W-63). Core's service composes
+ * these; route handlers never touch the db directly.
+ */
+import { and, asc, eq } from 'drizzle-orm';
+
+import { randomUUID } from 'node:crypto';
+
+import type { AnyDb } from './types';
+import { connector, member, organization, pigeonhole, verification } from '@/db/schema';
+
+/** The fields the workspace-creation flow reads off the organization row. */
+export type OrganizationRow = typeof organization.$inferSelect;
+export type PigeonholeRow = typeof pigeonhole.$inferSelect;
+
+export async function insertOrganization(
+  db: AnyDb,
+  input: { name: string; slug: string; supportAddress?: string; setupStep?: number },
+): Promise<OrganizationRow> {
+  const [row] = await db
+    .insert(organization)
+    .values({
+      id: randomUUID(),
+      name: input.name,
+      slug: input.slug,
+      supportAddress: input.supportAddress,
+      setupStep: input.setupStep ?? 1,
+    })
+    .returning();
+  if (!row) {
+    throw new Error('The workspace row was not returned after insert.');
+  }
+  return row;
+}
+
+/** Adds a slug suffix until the unique index is satisfied. */
+export async function firstFreeSlug(db: AnyDb, base: string): Promise<string> {
+  let candidate = base;
+  for (let n = 2; ; n += 1) {
+    const taken = await db
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.slug, candidate))
+      .limit(1);
+    if (taken.length === 0) return candidate;
+    candidate = `${base}-${n}`;
+  }
+}
+
+export async function insertOwnerMember(
+  db: AnyDb,
+  input: { organizationId: string; userId: string },
+): Promise<void> {
+  await db.insert(member).values({
+    id: randomUUID(),
+    organizationId: input.organizationId,
+    userId: input.userId,
+    role: 'owner',
+  });
+}
+
+/** The organizations a user belongs to, oldest first — the first is theirs. */
+export async function listOrganizationsForUser(
+  db: AnyDb,
+  userId: string,
+): Promise<OrganizationRow[]> {
+  const rows = await db
+    .select({ organization })
+    .from(member)
+    .innerJoin(organization, eq(member.organizationId, organization.id))
+    .where(eq(member.userId, userId))
+    .orderBy(asc(organization.createdAt));
+  return rows.map((row) => row.organization);
+}
+
+export async function getOrganization(
+  db: AnyDb,
+  organizationId: string,
+): Promise<OrganizationRow | undefined> {
+  const rows = await db
+    .select()
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1);
+  return rows[0];
+}
+
+export async function updateOrganization(
+  db: AnyDb,
+  organizationId: string,
+  patch: Partial<{
+    supportAddress: string;
+    setupStep: number;
+    setupPastMailChoices: string;
+    setupFinishedAt: Date;
+  }>,
+): Promise<void> {
+  await db.update(organization).set(patch).where(eq(organization.id, organizationId));
+}
+
+export async function insertPigeonholes(
+  db: AnyDb,
+  organizationId: string,
+  holes: {
+    name: string;
+    nameKey: string;
+    description: string;
+    color: string;
+    autonomy: string;
+    sortOrder: number;
+  }[],
+): Promise<void> {
+  await db.insert(pigeonhole).values(
+    holes.map((hole) => ({
+      id: randomUUID(),
+      organizationId,
+      ...hole,
+    })),
+  );
+}
+
+export async function listPigeonholes(db: AnyDb, organizationId: string): Promise<PigeonholeRow[]> {
+  return db
+    .select()
+    .from(pigeonhole)
+    .where(eq(pigeonhole.organizationId, organizationId))
+    .orderBy(asc(pigeonhole.sortOrder));
+}
+
+export async function updatePigeonholeAutonomy(
+  db: AnyDb,
+  input: { organizationId: string; pigeonholeId: string; autonomy: string },
+): Promise<void> {
+  await db
+    .update(pigeonhole)
+    .set({ autonomy: input.autonomy })
+    .where(
+      and(
+        eq(pigeonhole.organizationId, input.organizationId),
+        eq(pigeonhole.id, input.pigeonholeId),
+      ),
+    );
+}
+
+export type ConnectorRow = typeof connector.$inferSelect;
+
+/** Upsert by (organization, kind) — the consent callback's write. */
+export async function upsertConnector(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    kind: string;
+    state: string;
+    scopes?: string;
+    externalAccount?: string;
+    accessToken?: string;
+  },
+): Promise<ConnectorRow> {
+  const [row] = await db
+    .insert(connector)
+    .values({
+      id: randomUUID(),
+      organizationId: input.organizationId,
+      kind: input.kind,
+      state: input.state,
+      scopes: input.scopes,
+      externalAccount: input.externalAccount,
+      accessToken: input.accessToken,
+      lastSyncedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [connector.organizationId, connector.kind],
+      set: {
+        state: input.state,
+        scopes: input.scopes,
+        externalAccount: input.externalAccount,
+        accessToken: input.accessToken,
+        lastSyncedAt: new Date(),
+      },
+    })
+    .returning();
+  if (!row) {
+    throw new Error('The connector row was not returned after upsert.');
+  }
+  return row;
+}
+
+export async function getConnector(
+  db: AnyDb,
+  input: { organizationId: string; kind: string },
+): Promise<ConnectorRow | undefined> {
+  const rows = await db
+    .select()
+    .from(connector)
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * The dev-only test sign-in's single-use verification row (decision 0010):
+ * the same shape the magic-link plugin's email flow writes — the raw token
+ * in the identifier, the plugin's JSON record in the value — so the checker's
+ * browser passes through the real verify endpoint and gets a real session.
+ * The row is consumed on first use; every sign-in mints a fresh one.
+ */
+export async function insertMagicLinkVerification(
+  db: AnyDb,
+  input: { token: string; email: string; name: string; expiresAt: Date },
+): Promise<void> {
+  await db.insert(verification).values({
+    id: randomUUID(),
+    identifier: `magic-link:${input.token}`,
+    value: JSON.stringify({ type: 'magic-link', email: input.email, name: input.name }),
+    expiresAt: input.expiresAt,
+  });
+}

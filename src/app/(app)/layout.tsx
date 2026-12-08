@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 
 import { requireAuthSession } from '@/auth/session';
 import { getInboxSidebar } from '@/core/conversations/queue';
-import { resolveWorkspaceId } from '@/core/workspace';
+import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
 import { getDb } from '@/db';
 import { FindController } from '@/features/inbox/FindController';
 import { RevisionPoller } from '@/features/inbox/RevisionPoller';
 import { ShellFrame } from '@/ui/shell/ShellFrame';
+import { redirect } from 'next/navigation';
 import { signOutAction } from './sign-out-action';
 
 /**
@@ -17,12 +18,26 @@ import { signOutAction } from './sign-out-action';
  * not resolve to a real session (W-10's signed-out half). The shell gets the
  * workspace's live counts (W-13) and its Find controllers (W-19); the
  * poller refreshes the route when the workspace changes (W-20).
+ *
+ * The layout is also where W-5's landing and W-10's app half live: the
+ * workspace is resolved idempotently for every request (a first sign-in
+ * creates it — resolveWorkspaceId's missing-workspace error is caught one
+ * layer up by being prevented here), and any app page redirects to setup
+ * while setup is incomplete — including the page a fresh sign-in lands on
+ * (/inbox/all).
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await requireAuthSession();
   const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
-  const sidebar = await getInboxSidebar(db, organizationId);
+  const organization = await ensureWorkspaceForUser(db, {
+    id: session.user.id,
+    email: session.user.email,
+  });
+  const state = await getSetupState(db, organization.id);
+  if (state && isSetupIncomplete(state)) {
+    redirect('/onboarding');
+  }
+  const sidebar = await getInboxSidebar(db, organization.id);
   return (
     <ShellFrame
       onSignOut={signOutAction}

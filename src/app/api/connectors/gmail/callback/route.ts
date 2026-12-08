@@ -1,0 +1,31 @@
+/**
+ * GET /api/connectors/gmail/callback — Google (or the emulated connector in
+ * sandbox/CI) returns here after the consent trip. A thin edge: the session
+ * (and the idempotent workspace resolution) identifies the workspace, the
+ * setup domain owns the exchange, and the browser lands back on setup.
+ */
+import { NextResponse, type NextRequest } from 'next/server';
+
+import { requireAuthSession } from '@/auth/session';
+import { completeGmailConsent, ensureWorkspaceForUser } from '@/core/setup/service';
+import { getDb } from '@/db';
+import { getEnv } from '@/env';
+
+export async function GET(request: NextRequest) {
+  const session = await requireAuthSession();
+  const db = getDb();
+  const env = getEnv();
+  const organization = await ensureWorkspaceForUser(db, {
+    id: session.user.id,
+    email: session.user.email,
+  });
+  const result = await completeGmailConsent(db, {
+    env,
+    organizationId: organization.id,
+    code: request.nextUrl.searchParams.get('code') ?? undefined,
+    state: request.nextUrl.searchParams.get('state') ?? undefined,
+  });
+  // The service speaks in app paths; NextResponse.redirect demands absolute
+  // URLs, so the route (which knows the request origin) resolves the path.
+  return NextResponse.redirect(new URL(result.redirectTo, request.nextUrl.origin));
+}

@@ -1,0 +1,146 @@
+/**
+ * The real Ami adapter (decision 0005): model calls through the Vercel AI
+ * Gateway, an OpenAI-compatible chat endpoint. The model identity is a config
+ * value; the adapter only knows how to ask it to classify and draft. fetch is
+ * injected so tests run offline.
+ */
+import { AdapterNotImplementedError } from '../errors';
+import type { AdapterMode } from '../modes';
+import type {
+  AmiModel,
+  DraftRequest,
+  DraftOutcome,
+  LookupRequest,
+  CustomerFact,
+  SortRequest,
+  SortOutcome,
+} from './types';
+
+export interface GatewayAmiOptions {
+  apiKey: string;
+  /** Model id from the gateway's catalog, pinned in configuration. */
+  model: string;
+  /** The workspace's pigeonholes, so a sort can answer with a real id. */
+  pigeonholes: { id: string; name: string; description: string }[];
+  fetchImpl?: typeof fetch;
+}
+
+const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+
+interface ChatCompletionResponse {
+  choices?: { message?: { content?: string } }[];
+}
+
+/** One sort: the model picks a pigeonhole and a 0-100 confidence. */
+async function sortWithGateway(
+  options: GatewayAmiOptions,
+  request: SortRequest,
+): Promise<SortOutcome> {
+  const list = options.pigeonholes
+    .map((hole) => `- ${hole.id}: ${hole.name} — ${hole.description}`)
+    .join('\n');
+  const content = await complete(options, [
+    {
+      role: 'system',
+      content:
+        'You triage customer email for a support team. Pick the pigeonhole the message belongs in ' +
+        `and your confidence (0-100). Pigeonholes:\n${list}\n` +
+        'Answer with JSON only: {"pigeonholeId": string, "confidence": number}.',
+    },
+    { role: 'user', content: request.text },
+  ]);
+  const parsed = parseJsonObject(content) as { pigeonholeId?: string; confidence?: number } | null;
+  const pigeonholeId = parsed?.pigeonholeId ?? '';
+  const confidence = parsed?.confidence ?? 0;
+  if (!options.pigeonholes.some((hole) => hole.id === pigeonholeId)) {
+    throw new Error(`The model named an unknown pigeonhole: ${pigeonholeId || '(none)'}.`);
+  }
+  const bounded = Math.max(0, Math.min(100, Math.round(confidence)));
+  return { pigeonholeId, confidence: bounded };
+}
+
+/** One draft: the model writes the reply from the message and looked-up facts. */
+async function draftWithGateway(
+  options: GatewayAmiOptions,
+  request: DraftRequest,
+): Promise<DraftOutcome> {
+  const facts = request.context.map((fact) => `- (${fact.provider}) ${fact.summary}`).join('\n');
+  const content = await complete(options, [
+    {
+      role: 'system',
+      content:
+        'You draft replies for a customer support team. Ground the reply in the facts provided. ' +
+        'Answer with JSON only: {"text": string}.',
+    },
+    {
+      role: 'user',
+      content: `Message: ${request.text}\n${facts ? `Facts:\n${facts}` : 'No connector facts.'}`,
+    },
+  ]);
+  const parsed = parseJsonObject(content) as { text?: string } | null;
+  if (!parsed?.text) {
+    throw new Error('The model returned no draft text.');
+  }
+  return { text: parsed.text };
+}
+
+async function complete(
+  options: GatewayAmiOptions,
+  messages: { role: string; content: string }[],
+): Promise<string> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const response = await doFetch(GATEWAY_CHAT_URL, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${options.apiKey}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ model: options.model, messages }),
+  });
+  if (!response.ok) {
+    throw new Error(`The AI gateway request failed (${response.status}).`);
+  }
+  const body = (await response.json()) as ChatCompletionResponse;
+  const content = body.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || content === '') {
+    throw new Error('The AI gateway returned no completion content.');
+  }
+  return content;
+}
+
+/** The model answers JSON, sometimes fenced; take the first balanced object. */
+function parseJsonObject(text: string): Record<string, unknown> | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The AmiModel a gateway key produces. Sorting and drafting speak for
+ * themselves; connector lookups gather provider facts, which is the Ami
+ * answers track's adapter work, and refuse loudly here.
+ */
+export function createGatewayAmiModel(options: GatewayAmiOptions, mode: AdapterMode): AmiModel {
+  return {
+    sort(request) {
+      return sortWithGateway(options, request);
+    },
+    draft(_request) {
+      return draftWithGateway(options, _request);
+    },
+    lookup(_request: LookupRequest): Promise<CustomerFact[]> {
+      // The gateway model classifies and drafts; gathering provider facts is
+      // the Ami answers track's adapter work (T4). Narrowed because a real
+      // gateway model never runs in emulated mode.
+      throw new AdapterNotImplementedError(
+        'Ami connector lookups',
+        mode === 'emulated' ? 'development' : mode,
+      );
+    },
+  };
+}

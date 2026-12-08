@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from '@/env';
 import { createAmiModel } from './ami';
 import { createChatWidgetConnector } from './chatwidget';
-import { AdapterNotImplementedError } from './errors';
+import { AdapterNotImplementedError, CredentialModeError } from './errors';
 import { createGithubConnector } from './github';
 import { createGmailConnector } from './gmail';
 import { createNotionConnector } from './notion';
@@ -49,9 +49,12 @@ describe('resolveAdapterMode', () => {
 });
 
 describe('adapter factories', () => {
-  const providers = [
-    ['the Ami model', createAmiModel],
-    ['Gmail', createGmailConnector],
+  // Five connectors still have no real implementation: they refuse real
+  // modes outright. Gmail and the Ami model have real adapters (decision
+  // 0008's connection packages) — theirs is a credentials contract: they
+  // refuse to run in a real mode without the credential that mode needs,
+  // never falling back to the emulated double.
+  const notImplemented = [
     ['Slack', createSlackConnector],
     ['Stripe', createStripeConnector],
     ['Notion', createNotionConnector],
@@ -59,7 +62,7 @@ describe('adapter factories', () => {
     ['the chat widget', createChatWidgetConnector],
   ] as const;
 
-  for (const [provider, create] of providers) {
+  for (const [provider, create] of notImplemented) {
     it(`refuses to fake a real ${provider} outside emulated mode`, () => {
       expect(() => create('development')).toThrow(AdapterNotImplementedError);
       expect(() => create('production')).toThrow(AdapterNotImplementedError);
@@ -72,6 +75,30 @@ describe('adapter factories', () => {
       void adapter;
     });
   }
+
+  it('refuses a real Gmail without the consent token the callback stored', () => {
+    expect(() => createGmailConnector('development')).toThrow(CredentialModeError);
+    expect(() => createGmailConnector('production')).toThrow(
+      /consent token the connector callback stored/,
+    );
+  });
+
+  it('drives the real Gmail adapter from the stored consent token', () => {
+    const adapter = createGmailConnector('development', undefined, { accessToken: 'token' });
+    expect(adapter).toBeDefined();
+    void adapter;
+  });
+
+  it('refuses a real Ami model without the gateway key and model id', () => {
+    expect(() => createAmiModel('development')).toThrow(/AI_GATEWAY_API_KEY/);
+    expect(() => createAmiModel('production')).toThrow(/AI_GATEWAY_API_KEY/);
+  });
+
+  it('drives the real Ami model from the gateway configuration', () => {
+    const adapter = createAmiModel('production', undefined, { apiKey: 'key', model: 'model' });
+    expect(adapter).toBeDefined();
+    void adapter;
+  });
 
   it('serves the injected double when one is passed for emulated mode', () => {
     const double = createGmailDouble();
