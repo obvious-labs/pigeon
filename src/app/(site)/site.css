@@ -158,6 +158,29 @@ img {
   background: none;
 }
 
+/* pg-card base and --ink: the site renders these classes but does not import
+   design/system/components/Card, whose stylesheet previously reached public
+   pages only through the shell (the root-layout leak this PR fixes). Copied
+   verbatim from the prototype sheet, like the other pg-* rules above. */
+
+.pg-card {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  gap: var(--space-2);
+  flex-direction: column;
+  min-width: 0;
+  display: flex;
+}
+
+.pg-card--ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+  gap: var(--space-4);
+}
+
 .pg-card--site {
   border-radius: var(--radius-xl);
   padding: var(--space-7);
