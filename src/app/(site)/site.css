@@ -140,6 +140,19 @@ img {
   font-size: 16px;
 }
 
+/* Base chip rule, copied verbatim from design/system/components/chip.css
+   (single class, so the library's tone modifiers keep winning over it). */
+.pg-chip {
+  padding: var(--space-1) var(--space-2h);
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+  color: var(--text-secondary);
+  align-items: center;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  display: inline-flex;
+}
+
 /* Doubled specificity: these must win over the library chip.css defaults
    (.pg-chip) regardless of bundle order. */
 .pg-chip.pg-chip--site {
