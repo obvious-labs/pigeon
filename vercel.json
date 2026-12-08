@@ -10,5 +10,19 @@
     "src/app/**/page.tsx": {
       "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/billing-monthly-reset",
+      "schedule": "0 0 1 * *"
+    },
+    {
+      "path": "/api/cron/billing-trial-reminders",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/billing-retry-expiry",
+      "schedule": "0 6 * * *"
+    }
+  ]
 }

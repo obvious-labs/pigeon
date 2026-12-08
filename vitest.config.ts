@@ -8,6 +8,10 @@ export default defineConfig({
   test: {
     // Forks isolate PGlite (WASM Postgres) from the unit project's state.
     pool: 'forks',
+    // Each fork's PGlite reserve peaks near 1.5 GB RSS; unbounded forks OOM
+    // the 7 GB CI runner and local machines (observed SIGKILLs at 4+ forks).
+    // Two workers keep the suite deterministic and still finish in ~1 min.
+    maxWorkers: 2,
     projects: [
       {
         test: {

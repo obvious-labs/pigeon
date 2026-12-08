@@ -25,6 +25,11 @@ const envSchema = z.object({
   googleClientSecret: z.string().min(1).optional(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
+  // The bearer secret Vercel cron sends to the /api/cron routes and a
+  // checker sends to run a job on demand (decision 0007). Optional so the
+  // build and every other feature work without it; the routes refuse to
+  // run while it is unset, so an unauthenticated cron is impossible.
+  cronSecret: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -134,6 +139,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     googleClientId: raw.GOOGLE_OAUTH_CLIENT_ID,
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
+    cronSecret: raw.CRON_SECRET,
   });
   if (!parsed.success) {
     throw new EnvError(`Invalid environment: ${parsed.error.message}`);

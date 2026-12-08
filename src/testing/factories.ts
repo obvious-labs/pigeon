@@ -10,6 +10,7 @@ import type {
   amiDraft,
   conversation,
   customer,
+  member,
   message,
   organization,
   pigeonhole,
@@ -46,6 +47,18 @@ export function buildOrganization(
       id: randomUUID(),
       name: 'Bird Seed',
       slug: `bird-seed-${randomUUID().slice(0, 8)}`,
+    },
+    overrides,
+  );
+}
+
+export function buildMember(
+  overrides: Partial<typeof member.$inferInsert> = {},
+): typeof member.$inferInsert {
+  return withOverrides(
+    {
+      id: randomUUID(),
+      role: 'owner',
     },
     overrides,
   );

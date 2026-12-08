@@ -61,6 +61,27 @@ export default tseslint.config(
     files: ['src/app/**', 'src/features/**', 'src/workflows/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: edgeRestrictions }] },
   },
+  // API route handlers are the one edge that opens the database handle
+  // themselves (AGENTS.md "An edge" shows getDb() at the route): no session
+  // exists to thread a handle through, and cron has none at all. They
+  // still import no driver and no db schema, and never the integrations.
+  {
+    files: ['src/app/api/**/route.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: restricted(
+            'drizzle-orm',
+            'drizzle-orm/*',
+            'postgres',
+            '@/db/schema*',
+            '@/integrations/*',
+          ),
+        },
+      ],
+    },
+  },
   // Core: the domain. No framework, no driver, no layers above it.
   {
     files: ['src/core/**'],
