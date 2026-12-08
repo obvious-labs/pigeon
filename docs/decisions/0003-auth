@@ -1,0 +1,7 @@
+# 0003: Auth
+**Status:** accepted 2026-12-08 (Ashley Tomblin (build owner), via decision cards)
+**Decision:** We will use Better Auth with the Drizzle adapter. Sign-in is a single-use emailed link valid 15 minutes (W-1, W-2) or Google OAuth asking only for name and email (W-4). Workspaces are Better Auth organizations; every signed-in page is workspace-scoped (W-63). The only role distinction in v1 is billing ownership: the workspace owner alone sees invoices and the card (W-76).
+**Context:** The criteria fix the sign-in methods and the privacy requirement (W-3: unknown addresses get the same screen and email).
+**Consequences:** Magic-link emails go through the email adapter (0004); the never-reveal-account-existence rule means sign-in emails are identical for known and unknown addresses.
+**Confirmation:** Integration tests on PGlite for the link lifetime, single use and identical-response rule; review checklist item for workspace scoping on every new query.
+**Revisit when:** SSO for enterprise workspaces is needed (Better Auth plugin, no rework).

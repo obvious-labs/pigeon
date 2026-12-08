@@ -1,0 +1,7 @@
+# 0008: External services and connectors
+**Status:** accepted 2026-12-08 (Ashley Tomblin (build owner), via decision cards)
+**Decision:** Each connector sits behind an adapter with three modes (emulated / development / production) chosen by environment. Connectors and their minimal scopes: Gmail (read and send the connected support address only, W-7, W-52), Slack (read shared customer channels, post replies in-thread, W-53), Stripe connector (the team's own account, test accounts only in v1, read charges/subscriptions/invoices, refund only what a person approved up to $200, W-54, W-29), Notion (read-only, W-55), GitHub (comment on issues and read pull requests in linked repos only, W-56, K-6), and the chat widget (site allow-list, C-10). Sentry and Linear show "Coming soon" (W-50) and are not built.
+**Context:** Every connector card states exactly what Pigeon may do (W-51); revocation shows "Needs attention" (W-59).
+**Consequences:** OAuth apps for Google, Slack, Notion and GitHub must be registered by a person in each console (redirect URLs known after first deploy). Hand-written fakes only where the emulator lacks coverage.
+**Confirmation:** Adapter tests assert scope limits; the startup guard blocks production credentials off production.
+**Revisit when:** A connector needs write access beyond the criteria (refused: nothing beyond criteria).
