@@ -18,7 +18,7 @@ export const Focused = {
     if (!skip) throw new Error('SkipLink did not render a .pg-skip anchor');
     skip.focus();
     // The prototype reveals the link by removing its off-screen transform.
-    if (getComputedStyle(skip).transform === 'none' === false) {
+    if (getComputedStyle(skip).transform !== 'none') {
       throw new Error('SkipLink did not become visible on focus');
     }
   },
