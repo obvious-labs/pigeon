@@ -49,8 +49,7 @@ const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
 /** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
 const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
-export const FALLBACK_SENT_DETAIL =
-  'the team reply went out by email after the visitor left the chat';
+const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
 
 /** The Ami model a route uses when no test supplies one (billing's pattern). */
 function defaultAmiModel(): AmiModel {
@@ -66,11 +65,11 @@ function defaultEmailConnector(): EmailConnector {
 export const NOT_SET_UP_COPY = 'This chat is not set up';
 
 /** Ami's holding line when the hole's leash is not Send (W-28). */
-export const HOLDING_LINE_COPY =
+const HOLDING_LINE_COPY =
   "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.";
 
 /** One chat message as the widget renders it, oldest first. */
-export interface VisitorChatMessage {
+interface VisitorChatMessage {
   id: string;
   /** visitor | ami | person — the bubble style follows it. */
   role: 'visitor' | 'ami' | 'person';
@@ -261,7 +260,7 @@ async function replyWithinLeash(
 }
 
 /** The Ami bubble a handoff leaves in the chat, naming the hole's person. */
-export function handoffChatLine(personFirstName: string | undefined): string {
+function handoffChatLine(personFirstName: string | undefined): string {
   const who = personFirstName ?? 'the team';
   return `Of course. I have passed this to ${who} with everything so far, so you will not need to repeat yourself.`;
 }
