@@ -27,6 +27,14 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - GitHub Actions never registered a workflow on this repo (zero runs, zero workflows listed) even though `ci.yml` was pushed on every commit and Actions is enabled at repo level. The workspace tokens cannot read or write the Actions API to diagnose (integration scope / PAT without `actions`). Expected to resolve once the workflow lands on `main`; until then treat any "mergeable CLEAN" as not green — the check never ran.
 - The Mac's `gh` is not logged in (no hosts); the repo-sandbox `gh` integration token CAN read Actions runs/workflows (returns counts, not 403) — use it for run polling.
 
+### Learned by the website package (T1, 2026-12-08)
+
+- Design-system components consumed by the site, and the website-specific variants the library on main does not own: the site composes `buttonClass` (primary/secondary) for link-buttons, `Avatar`, `Brand`, `chipClass` (solid/neutral/green) — and adds prototype-only classes for what main lacks: `pg-btn--light` and `--xl` (on-ink actions), `pg-card--site` / `pg-card--ink` (site card radii and padding), `pg-tile` / `pg-tile-icon` (connector rows), `pg-seg` (autonomy switches), and the chip modifiers `--site`, `--outline`, `--new`. When the library gains these, the site should switch to the library's exports.
+- CSS bundle order is not guaranteed: the library's `.pg-chip` default can load after `(site)/site.css`, so site chip modifiers are written with doubled specificity (`.pg-chip.pg-chip--new`) to win regardless of order. Same pattern applies to any future site override of a library base class.
+- The design-system assets (mascot SVG, connector JPGs) are byte-identical to the prototype's embedded base64 art; the site serves copies under `public/site/`. If the design system changes the art, re-copy.
+- Route resolution gotchas from Next 16 App Router: unknown top-level paths resolve against `src/app/not-found.tsx`, not a route group's `not-found.tsx` (the group's file was removed; the root one renders the shared `NotFoundScreen`). And an `src/app/page.tsx` placeholder wins `/` over a route group's page with a confusingly low-key error — the F1 placeholder's deletion was part of this package.
+- The signed-in variants (header/footer/pricing read "Open Pigeon") are gated on a `session.ts` helper that currently always reports signed out; re-verify visually once Better Auth is wired into the site group.
+
 ### Learned by the data-model package (F2, 2026-12-08)
 
 - The repo sandbox's system Node is 20.20.2 but the engines pin is Node 24 (Vitest 5's error reporter needs `Map.groupBy`, which Node 20 lacks — failures surface as a reporter `TypeError` that masks the real assertion errors). Fix: a user-local Node 24 at `~/node24` (`PATH=~/node24/bin:$PATH pnpm ...`). The reporter crash itself is the tell, not a test bug.
