@@ -1,23 +1,22 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
-import { ShellFrame } from '../ui/shell/ShellFrame';
 
 export const metadata: Metadata = {
   title: 'Pigeon',
 };
 
 /**
- * The root layout wraps every route in the signed-in app shell. The public
- * website and sign-in routes move under their own segment with a bare layout
- * when their package lands.
+ * The root layout is deliberately bare: html and body only, plus the global
+ * stylesheets. Route groups own their chrome — (app) renders the signed-in
+ * shell, (site) renders the public site — so nothing from the signed-in app
+ * reaches the DOM or accessibility tree of a public page, and public pages
+ * depend on no app data (T1 P-1, P-2).
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <ShellFrame>{children}</ShellFrame>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }
