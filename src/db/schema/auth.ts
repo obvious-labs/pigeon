@@ -149,6 +149,9 @@ export const invitation = pgTable(
     status: text('status').notNull().default('pending'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     inviterId: text('inviter_id').references(() => user.id, { onDelete: 'set null' }),
+    // When the invite went out — the invitations card's "Sent just now" /
+    // "sent today" (W-61). Added expand-first with a default (AGENTS.md).
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('invitation_org_idx').on(table.organizationId, table.status)],
 );
