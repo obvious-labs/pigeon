@@ -1,0 +1,29 @@
+/* Chip — authored from design/system/tokens.css, matching the prototype's
+   .pg-chip rules (answer.css). Raw values live only in tokens.css. */
+
+.pg-chip {
+  padding: var(--space-1) var(--space-2h);
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+  color: var(--text-secondary);
+  align-items: center;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  display: inline-flex;
+}
+
+/* Tones. Status is in words, never color alone (STORYBOOK.md rule). */
+.pg-chip--violet {
+  background: var(--violet-tint);
+  color: var(--violet-text);
+}
+
+.pg-chip--green {
+  background: var(--green-tint);
+  color: var(--green-text);
+}
+
+.pg-chip--solid {
+  background: var(--ink);
+  color: var(--ground);
+}

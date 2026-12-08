@@ -1,0 +1,72 @@
+/* Button — authored from design/system/tokens.css, matching the prototype's
+   .pg-btn rules (answer.css, tune.css, first-run.css). Raw values live only
+   in tokens.css. */
+
+.pg-btn {
+  min-height: var(--control-height);
+  padding: 0 var(--space-5);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  font: var(--weight-semibold) var(--text-md) var(--font-body);
+  cursor: pointer;
+  border: var(--border-strong);
+  background: var(--ink);
+  color: var(--ground);
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+  display: inline-flex;
+}
+
+.pg-btn:hover {
+  background: var(--raised);
+  color: var(--ground);
+}
+
+/* Sizes. md is the base control height; lg for auth forms; sm inside card rows. */
+.pg-btn--sm {
+  padding: 0 var(--space-3h);
+  font-size: var(--text-sm);
+}
+
+.pg-btn--lg {
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-7);
+  font-size: var(--text-lg);
+}
+
+/* Tones. One filled (primary) button per screen (STORYBOOK.md rule). */
+.pg-btn--secondary {
+  color: var(--ink);
+  background: none;
+}
+
+.pg-btn--secondary:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.pg-btn--quiet {
+  color: var(--text-secondary);
+  background: none;
+  border-color: rgba(0, 0, 0, 0);
+  font-weight: var(--weight-medium);
+}
+
+.pg-btn--quiet:hover {
+  background: var(--line-soft);
+  color: var(--text-secondary);
+}
+
+.pg-btn:disabled,
+.pg-btn[aria-disabled='true'] {
+  background: var(--line-soft);
+  border-color: var(--line-soft);
+  color: var(--text-meta);
+  cursor: not-allowed;
+}
+
+.pg-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}

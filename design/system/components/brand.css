@@ -1,0 +1,41 @@
+/* Brand — authored from design/system/tokens.css, matching the prototype's
+   .pg-brand and .pg-wordmark rules (answer.css, visit.css). */
+
+.pg-brand {
+  align-items: center;
+  gap: var(--space-2h);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  color: var(--ground);
+  text-decoration: none;
+  display: flex;
+}
+
+.pg-brand:hover {
+  color: var(--ground);
+}
+
+.pg-brand img {
+  width: 28px;
+  height: 28px;
+}
+
+.pg-brand--paper {
+  color: var(--ink);
+}
+
+.pg-brand--paper:hover {
+  color: var(--ink);
+}
+
+.pg-wordmark {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: var(--display-sm);
+  font-weight: var(--weight-extrabold);
+}
+
+.pg-wordmark--site {
+  color: var(--ink);
+  font-size: 26px; /* site-scale size; appears only on the website wordmark */
+}

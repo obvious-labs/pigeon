@@ -1,3 +1,6 @@
+import '../tokens.css'
+import '../fonts.css'
+
 export default {
   parameters: {
     options: {
