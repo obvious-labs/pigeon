@@ -1,0 +1,62 @@
+/* Menu — authored from design/system/tokens.css, matching the prototype's
+   .pg-menu rules (answer.css). Raw values live only in tokens.css. */
+
+.pg-menu {
+  z-index: 31;
+  background: var(--surface);
+  border: var(--border-strong);
+  border-radius: var(--radius-field);
+  min-width: 220px;
+  padding: var(--space-1);
+  flex-direction: column;
+  display: flex;
+}
+
+.pg-menu-title,
+.pg-menu-label {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font: var(--weight-medium) var(--text-2xs) var(--font-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-meta);
+}
+
+/* The account menu's label block: the person's name over their workspace. */
+.pg-menu-sublabel {
+  font: var(--weight-regular) 12px var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-meta);
+  margin-top: 2px;
+  display: block;
+}
+
+.pg-menu-item {
+  align-items: center;
+  gap: var(--space-2h);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-md) var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  display: flex;
+  text-decoration: none;
+}
+
+.pg-menu-item:hover {
+  background: var(--line-soft);
+}
+
+.pg-menu-item[aria-current='page'] {
+  background: var(--raised);
+  font-weight: var(--weight-semibold);
+}
+
+.pg-menu-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}

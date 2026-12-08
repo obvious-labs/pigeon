@@ -1,0 +1,33 @@
+/* Avatar — authored from design/system/tokens.css, matching the prototype's
+   .pg-av rules (answer.css). Raw values live only in tokens.css. */
+
+.pg-av {
+  width: 32px;
+  height: 32px;
+  font: var(--weight-semibold) var(--text-xs) var(--font-body);
+  background: var(--pg-av-fill, var(--line-strong));
+  color: var(--pg-av-ink, var(--ink));
+  border-radius: 50%;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  display: inline-flex;
+}
+
+.pg-av--28 {
+  width: 28px;
+  height: 28px;
+  font-size: var(--text-2xs);
+}
+
+.pg-av--44 {
+  width: 44px;
+  height: 44px;
+  font-size: var(--text-md);
+}
+
+.pg-av--64 {
+  width: 64px;
+  height: 64px;
+  font: var(--weight-extrabold) 22px var(--font-display);
+}

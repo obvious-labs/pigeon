@@ -1,0 +1,44 @@
+/* Ami status — authored from design/system/tokens.css, matching the prototype's
+   .pg-ami-status and .pg-dot rules (answer.css). Raw values live only in
+   tokens.css. */
+
+.pg-ami-status {
+  background: var(--raised);
+  border-radius: var(--radius-field);
+  padding: var(--space-3);
+  gap: var(--space-1);
+  color: var(--dark-text-secondary);
+  flex-direction: column;
+  margin-top: auto;
+  font-size: var(--text-sm);
+  display: flex;
+}
+
+.pg-ami-status b {
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ground);
+  font-weight: var(--weight-semibold);
+  display: flex;
+}
+
+.pg-ami-status .pg-btn {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}
+
+.pg-dot {
+  background: var(--green-on-dark);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+}
+
+.pg-dot--paused {
+  background: var(--dark-text-meta);
+}
+
+.pg-dot--writing {
+  background: var(--violet);
+}

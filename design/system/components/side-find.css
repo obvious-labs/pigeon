@@ -1,0 +1,36 @@
+/* Side find — authored from design/system/tokens.css, matching the prototype's
+   .pg-side-find rules (answer.css). Raw values live only in tokens.css. */
+
+.pg-side-find {
+  align-items: center;
+  display: flex;
+  position: relative;
+}
+
+.pg-side-find-icon {
+  left: var(--space-3);
+  color: var(--dark-text-secondary);
+  pointer-events: none;
+  display: inline-flex;
+  position: absolute;
+}
+
+.pg-side-find-field {
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + 14px + var(--space-2));
+  border: 1px solid var(--dark-line);
+  border-radius: var(--radius-field);
+  background: var(--raised);
+  color: var(--ground);
+  font: var(--weight-regular) var(--text-md) var(--font-body);
+}
+
+.pg-side-find-field::placeholder {
+  color: var(--dark-text-secondary);
+}
+
+.pg-side-find-field:focus-visible {
+  outline: var(--focus-ring-on-ink);
+  outline-offset: 1px;
+}

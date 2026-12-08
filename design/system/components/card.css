@@ -1,0 +1,40 @@
+/* Card — authored from design/system/tokens.css, matching the prototype's
+   .pg-card rules (answer.css, tune.css). Raw values live only in tokens.css. */
+
+.pg-card {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  gap: var(--space-2);
+  flex-direction: column;
+  min-width: 0;
+  display: flex;
+}
+
+.pg-card--strong {
+  border: var(--border-strong);
+}
+
+.pg-card--wash {
+  background: var(--violet-wash);
+}
+
+/* Message cards carry the message text; the message pattern owns its row styles. */
+.pg-card--message {
+  border-radius: var(--radius-md);
+  padding: var(--space-4h);
+}
+
+/* On ink: the dark card used for seats and other emphasized blocks. */
+.pg-card--ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+  gap: var(--space-4);
+}
+
+.pg-card--evidence {
+  background: var(--ground);
+  border: var(--border-evidence);
+}

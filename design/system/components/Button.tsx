@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import './button.css';
 
 export type ButtonTone = 'primary' | 'secondary' | 'quiet';
@@ -8,22 +8,44 @@ export interface ButtonProps {
   /** primary = the screen's one filled action; secondary = the rest; quiet = minor actions. */
   tone?: ButtonTone;
   size?: ButtonSize;
+  /** Toggle buttons (autonomy pills) carry the pressed state. */
+  pressed?: boolean;
   disabled?: boolean;
   onClick?: () => void;
+  style?: CSSProperties;
+  'aria-label'?: string;
   children: ReactNode;
 }
 
 /** Class string mirrors the prototypes' .pg-btn markup exactly. */
-export function buttonClass(tone: ButtonTone = 'primary', size: ButtonSize = 'md'): string {
+export function buttonClass(tone: ButtonTone = 'primary', size: ButtonSize = 'md', pressed = false): string {
   const parts = ['pg-btn'];
   if (tone !== 'primary') parts.push(`pg-btn--${tone}`);
   if (size !== 'md') parts.push(`pg-btn--${size}`);
+  if (pressed) parts.push('pg-btn--pressed');
   return parts.join(' ');
 }
 
-export function Button({ tone = 'primary', size = 'md', disabled, onClick, children }: ButtonProps) {
+export function Button({
+  tone = 'primary',
+  size = 'md',
+  pressed,
+  disabled,
+  onClick,
+  style,
+  'aria-label': ariaLabel,
+  children,
+}: ButtonProps) {
   return (
-    <button type="button" className={buttonClass(tone, size)} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={buttonClass(tone, size, pressed === true)}
+      aria-pressed={pressed === undefined ? undefined : pressed}
+      disabled={disabled}
+      onClick={onClick}
+      style={style}
+      aria-label={ariaLabel}
+    >
       {children}
     </button>
   );

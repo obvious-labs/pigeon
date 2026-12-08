@@ -1,0 +1,59 @@
+/* Account trigger — authored from design/system/tokens.css, matching the
+   prototype's .pg-me rules (answer.css). Raw values live only in tokens.css. */
+
+.pg-me {
+  align-items: center;
+  gap: var(--space-2h);
+  padding: 0 var(--space-3);
+  display: flex;
+}
+
+.pg-me small {
+  color: var(--dark-text-meta);
+  font-size: var(--text-xs);
+  display: block;
+}
+
+.pg-me-words {
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.3;
+  display: flex;
+}
+
+.pg-me-words b,
+.pg-me-words small {
+  overflow-wrap: anywhere;
+}
+
+.pg-me-words b {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.pg-me-trigger {
+  border-radius: var(--radius-sm);
+  width: 100%;
+  color: var(--ground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.pg-me-trigger:hover,
+.pg-me-trigger[aria-expanded='true'] {
+  background: var(--raised);
+}
+
+.pg-me-trigger:focus-visible {
+  outline: var(--focus-ring-on-ink);
+  outline-offset: 2px;
+}
+
+.pg-me-chevron {
+  color: var(--dark-text-meta);
+  flex: 0 0 auto;
+}
