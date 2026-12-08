@@ -36,7 +36,7 @@ describe('lint boundary rules', () => {
   it('an app file may not import the db schema or driver', async () => {
     const result = await lintAt(
       fixturePath('src/app/page.test-fixture.ts'),
-      `import { schemaProbe } from '@/db/schema/schema'\nimport postgres from 'postgres'\n`,
+      `import { organization } from '@/db/schema'\nimport postgres from 'postgres'\n`,
     );
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(2);
   });
