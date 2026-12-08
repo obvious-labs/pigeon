@@ -48,6 +48,7 @@ const templates: Array<{ name: string; element: ReactElement }> = [
     element: createElement(SignInEmail, {
       address: 'wren.castellanos@birdseed.example',
       signInUrl: 'https://pigeon.test/si',
+      workspaceName: 'Bird Seed',
     }),
   },
   {

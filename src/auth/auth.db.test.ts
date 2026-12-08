@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createAuth, SIGN_IN_LINK_TTL_SECONDS } from '@/auth';
 import { createEmailDouble } from '@/test-support/email-double';
 import { testDb } from '@/testing/testDb';
+import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { PIGEON_SENDER } from '@/emails/pigeon';
 import * as schema from '@/db/schema';
 
@@ -72,6 +73,35 @@ describe('magic-link sign-in (W-2, W-3)', () => {
     expect(sent.to).toBe('wren.castellanos@birdseed.example');
     expect(sent.subject).toBe('Your sign-in link for Pigeon');
     expect(sent.html).toContain('Sign in to Pigeon');
+    // No account yet, so no workspace: the footer greets no team.
+    expect(sent.html).toContain('You get this email because you asked for a sign-in link.');
+  });
+
+  it("greets the sign-in email with the recipient's own workspace name", async () => {
+    const { db } = testDbSync;
+    const org = buildOrganization({ name: 'Fieldnote Studio' });
+    const person = buildUser({ email: 'nell@fieldnote.example' });
+    await db.insert(schema.organization).values(org);
+    await db.insert(schema.user).values(person);
+    await db
+      .insert(schema.member)
+      .values(buildMember({ organizationId: org.id, userId: person.id }));
+
+    const { auth, email } = createTestAuth();
+    const response = await auth.handler(
+      post('/api/auth/sign-in/magic-link', {
+        email: 'nell@fieldnote.example',
+        errorCallbackURL: '/sign-in',
+      }),
+    );
+    expect(response.ok).toBe(true);
+    const sent = must(email.outbox[0], 'the sign-in send');
+    // Normalize the apostrophe entities the renderer may emit, then pin words.
+    const words = sent.html.replace(/&#x27;|&apos;/g, "'");
+    expect(words).toContain(
+      "Pigeon, the shared support inbox for Fieldnote Studio. You get this email because you're on Fieldnote Studio's team.",
+    );
+    expect(words).not.toContain('Bird Seed');
   });
 
   it('treats an unknown address identically — same one email, same copy (no account enumeration)', async () => {
