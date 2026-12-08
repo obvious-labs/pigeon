@@ -1,4 +1,4 @@
-import { SideItem } from '../../../components/SideItem';
+import { SideItem } from '../../../patterns/app-shell/side-item/SideItem';
 import { Marker } from '../../../components/Marker';
 import '../../../tokens.css';
 import '../../../fonts.css';

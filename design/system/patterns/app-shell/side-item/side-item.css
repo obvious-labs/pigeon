@@ -1,0 +1,55 @@
+/* Side item — authored from design/system/tokens.css, matching the prototype's
+   .pg-side-item and .pg-side-count rules (answer.css). Raw values live only in
+   tokens.css. */
+
+.pg-side-item {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ground);
+  font: var(--weight-medium) var(--text-md) var(--font-body);
+  cursor: pointer;
+  text-align: left;
+  background: none;
+  border: 0;
+  justify-content: space-between;
+  align-items: center;
+  text-decoration: none;
+  display: flex;
+}
+
+.pg-side-item:hover {
+  color: var(--ground);
+}
+
+.pg-side-item[aria-current='page'] {
+  background: var(--raised);
+  font-weight: var(--weight-semibold);
+}
+
+.pg-side-item .pg-side-count {
+  font-family: var(--font-mono);
+  color: var(--dark-text-meta);
+  font-size: var(--text-xs);
+}
+
+/* A current item's count reads white; a pigeonhole's own count keeps its style. */
+.pg-side-item[aria-current] .pg-side-count:not(.pg-side-count--hole) {
+  color: var(--ground);
+}
+
+/* Pigeonhole variant: shorter, with the marker at the start and the count at the end. */
+.pg-side-item--hole {
+  min-height: var(--control-height-sm);
+  justify-content: flex-start;
+  gap: var(--space-2h);
+}
+
+.pg-side-item--hole .pg-side-count {
+  margin-left: auto;
+}
+
+.pg-side-item:focus-visible {
+  outline: var(--focus-ring-on-ink);
+  outline-offset: -2px;
+}

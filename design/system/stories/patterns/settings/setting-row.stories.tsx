@@ -28,7 +28,7 @@ export default meta;
 export const Autonomy = {
   name: 'Autonomy pills for one pigeonhole',
   render: () => (
-    <div style={{ width: 400 }}>
+    <div style={{ width: 359 }}>
       <SettingRow label="Bug" groupLabel="Autonomy for Bug">
         <Button tone="secondary" size="sm" pressed={false}>
           Draft
@@ -43,6 +43,6 @@ export const Autonomy = {
     </div>
   ),
   parameters: {
-    design: { prototype: 'tune.html#ami', size: '400x65', viewport: 1440 },
+    design: { prototype: 'tune.html#ami', size: '359x65', viewport: 1440 },
   },
 };

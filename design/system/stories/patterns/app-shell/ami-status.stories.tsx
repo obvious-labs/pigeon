@@ -1,4 +1,4 @@
-import { AmiStatus } from '../../../components/AmiStatus';
+import { AmiStatus } from '../../../patterns/app-shell/ami-status/AmiStatus';
 import '../../../tokens.css';
 import '../../../fonts.css';
 
