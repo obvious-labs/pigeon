@@ -1,0 +1,6 @@
+.DS_Store
+OVERVIEW.txt
+.obvious/skills/
+
+# The factory prompts and skill zips, kept locally for setting up Obvious, not for the build
+factory/
