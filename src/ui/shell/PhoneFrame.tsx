@@ -1,0 +1,259 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '../../../design/system/components/Avatar';
+import { Brand } from '../../../design/system/components/Brand';
+import { Button } from '../../../design/system/components/Button';
+import { MenuItem } from '../../../design/system/components/Menu';
+import type { MarkerKind } from '../../../design/system/components/Marker';
+import { Marker } from '../../../design/system/components/Marker';
+import { DEMO_PERSON } from './account';
+import { NAV_VIEWS, PIGEONHOLES } from './navigation';
+import './shell.css';
+
+type Sheet = 'pages' | 'menu' | 'find' | null;
+
+function CloseIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    >
+      <path d="M4 4l8 8M12 4l-8 8" />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  );
+}
+
+function MenuBarsIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    >
+      <path d="M3 4.5h10M3 8h10M3 11.5h10" />
+    </svg>
+  );
+}
+
+function FindIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    >
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="M10.5 10.5 L14 14" />
+    </svg>
+  );
+}
+
+/**
+ * The phone frame (below 800px): the ink top bar with the brand and the
+ * centered Pages button; the bottom dock with Find and Menu; the two sheets
+ * that hold the SAME views, pigeonholes and account items as the desktop
+ * sidebar, in the same order and with the same words.
+ */
+export function PhoneFrame() {
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const previousActive = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && sheet) {
+        setSheet(null);
+        previousActive.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sheet]);
+
+  const openSheet = (next: Exclude<Sheet, null>) => {
+    previousActive.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSheet(next);
+  };
+
+  const close = () => {
+    setSheet(null);
+    previousActive.current?.focus();
+  };
+
+  return (
+    <>
+      <div className="phone-bar">
+        <span className="shell-brand-slot">
+          <Brand href="/inbox/all" />
+        </span>
+        <button
+          type="button"
+          className="phone-pages"
+          aria-haspopup="dialog"
+          aria-expanded={sheet === 'pages'}
+          onClick={() => openSheet('pages')}
+        >
+          Pages
+          <ChevronIcon />
+        </button>
+      </div>
+
+      <div className="phone-dock">
+        <button
+          type="button"
+          className="phone-find"
+          aria-haspopup="dialog"
+          aria-expanded={sheet === 'find'}
+          onClick={() => openSheet('find')}
+        >
+          <FindIcon />
+          Find
+          <span className="phone-find-hint" aria-hidden="true">
+            conversations, messages, pages
+          </span>
+        </button>
+        <Button tone="secondary" onClick={() => openSheet('menu')}>
+          <MenuBarsIcon />
+          Menu
+        </Button>
+      </div>
+
+      {sheet ? <div className="scrim" data-state="open" onClick={close} /> : null}
+
+      {sheet === 'pages' ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-state="open"
+          className="sheet sheet--top"
+          aria-label="Pages"
+        >
+          <div className="sheet-head">
+            <h2 className="sheet-title">Pages</h2>
+            <button type="button" className="sheet-close" aria-label="Close" onClick={close}>
+              <CloseIcon />
+            </button>
+          </div>
+          <nav aria-label="Views">
+            <span className="sheet-label" aria-hidden="true">
+              Views
+            </span>
+            {NAV_VIEWS.map((view) => (
+              <MenuItem key={view.href} href={view.href}>
+                <span>{view.name}</span>
+                <span className="phone-menu-count">{view.count}</span>
+              </MenuItem>
+            ))}
+          </nav>
+          <nav aria-label="Pigeonholes">
+            <span className="sheet-label" aria-hidden="true">
+              Pigeonholes
+            </span>
+            {PIGEONHOLES.map((hole) => (
+              <MenuItem key={hole.slug} href={`/inbox/${hole.slug}`}>
+                <Marker kind={hole.marker as MarkerKind} />
+                {hole.name}
+                <span className="phone-menu-count">{hole.openCount}</span>
+              </MenuItem>
+            ))}
+            <MenuItem href="/pigeonhole-settings">Edit pigeonholes</MenuItem>
+          </nav>
+        </div>
+      ) : null}
+
+      {sheet === 'menu' ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-state="open"
+          className="sheet sheet--bottom"
+          aria-label="Menu"
+        >
+          <div className="sheet-head">
+            <span className="sheet-grab" aria-hidden="true" />
+            <h2 className="sheet-title">Menu</h2>
+            <button type="button" className="sheet-close" aria-label="Close" onClick={close}>
+              <CloseIcon />
+            </button>
+          </div>
+          <h3 className="sheet-label">Workspace</h3>
+          <MenuItem href="/feedback">
+            <span>Feedback</span>
+            <span className="phone-menu-count">0</span>
+          </MenuItem>
+          <MenuItem href="/team">Team</MenuItem>
+          <MenuItem href="/billing">Billing</MenuItem>
+          <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
+          <h3 className="sheet-label">Account</h3>
+          <div className="pg-me">
+            <Avatar fill={DEMO_PERSON.avatarFill} ink={DEMO_PERSON.avatarInk}>
+              {DEMO_PERSON.initials}
+            </Avatar>
+            <span className="pg-me-words">
+              <b>{DEMO_PERSON.name}</b>
+              <small>{DEMO_PERSON.role}</small>
+              <small className="pg-menu-sublabel">{DEMO_PERSON.workspace}</small>
+            </span>
+          </div>
+          <MenuItem onClick={close}>Rename workspace</MenuItem>
+          <MenuItem onClick={close}>Sign out</MenuItem>
+        </div>
+      ) : null}
+
+      {sheet === 'find' ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-state="open"
+          className="sheet sheet--top"
+          aria-label="Find"
+        >
+          <div className="sheet-head">
+            <h2 className="sheet-title">Find</h2>
+            <button type="button" className="sheet-close" aria-label="Close" onClick={close}>
+              <CloseIcon />
+            </button>
+          </div>
+          <p className="sheet-label">
+            Find conversations, messages, pages. Search arrives with its package.
+          </p>
+        </div>
+      ) : null}
+    </>
+  );
+}

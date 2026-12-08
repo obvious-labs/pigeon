@@ -1,8 +1,7 @@
 /**
- * Placeholder home route for the infrastructure bootstrap deploy (F1).
- * Deliberately holds no product copy and no product UI; the website and
- * app-shell packages replace this page.
+ * The inbox is Pigeon's front door, so it keeps the root route. Placeholder
+ * until the inbox package fills it.
  */
 export default function HomePage() {
-  return <h1>Pigeon</h1>;
+  return <h1>Inbox</h1>;
 }
