@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react';
 import { Steps, type StepItem } from '../../../patterns/flocks/steps/Steps';
 import '../../../tokens.css';
 import '../../../fonts.css';
@@ -21,7 +20,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof Steps>;
+} satisfies Record<string, unknown>;
 
 export default meta;
 
@@ -36,7 +35,7 @@ const flockSteps: StepItem[] = [
   { title: 'Shipped', detail: 'Not yet.', state: 'next' },
 ];
 
-export const Default: StoryObj = {
+export const Default = {
   name: 'A flock timeline',
   render: () => (
     <div style={{ width: 299, background: 'var(--ground)' }}>

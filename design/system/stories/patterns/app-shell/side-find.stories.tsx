@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react';
 import { SideFind } from '../../../patterns/app-shell/side-find/SideFind';
 import '../../../tokens.css';
 import '../../../fonts.css';
@@ -21,11 +20,11 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof SideFind>;
+} satisfies Record<string, unknown>;
 
 export default meta;
 
-export const Default: StoryObj = {
+export const Default = {
   name: 'Empty find field',
   render: () => (
     <div style={{ width: 208, background: 'var(--ink)' }}>
