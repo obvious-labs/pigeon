@@ -9,10 +9,10 @@
  */
 import { AdapterNotImplementedError } from '../errors';
 import { type AdapterMode } from '../modes';
-import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
-import type { EmailConnector, SendEmailRequest, SendEmailResult } from './types';
+import { createEmailDouble } from '@/test-support/email-double';
+import type { EmailConnector } from './types';
 
-export type { EmailConnector, SendEmailRequest, SendEmailResult } from './types';
+export type { EmailConnector } from './types';
 
 /**
  * Mode dispatch (decision 0008): emulated is the default everywhere but a
@@ -24,5 +24,3 @@ export function createEmailConnector(mode: AdapterMode, emulated?: EmailConnecto
   if (mode === 'emulated') return emulated ?? createEmailDouble();
   throw new AdapterNotImplementedError('Resend', mode);
 }
-
-export type { EmailDouble };

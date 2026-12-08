@@ -83,7 +83,13 @@ export interface AmiReplyEmailProps {
 }
 
 /** Ami's reply in the customer's own thread (C-2, W-24). */
-export function AmiReplyEmail({ firstName, body, workspaceName, subject, quoted }: AmiReplyEmailProps) {
+export function AmiReplyEmail({
+  firstName,
+  body,
+  workspaceName,
+  subject,
+  quoted,
+}: AmiReplyEmailProps) {
   return (
     <PlainPage preview={subject}>
       <Text style={paragraphStyle}>{`Hi ${firstName}, ${body}`}</Text>

@@ -6,7 +6,7 @@ import { createFaultGate, type FaultSwitches } from './fault-gate';
  * adapter accepted. The refused fault models Resend declining a send.
  */
 
-export interface SentEmail extends SendEmailRequest {
+interface SentEmail extends SendEmailRequest {
   sentAt: string;
 }
 

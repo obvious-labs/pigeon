@@ -11,13 +11,13 @@ import {
   Card,
   CardTitle,
   Chip,
-  Fact,
   Facts,
   Footer,
   Wordmark,
   pageStyle,
   paragraphStyle,
   smallStyle,
+  type Fact,
 } from './styles';
 
 const ground = '#f2f3ef';
@@ -89,8 +89,7 @@ export function InviteEmail({
         </Text>
         <Button href={inviteUrl}>Join {workspaceName}</Button>
         <Text style={smallStyle}>
-          If you weren&apos;t expecting this, ignore it. Nothing happens until you press the
-          button.
+          If you weren&apos;t expecting this, ignore it. Nothing happens until you press the button.
         </Text>
       </Card>
       <Footer>
@@ -125,7 +124,9 @@ export function TrialEndingEmail({
     <CardPage preview={`Your ${planName} trial ends on ${endDate}`}>
       <Wordmark />
       <Card>
-        <CardTitle>Your {planName} trial ends on {endDate}</CardTitle>
+        <CardTitle>
+          Your {planName} trial ends on {endDate}
+        </CardTitle>
         <Text style={paragraphStyle}>
           {workspaceName}&apos;s {planName} trial ends in three days, on {endDate}, and there&apos;s
           no card on file yet.
@@ -193,8 +194,8 @@ export function PaymentFailedEmail({
         <Button href={updateCardUrl}>Update card</Button>
       </Card>
       <Footer>
-        Pigeon, the shared support inbox for {workspaceName}. You get this email because you
-        manage {workspaceName}&apos;s billing.
+        Pigeon, the shared support inbox for {workspaceName}. You get this email because you manage{' '}
+        {workspaceName}&apos;s billing.
       </Footer>
     </CardPage>
   );

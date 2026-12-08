@@ -25,12 +25,10 @@ const textMeta = '#565b66';
 
 const fontBody = 'Inter, Helvetica, Arial, sans-serif';
 
-export const pageWidth = 560;
-
 export const pageStyle: CSSProperties = {
   margin: '0 auto',
   padding: '24px',
-  maxWidth: pageWidth,
+  maxWidth: 560,
   fontFamily: fontBody,
   fontSize: '15px',
   lineHeight: '1.65',
