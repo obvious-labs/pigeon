@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { getEnv } from '@/env';
-import * as schema from './schema/schema';
+import * as schema from '@/db/schema';
 
 /** The database handle passed into core queries. Created lazily on first use; never at import. */
 export type PigeonDb = ReturnType<typeof drizzle<typeof schema>>;
