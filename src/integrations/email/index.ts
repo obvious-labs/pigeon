@@ -1,0 +1,26 @@
+/**
+ * The email adapter (decision 0004): every email Pigeon sends goes through
+ * here, never straight to Resend. Emulated mode records each send in an
+ * outbox a test can inspect; development and production modes send through
+ * Resend with the mode's key.
+ *
+ * The adapter owns transport and sender identity (Q-10); the templates in
+ * src/emails own the words and the layout.
+ */
+import { AdapterNotImplementedError } from '../errors';
+import { type AdapterMode } from '../modes';
+import { createEmailDouble } from '@/test-support/email-double';
+import type { EmailConnector } from './types';
+
+export type { EmailConnector } from './types';
+
+/**
+ * Mode dispatch (decision 0008): emulated is the default everywhere but a
+ * production deploy. The emulated connector is the scripted double from
+ * src/test-support; the real Resend adapter arrives with its connection
+ * package.
+ */
+export function createEmailConnector(mode: AdapterMode, emulated?: EmailConnector): EmailConnector {
+  if (mode === 'emulated') return emulated ?? createEmailDouble();
+  throw new AdapterNotImplementedError('Resend', mode);
+}

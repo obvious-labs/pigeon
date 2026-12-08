@@ -1,0 +1,262 @@
+/**
+ * Pigeon's own emails: the sign-in link, the invitation, the trial ending,
+ * a failed payment, and the receipt. Every one comes from
+ * "Pigeon <hello@trypigeon.app>" (Q-10) and matches the emails prototype
+ * word for word.
+ */
+import { Html, Preview, Text } from '@react-email/components';
+
+import {
+  Button,
+  Card,
+  CardTitle,
+  Chip,
+  Facts,
+  Footer,
+  Wordmark,
+  pageStyle,
+  paragraphStyle,
+  smallStyle,
+  type Fact,
+} from './styles';
+
+const ground = '#f2f3ef';
+
+/** The sender for every email Pigeon sends about itself (Q-10). */
+export const PIGEON_SENDER = 'Pigeon <hello@trypigeon.app>';
+
+function CardPage({ preview, children }: { preview: string; children: React.ReactNode }) {
+  return (
+    <Html lang="en">
+      <Preview>{preview}</Preview>
+      <body style={{ margin: 0, padding: 0, background: ground }}>
+        <div style={pageStyle}>{children}</div>
+      </body>
+    </Html>
+  );
+}
+
+export interface SignInEmailProps {
+  address: string;
+  signInUrl: string;
+}
+
+/** "Your sign-in link for Pigeon" (W-1). */
+export function SignInEmail({ address, signInUrl }: SignInEmailProps) {
+  return (
+    <CardPage preview="Your sign-in link for Pigeon">
+      <Wordmark />
+      <Card>
+        <CardTitle>Your sign-in link for Pigeon</CardTitle>
+        <Text style={paragraphStyle}>Press the button to sign in to Pigeon as {address}.</Text>
+        <Button href={signInUrl}>Sign in to Pigeon</Button>
+        <Text style={smallStyle}>The link works once, for 15 minutes.</Text>
+        <Text style={smallStyle}>If you didn&apos;t ask for this, ignore it.</Text>
+      </Card>
+      <Footer>
+        Pigeon, the shared support inbox for Bird Seed. You get this email because you&apos;re on
+        Bird Seed&apos;s team.
+      </Footer>
+    </CardPage>
+  );
+}
+
+export interface InviteEmailProps {
+  inviterName: string;
+  inviterRole: string;
+  workspaceName: string;
+  inviteUrl: string;
+}
+
+/** "Wren Castellanos invited you to Bird Seed on Pigeon" (W-61, W-79). */
+export function InviteEmail({
+  inviterName,
+  inviterRole,
+  workspaceName,
+  inviteUrl,
+}: InviteEmailProps) {
+  return (
+    <CardPage preview={`${inviterName} invited you to ${workspaceName} on Pigeon`}>
+      <Wordmark />
+      <Card>
+        <CardTitle>Join {workspaceName} on Pigeon</CardTitle>
+        <Text style={paragraphStyle}>
+          {inviterName}, {inviterRole}, invited you to answer {workspaceName}&apos;s customers with
+          the team.
+        </Text>
+        <Text style={paragraphStyle}>
+          Press the button and you&apos;re in. There&apos;s nothing to set up.
+        </Text>
+        <Button href={inviteUrl}>Join {workspaceName}</Button>
+        <Text style={smallStyle}>
+          If you weren&apos;t expecting this, ignore it. Nothing happens until you press the button.
+        </Text>
+      </Card>
+      <Footer>
+        Pigeon, the shared support inbox {workspaceName} uses. You get this email because{' '}
+        {inviterName} invited you.
+      </Footer>
+    </CardPage>
+  );
+}
+
+export interface TrialEndingEmailProps {
+  workspaceName: string;
+  planName: string;
+  seats: number;
+  monthlyPrice: string;
+  endDate: string;
+  firstPaymentDate: string;
+  addCardUrl: string;
+}
+
+/** "Your Flock trial ends on December 1" (W-71). */
+export function TrialEndingEmail({
+  workspaceName,
+  planName,
+  seats,
+  monthlyPrice,
+  endDate,
+  firstPaymentDate,
+  addCardUrl,
+}: TrialEndingEmailProps) {
+  return (
+    <CardPage preview={`Your ${planName} trial ends on ${endDate}`}>
+      <Wordmark />
+      <Card>
+        <CardTitle>
+          Your {planName} trial ends on {endDate}
+        </CardTitle>
+        <Text style={paragraphStyle}>
+          {workspaceName}&apos;s {planName} trial ends in three days, on {endDate}, and there&apos;s
+          no card on file yet.
+        </Text>
+        <Text style={paragraphStyle}>
+          Add a card to keep {planName}: {monthlyPrice} a month for {seats} seats, with the first
+          payment on {firstPaymentDate}. Nothing is charged before then.
+        </Text>
+        <Text style={paragraphStyle}>
+          If no card is added, {workspaceName} goes back to Fledgling on {endDate}. Nothing is
+          deleted and no message is lost. Everyone can still read everything, and two seats can
+          reply: you and the person who joined first.
+        </Text>
+        <Button href={addCardUrl}>Add a card</Button>
+      </Card>
+      <Footer>
+        Pigeon, the shared support inbox for {workspaceName}. You get this email because you&apos;re
+        on {workspaceName}&apos;s team.
+      </Footer>
+    </CardPage>
+  );
+}
+
+export interface PaymentFailedEmailProps {
+  workspaceName: string;
+  planName: string;
+  amount: string;
+  cardBrand: string;
+  cardLast4: string;
+  failedOn: string;
+  nextTryDate: string;
+  finalDate: string;
+  updateCardUrl: string;
+}
+
+/** "Your last payment didn't go through." (W-74). */
+export function PaymentFailedEmail({
+  workspaceName,
+  planName,
+  amount,
+  cardBrand,
+  cardLast4,
+  failedOn,
+  nextTryDate,
+  finalDate,
+  updateCardUrl,
+}: PaymentFailedEmailProps) {
+  return (
+    <CardPage preview="Your last payment didn't go through.">
+      <Wordmark />
+      <Card>
+        <CardTitle>Your last payment didn&apos;t go through.</CardTitle>
+        <Text style={paragraphStyle}>
+          We couldn&apos;t take {amount} for {workspaceName}&apos;s {planName} plan from the{' '}
+          {cardBrand} ending {cardLast4} on {failedOn}.
+        </Text>
+        <Text style={paragraphStyle}>
+          Pigeon keeps working while we try the payment again for 14 days, until {finalDate}. The
+          next try is on {nextTryDate}.
+        </Text>
+        <Text style={paragraphStyle}>
+          Update the card and we&apos;ll try again straight away. If it still hasn&apos;t gone
+          through by {finalDate}, {workspaceName} moves to Fledgling. Nothing is deleted.
+        </Text>
+        <Button href={updateCardUrl}>Update card</Button>
+      </Card>
+      <Footer>
+        Pigeon, the shared support inbox for {workspaceName}. You get this email because you manage{' '}
+        {workspaceName}&apos;s billing.
+      </Footer>
+    </CardPage>
+  );
+}
+
+export interface ReceiptEmailProps {
+  date: string;
+  workspaceName: string;
+  planName: string;
+  seats: number;
+  seatPrice: string;
+  cardBrand: string;
+  cardLast4: string;
+  total: string;
+  nextPaymentAmount: string;
+  nextPaymentDate: string;
+  receiptUrl: string;
+}
+
+/** "Your Pigeon receipt for November 18" (W-73). */
+export function ReceiptEmail({
+  date,
+  workspaceName,
+  planName,
+  seats,
+  seatPrice,
+  cardBrand,
+  cardLast4,
+  total,
+  nextPaymentAmount,
+  nextPaymentDate,
+  receiptUrl,
+}: ReceiptEmailProps) {
+  const facts: Fact[] = [
+    { label: 'Date', value: date },
+    { label: 'Workspace', value: workspaceName },
+    { label: 'Plan', value: `${planName}, ${seats} seats` },
+    { label: 'Each seat', value: `${seatPrice} a month` },
+    { label: 'Paid with', value: `${cardBrand} ending ${cardLast4}` },
+    { label: 'Status', value: 'Paid' },
+  ];
+  return (
+    <CardPage preview={`Your Pigeon receipt for ${date}`}>
+      <Wordmark />
+      <Card>
+        <Chip>Paid</Chip>
+        <CardTitle>Receipt for {date}</CardTitle>
+        <Text style={paragraphStyle}>
+          Thanks. Here is the receipt for {workspaceName}&apos;s {planName} plan.
+        </Text>
+        <Facts rows={facts} total={{ label: 'Total', value: total }} />
+        <Button href={receiptUrl}>Download receipt</Button>
+        <Text style={smallStyle}>
+          Every receipt is also in Billing. The next payment is {nextPaymentAmount} on{' '}
+          {nextPaymentDate}.
+        </Text>
+      </Card>
+      <Footer>
+        Pigeon, the shared support inbox for {workspaceName}. You get this email because you manage{' '}
+        {workspaceName}&apos;s billing.
+      </Footer>
+    </CardPage>
+  );
+}

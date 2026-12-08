@@ -34,6 +34,8 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm knip && pnpm db:check && pnpm test"
   },
   "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.3.1",
     "drizzle-orm": "0.45.4",
     "next": "16.5.1",
     "postgres": "4.2.0",
