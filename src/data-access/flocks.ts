@@ -205,6 +205,12 @@ export async function ensureReturnFlight(
   if (!created) {
     throw new Error(`Return flight for flock ${input.flockId} was not created`);
   }
+  // The flight is born armed (K-7); its first log line says so.
+  await recordReturnFlightEvent(db, {
+    organizationId: input.organizationId,
+    returnFlightId: created.id,
+    event: 'armed',
+  });
   return created;
 }
 
