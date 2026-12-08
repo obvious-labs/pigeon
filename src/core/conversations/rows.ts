@@ -1,0 +1,66 @@
+/**
+ * The queue row: the exact shape W-15 names — customer, time, subject, the
+ * start of the message, and a status chip. The chip labels are the four the
+ * criteria name; every chip is derived from a draft, a reply's sender, or a
+ * snooze (the seed spec states this derivation).
+ */
+import type { QueueRowRaw } from '@/data-access/queue';
+
+/** The status chips of W-15, as the prototypes render them. */
+export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | 'Sent by Wren';
+
+/** The inputs a chip is derived from (see the module comment). */
+export interface StatusInputs {
+  hasActiveDraft: boolean;
+  lastOutgoingSender: 'ami' | 'user' | null;
+}
+
+/**
+ * Draft beats reply (a new draft after a sent reply still waits on a
+ * person); a sent reply beats the untouched default. A snooze is not a
+ * chip — a snoozed row shows "Snoozed until ..." in its snippet.
+ */
+export function deriveStatusChip(input: StatusInputs): StatusChip {
+  if (input.hasActiveDraft) {
+    return 'Ami drafted';
+  }
+  if (input.lastOutgoingSender === 'ami') {
+    return 'Sent by Ami';
+  }
+  if (input.lastOutgoingSender === 'user') {
+    return 'Sent by Wren';
+  }
+  return 'Needs you';
+}
+
+/** One conversation as the queue and Find render it (W-15, W-19). */
+export interface ConversationRow {
+  id: string;
+  pigeonholeId: string;
+  customerName: string;
+  /** The conversation's most recent activity — the row's time. */
+  at: Date;
+  subject: string;
+  /** The thread's first message, trimmed for the snippet. */
+  messageStart: string;
+  chip: StatusChip;
+  /** Set while snoozed; the row shows "Snoozed until ..." (W-17). */
+  snoozedUntil: Date | null;
+}
+
+/** Maps a joined data-access row onto the display shape. */
+export function toConversationRow(raw: QueueRowRaw): ConversationRow {
+  return {
+    id: raw.conversation.id,
+    pigeonholeId: raw.conversation.pigeonholeId,
+    customerName: raw.customerName,
+    at: raw.conversation.lastMessageAt,
+    subject: raw.conversation.subject,
+    messageStart: raw.messageStart ?? '',
+    chip: deriveStatusChip({
+      hasActiveDraft: raw.hasActiveDraft,
+      lastOutgoingSender: raw.lastOutgoingSender,
+    }),
+    snoozedUntil: raw.conversation.snoozedUntil,
+  };
+}

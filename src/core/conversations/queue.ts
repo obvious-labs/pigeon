@@ -1,0 +1,108 @@
+/**
+ * Queue lists, counts and the sidebar (W-12, W-13, W-14). The main inbox
+ * is every open conversation except Shooed's; a queue is one pigeonhole's.
+ * Snooze needs no background job: queue membership is computed from
+ * `snoozedUntil` at read time, so a snooze returns exactly when it ends.
+ */
+import type { AnyDb, QueueFilter } from '@/data-access/types';
+import {
+  countQueueRows,
+  getPigeonholeByNameKey,
+  listPigeonholesWithCounts,
+  listQueueRows,
+} from '@/data-access/queue';
+import type { QueueRowRaw } from '@/data-access/queue';
+
+import { toConversationRow, type ConversationRow } from './rows';
+
+export type { QueueFilter };
+
+/**
+ * The Shooed pigeonhole is a built-in known by its key (W-13): its
+ * conversations never appear in the main inbox, only in its own queue.
+ */
+export const SHOOED_NAME_KEY = 'shooed';
+
+/** One pigeonhole as the sidebar draws it (W-12). */
+export interface PigeonholeSummary {
+  id: string;
+  name: string;
+  nameKey: string;
+  color: string;
+  open: number;
+}
+
+/** The sidebar: the main inbox's open count plus every pigeonhole (W-12). */
+export interface InboxSidebar {
+  /** Open conversations excluding Shooed — the prototype's "Inbox 61". */
+  inboxOpen: number;
+  pigeonholes: PigeonholeSummary[];
+}
+
+export async function listInboxRows(
+  db: AnyDb,
+  organizationId: string,
+  filter: QueueFilter = 'all',
+): Promise<ConversationRow[]> {
+  const shooed = await getPigeonholeByNameKey(db, organizationId, SHOOED_NAME_KEY);
+  const rows = await listQueueRows(db, {
+    organizationId,
+    excludePigeonholeId: shooed?.id,
+    filter,
+  });
+  return rows.map(toConversationRow);
+}
+
+export async function listPigeonholeRows(
+  db: AnyDb,
+  organizationId: string,
+  pigeonholeId: string,
+  filter: QueueFilter = 'all',
+): Promise<ConversationRow[]> {
+  const rows: QueueRowRaw[] = await listQueueRows(db, {
+    organizationId,
+    pigeonholeId,
+    filter,
+  });
+  return rows.map(toConversationRow);
+}
+
+export async function countInboxRows(
+  db: AnyDb,
+  organizationId: string,
+  filter: QueueFilter = 'all',
+): Promise<number> {
+  const shooed = await getPigeonholeByNameKey(db, organizationId, SHOOED_NAME_KEY);
+  return countQueueRows(db, {
+    organizationId,
+    excludePigeonholeId: shooed?.id,
+    filter,
+  });
+}
+
+export async function countPigeonholeRows(
+  db: AnyDb,
+  organizationId: string,
+  pigeonholeId: string,
+  filter: QueueFilter = 'all',
+): Promise<number> {
+  return countQueueRows(db, { organizationId, pigeonholeId, filter });
+}
+
+export async function getInboxSidebar(
+  db: AnyDb,
+  organizationId: string,
+): Promise<InboxSidebar> {
+  const holes = await listPigeonholesWithCounts(db, organizationId);
+  const pigeonholes: PigeonholeSummary[] = holes.map(({ hole, open }) => ({
+    id: hole.id,
+    name: hole.name,
+    nameKey: hole.nameKey,
+    color: hole.color,
+    open,
+  }));
+  const inboxOpen = pigeonholes
+    .filter((hole) => hole.nameKey !== SHOOED_NAME_KEY)
+    .reduce((sum, hole) => sum + hole.open, 0);
+  return { inboxOpen, pigeonholes };
+}

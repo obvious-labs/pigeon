@@ -1,0 +1,114 @@
+/**
+ * The conversation detail of W-16: subject, pigeonhole chip, "Sorted by
+ * Ami, 98% sure", assignee, the whole thread with each message's channel,
+ * and the customer's details.
+ */
+import type { AnyDb } from '@/data-access/types';
+import {
+  countCustomerConversations,
+  getConversation,
+  getCustomer,
+  getPigeonholeById,
+  getUserById,
+  listMessages,
+} from '@/data-access/inbox';
+
+/** One message of the thread, oldest first (W-16). */
+export interface ThreadMessage {
+  id: string;
+  direction: string;
+  /** The "via ..." channel: gmail | slack | chat (W-16). */
+  channel: string;
+  body: string;
+  /** 'Ami', the sender's name, or null for an incoming message. */
+  sentBy: string | null;
+  createdAt: Date;
+}
+
+/** The customer panel (W-16): company, plan, customer since, conversations. */
+export interface CustomerSummary {
+  id: string;
+  name: string;
+  company: string | null;
+  plan: string | null;
+  customerSince: Date | null;
+  /** Every conversation this customer has with the workspace, any state. */
+  conversationCount: number;
+}
+
+export interface ConversationDetail {
+  id: string;
+  subject: string;
+  status: string;
+  pigeonhole: { id: string; name: string; color: string };
+  /** Percent 0-100; null when a person sorted the conversation (W-16). */
+  sortConfidence: number | null;
+  assignedTo: { id: string; name: string } | null;
+  messages: ThreadMessage[];
+  customer: CustomerSummary;
+}
+
+/** A missing intermediate row makes the whole detail undefined. */
+export async function getConversationDetail(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<ConversationDetail | undefined> {
+  const conversationRow = await getConversation(db, organizationId, conversationId);
+  if (!conversationRow) {
+    return undefined;
+  }
+  const hole = await getPigeonholeById(db, organizationId, conversationRow.pigeonholeId);
+  if (!hole) {
+    throw new Error(`conversation ${conversationId} names a missing pigeonhole`);
+  }
+  const customerRow = await getCustomer(db, organizationId, conversationRow.customerId);
+  if (!customerRow) {
+    throw new Error(`conversation ${conversationId} names a missing customer`);
+  }
+
+  const [assignee, messageRows, conversationCount] = await Promise.all([
+    conversationRow.assignedToId
+      ? getUserById(db, conversationRow.assignedToId)
+      : Promise.resolve(undefined),
+    listMessages(db, organizationId, conversationId),
+    countCustomerConversations(db, organizationId, conversationRow.customerId),
+  ]);
+
+  const messages: ThreadMessage[] = [];
+  for (const row of messageRows) {
+    let sentBy: string | null = null;
+    if (row.sentByType === 'ami') {
+      sentBy = 'Ami';
+    } else if (row.sentByType === 'user' && row.sentByUserId) {
+      const sender = await getUserById(db, row.sentByUserId);
+      sentBy = sender?.name ?? null;
+    }
+    messages.push({
+      id: row.id,
+      direction: row.direction,
+      channel: row.channel,
+      body: row.body,
+      sentBy,
+      createdAt: row.createdAt,
+    });
+  }
+
+  return {
+    id: conversationRow.id,
+    subject: conversationRow.subject,
+    status: conversationRow.status,
+    pigeonhole: { id: hole.id, name: hole.name, color: hole.color },
+    sortConfidence: conversationRow.sortConfidence,
+    assignedTo: assignee ?? null,
+    messages,
+    customer: {
+      id: customerRow.id,
+      name: customerRow.name,
+      company: customerRow.company,
+      plan: customerRow.plan,
+      customerSince: customerRow.customerSince,
+      conversationCount,
+    },
+  };
+}

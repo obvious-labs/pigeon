@@ -1,0 +1,163 @@
+/**
+ * Queue and list row queries: the joined shape the inbox screens render
+ * (W-12, W-14, W-15). One query per list — customer, first message, active
+ * draft and last reply arrive with the conversation as scalar subqueries,
+ * so a 50-row queue is one round trip. Every function takes
+ * `organizationId` and filters on it — scope by construction, never by
+ * remembering (AGENTS.md, W-63).
+ */
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+
+import { conversation, customer } from '@/db/schema';
+import type { AnyDb, QueueFilter } from './types';
+
+/** Queue membership: not done, and not snoozed into the future (W-14, W-17). */
+const inQueue = sql`(${conversation.status} <> 'done') and (
+  ${conversation.snoozedUntil} is null or ${conversation.snoozedUntil} <= now()
+)`;
+
+/** An active Ami draft: draft or pending_send (W-27). */
+const activeDraftExists = sql`exists (
+  select 1 from ami_draft d
+  where d.conversation_id = ${conversation.id} and d.status in ('draft', 'pending_send')
+)`;
+
+/** Any outgoing message — a reply, whoever sent it. */
+const outgoingExists = sql`exists (
+  select 1 from message m
+  where m.conversation_id = ${conversation.id} and m.direction = 'outgoing'
+)`;
+
+/** Who sent the last outgoing message (W-15 chips): 'ami' or 'user'. */
+const lastOutgoingSender = sql<string | null>`(
+  select m.sent_by_type from message m
+  where m.conversation_id = ${conversation.id} and m.direction = 'outgoing'
+  order by m.created_at desc limit 1
+)`;
+
+/** The thread's first message body — the snippet a row shows (W-15). */
+const firstMessageBody = sql<string | null>`(
+  select m.body from message m
+  where m.conversation_id = ${conversation.id}
+  order by m.created_at asc limit 1
+)`;
+
+/** One conversation as the queue renders it, before core maps on the chip. */
+export interface QueueRowRaw {
+  conversation: typeof conversation.$inferSelect;
+  customerName: string;
+  messageStart: string | null;
+  hasActiveDraft: boolean;
+  lastOutgoingSender: 'ami' | 'user' | null;
+}
+
+export interface QueueOptions {
+  organizationId: string;
+  /** One pigeonhole's queue; omit for all pigeonholes (the main inbox). */
+  pigeonholeId?: string;
+  /** Exclude one pigeonhole (the main inbox excludes Shooed, W-13). */
+  excludePigeonholeId?: string;
+  filter?: QueueFilter;
+}
+
+/** The SQL predicate for one filter pill (W-14). */
+function filterPredicate(filter: QueueFilter): SQL {
+  switch (filter) {
+    case 'all':
+      return inQueue;
+    case 'needs_you':
+      // No draft and no reply yet: nobody has touched it (W-14).
+      return sql`${inQueue} and not ${activeDraftExists} and not ${outgoingExists}`;
+    case 'ami_handled':
+      // Ami drafted a reply, or Ami's reply went out (W-14).
+      return sql`${inQueue} and (${activeDraftExists} or ${lastOutgoingSender} = 'ami')`;
+    case 'snoozed':
+      return sql`(${conversation.status} <> 'done') and ${conversation.snoozedUntil} > now()`;
+    case 'done':
+      return sql`${conversation.status} = 'done'`;
+  }
+}
+
+function queueWhere(options: QueueOptions): SQL {
+  const parts: SQL[] = [
+    eq(conversation.organizationId, options.organizationId),
+    filterPredicate(options.filter ?? 'all'),
+  ];
+  if (options.pigeonholeId !== undefined) {
+    parts.push(eq(conversation.pigeonholeId, options.pigeonholeId));
+  }
+  if (options.excludePigeonholeId !== undefined) {
+    parts.push(sql`${conversation.pigeonholeId} <> ${options.excludePigeonholeId}`);
+  }
+  return and(...parts) as SQL;
+}
+
+function queueSelection() {
+  return {
+    conversation,
+    customerName: customer.name,
+    messageStart: firstMessageBody.as('message_start'),
+    hasActiveDraft: sql<boolean>`${activeDraftExists}`.as('has_active_draft'),
+    lastOutgoingSender: lastOutgoingSender.as('last_outgoing_sender'),
+  };
+}
+
+/** Newest first, oldest tiebreak for a stable order (W-15). */
+function queueOrder() {
+  return [desc(conversation.lastMessageAt), desc(conversation.createdAt)];
+}
+
+export async function listQueueRows(db: AnyDb, options: QueueOptions): Promise<QueueRowRaw[]> {
+  return db
+    .select(queueSelection())
+    .from(conversation)
+    .innerJoin(customer, eq(customer.id, conversation.customerId))
+    .where(queueWhere(options))
+    .orderBy(...queueOrder());
+}
+
+export async function countQueueRows(db: AnyDb, options: QueueOptions): Promise<number> {
+  const rows = await db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .innerJoin(customer, eq(customer.id, conversation.customerId))
+    .where(queueWhere(options));
+  return rows.length;
+}
+
+/**
+ * Find within one workspace only (W-19), as joined queue rows so Find can
+ * render the same shape as a queue. Text matches the subject, any message
+ * body or the customer's name; the body and name matches are exists
+ * predicates, so the result stays one row per conversation.
+ */
+export async function findConversationRows(
+  db: AnyDb,
+  organizationId: string,
+  query: string,
+): Promise<QueueRowRaw[]> {
+  const pattern = `%${query}%`;
+  return db
+    .select(queueSelection())
+    .from(conversation)
+    .innerJoin(customer, eq(customer.id, conversation.customerId))
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        sql`(
+          ${conversation.subject} ilike ${pattern}
+          or exists (
+            select 1 from message m
+            where m.conversation_id = ${conversation.id} and m.body ilike ${pattern}
+          )
+          or exists (
+            select 1 from customer c
+            where c.id = ${conversation.customerId} and c.name ilike ${pattern}
+          )
+        )`,
+      ),
+    )
+    .orderBy(...queueOrder())
+    .limit(20);
+}
+
