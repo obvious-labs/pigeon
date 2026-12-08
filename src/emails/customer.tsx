@@ -20,7 +20,7 @@ import {
   paragraphGapStyle,
   paragraphStyle,
   quoteBodyStyle,
-  quoteStyle,
+  quoteCellStyle,
   quoteWhenStyle,
   quoteWhoStyle,
 } from './styles';
@@ -47,12 +47,20 @@ function PlainPage({ preview, children }: { preview: string; children: React.Rea
 
 /** One quoted message at the foot of a plain email. */
 function Quote({ message }: { message: QuotedMessage }) {
+  // Email clients render the indent and left rule more reliably on a
+  // table cell than on a div, so the quote is one td.
   return (
-    <div style={quoteStyle}>
-      <Text style={quoteWhoStyle}>{message.who}</Text>
-      <Text style={quoteWhenStyle}>{message.when}</Text>
-      <Text style={quoteBodyStyle}>{message.body}</Text>
-    </div>
+    <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%">
+      <tbody>
+        <tr>
+          <td style={quoteCellStyle}>
+            <Text style={quoteWhoStyle}>{message.who}</Text>
+            <Text style={quoteWhenStyle}>{message.when}</Text>
+            <Text style={quoteBodyStyle}>{message.body}</Text>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
