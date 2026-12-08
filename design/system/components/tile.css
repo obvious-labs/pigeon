@@ -1,0 +1,39 @@
+/* Tile — authored from design/system/tokens.css, matching the prototype's
+   .pg-tile rules (integrations.css). */
+
+.pg-tile {
+  gap: var(--space-3);
+  flex-direction: column;
+  display: flex;
+}
+
+.pg-tile-icon {
+  width: 44px; /* the resting connector square; no token at this size */
+  height: 44px;
+  border-radius: var(--radius-sm);
+}
+
+.pg-tile-icon--36 {
+  width: 36px;
+  height: 36px;
+}
+
+.pg-tile-icon--40 {
+  width: 40px;
+  height: 40px;
+}
+
+.pg-tile-icon--own {
+  background: var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.pg-tile-name {
+  font-weight: var(--weight-semibold);
+  display: block;
+}
+
+.pg-tile-line {
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+}

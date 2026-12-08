@@ -1,0 +1,38 @@
+/* Stat — authored from design/system/tokens.css, matching the prototype's
+   .pg-stat rules (website.css, billing.css). The display number's
+   letter-spacing is the prototype's -0.04em, a shade tighter than
+   --tracking-display; no token exists at -0.04em. */
+
+.pg-stat {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+  padding: var(--space-5);
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  flex-direction: column;
+  flex: 1 1 180px;
+  font-size: var(--text-md);
+  display: flex;
+}
+
+.pg-stat b {
+  font-family: var(--font-display);
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  font-size: 48px; /* the display number; no token at this size */
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+/* On ink: the dark stat used inside the plan card. */
+.pg-stat--ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--dark-text-secondary);
+}
+
+.pg-stat--ink b {
+  color: var(--ground);
+}

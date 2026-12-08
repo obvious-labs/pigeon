@@ -1,0 +1,25 @@
+/* Skip link — authored from design/system/tokens.css, matching the
+   prototype's .pg-skip rules (answer.css). */
+
+.pg-skip {
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 20;
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--ground);
+  font: var(--weight-medium) var(--text-md) var(--font-body);
+  transform: translateY(calc(-100% - var(--space-6)));
+  align-items: center;
+  text-decoration: none;
+  display: inline-flex;
+  position: absolute;
+}
+
+.pg-skip:focus-visible {
+  transform: none;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

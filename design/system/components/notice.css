@@ -1,0 +1,10 @@
+/* Notice — authored from design/system/tokens.css, matching the prototype's
+   .pg-notice rules (integrations.css, answer.css, tune.css). */
+
+.pg-notice {
+  background: var(--orange-tint);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-3h);
+  font-size: var(--text-md);
+  margin: 0; /* the prototypes reset paragraph margins globally */
+}

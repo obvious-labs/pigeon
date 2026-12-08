@@ -1,0 +1,45 @@
+/* Toast — authored from design/system/tokens.css, matching the prototype's
+   .pg-toast rules (answer.css). */
+
+.pg-toast {
+  left: 50%;
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  background: var(--ink);
+  color: var(--ground);
+  padding: var(--space-2h) var(--space-4h);
+  border-radius: var(--radius-pill);
+  z-index: 20;
+  max-width: calc(100% - 32px);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  position: fixed;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: var(--space-3);
+  display: flex;
+}
+
+.pg-toast-text {
+  gap: var(--space-1);
+  flex-direction: column;
+  display: flex;
+}
+
+.pg-toast-line {
+  color: var(--dark-text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+/* How a quiet button reads on ink, as answer.css draws it. */
+.pg-toast .pg-btn--quiet {
+  color: var(--dark-text-meta);
+}
+
+.pg-toast .pg-btn--quiet:hover {
+  background: var(--raised);
+  color: var(--ground);
+}
+
+.pg-toast :focus-visible {
+  outline: var(--focus-ring-on-ink);
+}
