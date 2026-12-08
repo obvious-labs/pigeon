@@ -7,6 +7,8 @@
  * Button has no light tone on main (primary/secondary/quiet), and design
  * system internals are out of scope. Recorded in docs/BUILD-NOTES.md.
  */
+import { FooterStatus } from './FooterStatus';
+
 type SiteFooterVariant = 'home' | 'doc';
 
 export interface SiteFooterProps {
@@ -19,10 +21,7 @@ export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
     return (
       <footer className="cl-footer">
         <div className="cl-footer-row">
-          <span className="cl-footer-fact">
-            <span aria-hidden="true" className="cl-footer-dot" />
-            All birds flying
-          </span>
+          <FooterStatus variant="doc" />
           <span className="cl-footer-fact">trypigeon.app</span>
           <span className="cl-footer-fact cl-footer-links">
             <a href="/privacy">Privacy</a>
@@ -55,9 +54,7 @@ export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
           )}
         </div>
         <div className="site-footer-facts">
-          <span className="site-footer-fact" data-status="ok">
-            <span aria-hidden="true" className="site-footer-dot" /> All birds flying
-          </span>
+          <FooterStatus variant="home" />
           <span className="site-footer-fact">trypigeon.app</span>
           <span className="site-footer-fact site-footer-links">
             <a href="/privacy">Privacy</a>
