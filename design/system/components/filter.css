@@ -1,0 +1,36 @@
+/* Filter — authored from design/system/tokens.css, matching the prototype's
+   .pg-filter rules (answer.css). */
+
+.pg-filter {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  justify-content: center;
+  cursor: pointer;
+  font: var(--weight-medium) var(--text-sm) var(--font-body);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  align-items: center;
+  padding: 0;
+  display: inline-flex;
+}
+
+.pg-filter span {
+  white-space: nowrap;
+  padding: var(--space-1h) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: var(--border);
+  border-color: var(--text-meta);
+  background: var(--surface);
+}
+
+.pg-filter[aria-pressed='true'] span {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.pg-filter:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

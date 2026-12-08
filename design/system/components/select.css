@@ -1,0 +1,22 @@
+/* Select — authored from design/system/tokens.css, matching the prototype's
+   .pg-select rules (tune.css). Shares its control rule with .pg-input, which
+   lives in field.css; this file carries the select's own copy. */
+
+.pg-select {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-field);
+  border: var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    var(--weight-regular) 15px
+    var(--font-body); /* 15px = --text-md-plus, no font shorthand token */
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.pg-select:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

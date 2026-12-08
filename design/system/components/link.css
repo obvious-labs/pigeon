@@ -1,0 +1,21 @@
+/* Link — authored from design/system/tokens.css, matching the prototype's
+   link rules (answer.css): ink at rest, violet on hover.
+   NOTE: STORYBOOK.md describes a violet at-rest link; the prototypes, the
+   source of truth, draw ink at rest. Flagged in the PR body. */
+
+.pg-link {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  align-items: center;
+  display: inline-flex;
+  color: var(--ink);
+}
+
+.pg-link:hover {
+  color: var(--violet);
+}
+
+.pg-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

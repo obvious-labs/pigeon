@@ -1,0 +1,65 @@
+/* Field — authored from design/system/tokens.css, matching the prototype's
+   .pg-field rules (connect.css, tune.css). Raw values live only in
+   tokens.css where a token exists; 16px/15px input text has no token. */
+
+.pg-field {
+  gap: var(--space-2);
+  flex-direction: column;
+  max-width: 360px;
+  display: flex;
+}
+
+.pg-field label {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.pg-field .pg-input {
+  min-height: var(--control-height-lg);
+  font-size: 16px; /* 16px keeps iOS from zooming; no token at this size */
+}
+
+.pg-field--sm .pg-input {
+  min-height: var(--control-height);
+  font-size: 15px; /* --text-md-plus */
+}
+
+.pg-field-error {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.pg-field-hint {
+  color: var(--text-meta);
+  font-size: var(--text-sm);
+}
+
+/* The input itself, as the prototypes draw .pg-input everywhere. */
+.pg-input {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-field);
+  border: var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    var(--weight-regular) 15px
+    var(--font-body); /* 15px = --text-md-plus, no font shorthand token */
+  max-width: 100%;
+}
+
+.pg-input[aria-invalid='true'] {
+  border-width: 2.5px;
+}
+
+.pg-input:disabled {
+  background: var(--line-soft);
+  border-color: var(--line-soft);
+  color: var(--text-meta);
+}
+
+.pg-input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

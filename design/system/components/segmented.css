@@ -1,0 +1,29 @@
+/* Segmented — authored from design/system/tokens.css, matching the
+   prototype's .pg-seg rules (connect.css). */
+
+.pg-seg {
+  gap: var(--space-1h);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.pg-seg button {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: var(--border-strong);
+  color: var(--ink);
+  font: var(--weight-semibold) var(--text-sm) var(--font-body);
+  cursor: pointer;
+  background: none;
+}
+
+.pg-seg button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.pg-seg button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

@@ -1,0 +1,46 @@
+/* Switch — authored from design/system/tokens.css, matching the prototype's
+   .pg-switch rules (flock.css). */
+
+.pg-switch {
+  width: 56px; /* 56px has no token: the switch is drawn at this width everywhere */
+  height: var(--control-height);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  flex: 0 0 auto;
+}
+
+.pg-switch i {
+  border-radius: var(--radius-pill);
+  background: var(--text-meta);
+  width: 56px;
+  height: 28px; /* the 20px knob plus 4px travel on each side */
+  display: block;
+  position: relative;
+}
+
+.pg-switch i::after {
+  content: '';
+  background: var(--surface);
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  transition: left var(--motion-quick);
+}
+
+.pg-switch[aria-checked='true'] i {
+  background: var(--green-text);
+}
+
+.pg-switch[aria-checked='true'] i::after {
+  left: 32px;
+}
+
+.pg-switch:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

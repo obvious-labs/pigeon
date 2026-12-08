@@ -1,0 +1,90 @@
+/* Sheet — authored from design/system/tokens.css, matching the prototype's
+   .pg-phone-sheet rules (answer.css). The prototypes animate open and closed
+   with data-state keyframes; this component renders the open state only. */
+
+.pg-phone-sheet {
+  z-index: 31;
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--space-10));
+  overscroll-behavior: contain;
+  padding: 0 var(--space-3) var(--space-3);
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  flex-direction: column;
+  display: flex;
+  position: fixed;
+  left: 0;
+  right: 0;
+  overflow-y: auto;
+}
+
+.pg-phone-sheet--bottom {
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  bottom: 0;
+}
+
+.pg-phone-sheet--bottom .pg-sheet-head {
+  padding-top: var(--space-2);
+}
+
+.pg-phone-sheet--top {
+  padding-top: env(safe-area-inset-top, 0px);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  top: 0;
+}
+
+.pg-sheet-head {
+  z-index: 1;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--phone-bar-height);
+  margin: 0 calc(-1 * var(--space-3)) var(--space-1);
+  padding: 0 var(--space-2) 0 var(--space-5);
+  background: var(--surface);
+  border-bottom: var(--border);
+  display: flex;
+  position: sticky;
+  top: 0;
+}
+
+.pg-sheet-title {
+  font: var(--weight-bold) 18px var(--font-display); /* 18px has no token */
+  letter-spacing: var(--tracking-display);
+  margin: 0;
+}
+
+.pg-sheet-close {
+  width: var(--control-height);
+  height: var(--control-height);
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+  color: var(--ink);
+  cursor: pointer;
+  border: 0;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  display: inline-flex;
+}
+
+.pg-sheet-close:hover {
+  background: var(--line);
+}
+
+.pg-sheet-close:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* How Menu items look inside a sheet, as answer.css draws them. */
+.pg-phone-sheet .pg-menu-item {
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  font-size: 16px; /* 16px touch target text; no token at this size */
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
