@@ -12,3 +12,6 @@ docs
 acceptance-criteria.md
 .github
 
+# Design-system extraction working area (rebuilt, not app code)
+ds-work
+
