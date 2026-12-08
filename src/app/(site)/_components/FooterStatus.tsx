@@ -1,35 +1,31 @@
-'use client';
+import { connection } from 'next/server';
 
-import { useEffect, useState } from 'react';
+import { pingDatabase } from '@/core/health';
+import { getDb } from '@/db';
 
 type HealthState = 'ok' | 'down';
 
 const OK_TEXT = 'All birds flying';
-const DOWN_TEXT = 'Pigeon is having trouble';
+const DOWN_TEXT = 'Status check failing';
 
 /**
- * The footer's status line, driven by /api/health (work order OD-1 rev 5).
- * It renders the healthy state on the server so the pages stay static, then
- * confirms the check once after mount and shows the fallback state only when
- * the check actually fails. When the network itself is unreachable, the check
- * also failed, so the fallback is the honest answer.
+ * The footer's status line, driven by the database check behind /api/health
+ * (OD-1). The check runs at request time, so the dot and words never come
+ * from static markup: connection() opts every page with a footer out of
+ * static prerender, and it sits outside the try/catch on purpose so Next's
+ * dynamic signal is never swallowed. pingDatabase rejects when the database
+ * answers wrongly or cannot be reached; that becomes the honest fallback
+ * with the warning dot, not an error page (P-2, decision 0012).
  */
-export function FooterStatus({ variant }: { variant: 'home' | 'doc' }) {
-  const [state, setState] = useState<HealthState>('ok');
-
-  useEffect(() => {
-    let settled = false;
-    fetch('/api/health')
-      .then((response) => {
-        if (!response.ok) throw new Error(`Health check returned ${response.status}`);
-      })
-      .catch(() => {
-        if (!settled) setState('down');
-      });
-    return () => {
-      settled = true;
-    };
-  }, []);
+export async function FooterStatus({ variant }: { variant: 'home' | 'doc' }) {
+  await connection();
+  let state: HealthState = 'ok';
+  try {
+    await pingDatabase(getDb());
+  } catch (error) {
+    console.error('Status line: the database did not answer.', error);
+    state = 'down';
+  }
 
   const factClass = variant === 'home' ? 'site-footer-fact' : 'cl-footer-fact';
   const dotClass = variant === 'home' ? 'site-footer-dot' : 'cl-footer-dot';
