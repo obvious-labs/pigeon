@@ -223,9 +223,10 @@ describe('conversation queues and sidebar (seeded PGlite)', () => {
 
   describe('the main inbox and Shooed (W-13)', () => {
     it('excludes Shooed from the main inbox and its count', async () => {
-      await seedConversation(
-        { subject: 'in Bug', lastMessageAt: new Date('2026-12-08T10:00:00Z') },
-      );
+      await seedConversation({
+        subject: 'in Bug',
+        lastMessageAt: new Date('2026-12-08T10:00:00Z'),
+      });
       await db
         .insert(conversation)
         .values(
@@ -389,12 +390,18 @@ describe('conversation queues and sidebar (seeded PGlite)', () => {
       expect(moved?.pigeonholeId).toBe(otherHoleId);
 
       const after = await getInboxSidebar(db, orgId);
-      const bugBefore = must(before.pigeonholes.find((h) => h.id === bugId), 'Bug before');
+      const bugBefore = must(
+        before.pigeonholes.find((h) => h.id === bugId),
+        'Bug before',
+      );
       const billingBefore = must(
         before.pigeonholes.find((h) => h.id === otherHoleId),
         'Billing before',
       );
-      const bugAfter = must(after.pigeonholes.find((h) => h.id === bugId), 'Bug after');
+      const bugAfter = must(
+        after.pigeonholes.find((h) => h.id === bugId),
+        'Bug after',
+      );
       const billingAfter = must(
         after.pigeonholes.find((h) => h.id === otherHoleId),
         'Billing after',
@@ -416,9 +423,7 @@ describe('conversation queues and sidebar (seeded PGlite)', () => {
       const theirs = await seedOtherOrgConversation('their conversation');
       await seedConversation({ subject: 'my conversation' });
 
-      expect((await listInboxRows(db, orgId)).map((r) => r.subject)).toEqual([
-        'my conversation',
-      ]);
+      expect((await listInboxRows(db, orgId)).map((r) => r.subject)).toEqual(['my conversation']);
       expect(await countInboxRows(db, orgId)).toBe(1);
       expect(await countPigeonholeRows(db, orgId, bugId)).toBe(1);
       expect((await listInboxRows(db, otherOrgId)).map((r) => r.id)).toEqual([theirs.id]);

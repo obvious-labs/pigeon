@@ -132,7 +132,11 @@ describe('inbox data access (seeded PGlite)', () => {
         doneById: userId,
       });
       expect(await countQueue(db, orgId, holeId)).toBe(0);
-      await reopenConversation(db, { organizationId: orgId, conversationId: row.id, reopenedById: userId });
+      await reopenConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        reopenedById: userId,
+      });
       expect(await countQueue(db, orgId, holeId)).toBe(1);
     });
 

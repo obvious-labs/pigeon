@@ -48,6 +48,17 @@ export interface ConversationRow {
   snoozedUntil: Date | null;
 }
 
+/**
+ * The raw SQL sender value narrowed to the two senders that set a chip;
+ * anything else (an unexpected value) reads as no sender.
+ */
+function toSenderKind(sender: string | null): 'ami' | 'user' | null {
+  if (sender === 'ami' || sender === 'user') {
+    return sender;
+  }
+  return null;
+}
+
 /** Maps a joined data-access row onto the display shape. */
 export function toConversationRow(raw: QueueRowRaw): ConversationRow {
   return {
@@ -59,7 +70,7 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
     messageStart: raw.messageStart ?? '',
     chip: deriveStatusChip({
       hasActiveDraft: raw.hasActiveDraft,
-      lastOutgoingSender: raw.lastOutgoingSender,
+      lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
     }),
     snoozedUntil: raw.conversation.snoozedUntil,
   };

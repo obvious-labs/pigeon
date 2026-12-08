@@ -48,7 +48,8 @@ export interface QueueRowRaw {
   customerName: string;
   messageStart: string | null;
   hasActiveDraft: boolean;
-  lastOutgoingSender: 'ami' | 'user' | null;
+  /** The raw SQL value; core narrows it to 'ami' | 'user' | null. */
+  lastOutgoingSender: string | null;
 }
 
 export interface QueueOptions {
@@ -160,4 +161,3 @@ export async function findConversationRows(
     .orderBy(...queueOrder())
     .limit(20);
 }
-

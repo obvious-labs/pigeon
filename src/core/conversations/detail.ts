@@ -14,7 +14,7 @@ import {
 } from '@/data-access/inbox';
 
 /** One message of the thread, oldest first (W-16). */
-export interface ThreadMessage {
+interface ThreadMessage {
   id: string;
   direction: string;
   /** The "via ..." channel: gmail | slack | chat (W-16). */
@@ -26,7 +26,7 @@ export interface ThreadMessage {
 }
 
 /** The customer panel (W-16): company, plan, customer since, conversations. */
-export interface CustomerSummary {
+interface CustomerSummary {
   id: string;
   name: string;
   company: string | null;

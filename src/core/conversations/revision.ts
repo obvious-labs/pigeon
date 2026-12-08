@@ -30,11 +30,17 @@ export async function getWorkspaceRevision(
   const rows = await db
     .select({
       activityCount: sql<number>`(select count(*) from ${activityLog} where ${activityLog.organizationId} = ${organizationId})`,
-      activityLatest: sql<string | null>`(select max(${activityLog.createdAt}) from ${activityLog} where ${activityLog.organizationId} = ${organizationId})`,
+      activityLatest: sql<
+        string | null
+      >`(select max(${activityLog.createdAt}) from ${activityLog} where ${activityLog.organizationId} = ${organizationId})`,
       messageCount: sql<number>`(select count(*) from ${message} where ${message.organizationId} = ${organizationId})`,
-      messageLatest: sql<string | null>`(select max(${message.createdAt}) from ${message} where ${message.organizationId} = ${organizationId})`,
+      messageLatest: sql<
+        string | null
+      >`(select max(${message.createdAt}) from ${message} where ${message.organizationId} = ${organizationId})`,
       conversationCount: sql<number>`(select count(*) from ${conversation} where ${conversation.organizationId} = ${organizationId})`,
-      conversationLatest: sql<string | null>`(select max(${conversation.lastMessageAt}) from ${conversation} where ${conversation.organizationId} = ${organizationId})`,
+      conversationLatest: sql<
+        string | null
+      >`(select max(${conversation.lastMessageAt}) from ${conversation} where ${conversation.organizationId} = ${organizationId})`,
     })
     .from(sql`(select 1) as t`);
   const row = rows[0];

@@ -6,7 +6,15 @@
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { activityLog, amiDraft, conversation, customer, message, pigeonhole, user } from '@/db/schema';
+import {
+  activityLog,
+  amiDraft,
+  conversation,
+  customer,
+  message,
+  pigeonhole,
+  user,
+} from '@/db/schema';
 import type { ActivityLogEntry, NewActivityLogEntry } from '@/db/schema';
 import type { AnyDb } from './types';
 
@@ -140,12 +148,7 @@ export async function getPigeonholeByNameKey(
   const rows = await db
     .select()
     .from(pigeonhole)
-    .where(
-      and(
-        eq(pigeonhole.organizationId, organizationId),
-        eq(pigeonhole.nameKey, nameKey),
-      ),
-    )
+    .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.nameKey, nameKey)))
     .limit(1);
   return rows[0];
 }
@@ -158,9 +161,7 @@ export async function getPigeonholeById(
   const rows = await db
     .select()
     .from(pigeonhole)
-    .where(
-      and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.id, pigeonholeId)),
-    )
+    .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.id, pigeonholeId)))
     .limit(1);
   return rows[0];
 }
@@ -176,10 +177,7 @@ export async function findPigeonholesByName(
     .select()
     .from(pigeonhole)
     .where(
-      and(
-        eq(pigeonhole.organizationId, organizationId),
-        sql`${pigeonhole.name} ilike ${pattern}`,
-      ),
+      and(eq(pigeonhole.organizationId, organizationId), sql`${pigeonhole.name} ilike ${pattern}`),
     )
     .orderBy(pigeonhole.sortOrder)
     .limit(10);
@@ -208,10 +206,7 @@ export async function countCustomerConversations(
     .select({ id: conversation.id })
     .from(conversation)
     .where(
-      and(
-        eq(conversation.organizationId, organizationId),
-        eq(conversation.customerId, customerId),
-      ),
+      and(eq(conversation.organizationId, organizationId), eq(conversation.customerId, customerId)),
     );
   return rows.length;
 }

@@ -85,10 +85,7 @@ export async function countPigeonholeRows(
   return countQueueRows(db, { organizationId, pigeonholeId, filter });
 }
 
-export async function getInboxSidebar(
-  db: AnyDb,
-  organizationId: string,
-): Promise<InboxSidebar> {
+export async function getInboxSidebar(db: AnyDb, organizationId: string): Promise<InboxSidebar> {
   const holes = await listPigeonholesWithCounts(db, organizationId);
   const pigeonholes: PigeonholeSummary[] = holes.map(({ hole, open }) => ({
     id: hole.id,
