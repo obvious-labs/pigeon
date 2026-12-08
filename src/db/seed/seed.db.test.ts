@@ -124,6 +124,23 @@ describe('Bird Seed workspace (Q-6)', () => {
     expect(bills.every((i) => i.amountCents === 14500 && i.status === 'paid')).toBe(true);
   });
 
+  test('W-34: each open Needs a human row carries its reason chip', async () => {
+    const expected: Record<string, string> = {
+      'cnv-viktor-renewal-terms': 'contract_question',
+      'cnv-paola-data-deletion': 'upset_twice',
+      'cnv-emeka-security-questionnaire': 'legal_and_security',
+    };
+    for (const [id, reason] of Object.entries(expected)) {
+      const rows = await harness.db
+        .select({ handoffReason: conversation.handoffReason, status: conversation.status })
+        .from(conversation)
+        .where(eq(conversation.id, id));
+      const row = must(rows[0], id);
+      expect(row.status, id).toBe('needs_you');
+      expect(row.handoffReason, id).toBe(reason);
+    }
+  });
+
   test('Key rows: Nell, the handoffs, and the snoozed customer', async () => {
     // Nell Abara at Fieldnote Studio, on the Team plan with 3 seats.
     const nells = await harness.db.select().from(customer).where(eq(customer.id, 'cus-nell-abara'));

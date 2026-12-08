@@ -324,6 +324,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     conf: number | null;
     snoozedUntil: Date | null;
     lastMessageAt: Date;
+    /** W-34's reason chip, set only on Needs a human conversations. */
+    handoffReason?: 'contract_question' | 'upset_twice' | 'legal_and_security' | null;
   }
   const conversationRows: (typeof conversation.$inferInsert)[] = [];
   const messageRows: (typeof message.$inferInsert)[] = [];
@@ -345,7 +347,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       status: input.status,
       sortConfidence: input.conf,
       snoozedUntil: input.snoozedUntil,
-      handoffReason: null,
+      handoffReason: input.handoffReason ?? null,
       lastMessageAt: input.lastMessageAt,
       doneAt: input.status === 'done' ? input.lastMessageAt : null,
       createdAt: input.at,
@@ -400,6 +402,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       conf: spec.conf ?? null,
       snoozedUntil: spec.snoozedUntil ? at(spec.snoozedUntil) : null,
       lastMessageAt,
+      handoffReason: spec.handoff?.reason ?? null,
     });
     addIncoming(spec.id, spec.body, arrival);
 
