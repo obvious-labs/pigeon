@@ -22,10 +22,27 @@ describe('resolveAdapterMode', () => {
   it('derives the mode from a raw environment the way src/env.ts parses it', () => {
     expect(resolveAdapterMode(parseEnv({ VITEST: 'true' }))).toBe('emulated');
     expect(resolveAdapterMode(parseEnv({ VERCEL_ENV: 'development' }))).toBe('emulated');
-    expect(resolveAdapterMode(parseEnv({ VERCEL_ENV: 'preview' }))).toBe('development');
     expect(
       resolveAdapterMode(
-        parseEnv({ VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon' }),
+        parseEnv({
+          VERCEL_ENV: 'preview',
+          BETTER_AUTH_SECRET: 's3cret',
+          RESEND_API_KEY: 're_abc123',
+          GOOGLE_OAUTH_CLIENT_ID: 'id',
+          GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+        }),
+      ),
+    ).toBe('development');
+    expect(
+      resolveAdapterMode(
+        parseEnv({
+          VERCEL_ENV: 'production',
+          DATABASE_URL: 'postgres://db/pigeon',
+          BETTER_AUTH_SECRET: 's3cret',
+          RESEND_API_KEY: 're_abc123',
+          GOOGLE_OAUTH_CLIENT_ID: 'id',
+          GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+        }),
       ),
     ).toBe('production');
   });

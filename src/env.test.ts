@@ -19,11 +19,27 @@ describe('parseEnv', () => {
   });
 
   it('derives preview and production from VERCEL_ENV', () => {
+    // Deployed environments now demand their credentials at boot; the raw
+    // envs here carry the full deployed set so the test keeps testing
+    // derivation, not the guard (covered separately below).
+    const preview = {
+      VERCEL_ENV: 'preview',
+      VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app',
+      BETTER_AUTH_SECRET: 's3cret',
+      RESEND_API_KEY: 're_abc123',
+      GOOGLE_OAUTH_CLIENT_ID: 'id',
+      GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+    };
+    const deployed = {
+      BETTER_AUTH_SECRET: 's3cret',
+      RESEND_API_KEY: 're_abc123',
+      GOOGLE_OAUTH_CLIENT_ID: 'id',
+      GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+    };
+    expect(parseEnv({ ...preview, ...deployed }).appEnv).toBe('preview');
     expect(
-      parseEnv({ VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app' }).appEnv,
-    ).toBe('preview');
-    expect(
-      parseEnv({ VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon' }).appEnv,
+      parseEnv({ VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon', ...deployed })
+        .appEnv,
     ).toBe('production');
   });
 
@@ -53,5 +69,33 @@ describe('parseEnv', () => {
       STRIPE_KEY: 'sk_test_abc',
     };
     expect(() => parseEnv(raw)).toThrow(/sk_test_/);
+  });
+
+  it('demands the auth, Resend and Google credentials in preview', () => {
+    const raw = { VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app' };
+    expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() => parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret' })).toThrow(/RESEND_API_KEY/);
+    expect(() =>
+      parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret', RESEND_API_KEY: 're_abc123' }),
+    ).toThrow(/GOOGLE_OAUTH_CLIENT_ID/);
+    expect(() =>
+      parseEnv({
+        ...raw,
+        BETTER_AUTH_SECRET: 's3cret',
+        RESEND_API_KEY: 're_abc123',
+        GOOGLE_OAUTH_CLIENT_ID: 'id',
+        GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+      }),
+    ).not.toThrow();
+  });
+
+  it('demands the same credentials in production', () => {
+    const raw = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon' };
+    expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
+  });
+
+  it('demands none of them in ci or sandbox', () => {
+    expect(() => parseEnv({})).not.toThrow();
+    expect(() => parseEnv({ SANDBOX_MARKER: 'abc123' })).not.toThrow();
   });
 });
