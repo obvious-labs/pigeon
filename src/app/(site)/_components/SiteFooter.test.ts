@@ -1,6 +1,8 @@
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { SiteFooter } from './SiteFooter';
 import { getDb } from '@/db';
@@ -38,6 +40,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * The .site-wordmark-giant rule block from site.css, braces included. The
+ * stylesheet is the source of truth for the wordmark's non-interactivity.
+ */
+function wordmarkRule(): string {
+  const css = readFileSync(path.join(import.meta.dirname, '..', 'site.css'), 'utf8');
+  const start = css.indexOf('.site-wordmark-giant {');
+  expect(start, '.site-wordmark-giant rule missing from site.css').toBeGreaterThan(-1);
+  const end = css.indexOf('}', start);
+  return css.slice(start, end + 1);
+}
+
 describe('SiteFooter status line', () => {
   it('the home variant shows the prototype words with the ok state when the check passes', async () => {
     stubDb(() => Promise.resolve([{ '1': 1 }]));
@@ -69,5 +83,16 @@ describe('SiteFooter status line', () => {
     const html = await renderFooter({ variant: 'doc' });
     expect(html).toContain('Status check failing');
     expect(html).toContain('data-status="down"');
+  });
+});
+
+describe('the giant wordmark', () => {
+  // No e2e/browser harness exists (unit + PGlite only, per AGENTS.md), so the
+  // click-through regression is guarded here: the wordmark is aria-hidden
+  // decoration whose glyph box (line-height 0.72) rises above its layout box
+  // and overlaps the facts row; without pointer-events: none it swallows the
+  // Privacy/Terms clicks. Verified in a real browser on the PR preview.
+  it('never captures input (pointer-events: none)', () => {
+    expect(wordmarkRule()).toContain('pointer-events: none');
   });
 });
