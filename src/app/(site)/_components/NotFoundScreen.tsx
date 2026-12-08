@@ -1,17 +1,14 @@
-import type { Metadata } from 'next';
-import { buttonClass } from '../../../design/system/components/Button';
-import { DocPage } from './_components/DocPage';
-
-export const metadata: Metadata = {
-  title: 'Page not found | Pigeon',
-};
+import { buttonClass } from '../../../../design/system/components/Button';
+import '../site.css';
+import { DocPage } from './DocPage';
 
 /**
- * The 404 page, drawn from visit.html's site-not-found state, word for word
- * (P-9). Next.js renders it for any unknown route, with the same document
- * header and footer as the changelog, privacy and terms pages.
+ * The 404 screen, drawn from visit.html's site-not-found state, word for
+ * word (P-9). Shared by the root not-found route (the one Next renders for
+ * unknown paths) and the route group, so both draw the document design with
+ * its stylesheet.
  */
-export default function NotFoundPage() {
+export function NotFoundScreen() {
   return (
     <DocPage>
       <section className="cl-section cl-legal">
