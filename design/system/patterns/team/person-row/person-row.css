@@ -1,0 +1,36 @@
+/* Person row — cut from design/prototypes/team.html (#team member rows).
+   Initials avatar, name, role; the email in mono. Read as "name, role,
+   state". */
+
+.pg-person-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 20px;
+  border-top: var(--border);
+}
+
+.pg-person-row:first-child {
+  border-top: 0;
+}
+
+.pg-person-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 999 1 220px;
+  min-width: 0;
+}
+
+.pg-person-row-words span {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.pg-person-row-email {
+  font-family: var(--font-mono);
+  color: var(--text-meta);
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}

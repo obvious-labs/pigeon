@@ -1,0 +1,103 @@
+/* Composer — cut from design/prototypes/answer.html (#inbox-take-over) and
+   design/prototypes/flock.html (#flock-write-update). A labelled textarea,
+   one filled button to send; the update preview shows what each person
+   gets. */
+
+.pg-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4h);
+  border: var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.pg-composer label {
+  font-size: inherit;
+}
+
+.pg-composer textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: var(--space-3);
+  border: 1px solid var(--text-meta);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font: 400 15px/1.6 var(--font-body);
+  resize: vertical;
+}
+
+.pg-grow {
+  resize: none;
+  max-height: min(240px, 40dvh);
+  overflow-y: auto;
+}
+
+.pg-composer textarea.pg-grow {
+  resize: none;
+  max-height: min(360px, 50dvh);
+}
+
+.pg-composer .pg-btn {
+  min-height: 44px;
+}
+
+.pg-composer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.pg-composer-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.pg-composer-buttons {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* The flock update's preview of what each person gets. */
+.fl-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3h);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.fl-preview p {
+  margin: 0;
+}
+
+.fl-preview-subject {
+  font-weight: 600;
+}
+
+.fl-preview-body {
+  color: var(--text-secondary);
+}
+
+.fl-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.fl-stack > * {
+  align-self: stretch;
+}
+
+.fl-stack > .pg-btn {
+  align-self: flex-start;
+}

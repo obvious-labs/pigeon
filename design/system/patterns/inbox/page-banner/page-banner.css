@@ -1,0 +1,25 @@
+/* Page banner — cut from design/prototypes/billing.html (#billing-card-added).
+   Full width of the content column, violet tint, one action at most. */
+
+.pg-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3h);
+  flex-wrap: wrap;
+  padding: var(--space-4h) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--violet-tint);
+}
+
+.pg-banner > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.pg-banner-line {
+  color: var(--text-secondary);
+}

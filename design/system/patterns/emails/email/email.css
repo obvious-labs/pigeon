@@ -1,0 +1,100 @@
+/* Email — cut from design/prototypes/emails.html (#email-sign-in,
+   #email-receipt). The envelope (wordmark) and card (the words); the foot
+   is the small print under the card. The receipt's facts are a definition
+   list with hairlines. */
+
+.em-mail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-10);
+}
+
+.em-mail .pg-wordmark {
+  margin: 0;
+}
+
+.em-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-7);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.em-title {
+  margin: 0;
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.em-small {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.em-foot {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--text-meta);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.em-facts {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.em-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2h) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.em-facts dt {
+  color: var(--text-secondary);
+}
+
+.em-facts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 500;
+}
+
+.em-facts .em-total dt,
+.em-facts .em-total dd {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 799px) {
+  .em-mail {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+
+  .em-card {
+    padding: var(--space-5);
+  }
+
+  .em-title {
+    font-size: 22px;
+  }
+}
