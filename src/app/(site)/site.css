@@ -1085,6 +1085,10 @@ img {
   color: var(--ground);
   white-space: nowrap;
   user-select: none;
+  /* Decoration must never capture input: with line-height 0.72 the glyph box
+     rises above this div's layout box and would otherwise swallow clicks on
+     the footer facts row above it (the prototype carries the same defect). */
+  pointer-events: none;
   margin-bottom: -0.08em;
   font-size: clamp(110px, 25vw, 380px);
   font-weight: 800;
