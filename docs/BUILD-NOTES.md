@@ -11,6 +11,19 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The activity log (W-42) is append-only with who and what; treat any UPDATE/DELETE on it as a defect.
 - Verification mechanisms (test sign-in, clock override, fault switches) are off-production only, with stated boundaries the deploy-parity check proves (decision 0010).
 
+### Learned by the scaffold package (F1, 2026-12-08)
+
+- Toolchain pins: Node 24.x (Active LTS; 22 is in maintenance), pnpm 10.34.9, TypeScript 6.0.3 — 7.x is real but typescript-eslint 8.75.0's peer range excludes it — Next 16.5.1, drizzle-orm 0.45.4, drizzle-kit 0.31.11, vitest 5.1.2, @electric-sql/pglite 0.6.2, Tailwind 4.3.5.
+- pnpm 10 blocks postinstall scripts by default; `esbuild` is whitelisted in `package.json` → `pnpm.onlyBuiltDependencies`. When a dependency ships a build script and fails oddly at runtime, this is why — add it there deliberately.
+- ESLint 10's `no-restricted-imports` schema uses `{ group: [pattern], message }` objects, not the old `{ name }` form. The boundary rules live in `eslint.config.ts`; `src/testing/boundaries.test.ts` proves each zone's verdict.
+- `design/prototypes/`, `docs/`, and `acceptance-criteria.md` are in `.prettierignore`. An early `pnpm format` reformatted the prototypes before the ignore landed; they were restored. Never remove those ignore entries — spec sources are read verbatim.
+- For the data-model package: `src/db/schema/schema.ts` (`schema_probe` table) and its migration `drizzle/0000_*` exist only to prove the generate → migrate → check loop. Replace the table, regenerate the migration, and keep `pnpm db:check` green. Factories belong in `src/testing/` so tests and the future seed share them (see AGENTS.md "Where things go").
+- knip auto-detects the Next.js plugin, so `src/app` entries are redundant in `knip.json`. Deliberate exceptions go in its `ignore` list (`src/db/index.ts` is one — nothing imports `getDb()` until the first feature lands).
+- Vercel CLI rejects the repo's dual config ("Multiple config files found: vercel.json, vercel.ts"): the git integration consumes the generated `vercel.json`, so only `vercel deploy` needs it moved aside temporarily. `pnpm vercel:doctor` needs both in place; it passes with no drift against the live project (2026-12-08).
+- Git deploy delivery on the `pigeon` project works (re-enabled via API; ignore step cleared), but preview deployments failed twice with `Resource provisioning failed` before any build log — signature: `readyState: ERROR`, zero build events, `buildingAt` null. The Neon marketplace integration is installed and its DATABASE_* variables target preview+production, so the failure is on the Neon side (branch provisioning), not in repo code. Needs a person's look at the project's Storage/integration page.
+- GitHub Actions never registered a workflow on this repo (zero runs, zero workflows listed) even though `ci.yml` was pushed on every commit and Actions is enabled at repo level. The workspace tokens cannot read or write the Actions API to diagnose (integration scope / PAT without `actions`). Expected to resolve once the workflow lands on `main`; until then treat any "mergeable CLEAN" as not green — the check never ran.
+- The Mac's `gh` is not logged in (no hosts); the repo-sandbox `gh` integration token CAN read Actions runs/workflows (returns counts, not 403) — use it for run polling.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).

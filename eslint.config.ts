@@ -1,0 +1,157 @@
+import tseslint from 'typescript-eslint';
+
+/**
+ * Layer boundaries (see AGENTS.md "Where things go" and docs/decisions/0001).
+ * These rules are the only walls between the layers, so they are deliberate
+ * and proven by src/testing/boundaries.test.ts.
+ *
+ * Zones and their forbidden imports:
+ * - app/features/workflows (edges): no driver, no drizzle, no db schema
+ *   (only core imports tables), no integrations (core calls providers).
+ * - core (domain): no framework imports, no driver; it receives a database
+ *   handle as an argument and imports tables from @/db/schema.
+ * - db: no imports from any other layer; opens no connection at import time.
+ * - integrations: no app/ui/features; speaks to providers, not the database.
+ * - ui: no core, db, auth or integrations; components take data as props.
+ * - Every file under src/ except src/env.ts is forbidden to read process.env.
+ */
+const restricted = (...names: string[]) =>
+  names.map((group) => ({
+    group: [group],
+    message: 'Boundary rule: see AGENTS.md "Where things go".',
+  }));
+
+const edgeRestrictions = restricted(
+  'drizzle-orm',
+  'drizzle-orm/*',
+  'postgres',
+  '@/db/schema*',
+  '@/db/index',
+  '@/integrations/*',
+);
+
+export default tseslint.config(
+  {
+    ignores: [
+      'node_modules/**',
+      '.next/**',
+      'next-env.d.ts',
+      'drizzle/**',
+      'test/fixtures/**',
+      '.claude/**',
+      '.agents/**',
+    ],
+  },
+  ...tseslint.configs.recommended,
+  {
+    rules: {
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  // Edges: app, features, workflows.
+  {
+    files: ['src/app/**', 'src/features/**', 'src/workflows/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: edgeRestrictions }] },
+  },
+  // Core: the domain. No framework, no driver, no layers above it.
+  {
+    files: ['src/core/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: restricted(
+            'next',
+            'next/*',
+            'react',
+            'react-dom',
+            'postgres',
+            '@/app/*',
+            '@/features/*',
+            '@/ui/*',
+            '@/workflows/*',
+            '@/db/index',
+            '@/db/migrate',
+          ),
+        },
+      ],
+    },
+  },
+  // db: imports nothing from the other layers.
+  {
+    files: ['src/db/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: restricted(
+            'next',
+            'react',
+            'react-dom',
+            '@/app/*',
+            '@/features/*',
+            '@/core/*',
+            '@/ui/*',
+            '@/integrations/*',
+            '@/workflows/*',
+          ),
+        },
+      ],
+    },
+  },
+  // integrations: provider adapters. Framework-free; persistence goes through core.
+  {
+    files: ['src/integrations/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: restricted(
+            'next',
+            'next/*',
+            'react',
+            'react-dom',
+            'postgres',
+            '@/app/*',
+            '@/features/*',
+            '@/ui/*',
+            '@/db/*',
+          ),
+        },
+      ],
+    },
+  },
+  // ui: presentational only.
+  {
+    files: ['src/ui/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: restricted(
+            '@/core/*',
+            '@/db/*',
+            '@/auth/*',
+            '@/integrations/*',
+            '@/features/*',
+          ),
+        },
+      ],
+    },
+  },
+  // Only src/env.ts reads process.env.
+  {
+    files: ['src/**'],
+    ignores: ['src/env.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'process', property: 'env', message: 'Only src/env.ts reads process.env.' },
+      ],
+    },
+  },
+);
