@@ -27,6 +27,15 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - GitHub Actions never registered a workflow on this repo (zero runs, zero workflows listed) even though `ci.yml` was pushed on every commit and Actions is enabled at repo level. The workspace tokens cannot read or write the Actions API to diagnose (integration scope / PAT without `actions`). Expected to resolve once the workflow lands on `main`; until then treat any "mergeable CLEAN" as not green — the check never ran.
 - The Mac's `gh` is not logged in (no hosts); the repo-sandbox `gh` integration token CAN read Actions runs/workflows (returns counts, not 403) — use it for run polling.
 
+### Learned by the data-model package (F2, 2026-12-08)
+
+- The repo sandbox's system Node is 20.20.2 but the engines pin is Node 24 (Vitest 5's error reporter needs `Map.groupBy`, which Node 20 lacks — failures surface as a reporter `TypeError` that masks the real assertion errors). Fix: a user-local Node 24 at `~/node24` (`PATH=~/node24/bin:$PATH pnpm ...`). The reporter crash itself is the tell, not a test bug.
+- Ids are generated app-side across the whole schema (plain `text('id').primaryKey()`, no `$defaultFn`), matching Better Auth's convention. Data-access functions that insert therefore generate the uuid themselves and should `Omit<..., 'id'>` their input; a returning row can still be undefined under `noUncheckedIndexedAccess`, so guard and throw a named error.
+- Every data-access function takes `organizationId` and filters on it — scope by construction (W-63). The cross-workspace test seeds two orgs sharing one pigeonhole id to prove the filter, not trust it.
+- Factory spreads over `Partial<T>` widen required keys to optional and fail the typecheck; one local `withOverrides<T>(base: Partial<T>, overrides: Partial<T>): T` helper keeps the cast to a single documented place in `src/testing/factories.ts`.
+- knip fails the check gate on an unused barrel and unused factories — add exports only when a caller exists. The data-access barrel returns when the core layer imports it.
+- The migration was regenerated as a single `0000` (30 tables, sent-draft partial unique index) rather than layered on the scaffold probe's migration; `pnpm db:check` and the PGlite migrate smoke test both prove schema/migration agreement.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
