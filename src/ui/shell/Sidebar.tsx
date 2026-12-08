@@ -7,7 +7,7 @@ import { Brand } from '../../../design/system/components/Brand';
 import { Menu, MenuItem, MenuLabel, MenuSublabel } from '../../../design/system/components/Menu';
 import { SideFind } from '../../../design/system/components/SideFind';
 import { SideItem } from '../../../design/system/components/SideItem';
-import { DEMO_PERSON } from './account';
+import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, markerForSlug } from './navigation';
 import { Marker } from '../../../design/system/components/Marker';
 import type { ShellSidebarCounts } from './AppShell';
@@ -24,6 +24,8 @@ export interface SidebarProps {
   counts?: ShellSidebarCounts;
   /** Find with results (W-19); without it the idle field shows. */
   find?: ReactNode;
+  /** The signed-in session person; without it the demo person shows. */
+  person?: ShellPerson;
 }
 
 /**
@@ -38,7 +40,12 @@ export function Sidebar({
   onSignOut,
   counts,
   find,
+  person,
 }: SidebarProps) {
+  // The signed-in person; DEMO_PERSON only when no session person was
+  // passed (shell previews), the Bird Seed demo workspace's Wren (Q-6).
+  const me = person ?? DEMO_PERSON;
+
   const [accountOpen, setAccountOpen] = useState(false);
 
   return (
@@ -105,16 +112,16 @@ export function Sidebar({
       </SideItem>
       <div className="shell-me">
         <AccountTrigger
-          name={DEMO_PERSON.name}
-          subtitle={DEMO_PERSON.role}
-          initials={DEMO_PERSON.initials}
-          fill={DEMO_PERSON.avatarFill}
-          ink={DEMO_PERSON.avatarInk}
+          name={me.name}
+          subtitle={me.subtitle}
+          initials={me.initials}
+          fill={me.avatarFill}
+          ink={me.avatarInk}
           expanded={accountOpen}
           onClick={() => setAccountOpen((open) => !open)}
         />
         {accountOpen ? (
-          <AccountMenu onClose={() => setAccountOpen(false)} onSignOut={onSignOut} />
+          <AccountMenu person={me} onClose={() => setAccountOpen(false)} onSignOut={onSignOut} />
         ) : null}
       </div>
     </aside>
@@ -127,18 +134,20 @@ export function Sidebar({
  * Team, Billing, Replay setup, Rename workspace, Sign out.
  */
 function AccountMenu({
+  person,
   onClose,
   onSignOut,
 }: {
+  person: ShellPerson;
   onClose: () => void;
   onSignOut: () => Promise<void>;
 }) {
   return (
     <div className="shell-menu-anchor">
-      <Menu label={`${DEMO_PERSON.name}, account menu`}>
+      <Menu label={`${person.name}, account menu`}>
         <MenuLabel>
-          {DEMO_PERSON.name}
-          <MenuSublabel>{DEMO_PERSON.workspace}</MenuSublabel>
+          {person.name}
+          <MenuSublabel>{person.workspace}</MenuSublabel>
         </MenuLabel>
         <MenuItem href="/team">Team</MenuItem>
         <MenuItem href="/billing">Billing</MenuItem>

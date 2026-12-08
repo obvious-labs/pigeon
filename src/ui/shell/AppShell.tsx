@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { PhoneFrame } from './PhoneFrame';
 import { Sidebar } from './Sidebar';
 import { currentPigeonholeSlug } from './navigation';
+import type { ShellPerson } from './account';
 import type { SidebarActiveView } from './Sidebar';
 import './shell.css';
 
@@ -26,6 +27,8 @@ export interface AppShellProps {
   find?: ReactNode;
   /** Find's results for the phone sheet, replacing its placeholder copy. */
   findSheet?: ReactNode;
+  /** The signed-in session person (W-76's frame shows who is signed in). */
+  person?: ShellPerson;
   children: ReactNode;
 }
 
@@ -50,6 +53,7 @@ export function AppShell({
   sidebar,
   find,
   findSheet,
+  person,
   children,
 }: AppShellProps) {
   const view = activeView(pathname);
@@ -66,8 +70,9 @@ export function AppShell({
         onSignOut={onSignOut}
         counts={sidebar}
         find={find}
+        person={person}
       />
-      <PhoneFrame onSignOut={onSignOut} counts={sidebar} findSheet={findSheet} />
+      <PhoneFrame onSignOut={onSignOut} counts={sidebar} findSheet={findSheet} person={person} />
       <main className="shell-main" id="main" tabIndex={-1}>
         {children}
       </main>
