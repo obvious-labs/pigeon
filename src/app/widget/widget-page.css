@@ -10,6 +10,10 @@ body {
   margin: 0;
   height: 100%;
   background: var(--surface-alt);
+  /* The prototype's body rule (customer.html): without it the page inherits
+     Tailwind preflight's fallback stack, whose trailing emoji font resolves
+     the space glyph at ~1.25em and spreads every line's words apart. */
+  font-family: var(--font-body);
 }
 
 *,
