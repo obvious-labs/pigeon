@@ -1,0 +1,18 @@
+/* Marker — authored from design/system/tokens.css, matching the prototype's
+   .pg-marker rules (answer.css). Raw values live only in tokens.css. */
+
+.pg-marker {
+  border-radius: var(--radius-marker);
+  background: var(--pg-marker, var(--marker-custom));
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+}
+
+/* On dark surfaces the prototypes swap to the -on-ink variant, which a
+   `.pg-on-ink` ancestor sets. The component reads the same custom properties
+   so it works inside either surface without prop duplication. */
+.pg-on-ink .pg-marker {
+  background: var(--pg-marker-on-ink, var(--marker-custom-on-ink));
+}
