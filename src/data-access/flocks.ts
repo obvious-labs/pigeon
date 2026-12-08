@@ -367,6 +367,18 @@ export async function findOpenFlocksByFingerprint(
     .orderBy(desc(flock.createdAt));
 }
 
+/** Every workspace's open flocks with a linked issue — the cron's sweep (K-9). */
+export async function findOpenFlocksWithIssue(db: AnyDb): Promise<
+  { organizationId: string; flockId: string }[]
+> {
+  const rows = await db
+    .select({ organizationId: flock.organizationId, flockId: flock.id })
+    .from(flock)
+    .innerJoin(flockIssue, eq(flockIssue.flockId, flock.id))
+    .where(eq(flock.status, 'in_the_air'));
+  return rows;
+}
+
 /** The workspace's hunches not yet dismissed and not yet flocks (K-2). */
 export async function listOpenHunches(
   db: AnyDb,

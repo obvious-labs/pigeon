@@ -11,6 +11,7 @@ import {
   dismissHunch,
   ensureReturnFlight,
   findOpenFlocksByFingerprint,
+  findOpenFlocksWithIssue,
   getFlock,
   getFlockIssue,
   getFlockMembership,
@@ -523,6 +524,27 @@ export async function checkFlockLandings(
       notes += result.told;
       failed += result.failed;
     }
+  }
+  return { landed, notes, failed };
+}
+
+/** The cron's sweep: the landing check across every workspace (K-9). */
+export async function checkAllFlockLandings(
+  db: AnyDb,
+  github: GithubConnector,
+  connectors: FlockDeliveryConnectors,
+): Promise<{ landed: string[]; notes: number; failed: number }> {
+  const candidates = await findOpenFlocksWithIssue(db);
+  const landed: string[] = [];
+  let notes = 0;
+  let failed = 0;
+  for (const candidate of candidates) {
+    const result = await checkFlockLandings(db, github, connectors, {
+      organizationId: candidate.organizationId,
+    });
+    landed.push(...result.landed);
+    notes += result.notes;
+    failed += result.failed;
   }
   return { landed, notes, failed };
 }
