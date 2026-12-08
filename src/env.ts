@@ -36,6 +36,16 @@ const envSchema = z.object({
   // to run while either is unset.
   aiGatewayApiKey: z.string().min(1).optional(),
   aiGatewayModel: z.string().min(1).optional(),
+  /**
+   * Optional GitHub App credentials for the feedback delivery
+   * (woc_feedbackDeliv1): one issue per feedback note on obvious-labs/pigeon.
+   * The key may arrive with escaped newlines, which the GitHub adapter
+   * normalizes. Unset (development, CI) skips the issue and logs.
+   */
+  githubAppId: z.string().min(1).optional(),
+  githubPrivateKey: z.string().min(1).optional(),
+  /** Optional #feedback-bugs incoming webhook for the feedback delivery. */
+  slackFeedbackWebhookUrl: z.string().url().optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
   // checker sends to run a job on demand (decision 0007). Optional so the
   // build and every other feature work without it; the routes refuse to
@@ -156,6 +166,14 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     slackSigningSecret: raw.SLACK_SIGNING_SECRET,
     aiGatewayApiKey: raw.AI_GATEWAY_API_KEY,
     aiGatewayModel: raw.AI_GATEWAY_MODEL,
+    /**
+     * The workspace's secret store injects its names with a SECRET_ prefix,
+     * so both spellings are accepted and the plain one wins.
+     */
+    githubAppId: raw.GITHUB_APP_ID ?? raw.SECRET_GITHUB_APP_ID,
+    githubPrivateKey: raw.GITHUB_PRIVATE_KEY ?? raw.SECRET_GITHUB_PRIVATE_KEY,
+    slackFeedbackWebhookUrl:
+      raw.SLACK_FEEDBACK_WEBHOOK_URL ?? raw.SECRET_SLACK_FEEDBACK_WEBHOOK_URL,
     cronSecret: raw.CRON_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
   });

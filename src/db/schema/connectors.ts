@@ -99,6 +99,17 @@ export const feedbackNote = pgTable(
     /** received | planned | fixed */
     status: text('status').notNull().default('received'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Maker delivery (change order, woc_feedbackDeliv1): the note is saved
+     * first, then delivered after the response as one GitHub issue and one
+     * Slack post. `deliveryAttemptedAt` is the guard: the delivery step sets
+     * it once, atomically, so a re-invocation can never create a duplicate
+     * issue. The other columns hold what the attempt produced.
+     */
+    deliveryAttemptedAt: timestamp('delivery_attempted_at', { withTimezone: true }),
+    deliveryIssueUrl: text('delivery_issue_url'),
+    deliverySlackAt: timestamp('delivery_slack_at', { withTimezone: true }),
+    deliveryLastError: text('delivery_last_error'),
   },
   (table) => [index('feedback_note_org_idx').on(table.organizationId, table.createdAt)],
 );
