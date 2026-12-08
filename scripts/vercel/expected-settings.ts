@@ -6,6 +6,13 @@
 export interface ExpectedSettings {
   /** Environment variable names that must exist, per Vercel environment. */
   envVars: Array<{ name: string; targets: Array<'production' | 'preview' | 'development'> }>;
+  /** Git deployment settings no manifest can hold (decision 0001: every PR gets a preview). */
+  git: {
+    createDeployments: 'enabled';
+    disableRepositoryDispatchEvents: false;
+    /** A non-null ignore command would skip some branches' builds. */
+    commandForIgnoringBuildStep: null;
+  };
   /** Settings the doctor reports as manual when they cannot be read by API. */
   manual: string[];
 }
@@ -16,6 +23,11 @@ export const expectedSettings: ExpectedSettings = {
     // doctor verifies the integration is connected rather than the value.
     { name: 'DATABASE_URL', targets: ['production', 'preview'] },
   ],
+  git: {
+    createDeployments: 'enabled',
+    disableRepositoryDispatchEvents: false,
+    commandForIgnoringBuildStep: null,
+  },
   manual: [
     'Neon Marketplace integration connected with preview branching (no public API; verify in dashboard)',
   ],

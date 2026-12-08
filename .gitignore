@@ -24,3 +24,5 @@ next-env.d.ts
 factory/
 OVERVIEW.txt
 .obvious/skills/
+.vercel
+.env*

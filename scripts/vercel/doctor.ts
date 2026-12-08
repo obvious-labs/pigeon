@@ -50,6 +50,29 @@ if (!project) {
 }
 
 if (project) {
+  const projectRes = await fetch(`https://api.vercel.com/v9/projects/${project.id}?${teamQuery}`, {
+    headers,
+  });
+  if (!projectRes.ok) {
+    process.stderr.write(`vercel:doctor could not read the project: HTTP ${projectRes.status}\n`);
+    process.exit(1);
+  }
+  const detail = (await projectRes.json()) as {
+    gitProviderOptions?: Record<string, unknown>;
+    commandForIgnoringBuildStep?: string | null;
+  };
+  for (const [key, expected] of Object.entries(expectedSettings.git)) {
+    const actual =
+      key === 'commandForIgnoringBuildStep'
+        ? detail.commandForIgnoringBuildStep
+        : detail.gitProviderOptions?.[key];
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      problems.push(
+        `Project setting ${key} is ${JSON.stringify(actual)} on the live project, expected ${JSON.stringify(expected)}`,
+      );
+    }
+  }
+
   const envRes = await fetch(`https://api.vercel.com/v9/projects/${project.id}/env?${teamQuery}`, {
     headers,
   });
