@@ -19,7 +19,6 @@ import {
 } from './inbox';
 import {
   buildActivityLogEntry,
-  buildAmiDraft,
   buildConversation,
   buildCustomer,
   buildMessage,
@@ -28,8 +27,24 @@ import {
   buildUser,
 } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { amiDraft, conversation, customer, message, organization, pigeonhole, user } from '@/db/schema';
+import {
+  amiDraft,
+  conversation,
+  customer,
+  message,
+  organization,
+  pigeonhole,
+  user,
+} from '@/db/schema';
 import { eq } from 'drizzle-orm';
+
+/** Unwrap an indexed insert result; TS strictness made explicit by choice. */
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new Error(`${what} missing from returning()`);
+  }
+  return value;
+}
 
 describe('inbox data access (seeded PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
@@ -45,27 +60,24 @@ describe('inbox data access (seeded PGlite)', () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
-    const [actor, otherActor] = await db
-      .insert(user)
-      .values([buildUser(), buildUser()])
-      .returning();
-    userId = actor.id;
-    otherUserId = otherActor.id;
-    const [org, otherOrg] = await db
+    const users = await db.insert(user).values([buildUser(), buildUser()]).returning();
+    userId = must(users[0], 'user').id;
+    otherUserId = must(users[1], 'user').id;
+    const orgs = await db
       .insert(organization)
       .values([buildOrganization(), buildOrganization()])
       .returning();
-    const [hole, otherHole] = await db
+    const holes = await db
       .insert(pigeonhole)
       .values([
-        buildPigeonhole({ organizationId: org.id, sortOrder: 0 }),
-        buildPigeonhole({ organizationId: otherOrg.id, sortOrder: 0 }),
+        buildPigeonhole({ organizationId: must(orgs[0], 'organization').id, sortOrder: 0 }),
+        buildPigeonhole({ organizationId: must(orgs[1], 'organization').id, sortOrder: 0 }),
       ])
       .returning();
-    orgId = org.id;
-    otherOrgId = otherOrg.id;
-    holeId = hole.id;
-    otherHoleId = otherHole.id;
+    orgId = must(orgs[0], 'organization').id;
+    otherOrgId = must(orgs[1], 'organization').id;
+    holeId = must(holes[0], 'pigeonhole').id;
+    otherHoleId = must(holes[1], 'pigeonhole').id;
   });
 
   afterAll(async () => {
@@ -84,17 +96,15 @@ describe('inbox data access (seeded PGlite)', () => {
         }),
       )
       .returning();
-    return rows[0];
+    return must(rows[0], 'conversation');
   }
 
-  let customerSeq = 0;
   async function seedCustomer() {
-    customerSeq += 1;
     const rows = await db
       .insert(customer)
       .values(buildCustomer({ organizationId: orgId }))
       .returning();
-    return rows[0];
+    return must(rows[0], 'customer');
   }
 
   describe('queue membership (W-14, W-17)', () => {
@@ -116,10 +126,28 @@ describe('inbox data access (seeded PGlite)', () => {
 
     it('leaves done conversations out and can reopen them', async () => {
       const row = await seedConversation();
-      await markConversationDone(db, { organizationId: orgId, conversationId: row.id, doneById: userId });
+      await markConversationDone(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        doneById: userId,
+      });
       expect(await countQueue(db, orgId, holeId)).toBe(0);
       await reopenConversation(db, orgId, row.id);
       expect(await countQueue(db, orgId, holeId)).toBe(1);
+    });
+
+    it('snoozes with a log line and returns to the queue when the time passes', async () => {
+      const row = await seedConversation();
+      const snoozed = await snoozeConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        until: new Date(Date.now() + 60 * 60 * 1000),
+        snoozedById: userId,
+      });
+      expect(snoozed?.snoozedUntil).toBeInstanceOf(Date);
+      expect(await countQueue(db, orgId, holeId)).toBe(0);
+      const log = await listActivity(db, orgId, row.id);
+      expect(log.some((e) => e.action === 'snoozed')).toBe(true);
     });
 
     it('never crosses workspaces, even for the same pigeonhole id', async () => {
@@ -132,35 +160,45 @@ describe('inbox data access (seeded PGlite)', () => {
   describe('move (W-18)', () => {
     it('moves the conversation and records who moved it', async () => {
       const row = await seedConversation();
-      const target = await db
-        .insert(pigeonhole)
-        .values(buildPigeonhole({ organizationId: orgId, name: 'Urgent', nameKey: 'urgent' }))
-        .returning();
+      const target = must(
+        (
+          await db
+            .insert(pigeonhole)
+            .values(buildPigeonhole({ organizationId: orgId, name: 'Urgent', nameKey: 'urgent' }))
+            .returning()
+        )[0],
+        'pigeonhole',
+      );
       const moved = await moveConversation(db, {
         organizationId: orgId,
         conversationId: row.id,
-        pigeonholeId: target[0].id,
+        pigeonholeId: target.id,
         movedById: userId,
       });
-      expect(moved?.pigeonholeId).toBe(target[0].id);
+      expect(moved?.pigeonholeId).toBe(target.id);
       const log = await listActivity(db, orgId, row.id);
       expect(log.some((e) => e.action === 'moved' && e.actorUserId === userId)).toBe(true);
     });
 
     it('returns undefined for another workspace\u2019s conversation', async () => {
-      const other = await db
-        .insert(conversation)
-        .values(
-          buildConversation({
-            organizationId: otherOrgId,
-            pigeonholeId: otherHoleId,
-            customerId: (await seedCustomer()).id,
-          }),
-        )
-        .returning();
+      const other = must(
+        (
+          await db
+            .insert(conversation)
+            .values(
+              buildConversation({
+                organizationId: otherOrgId,
+                pigeonholeId: otherHoleId,
+                customerId: (await seedCustomer()).id,
+              }),
+            )
+            .returning()
+        )[0],
+        'conversation',
+      );
       const moved = await moveConversation(db, {
         organizationId: orgId,
-        conversationId: other[0].id,
+        conversationId: other.id,
         pigeonholeId: holeId,
         movedById: userId,
       });
@@ -184,8 +222,8 @@ describe('inbox data access (seeded PGlite)', () => {
         body: 'second',
       });
       expect((await getActiveDraft(db, conv.id))?.id).toBe('draft-2');
-      const [reread] = await db.select().from(amiDraft).where(eq(amiDraft.id, first.id));
-      expect(reread?.status).toBe('set_aside');
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, first.id));
+      expect(must(rereads[0], 'draft').status).toBe('set_aside');
     });
 
     it('sends once: the second approval gets undefined (W-32)', async () => {
@@ -222,18 +260,34 @@ describe('inbox data access (seeded PGlite)', () => {
         .update(amiDraft)
         .set({ undoDeadline: new Date(Date.now() + 10_000) })
         .where(eq(amiDraft.id, 'draft-1'));
-      await approveAndSendDraft(db, { organizationId: orgId, draftId: 'draft-1', approvedById: userId });
-      const undone = await undoDraftSend(db, { organizationId: orgId, draftId: 'draft-1', undoneById: userId });
+      await approveAndSendDraft(db, {
+        organizationId: orgId,
+        draftId: 'draft-1',
+        approvedById: userId,
+      });
+      const undone = await undoDraftSend(db, {
+        organizationId: orgId,
+        draftId: 'draft-1',
+        undoneById: userId,
+      });
       expect(undone?.status).toBe('draft');
       expect(undone?.sentAt).toBeNull();
 
       // Past the deadline the undo is refused.
-      await approveAndSendDraft(db, { organizationId: orgId, draftId: 'draft-1', approvedById: userId });
+      await approveAndSendDraft(db, {
+        organizationId: orgId,
+        draftId: 'draft-1',
+        approvedById: userId,
+      });
       await db
         .update(amiDraft)
         .set({ undoDeadline: new Date(Date.now() - 1000) })
         .where(eq(amiDraft.id, 'draft-1'));
-      const late = await undoDraftSend(db, { organizationId: orgId, draftId: 'draft-1', undoneById: userId });
+      const late = await undoDraftSend(db, {
+        organizationId: orgId,
+        draftId: 'draft-1',
+        undoneById: userId,
+      });
       expect(late).toBeUndefined();
     });
 
@@ -245,7 +299,11 @@ describe('inbox data access (seeded PGlite)', () => {
         conversationId: conv.id,
         body: 'reply',
       });
-      await approveAndSendDraft(db, { organizationId: orgId, draftId: 'draft-1', approvedById: userId });
+      await approveAndSendDraft(db, {
+        organizationId: orgId,
+        draftId: 'draft-1',
+        approvedById: userId,
+      });
       const log = await listActivity(db, orgId, conv.id);
       expect(log.map((e) => e.action).sort()).toEqual(['approved', 'sent']);
     });
@@ -254,15 +312,19 @@ describe('inbox data access (seeded PGlite)', () => {
   describe('activity log (W-42)', () => {
     it('is append only in the data-access layer', async () => {
       const conv = await seedConversation();
-      await recordActivity(db, buildActivityLogEntry({ organizationId: orgId, conversationId: conv.id }));
+      await recordActivity(
+        db,
+        buildActivityLogEntry({ organizationId: orgId, conversationId: conv.id }),
+      );
       const log = await listActivity(db, orgId, conv.id);
       expect(log).toHaveLength(1);
       // The module exports no update or delete for the log: its surface is
       // recordActivity and listActivity alone, pinned by this import list.
-      expect(Object.keys(await import('./inbox')).filter((k) => /activity/i.test(k)).sort()).toEqual([
-        'listActivity',
-        'recordActivity',
-      ]);
+      expect(
+        Object.keys(await import('./inbox'))
+          .filter((k) => /activity/i.test(k))
+          .sort(),
+      ).toEqual(['listActivity', 'recordActivity']);
     });
   });
 
@@ -302,8 +364,8 @@ describe('inbox data access (seeded PGlite)', () => {
       await seedConversation();
       const counts = await listPigeonholesWithCounts(db, orgId);
       expect(counts).toHaveLength(1);
-      expect(counts[0].open).toBe(2);
-      expect(counts[0].hole.nameKey).toBe('billing');
+      expect(counts[0]?.open).toBe(2);
+      expect(counts[0]?.hole.nameKey).toBe('billing');
     });
   });
 
@@ -322,7 +384,7 @@ describe('inbox data access (seeded PGlite)', () => {
         )
         .returning();
       const rows = await findConversations(db, orgId, 'refund');
-      expect(rows.map((r) => r.id)).toEqual([mine.id]);
+      expect(rows.map((r) => r.id)).toEqual([mine?.id]);
       expect(await findConversations(db, orgId, 'nowhere')).toEqual([]);
     });
   });

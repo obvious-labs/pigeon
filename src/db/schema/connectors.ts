@@ -5,62 +5,64 @@
  * (W-50, W-51).
  * state: connected | not_connected | needs_attention (W-58, W-59)
  */
-import {
-  index,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core';
+import { index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { organization, user } from './auth';
 
 /** gmail | slack | chat_widget | stripe | notion | github (W-50). */
-export const connector = pgTable('connector', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id')
-    .notNull()
-    .references(() => organization.id, { onDelete: 'cascade' }),
-  kind: text('kind').notNull(),
-  state: text('state').notNull().default('not_connected'),
-  /** What Pigeon may do there, as the card words it: "read, send" (W-51). */
-  scopes: text('scopes'),
-  /** The connected identity: the Gmail address, the Slack workspace, the Stripe test account. */
-  externalAccount: text('external_account'),
-  /** Chat widget only: the snippet key (C-10). */
-  widgetKey: text('widget_key'),
-  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [
-  uniqueIndex('connector_org_kind_unique').on(table.organizationId, table.kind),
-]);
+export const connector = pgTable(
+  'connector',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    state: text('state').notNull().default('not_connected'),
+    /** What Pigeon may do there, as the card words it: "read, send" (W-51). */
+    scopes: text('scopes'),
+    /** The connected identity: the Gmail address, the Slack workspace, the Stripe test account. */
+    externalAccount: text('external_account'),
+    /** Chat widget only: the snippet key (C-10). */
+    widgetKey: text('widget_key'),
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('connector_org_kind_unique').on(table.organizationId, table.kind)],
+);
 
 /** A site allowed to show the chat (W-57, C-10). */
-export const chatWidgetSite = pgTable('chat_widget_site', {
-  id: text('id').primaryKey(),
-  connectorId: text('connector_id')
-    .notNull()
-    .references(() => connector.id, { onDelete: 'cascade' }),
-  organizationId: text('organization_id')
-    .notNull()
-    .references(() => organization.id, { onDelete: 'cascade' }),
-  origin: text('origin').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [
-  uniqueIndex('chat_widget_site_unique').on(table.connectorId, table.origin),
-]);
+export const chatWidgetSite = pgTable(
+  'chat_widget_site',
+  {
+    id: text('id').primaryKey(),
+    connectorId: text('connector_id')
+      .notNull()
+      .references(() => connector.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    origin: text('origin').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('chat_widget_site_unique').on(table.connectorId, table.origin)],
+);
 
 /**
  * Feedback notes (track 10, W-81, W-82): the team's notes to the people who
  * make Pigeon. Status is changed only by them.
  */
-export const feedbackNote = pgTable('feedback_note', {
-  id: text('id').primaryKey(),
-  organizationId: text('organization_id')
-    .notNull()
-    .references(() => organization.id, { onDelete: 'cascade' }),
-  authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
-  body: text('body').notNull(),
-  /** received | planned | fixed */
-  status: text('status').notNull().default('received'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [index('feedback_note_org_idx').on(table.organizationId, table.createdAt)]);
+export const feedbackNote = pgTable(
+  'feedback_note',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    /** received | planned | fixed */
+    status: text('status').notNull().default('received'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('feedback_note_org_idx').on(table.organizationId, table.createdAt)],
+);

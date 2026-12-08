@@ -19,7 +19,7 @@ export async function listQueue(
   db: AnyDb,
   organizationId: string,
   pigeonholeId: string,
-): Promise<typeof conversation.$inferSelect[]> {
+): Promise<(typeof conversation.$inferSelect)[]> {
   return db
     .select()
     .from(conversation)
@@ -59,7 +59,9 @@ export async function getConversation(
   const rows = await db
     .select()
     .from(conversation)
-    .where(and(eq(conversation.organizationId, organizationId), eq(conversation.id, conversationId)))
+    .where(
+      and(eq(conversation.organizationId, organizationId), eq(conversation.id, conversationId)),
+    )
     .limit(1);
   return rows[0];
 }
@@ -82,7 +84,7 @@ export async function listMessages(
   db: AnyDb,
   organizationId: string,
   conversationId: string,
-): Promise<typeof message.$inferSelect[]> {
+): Promise<(typeof message.$inferSelect)[]> {
   return db
     .select()
     .from(message)
@@ -98,7 +100,12 @@ export async function listMessages(
  */
 export async function moveConversation(
   db: AnyDb,
-  input: { organizationId: string; conversationId: string; pigeonholeId: string; movedById: string },
+  input: {
+    organizationId: string;
+    conversationId: string;
+    pigeonholeId: string;
+    movedById: string;
+  },
 ): Promise<typeof conversation.$inferSelect | undefined> {
   const rows = await db
     .update(conversation)
@@ -191,10 +198,7 @@ export async function reopenConversation(
     .update(conversation)
     .set({ status: 'needs_you', doneAt: null, snoozedUntil: null })
     .where(
-      and(
-        eq(conversation.organizationId, organizationId),
-        eq(conversation.id, conversationId),
-      ),
+      and(eq(conversation.organizationId, organizationId), eq(conversation.id, conversationId)),
     )
     .returning();
   return rows[0];
@@ -233,7 +237,11 @@ export async function createAmiDraft(
       status: 'draft',
     })
     .returning();
-  return rows[0];
+  const inserted = rows[0];
+  if (!inserted) {
+    throw new Error('draft insert returned no row');
+  }
+  return inserted;
 }
 
 /**
@@ -283,11 +291,7 @@ export async function undoDraftSend(
   db: AnyDb,
   input: { organizationId: string; draftId: string; undoneById: string },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
-  const current = await db
-    .select()
-    .from(amiDraft)
-    .where(eq(amiDraft.id, input.draftId))
-    .limit(1);
+  const current = await db.select().from(amiDraft).where(eq(amiDraft.id, input.draftId)).limit(1);
   const draft = current[0];
   if (!draft || draft.status !== 'sent' || !draft.undoDeadline || draft.undoDeadline < new Date()) {
     return undefined;
@@ -332,16 +336,22 @@ export async function getActiveDraft(
 /**
  * Append one line to the activity log (W-42). There is deliberately no
  * update or delete here: the log is append only, and any UPDATE or DELETE
- * against it is a defect (BUILD-NOTES, W-42).
+ * against it is a defect (BUILD-NOTES, W-42). The id is always generated
+ * here — the schema has no DB-side defaults.
  */
-export async function recordActivity(db: AnyDb, entry: NewActivityLogEntry): Promise<ActivityLogEntry> {
-  // Ids are generated app-side across the schema (no DB defaults), matching
-  // Better Auth's convention.
+export async function recordActivity(
+  db: AnyDb,
+  entry: Omit<NewActivityLogEntry, 'id'>,
+): Promise<ActivityLogEntry> {
   const rows = await db
     .insert(activityLog)
-    .values({ id: randomUUID(), ...entry })
+    .values({ ...entry, id: randomUUID() })
     .returning();
-  return rows[0];
+  const inserted = rows[0];
+  if (!inserted) {
+    throw new Error('activity log insert returned no row');
+  }
+  return inserted;
 }
 
 /** The conversation's log, newest first (W-41). */
@@ -382,7 +392,7 @@ export async function listShooed(
   db: AnyDb,
   organizationId: string,
   shooedPigeonholeId: string,
-): Promise<typeof conversation.$inferSelect[]> {
+): Promise<(typeof conversation.$inferSelect)[]> {
   return listQueue(db, organizationId, shooedPigeonholeId);
 }
 
@@ -391,7 +401,7 @@ export async function findConversations(
   db: AnyDb,
   organizationId: string,
   query: string,
-): Promise<typeof conversation.$inferSelect[]> {
+): Promise<(typeof conversation.$inferSelect)[]> {
   const pattern = `%${query}%`;
   return db
     .select()
@@ -410,9 +420,11 @@ export async function findConversations(
 export async function listUnsorted(
   db: AnyDb,
   organizationId: string,
-): Promise<typeof conversation.$inferSelect[]> {
+): Promise<(typeof conversation.$inferSelect)[]> {
   return db
     .select()
     .from(conversation)
-    .where(and(eq(conversation.organizationId, organizationId), isNull(conversation.sortConfidence)));
+    .where(
+      and(eq(conversation.organizationId, organizationId), isNull(conversation.sortConfidence)),
+    );
 }
