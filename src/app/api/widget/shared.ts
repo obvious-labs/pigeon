@@ -26,10 +26,7 @@ export async function authorizeWidgetKey(
   const connectorRow = key ? await getConnectorByWidgetKey(getDb(), key) : undefined;
   if (!connectorRow || connectorRow.state !== 'connected') {
     return {
-      error: Response.json(
-        { reason: NOT_SET_UP_COPY },
-        { status: 403, headers: NO_STORE },
-      ),
+      error: Response.json({ reason: NOT_SET_UP_COPY }, { status: 403, headers: NO_STORE }),
     };
   }
   return { organizationId: connectorRow.organizationId };

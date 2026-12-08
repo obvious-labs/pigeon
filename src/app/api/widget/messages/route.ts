@@ -3,7 +3,11 @@
  * and polls the thread here. The key and origin gate everything (C-10);
  * the visitor token in the body owns the thread.
  */
-import { VisitorChatNotFoundError, readVisitorChat, sendVisitorMessage } from '@/core/conversations/visitor';
+import {
+  VisitorChatNotFoundError,
+  readVisitorChat,
+  sendVisitorMessage,
+} from '@/core/conversations/visitor';
 import { getDb } from '@/db';
 import { authorizeWidgetKey, NO_STORE } from '../shared';
 

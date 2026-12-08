@@ -119,12 +119,21 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
       <section
         className="pg-widget"
         aria-label="Chat not available"
-        style={{ height: '100%', width: '100%', maxWidth: '100%', display: 'flex', flexDirection: 'column' }}
+        style={{
+          height: '100%',
+          width: '100%',
+          maxWidth: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
       >
         <div className="pg-widget-hd">
           <b>Ami</b>
         </div>
-        <div className="pg-widget-body" style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}>
+        <div
+          className="pg-widget-body"
+          style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
+        >
           <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
             <b style={{ display: 'block', fontSize: 16 }}>This chat is not set up</b>
             <span style={{ color: 'var(--text-secondary)', display: 'block' }}>
@@ -165,7 +174,12 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
     } catch {
       setMessages((current) => [
         ...current,
-        { id: `err-${Date.now()}`, role: 'ami', body: ERROR_LINE, createdAt: new Date().toISOString() },
+        {
+          id: `err-${Date.now()}`,
+          role: 'ami',
+          body: ERROR_LINE,
+          createdAt: new Date().toISOString(),
+        },
       ]);
       setPhase('empty');
     }
@@ -187,7 +201,12 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
     } catch {
       setMessages((current) => [
         ...current,
-        { id: `err-${Date.now()}`, role: 'ami', body: ERROR_LINE, createdAt: new Date().toISOString() },
+        {
+          id: `err-${Date.now()}`,
+          role: 'ami',
+          body: ERROR_LINE,
+          createdAt: new Date().toISOString(),
+        },
       ]);
       setPhase('ami');
     }
@@ -235,7 +254,8 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
     </p>
   ));
 
-  const lastIsAmiAnswer = bubbles.at(-1)?.key?.startsWith('err') === false && messages.at(-1)?.role === 'ami';
+  const lastIsAmiAnswer =
+    bubbles.at(-1)?.key?.startsWith('err') === false && messages.at(-1)?.role === 'ami';
 
   return (
     <ChatWidgetFrame
@@ -245,7 +265,9 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
       onSubmit={onSubmit}
       actions={
         phase === 'person' ? (
-          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>{WAITING_NOTE}</span>
+          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+            {WAITING_NOTE}
+          </span>
         ) : (
           <>
             {lastIsAmiAnswer ? (
@@ -321,7 +343,9 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
           }}
           onSubmit={(event) => void saveEmail(event)}
         >
-          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>{EMAIL_PROMPT}</span>
+          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+            {EMAIL_PROMPT}
+          </span>
           <input
             name="email"
             type="email"

@@ -590,7 +590,10 @@ export async function getOrganization(db: AnyDb, organizationId: string) {
 }
 
 /** The workspace id a signed-in user belongs to, undefined when they do not. */
-export async function getOrganizationIdByUser(db: AnyDb, userId: string): Promise<string | undefined> {
+export async function getOrganizationIdByUser(
+  db: AnyDb,
+  userId: string,
+): Promise<string | undefined> {
   const rows = await db
     .select({ organizationId: member.organizationId })
     .from(member)
@@ -644,10 +647,7 @@ export async function getMemberByUser(
 }
 
 /** The sites allowed to show the chat for one connector (C-10). */
-export async function listAllowedWidgetSites(
-  db: AnyDb,
-  connectorId: string,
-): Promise<string[]> {
+export async function listAllowedWidgetSites(db: AnyDb, connectorId: string): Promise<string[]> {
   const rows = await db
     .select({ origin: chatWidgetSite.origin })
     .from(chatWidgetSite)
@@ -660,10 +660,7 @@ export async function createConversation(
   db: AnyDb,
   values: typeof conversation.$inferInsert,
 ): Promise<typeof conversation.$inferSelect> {
-  const rows = await db
-    .insert(conversation)
-    .values(values)
-    .returning();
+  const rows = await db.insert(conversation).values(values).returning();
   const inserted = rows[0];
   if (!inserted) {
     throw new Error('conversation insert returned no row');
@@ -679,10 +676,7 @@ export async function addMessage(
   db: AnyDb,
   values: typeof message.$inferInsert,
 ): Promise<typeof message.$inferSelect> {
-  const rows = await db
-    .insert(message)
-    .values(values)
-    .returning();
+  const rows = await db.insert(message).values(values).returning();
   const inserted = rows[0];
   if (!inserted) {
     throw new Error('message insert returned no row');
@@ -735,10 +729,7 @@ export async function setCustomerEmail(
     .update(customer)
     .set({ email: input.email })
     .where(
-      and(
-        eq(customer.organizationId, input.organizationId),
-        eq(customer.id, input.customerId),
-      ),
+      and(eq(customer.organizationId, input.organizationId), eq(customer.id, input.customerId)),
     )
     .returning();
   return rows[0];

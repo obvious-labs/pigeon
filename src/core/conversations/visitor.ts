@@ -49,7 +49,8 @@ const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
 /** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
 const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
-export const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
+export const FALLBACK_SENT_DETAIL =
+  'the team reply went out by email after the visitor left the chat';
 
 /** The Ami model a route uses when no test supplies one (billing's pattern). */
 function defaultAmiModel(): AmiModel {
@@ -89,8 +90,7 @@ export interface VisitorChatState {
 
 /** Authorized, or the refusal copy the widget shows (C-10). */
 export type VisitorAuthorization =
-  | { ok: true; organizationId: string }
-  | { ok: false; reason: string };
+  { ok: true; organizationId: string } | { ok: false; reason: string };
 
 /**
  * The site check behind C-10: the workspace's connected chat-widget
@@ -168,9 +168,7 @@ export async function sendVisitorMessage(
     input.organizationId,
     input.visitorToken,
   );
-  const conversationRow =
-    existing ??
-    (await startVisitorConversation(db, ami, input));
+  const conversationRow = existing ?? (await startVisitorConversation(db, ami, input));
 
   await addMessage(db, {
     id: randomUUID(),

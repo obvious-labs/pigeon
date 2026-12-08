@@ -22,12 +22,7 @@ import {
 import { addMessage, moveConversationState } from '@/data-access/inbox';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createEmailDouble } from '@/test-support/email-double';
-import {
-  buildMember,
-  buildOrganization,
-  buildPigeonhole,
-  buildUser,
-} from '@/testing/factories';
+import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { chatWidgetSite, connector, member, organization, pigeonhole, user } from '@/db/schema';
 
@@ -85,8 +80,14 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
         }),
       ])
       .returning();
-    howToId = must(holeRows.find((hole) => hole.nameKey === 'how-to'), 'How-to').id;
-    needsHumanId = must(holeRows.find((hole) => hole.nameKey === 'needs-a-human'), 'Needs a human').id;
+    howToId = must(
+      holeRows.find((hole) => hole.nameKey === 'how-to'),
+      'How-to',
+    ).id;
+    needsHumanId = must(
+      holeRows.find((hole) => hole.nameKey === 'needs-a-human'),
+      'Needs a human',
+    ).id;
 
     await db.insert(member).values(
       buildMember({
@@ -119,16 +120,25 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
   });
 
   it('refuses anything not on the allow-list with the C-10 copy', async () => {
-    const noKey = await authorizeVisitorSite(db, { widgetKey: undefined, origin: 'https://docs.birdseed.example' });
+    const noKey = await authorizeVisitorSite(db, {
+      widgetKey: undefined,
+      origin: 'https://docs.birdseed.example',
+    });
     expect(noKey).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
 
-    const unknownKey = await authorizeVisitorSite(db, { widgetKey: 'wk-nope', origin: 'https://docs.birdseed.example' });
+    const unknownKey = await authorizeVisitorSite(db, {
+      widgetKey: 'wk-nope',
+      origin: 'https://docs.birdseed.example',
+    });
     expect(unknownKey).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
 
     const unallowed = await authorizeVisitorSite(db, { widgetKey, origin: 'https://evil.example' });
     expect(unallowed).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
 
-    const allowed = await authorizeVisitorSite(db, { widgetKey, origin: 'https://docs.birdseed.example' });
+    const allowed = await authorizeVisitorSite(db, {
+      widgetKey,
+      origin: 'https://docs.birdseed.example',
+    });
     expect(allowed).toEqual({ ok: true, organizationId: orgId });
   });
 
@@ -141,8 +151,14 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.phase).toBe('ami');
     expect(state.messages).toHaveLength(2);
-    expect(state.messages[0]).toMatchObject({ role: 'visitor', body: 'How do I import my seed catalog?' });
-    expect(state.messages[1]).toMatchObject({ role: 'ami', body: 'Here is a starting point for your reply.' });
+    expect(state.messages[0]).toMatchObject({
+      role: 'visitor',
+      body: 'How do I import my seed catalog?',
+    });
+    expect(state.messages[1]).toMatchObject({
+      role: 'ami',
+      body: 'Here is a starting point for your reply.',
+    });
   });
 
   it('leaves the holding line instead of drafting when the hole is not at Send (W-28)', async () => {
@@ -155,10 +171,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(state.phase).toBe('ami');
 
     // Second message on a hole downgraded below Send: the leash holds.
-    await db
-      .update(pigeonhole)
-      .set({ autonomy: 'draft_only' })
-      .where(eq(pigeonhole.id, howToId));
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
     const after = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
       visitorToken: 'visitor-token-1',
@@ -166,7 +179,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I\'ve passed your message to the team, and a person will follow up.',
+      body: "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.",
     });
   });
 
