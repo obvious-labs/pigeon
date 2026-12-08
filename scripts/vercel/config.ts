@@ -1,8 +1,10 @@
 /**
  * Vercel configuration as code (docs/decisions/0001, 0009).
  *
- * A Vercel project reads its manifest from vercel.json, not vercel.ts, so
- * `pnpm vercel:sync` renders this module to the committed vercel.json and
+ * This module lives at scripts/vercel/config.ts — not at the repo root —
+ * because Vercel now parses a root vercel.ts as a native config file, which
+ * collides with the committed vercel.json manifest ("Multiple configuration
+ * files found"). `pnpm vercel:sync` renders this module to vercel.json and
  * `pnpm vercel:doctor` checks both the manifest and the live project for
  * drift. Nothing that vercel.json can express may be set in the dashboard;
  * what no manifest can hold (env vars, the Neon integration, deployment
@@ -30,5 +32,3 @@ export const vercelConfig: VercelConfig = {
     'src/app/**/page.tsx': { maxDuration: 60 },
   },
 };
-
-export default vercelConfig;

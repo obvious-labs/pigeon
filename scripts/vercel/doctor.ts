@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expectedSettings } from './expected-settings';
-import { vercelConfig } from '../../vercel';
+import { vercelConfig } from './config';
 
 /**
  * Read-only drift check, runnable by any agent:
- * 1. vercel.json matches vercel.ts (the manifest is a build product).
+ * 1. vercel.json matches scripts/vercel/config.ts (the manifest is a build product).
  * 2. The live Vercel project matches scripts/vercel/expected-settings.ts.
  *
  * Needs VERCEL_TOKEN (or VERCEL_API_TOKEN) in the environment for the live
@@ -17,7 +17,9 @@ const problems: string[] = [];
 const manifest = JSON.parse(readFileSync('vercel.json', 'utf8'));
 for (const [key, value] of Object.entries(vercelConfig)) {
   if (JSON.stringify(manifest[key]) !== JSON.stringify(value)) {
-    problems.push(`vercel.json is out of date with vercel.ts at "${key}" — run pnpm vercel:sync`);
+    problems.push(
+      `vercel.json is out of date with scripts/vercel/config.ts at "${key}" — run pnpm vercel:sync`,
+    );
   }
 }
 
@@ -25,7 +27,7 @@ for (const [key, value] of Object.entries(vercelConfig)) {
 const token = process.env.VERCEL_TOKEN ?? process.env.VERCEL_API_TOKEN;
 if (!token) {
   process.stdout.write(
-    'vercel.json matches vercel.ts. Live-project check skipped: no VERCEL_TOKEN in the environment.\n' +
+    'vercel.json matches scripts/vercel/config.ts. Live-project check skipped: no VERCEL_TOKEN in the environment.\n' +
       expectedSettings.manual.map((m) => `manual: ${m}`).join('\n') +
       '\n',
   );
@@ -102,5 +104,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 process.stdout.write(
-  'vercel:doctor: no drift. Manifest matches vercel.ts; live project matches expected-settings.\n',
+  'vercel:doctor: no drift. Manifest matches scripts/vercel/config.ts; live project matches expected-settings.\n',
 );

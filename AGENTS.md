@@ -18,10 +18,10 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 | `pnpm test` / `test:unit` / `test:db` | Vitest. `unit` is pure logic; `db` runs on one in-process PGlite per file.                                                                                                          |
 | `pnpm build`                          | `next build` for every route. Needs no secrets (see `src/env.ts`).                                                                                                                  |
 | `pnpm db:generate`                    | drizzle-kit generates a SQL migration from `src/db/schema/`. Read the SQL before committing it.                                                                                     |
-| `pnpm db:migrate`                     | Applies migrations. Runs inside every Vercel deploy before the build (see `vercel.ts`).                                                                                             |
+| `pnpm db:migrate`                     | Applies migrations. Runs inside every Vercel deploy before the build (see `scripts/vercel/config.ts`).                                                                              |
 | `pnpm db:check`                       | Fails when schema and committed migrations disagree.                                                                                                                                |
-| `pnpm vercel:sync`                    | Renders `vercel.ts` → committed `vercel.json`.                                                                                                                                      |
-| `pnpm vercel:doctor`                  | Read-only drift check: manifest vs `vercel.ts`, live Vercel project vs `scripts/vercel/expected-settings.ts`. Needs `VERCEL_TOKEN` for the live half.                               |
+| `pnpm vercel:sync`                    | Renders `scripts/vercel/config.ts` → committed `vercel.json`.                                                                                                                       |
+| `pnpm vercel:doctor`                  | Read-only drift check: manifest vs `scripts/vercel/config.ts`, live Vercel project vs `scripts/vercel/expected-settings.ts`. Needs `VERCEL_TOKEN` for the live half.                |
 | `pnpm dev`                            | Plain `next dev` with no database; only the placeholder page renders. A full `dev:up` (private Postgres, emulators) arrives with the first package that needs one.                  |
 
 ## Principles
@@ -119,7 +119,7 @@ the server. None are live.
 
 - Expand, then contract: add columns nullable or defaulted, backfill, then a
   separate PR sets NOT NULL or drops. Never widen a type in place.
-- Migrations run in the deploy's build command (`vercel.ts`), against the
+- Migrations run in the deploy's build command (`scripts/vercel/config.ts`), against the
   unpooled URL; the app uses the pooled URL.
 - Two agents generating migrations: the migration is a build product until it
   merges. If main gains one while your PR is open, delete yours, rebase,
@@ -176,6 +176,6 @@ Dated one-liners for departures from the skill's defaults; full records in
 
 - 2026-12-08 — TypeScript pinned at 6.0.3 (not 7.x): typescript-eslint 8.75.0's peer range excludes 7.
 - 2026-12-08 — Node pinned at 24.x LTS (Active LTS as of 2026-12; 22.x is in maintenance).
-- 2026-12-08 — `vercel.ts` renders to committed `vercel.json` via `pnpm vercel:sync` (Vercel reads the JSON manifest, not a TS module); the doctor checks both halves.
+- 2026-12-08 — `scripts/vercel/config.ts` renders to committed `vercel.json` via `pnpm vercel:sync` (Vercel reads the JSON manifest, and now also parses a root `vercel.ts` natively, so the TS source must not sit at the root); the doctor checks both halves.
 - 2026-12-08 — Storybook, `dev:up`/`dev:down`/`dev:sweep`, auth wiring and the integrations harness are deliberately not in the scaffold; they arrive with the packages that need them (design system, F4/T2). This keeps F1 to the package its brief lists.
 - 2026-12-08 — `pnpm check` runs its six parts sequentially (no run-all dependency); it stays under 2 minutes by a wide margin.
