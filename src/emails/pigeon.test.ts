@@ -41,6 +41,7 @@ describe('the sign-in email (W-1)', () => {
       createElement(SignInEmail, {
         address: 'wren.castellanos@birdseed.example',
         signInUrl: 'https://pigeon.test/si',
+        workspaceName: 'Bird Seed',
       }),
     );
     const words = stripTags(html);
@@ -58,6 +59,36 @@ describe('the sign-in email (W-1)', () => {
     expect(text).toContain(
       'Press the button to sign in to Pigeon as wren.castellanos@birdseed.example.',
     );
+  });
+
+  it('greets a different workspace by its own name, never the demo seed', async () => {
+    const { html } = await renderEmail(
+      createElement(SignInEmail, {
+        address: 'nell@fieldnote.example',
+        signInUrl: 'https://pigeon.test/si',
+        workspaceName: 'Fieldnote Studio',
+      }),
+    );
+    const words = stripTags(html);
+    expect(words).toContain(
+      "Pigeon, the shared support inbox for Fieldnote Studio. You get this email because you're on Fieldnote Studio's team.",
+    );
+    expect(words).not.toContain('Bird Seed');
+  });
+
+  it('greets no team when the person has no workspace yet (first run)', async () => {
+    const { html } = await renderEmail(
+      createElement(SignInEmail, {
+        address: 'founder@newco.example',
+        signInUrl: 'https://pigeon.test/si',
+      }),
+    );
+    const words = stripTags(html);
+    expect(words).toContain(
+      'Pigeon, the shared support inbox. You get this email because you asked for a sign-in link.',
+    );
+    expect(words).not.toContain('Bird Seed');
+    expect(words).not.toContain("'s team.");
   });
 });
 

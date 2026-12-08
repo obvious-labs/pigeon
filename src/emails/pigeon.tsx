@@ -39,10 +39,15 @@ function CardPage({ preview, children }: { preview: string; children: React.Reac
 export interface SignInEmailProps {
   address: string;
   signInUrl: string;
+  /**
+   * The recipient's own workspace name. Undefined during first run, before
+   * the person's workspace exists — the footer then greets no team.
+   */
+  workspaceName?: string;
 }
 
 /** "Your sign-in link for Pigeon" (W-1). */
-export function SignInEmail({ address, signInUrl }: SignInEmailProps) {
+export function SignInEmail({ address, signInUrl, workspaceName }: SignInEmailProps) {
   return (
     <CardPage preview="Your sign-in link for Pigeon">
       <Wordmark />
@@ -54,8 +59,9 @@ export function SignInEmail({ address, signInUrl }: SignInEmailProps) {
         <Text style={smallStyle}>If you didn&apos;t ask for this, ignore it.</Text>
       </Card>
       <Footer>
-        Pigeon, the shared support inbox for Bird Seed. You get this email because you&apos;re on
-        Bird Seed&apos;s team.
+        {workspaceName
+          ? `Pigeon, the shared support inbox for ${workspaceName}. You get this email because you're on ${workspaceName}'s team.`
+          : 'Pigeon, the shared support inbox. You get this email because you asked for a sign-in link.'}
       </Footer>
     </CardPage>
   );

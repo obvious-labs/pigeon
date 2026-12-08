@@ -11,6 +11,7 @@ import { betterAuth, type BetterAuthOptions, type Auth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { nextCookies } from 'better-auth/next-js';
+import { eq } from 'drizzle-orm';
 
 import { PIGEON_SENDER, SignInEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
@@ -53,6 +54,23 @@ export interface AuthWiring {
   trustedOrigins?: string[];
 }
 
+/**
+ * The workspace whose name the sign-in email greets, resolved through the
+ * address the link is for: user → member → organization. Undefined when the
+ * address has no account yet (first-run sign-up) or belongs to no workspace
+ * — the email's footer then names no team.
+ */
+async function workspaceNameForEmail(db: AnyDb, email: string): Promise<string | undefined> {
+  const rows = await db
+    .select({ name: schema.organization.name })
+    .from(schema.user)
+    .innerJoin(schema.member, eq(schema.member.userId, schema.user.id))
+    .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
+    .where(eq(schema.user.email, email))
+    .limit(1);
+  return rows[0]?.name;
+}
+
 export function createAuth(wiring: AuthWiring): Auth {
   const options: BetterAuthOptions = {
     appName: 'Pigeon',
@@ -76,7 +94,10 @@ export function createAuth(wiring: AuthWiring): Auth {
       magicLink({
         expiresIn: SIGN_IN_LINK_TTL_SECONDS,
         sendMagicLink: async ({ email, url }) => {
-          const rendered = await renderEmail(SignInEmail({ address: email, signInUrl: url }));
+          const workspaceName = await workspaceNameForEmail(wiring.db, email);
+          const rendered = await renderEmail(
+            SignInEmail({ address: email, signInUrl: url, workspaceName }),
+          );
           const result = await wiring.email.send({
             from: PIGEON_SENDER,
             to: email,
