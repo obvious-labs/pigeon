@@ -25,6 +25,7 @@ export interface WebhookTarget {
   secretKey: string;
 }
 
+/** @public — the setup script prints it. */
 export interface WebhookEndpointPlan {
   url: string;
   events: string[];
@@ -74,6 +75,7 @@ export function planWebhookRegistration(
 }
 
 /** The registration Stripe's API would perform, as the script's shape. */
+/** @public — the setup script prints it. */
 export interface RegisteredEndpoint {
   endpointId: string;
   url: string;

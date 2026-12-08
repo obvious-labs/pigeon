@@ -9,9 +9,10 @@ import type { PlanId } from '@/integrations/billing/types';
 import { TRIAL_DAYS } from '@/integrations/billing/types';
 import { PLANS } from './plans';
 
-/** The trial's reminder fires 3 days before it ends (W-71). */
+/** The trial's reminder fires 3 days before it ends (W-71). @public — read by the trial-reminder schedule (later package). */
 export const TRIAL_REMINDER_DAYS = 3;
 
+/** Why a workspace left Flock; the activity log and emails name it. @public — consumed by the edges (later package). */
 export type DowngradeReason = 'trial_ended' | 'payment_failed' | 'cancellation_ran_out';
 
 export interface SubscriptionSnapshot {
@@ -94,7 +95,7 @@ export function lockedOutMemberIds(
   return sorted.filter((m) => !keep.has(m.userId)).map((m) => m.userId);
 }
 
-/** True when this member is locked out of replying and settings (W-71). */
+/** True when this member is locked out of replying and settings (W-71). @public — called by the reply/settings edges (later package). */
 export function isMemberLockedOut(
   members: readonly { userId: string; role: string; createdAt: Date }[],
   ownerUserId: string,

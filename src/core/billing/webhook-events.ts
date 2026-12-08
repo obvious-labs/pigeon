@@ -10,8 +10,6 @@ import { recordInvoice, updateSubscription } from '@/data-access/billing';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import type { BillingEventType } from '@/integrations/billing/types';
 
-export type { BillingEventType };
-
 export interface BillingEvent {
   /** Stripe's event id; replays carry the same id. */
   id: string;

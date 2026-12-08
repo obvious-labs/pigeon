@@ -25,6 +25,7 @@ import { buildOrganization } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { organization } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
+import type { BillingAdapter } from '@/integrations/billing/types';
 import { createBillingDouble, type BillingDouble } from '@/test-support/billing-double';
 import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';

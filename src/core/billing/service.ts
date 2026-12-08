@@ -28,7 +28,7 @@ import {
   type SubscriptionSnapshot,
 } from './state-machine';
 
-/** The fields the state machine reads off a subscription row. */
+/** The fields the state machine reads off a subscription row. @public — the edges build snapshots (later package). */
 export function snapshotOf(row: SubscriptionRow): SubscriptionSnapshot {
   return {
     plan: row.plan as SubscriptionSnapshot['plan'],
@@ -295,7 +295,7 @@ export async function findTrialExpired(
   return isTrialExpired(snapshotOf(row), now);
 }
 
-/** The monthly total Flock charges for the current seats, in cents (W-72). */
+/** The monthly total Flock charges for the current seats, in cents (W-72). @public — shown on the invite quote (later package). */
 export function currentMonthlyTotalCents(row: SubscriptionRow): number {
   return flockTotalCents(Math.max(1, row.seatCount));
 }

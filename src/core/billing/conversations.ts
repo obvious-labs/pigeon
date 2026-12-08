@@ -7,10 +7,10 @@
  */
 import type { PlanId } from '@/integrations/billing/types';
 
-/** Fledgling's monthly conversation limit (W-65). */
+/** Fledgling's monthly conversation limit (W-65). @public — read by the inbox notice (later package). */
 export const FLEDGLING_CONVERSATION_LIMIT = 100;
 
-/** The notice threshold: at 80 used, say how many are left (W-66). */
+/** The notice threshold: at 80 used, say how many are left (W-66). @public — read by the inbox notice (later package). */
 export const CONVERSATION_NOTICE_THRESHOLD = 80;
 
 export type ConversationMeter =

@@ -6,6 +6,7 @@
 import type { Plan, PlanId } from '@/integrations/billing/types';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 
+/** @public — rendered by the billing screens (later package). */
 export const FLEDGLING: Plan = {
   id: 'fledgling',
   name: 'Fledgling',
@@ -23,6 +24,7 @@ export const FLOCK: Plan = {
   priceCents: FLOCK_SEAT_PRICE_CENTS,
 };
 
+/** @public — rendered by the billing screens (later package). */
 export const AIRFORCE: Plan = {
   id: 'airforce',
   name: 'Airforce',
@@ -32,6 +34,7 @@ export const AIRFORCE: Plan = {
 };
 
 /** The trial is Flock's limits under the name the screens show (W-69). */
+/** @public — rendered by the billing screens (later package). */
 export const FLOCK_TRIAL: Plan = {
   id: 'flock_trial',
   name: 'Flock trial',

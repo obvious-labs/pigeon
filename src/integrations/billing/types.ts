@@ -13,7 +13,7 @@ export const FLOCK_SEAT_PRICE_CENTS = 2900;
 /** The trial's length in days (W-69). */
 export const TRIAL_DAYS = 14;
 
-/** How long a failed payment is retried before the downgrade (W-74). */
+/** How long a failed payment is retried before the downgrade (W-74). @public — read by the retry schedule (later package). */
 export const PAYMENT_RETRY_DAYS = 14;
 
 /** The events Pigeon's billing webhook endpoint subscribes to (decision 0006). */
