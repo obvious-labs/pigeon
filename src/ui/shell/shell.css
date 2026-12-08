@@ -6,6 +6,16 @@
  * every prototype.
  */
 
+/* The prototypes' body base: the body face on the ground color. */
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+}
+
 .shell {
   flex-wrap: wrap;
   min-height: 100dvh;
@@ -180,7 +190,24 @@
   }
 
   .phone-pages {
+    align-items: center;
+    gap: var(--space-1h);
+    min-height: var(--control-height);
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--raised);
+    color: var(--ground);
+    font: var(--weight-semibold) 14px var(--font-body);
+    white-space: nowrap;
+    cursor: pointer;
+    border: 0;
     justify-self: center;
+    display: inline-flex;
+  }
+
+  .phone-pages:hover,
+  .phone-pages[data-state='open'] {
+    background: var(--dark-line);
   }
 
   .phone-dock {
