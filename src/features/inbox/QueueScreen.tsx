@@ -1,0 +1,100 @@
+'use client';
+
+/**
+ * The queue column: title and count, the five show filters (URL-backed,
+ * so a filter survives a reload), the rows, Show more. Composes the
+ * design-system Filter, Marker, Chip, ConversationRow and EmptyState with
+ * the same .pg-queue markup the ConversationList pattern draws (the
+ * pattern's own pills are not clickable, and W-14 needs working filters).
+ */
+import { useRouter } from 'next/navigation';
+
+import { Chip } from '../../../design/system/components/Chip';
+import { ConversationRow } from '../../../design/system/patterns/inbox/conversation-row/ConversationRow';
+import { EmptyState } from '../../../design/system/components/EmptyState';
+import { Filter } from '../../../design/system/components/Filter';
+import { Marker } from '../../../design/system/components/Marker';
+import '../../../design/system/patterns/inbox/conversation-list/conversation-list.css';
+import type { QueueRowView } from './view';
+import './inbox.css';
+
+interface QueueFilterView {
+  key: string;
+  label: string;
+  pressed: boolean;
+  href: string;
+}
+
+export interface QueueScreenProps {
+  title: string;
+  /** The open count in words, e.g. "61 open". */
+  count: string;
+  filters: QueueFilterView[];
+  rows: QueueRowView[];
+  /** The open conversation's row href, marked aria-current. */
+  activeHref?: string;
+  /** Shown instead of the rows when nothing matches the filter. */
+  empty?: { title: string; words: string };
+  /** The next page's address; a plain link a server page can render. */
+  showMoreHref?: string;
+}
+
+export function QueueScreen({
+  title,
+  count,
+  filters,
+  rows,
+  activeHref,
+  empty,
+  showMoreHref,
+}: QueueScreenProps) {
+  const router = useRouter();
+  return (
+    <section className="pg-queue" aria-label="Conversations">
+      <header className="pg-queue-head">
+        <h1 className="pg-queue-title">{title}</h1>
+        <span className="pg-queue-count">{count}</span>
+      </header>
+      <fieldset aria-label="Show" className="pg-queue-pills">
+        {filters.map((filter) => (
+          <Filter
+            key={filter.key}
+            pressed={filter.pressed}
+            onClick={() => {
+              router.push(filter.href);
+            }}
+          >
+            {filter.label}
+          </Filter>
+        ))}
+      </fieldset>
+      <div className="pg-queue-rows">
+        {rows.length === 0 && empty ? (
+          <EmptyState title={empty.title} role="status">
+            {empty.words}
+          </EmptyState>
+        ) : (
+          rows.map((row) => (
+            <ConversationRow
+              key={row.id}
+              href={row.href}
+              label={row.label}
+              name={row.name}
+              marker={<Marker kind={row.markerKind} />}
+              time={row.time}
+              subject={row.subject}
+              snippet={row.snippet}
+              chip={<Chip tone={row.chipTone}>{row.chipLabel}</Chip>}
+              current={row.href === activeHref || undefined}
+            />
+          ))
+        )}
+        {showMoreHref ? (
+          <a className="pg-show-more" href={showMoreHref}>
+            Show more
+          </a>
+        ) : null}
+      </div>
+    </section>
+  );
+}

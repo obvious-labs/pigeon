@@ -6,6 +6,7 @@
 import type { AnyDb } from '@/data-access/types';
 import {
   countCustomerConversations,
+  getActiveDraft,
   getConversation,
   getCustomer,
   getPigeonholeById,
@@ -13,8 +14,8 @@ import {
   listMessages,
 } from '@/data-access/inbox';
 
-/** One message of the thread, oldest first (W-16). */
-interface ThreadMessage {
+/** One message of the thread, oldest first (W-16). @public — the thread views render these messages. */
+export interface ThreadMessage {
   id: string;
   direction: string;
   /** The "via ..." channel: gmail | slack | chat (W-16). */
@@ -26,9 +27,10 @@ interface ThreadMessage {
 }
 
 /** The customer panel (W-16): company, plan, customer since, conversations. */
-interface CustomerSummary {
+export interface CustomerSummary {
   id: string;
   name: string;
+  email: string | null;
   company: string | null;
   plan: string | null;
   customerSince: Date | null;
@@ -45,6 +47,8 @@ export interface ConversationDetail {
   sortConfidence: number | null;
   assignedTo: { id: string; name: string } | null;
   messages: ThreadMessage[];
+  /** The one active Ami draft on the conversation, read-only (W-16). */
+  draft: { body: string } | null;
   customer: CustomerSummary;
 }
 
@@ -67,12 +71,13 @@ export async function getConversationDetail(
     throw new Error(`conversation ${conversationId} names a missing customer`);
   }
 
-  const [assignee, messageRows, conversationCount] = await Promise.all([
+  const [assignee, messageRows, conversationCount, draft] = await Promise.all([
     conversationRow.assignedToId
       ? getUserById(db, conversationRow.assignedToId)
       : Promise.resolve(undefined),
     listMessages(db, organizationId, conversationId),
     countCustomerConversations(db, organizationId, conversationRow.customerId),
+    getActiveDraft(db, conversationId),
   ]);
 
   const messages: ThreadMessage[] = [];
@@ -102,9 +107,11 @@ export async function getConversationDetail(
     sortConfidence: conversationRow.sortConfidence,
     assignedTo: assignee ?? null,
     messages,
+    draft: draft ? { body: draft.body } : null,
     customer: {
       id: customerRow.id,
       name: customerRow.name,
+      email: customerRow.email,
       company: customerRow.company,
       plan: customerRow.plan,
       customerSince: customerRow.customerSince,

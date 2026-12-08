@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { AppShell } from './AppShell';
+import type { AppShellProps } from './AppShell';
 import type { ReactNode } from 'react';
 
 /**
@@ -15,9 +16,15 @@ import type { ReactNode } from 'react';
 export function ShellFrame({
   children,
   onSignOut,
+  sidebar,
+  find,
+  findSheet,
 }: {
   children: ReactNode;
   onSignOut: () => Promise<void>;
+  sidebar?: AppShellProps['sidebar'];
+  find?: ReactNode;
+  findSheet?: ReactNode;
 }) {
   const pathname = usePathname();
   const signOutAndLeave = () =>
@@ -26,7 +33,13 @@ export function ShellFrame({
     });
 
   return (
-    <AppShell pathname={pathname} onSignOut={signOutAndLeave}>
+    <AppShell
+      pathname={pathname}
+      onSignOut={signOutAndLeave}
+      sidebar={sidebar}
+      find={find}
+      findSheet={findSheet}
+    >
       {children}
     </AppShell>
   );

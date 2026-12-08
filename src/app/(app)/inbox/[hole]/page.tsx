@@ -1,11 +1,112 @@
-import { PlaceholderPage } from '@/ui/shell/PlaceholderPage';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+
+import { requireAuthSession } from '@/auth/session';
+import { FILTERS, parseFilter } from '@/core/conversations/filters';
+import {
+  countInboxRows,
+  countPigeonholeRows,
+  getInboxSidebar,
+  listInboxRows,
+  listPigeonholeRows,
+} from '@/core/conversations/queue';
+import { resolveWorkspaceId } from '@/core/workspace';
+import { getDb } from '@/db';
+import { QueueScreen } from '@/features/inbox/QueueScreen';
+import { toQueueRowView } from '@/features/inbox/view';
+import type { QueueRowView } from '@/features/inbox/view';
 
 /**
- * Every inbox pigeonhole and the All view share this route; the inbox
- * package fills it. /inbox/all is the view the sidebar's Inbox row opens.
+ * The queue page (W-14, W-15): /inbox/all is the main inbox, /inbox/{hole}
+ * one pigeonhole's queue. The filter lives in the URL, so a filtered queue
+ * survives a reload and is shareable; Show more pages through ?limit.
  */
-export default async function InboxHolePage({ params }: { params: Promise<{ hole: string }> }) {
+interface QueuePageProps {
+  params: Promise<{ hole: string }>;
+  searchParams: Promise<{ filter?: string; limit?: string }>;
+}
+
+const DEFAULT_LIMIT = 50;
+
+function toLimit(value: string | undefined): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  if (!Number.isFinite(parsed) || parsed < DEFAULT_LIMIT) {
+    return DEFAULT_LIMIT;
+  }
+  return Math.min(parsed, 500);
+}
+
+export async function generateMetadata({ params }: QueuePageProps): Promise<Metadata> {
   const { hole } = await params;
-  const title = hole === 'all' ? 'Inbox' : `Inbox: ${hole}`;
-  return <PlaceholderPage title={title} />;
+  const name = hole === 'all' ? 'Inbox' : hole;
+  return { title: `${name} - Pigeon` };
+}
+
+export default async function QueuePage({ params, searchParams }: QueuePageProps) {
+  const { hole } = await params;
+  const { filter: filterParam, limit: limitParam } = await searchParams;
+  const filter = parseFilter(filterParam);
+  const limit = toLimit(limitParam);
+
+  const session = await requireAuthSession();
+  const db = getDb();
+  const organizationId = await resolveWorkspaceId(db, session.user.id);
+
+  const sidebar = await getInboxSidebar(db, organizationId);
+  const isAll = hole === 'all';
+  const holeSummary = isAll
+    ? null
+    : sidebar.pigeonholes.find((candidate) => candidate.nameKey === hole);
+  if (!isAll && !holeSummary) {
+    notFound();
+  }
+  const holeView = holeSummary ?? { id: '', name: 'Inbox', nameKey: 'all', color: '', open: 0 };
+
+  const [rows, count] = await Promise.all([
+    isAll
+      ? listInboxRows(db, organizationId, filter)
+      : listPigeonholeRows(db, organizationId, holeSummary!.id, filter),
+    isAll
+      ? countInboxRows(db, organizationId, filter)
+      : countPigeonholeRows(db, organizationId, holeSummary!.id, filter),
+  ]);
+
+  // Queue rows carry a pigeonhole id; the sidebar's hole list turns that
+  // into each row's own queue address (W-15's marker and link).
+  const holesById = new Map(sidebar.pigeonholes.map((candidate) => [candidate.id, candidate]));
+  const now = new Date();
+  const views: QueueRowView[] = rows.map((row) =>
+    toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now),
+  );
+
+  const filters = FILTERS.map((choice) => ({
+    key: choice.key,
+    label: choice.label,
+    pressed: choice.key === filter,
+    href: `/inbox/${hole}?filter=${choice.key}`,
+  }));
+
+  const empty = {
+    title: 'Nothing here',
+    words: 'No conversations match this filter yet.',
+  };
+
+  const nextLimit = limit + DEFAULT_LIMIT;
+  const showMoreHref =
+    rows.length >= limit ? `/inbox/${hole}?filter=${filter}&limit=${nextLimit}` : undefined;
+
+  return (
+    <div className="pg-inbox" data-open="list">
+      <div className="pg-inbox-list">
+        <QueueScreen
+          title={isAll ? 'Inbox' : holeView.name}
+          count={filter === 'done' ? `${count} done` : `${count} open`}
+          filters={filters}
+          rows={views}
+          empty={empty}
+          showMoreHref={showMoreHref}
+        />
+      </div>
+    </div>
+  );
 }

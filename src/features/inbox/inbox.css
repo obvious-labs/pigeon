@@ -1,0 +1,227 @@
+/*
+ * The inbox screens' layout CSS, authored from the answer prototype's
+ * .pg-inbox rules (design/system/reference/patterns/answer.css). The
+ * design-system patterns own their own classes (.pg-queue, .pg-row,
+ * .pg-msg, .pg-draft); this file owns only the page layout the patterns
+ * sit in. The phone breakpoint is 800px, as in every prototype.
+ */
+
+.pg-inbox {
+  flex-wrap: wrap;
+  min-height: 100dvh;
+  display: flex;
+}
+
+.pg-inbox-list {
+  flex: 1 1 var(--inbox-list-min);
+  background: var(--surface-alt);
+  border-right: var(--border);
+  min-width: 0px;
+}
+
+.pg-inbox-conversation {
+  flex: 999 1 var(--inbox-conversation-min);
+  min-width: 0px;
+  padding: var(--space-6);
+  gap: var(--space-4);
+  flex-direction: column;
+  display: flex;
+}
+
+.pg-inbox-details {
+  flex: 1 1 var(--inbox-details-min);
+  border-left: var(--border);
+  min-width: 0px;
+  padding: var(--space-6) var(--space-5);
+  gap: var(--space-5);
+  flex-direction: column;
+  display: flex;
+}
+
+/* The back link only shows on the phone, where the list column hides. */
+.pg-back {
+  display: none;
+}
+
+.pg-conversation-hd {
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  display: flex;
+}
+
+.pg-conversation-subject h1 {
+  margin: 0 0 var(--space-2);
+  font: 700 26px/1.25 var(--font-display);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.pg-conversation-chips {
+  gap: var(--space-1h);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.pg-conversation-tools {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.pg-btn--tool {
+  padding: 0 var(--space-3h);
+  border-radius: var(--radius-sm);
+  border: var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 13px var(--font-body);
+}
+
+.pg-btn--tool:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.pg-conversation-tools .pg-btn--tool {
+  min-height: 44px;
+}
+
+/* The Snooze and Move menus hang from a positioned wrapper under the tool. */
+.pg-move {
+  position: relative;
+  display: inline-flex;
+}
+
+.pg-move .pg-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  /* Above the scrim (z-index 30), matching the design system's dialog layer. */
+  z-index: 31;
+}
+
+.conv-person {
+  align-items: center;
+  gap: var(--space-3);
+  display: flex;
+}
+
+.conv-person-words {
+  flex-direction: column;
+  min-width: 0px;
+  display: flex;
+}
+
+.conv-person-words b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.conv-person-words span {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.conv-person-words .conv-person-email {
+  overflow-wrap: anywhere;
+}
+
+.conv-facts {
+  gap: var(--space-3) var(--space-2);
+  grid-template-columns: repeat(2, minmax(0px, 1fr));
+  margin: 0px;
+  font-size: 13px;
+  display: grid;
+}
+
+.conv-facts dt {
+  color: var(--text-meta);
+}
+
+.conv-facts dd {
+  margin: 2px 0px 0px;
+  font-weight: 600;
+}
+
+.conv-details-group {
+  gap: var(--space-2);
+  flex-direction: column;
+  display: flex;
+}
+
+/* Find's results panel, from answer.css; the panel hangs off the field. */
+.pg-side-find-wrap {
+  position: relative;
+}
+
+.pg-side-find-panel {
+  top: var(--space-4);
+  left: calc(var(--sidebar-width) + var(--space-2));
+  width: min(420px, calc(100vw - var(--sidebar-width) - 32px));
+  max-height: min(560px, 100dvh - 32px);
+  color: var(--ink);
+  position: fixed;
+  overflow-y: auto;
+}
+
+.pg-side-find-panel .pg-find-empty {
+  padding: var(--space-2) var(--space-3);
+}
+
+.pg-find-result {
+  padding: var(--space-2) var(--space-3);
+  flex-direction: column;
+  align-items: flex-start;
+  text-decoration: none;
+}
+
+.pg-find-detail {
+  color: var(--text-meta);
+  font-weight: 400;
+  align-items: center;
+  gap: var(--space-2);
+  display: inline-flex;
+}
+
+.pg-find-empty {
+  gap: var(--space-1);
+  flex-direction: column;
+  display: flex;
+}
+
+.pg-find-empty span {
+  color: var(--text-meta);
+}
+
+@media (max-width: 799px) {
+  .pg-inbox {
+    display: block;
+  }
+
+  .pg-inbox[data-open='conversation'] .pg-inbox-list,
+  .pg-inbox[data-open='list'] .pg-inbox-conversation,
+  .pg-inbox[data-open='list'] .pg-inbox-details {
+    display: none;
+  }
+
+  .pg-inbox-list,
+  .pg-inbox-details {
+    border: 0px;
+  }
+
+  .pg-inbox-conversation {
+    padding: var(--space-4);
+  }
+
+  .pg-back {
+    display: inline-flex;
+  }
+
+  .pg-side-find-panel {
+    left: var(--space-3);
+    right: var(--space-3);
+    width: auto;
+  }
+}

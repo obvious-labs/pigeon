@@ -1,0 +1,111 @@
+'use client';
+
+/**
+ * The conversation screen (W-16, W-17): the queue column beside the open
+ * thread and the customer details. W-16 asks for the thread, the customer
+ * facts and the sort note; snooze, done and move come from
+ * ConversationTools. Ami's draft renders read-only — the draft flows are
+ * a later package (T4).
+ */
+import { AmiDraft } from '../../../design/system/patterns/inbox/ami-draft/AmiDraft';
+import { Avatar } from '../../../design/system/components/Avatar';
+import { Chip } from '../../../design/system/components/Chip';
+import { ThreadMessage } from '../../../design/system/patterns/inbox/thread-message/ThreadMessage';
+import type { QueueScreenProps } from './QueueScreen';
+import type { ConversationToolsProps } from './ConversationTools';
+import { QueueScreen } from './QueueScreen';
+import { ConversationTools } from './ConversationTools';
+import { initialsOf } from './view';
+import type { ThreadMessageView } from './view';
+import './inbox.css';
+
+interface ConversationScreenData {
+  subject: string;
+  holeName: string;
+  sortNote: string | null;
+  messages: ThreadMessageView[];
+  draftBody: string | null;
+  isDone: boolean;
+  snoozedUntil: string | null;
+}
+
+interface ConversationDetailsData {
+  name: string;
+  email: string | null;
+  facts: { label: string; value: string }[];
+}
+
+export interface ConversationScreenProps {
+  backHref: string;
+  queue: QueueScreenProps;
+  conversation: ConversationScreenData;
+  tools: Omit<ConversationToolsProps, 'isDone'>;
+  details: ConversationDetailsData;
+}
+
+export function ConversationScreen({
+  backHref,
+  queue,
+  conversation,
+  tools,
+  details,
+}: ConversationScreenProps) {
+  return (
+    <div className="pg-inbox" data-open="conversation">
+      <div className="pg-inbox-list">
+        <QueueScreen {...queue} />
+      </div>
+      <a className="pg-btn pg-btn--quiet pg-back" href={backHref}>
+        Back to {queue.title}
+      </a>
+      <section className="pg-inbox-conversation" aria-label="The conversation">
+        <header className="pg-conversation-hd">
+          <div className="pg-conversation-subject">
+            <h1>{conversation.subject}</h1>
+            <div className="pg-conversation-chips">
+              <Chip>{conversation.holeName}</Chip>
+              {conversation.sortNote ? <Chip>{conversation.sortNote}</Chip> : null}
+              {conversation.snoozedUntil ? <Chip>{conversation.snoozedUntil}</Chip> : null}
+            </div>
+          </div>
+          <ConversationTools {...tools} isDone={conversation.isDone} />
+        </header>
+        <div className="pg-thread">
+          {conversation.messages.map((message, index) => (
+            <ThreadMessage
+              key={index}
+              who={message.who}
+              from={message.from}
+              time={message.time}
+              body={message.body}
+            />
+          ))}
+        </div>
+        {conversation.draftBody ? (
+          <AmiDraft status="Waiting for your review" body={conversation.draftBody} />
+        ) : null}
+      </section>
+      <aside className="pg-inbox-details" aria-label="Customer details">
+        <div className="conv-details-group">
+          <div className="conv-person">
+            <Avatar size={44} fill="var(--line-soft)" ink="var(--ink)">
+              {initialsOf(details.name)}
+            </Avatar>
+            <span className="conv-person-words">
+              <b>{details.name}</b>
+              {details.email ? <span className="conv-person-email">{details.email}</span> : null}
+            </span>
+          </div>
+          <dl className="conv-facts">
+            {details.facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </aside>
+    </div>
+  );
+}
