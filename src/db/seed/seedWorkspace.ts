@@ -25,7 +25,7 @@
 import { sql } from 'drizzle-orm';
 
 import { member, organization, user } from '@/db/schema/auth';
-import { chatWidgetSite, connector } from '@/db/schema/connectors';
+import { chatWidgetSite, connector, slackChannel } from '@/db/schema/connectors';
 import {
   flock,
   flockHunch,
@@ -57,6 +57,7 @@ import {
   HUNCH,
   HOUSE_RULES,
   PIGEONHOLES,
+  SHARED_SLACK_CHANNELS,
   SUBSCRIPTION,
   TEAM,
   type PigeonholeKey,
@@ -250,6 +251,16 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       connectorId: 'cnx-chat_widget',
       organizationId: ORGANIZATION_ID,
       origin,
+    })),
+  );
+  await db.insert(slackChannel).values(
+    SHARED_SLACK_CHANNELS.map((channel) => ({
+      id: channel.id,
+      organizationId: ORGANIZATION_ID,
+      connectorId: 'cnx-slack',
+      channelId: channel.channelId,
+      name: channel.name,
+      company: channel.company,
     })),
   );
 

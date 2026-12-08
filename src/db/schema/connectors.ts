@@ -48,6 +48,35 @@ export const chatWidgetSite = pgTable(
 );
 
 /**
+ * A shared customer Slack channel (C-11, W-53): the channel id is how an
+ * inbound Slack event finds its workspace. The id is unique across all
+ * workspaces — a channel belongs to exactly one, so routing is a lookup,
+ * never a guess. `company` is the customer side of the shared channel
+ * ("Shared between Fieldnote Studio and Bird Seed"), used when intake
+ * creates a customer for a first-time author.
+ */
+export const slackChannel = pgTable(
+  'slack_channel',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    connectorId: text('connector_id')
+      .notNull()
+      .references(() => connector.id, { onDelete: 'cascade' }),
+    channelId: text('channel_id').notNull(),
+    name: text('name').notNull(),
+    company: text('company'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('slack_channel_channel_id_unique').on(table.channelId),
+    index('slack_channel_org_idx').on(table.organizationId),
+  ],
+);
+
+/**
  * Feedback notes (track 10, W-81, W-82): the team's notes to the people who
  * make Pigeon. Status is changed only by them.
  */

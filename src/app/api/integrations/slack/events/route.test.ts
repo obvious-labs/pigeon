@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createHmac } from 'node:crypto';
+
+import { POST, verifySlackSignature } from './route';
+import { getEnv } from '@/env';
+
+vi.mock('@/db', () => ({ getDb: vi.fn() }));
+vi.mock('@/env', () => ({ getEnv: vi.fn() }));
+
+const CHALLENGE_BODY = JSON.stringify({ type: 'url_verification', challenge: 'q9xT1' });
+
+/** Slack's signing header for a body, as the Events API computes it. */
+function signedHeaders(
+  secret: string,
+  body: string,
+  timestampSeconds = Math.floor(Date.now() / 1000),
+) {
+  const signature = createHmac('sha256', secret)
+    .update(`v0:${timestampSeconds}:${body}`)
+    .digest('hex');
+  return new Headers({
+    'x-slack-signature': `v0=${signature}`,
+    'x-slack-timestamp': String(timestampSeconds),
+  });
+}
+
+beforeEach(() => {
+  vi.mocked(getEnv).mockReturnValue({
+    appEnv: 'sandbox',
+    slackSigningSecret: 'test-signing-secret',
+  } as ReturnType<typeof getEnv>);
+});
+
+afterEach(() => {
+  vi.mocked(getEnv).mockReset();
+});
+
+describe('verifySlackSignature', () => {
+  const secret = 'test-signing-secret';
+
+  it('accepts a fresh valid signature', () => {
+    expect(
+      verifySlackSignature(secret, signedHeaders(secret, CHALLENGE_BODY), CHALLENGE_BODY),
+    ).toBe(true);
+  });
+
+  it('rejects a signature computed over different bytes', () => {
+    expect(
+      verifySlackSignature(secret, signedHeaders(secret, CHALLENGE_BODY), '{"tampered":true}'),
+    ).toBe(false);
+  });
+
+  it('rejects a stale timestamp outside Slack\u2019s replay window', () => {
+    const old = Math.floor(Date.now() / 1000) - 601;
+    expect(
+      verifySlackSignature(secret, signedHeaders(secret, CHALLENGE_BODY, old), CHALLENGE_BODY),
+    ).toBe(false);
+  });
+
+  it('rejects requests without Slack signature headers', () => {
+    expect(verifySlackSignature(secret, new Headers(), CHALLENGE_BODY)).toBe(false);
+  });
+});
+
+describe('POST /api/integrations/slack/events', () => {
+  it('answers the url_verification handshake with the challenge', async () => {
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', {
+        method: 'POST',
+        headers: signedHeaders('test-signing-secret', CHALLENGE_BODY),
+        body: CHALLENGE_BODY,
+      }),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ action: 'challenge', challenge: 'q9xT1' });
+  });
+
+  it('refuses an unverifiable signature with 401', async () => {
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', {
+        method: 'POST',
+        headers: signedHeaders('wrong-secret', CHALLENGE_BODY),
+        body: CHALLENGE_BODY,
+      }),
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it('refuses a production deployment without a signing secret', async () => {
+    vi.mocked(getEnv).mockReturnValue({ appEnv: 'production' } as ReturnType<typeof getEnv>);
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', {
+        method: 'POST',
+        body: CHALLENGE_BODY,
+      }),
+    );
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: expect.any(String) });
+  });
+
+  it('accepts an unsigned event in non-production without a signing secret', async () => {
+    vi.mocked(getEnv).mockReturnValue({ appEnv: 'sandbox' } as ReturnType<typeof getEnv>);
+    const body = JSON.stringify({ type: 'url_verification', challenge: 'open-sesame' });
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', { method: 'POST', body }),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      action: 'challenge',
+      challenge: 'open-sesame',
+    });
+  });
+
+  it('answers unrecognized payloads with an ignored outcome, not an error', async () => {
+    const body = 'not json at all';
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', {
+        method: 'POST',
+        headers: signedHeaders('test-signing-secret', body),
+        body,
+      }),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      action: 'ignored',
+      reason: 'unrecognized_payload',
+    });
+  });
+});
