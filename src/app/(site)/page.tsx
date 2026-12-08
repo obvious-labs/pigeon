@@ -1,16 +1,19 @@
+import { headers } from 'next/headers';
+
+import { hasSessionHeaders } from '@/auth/session';
 import { Avatar } from '../../../design/system/components/Avatar';
 import { buttonClass } from '../../../design/system/components/Button';
 import { chipClass } from '../../../design/system/components/Chip';
 import { AutonomyDemo } from './_components/AutonomyDemo';
-import { isSignedIn } from './_components/session';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
 
 /**
  * The home page, drawn from visit.html's site-home state, word for word.
- * Everything here is static markup: no database, no session, no provider, so
- * the page loads in full even when the app and its services are down (P-2).
- * Signed in, every account action reads "Open Pigeon" (P-3).
+ * Everything here is static markup: no database, no provider, so the page
+ * loads in full even when the app and its services are down (P-2). The only
+ * per-request read is the session cookie's presence (never the database),
+ * which swaps every account action to "Open Pigeon" signed in (P-3).
  *
  * Buttons that are links compose the design library's buttonClass; the card,
  * chip and tile markup mirrors the prototype's classes exactly (the library's
@@ -176,8 +179,8 @@ function Tile({
   );
 }
 
-export default function HomePage() {
-  const signedIn = isSignedIn();
+export default async function HomePage() {
+  const signedIn = hasSessionHeaders(await headers());
   const startHref = '/sign-in?intent=start';
   const openPigeon = signedIn;
 

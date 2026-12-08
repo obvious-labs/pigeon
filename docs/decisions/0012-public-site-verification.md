@@ -15,3 +15,5 @@
 **Confirmation:** the shell-leak PR documents the rendered DOM showing no session/DB fetch on public pages; the T1 re-check records P-2 verified against a broken-DATABASE_URL preview.
 
 **Revisit when:** a criterion needs a data-backed public page, or signed-in users' sessions appear on public pages.
+
+**Revisited December 8, 2026 (P-3):** the signed-in site header arrives. The home page reads the session cookie's presence only, through `hasSessionHeaders` (T2a), never the database - a page renders in full with an unreachable DATABASE_URL exactly as before, and the doc pages (changelog, privacy, terms) stay fully session-free because the prototype draws them identical signed in or out. P-2's mechanism is unchanged.

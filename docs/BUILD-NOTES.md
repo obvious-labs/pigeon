@@ -34,6 +34,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The design-system assets (mascot SVG, connector JPGs) are byte-identical to the prototype's embedded base64 art; the site serves copies under `public/site/`. If the design system changes the art, re-copy.
 - Route resolution gotchas from Next 16 App Router: unknown top-level paths resolve against `src/app/not-found.tsx`, not a route group's `not-found.tsx` (the group's file was removed; the root one renders the shared `NotFoundScreen`). And an `src/app/page.tsx` placeholder wins `/` over a route group's page with a confusingly low-key error — the F1 placeholder's deletion was part of this package.
 - The signed-in variants (header/footer/pricing read "Open Pigeon") are gated on a `session.ts` helper that currently always reports signed out; re-verify visually once Better Auth is wired into the site group.
+- Better Auth is now wired in (T2a): the home page reads `hasSessionHeaders(await headers())` - cookie presence only, no database - and the always-signed-out stub `_components/session.ts` is gone. The doc pages stay session-free on purpose: the visit prototype draws the changelog identical signed in or out (`site-changelog-signed-in` still shows Sign in / Start free), which is also what P-4's "the same whether or not you are signed in" asks for. Reading `headers()` makes the home page dynamic; that is the price of P-3 and it costs nothing else, since the page still touches no database or provider.
 
 ### Learned by the data-model package (F2, 2026-12-08)
 
