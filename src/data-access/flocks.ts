@@ -379,6 +379,15 @@ export async function findOpenFlocksWithIssue(db: AnyDb): Promise<
   return rows;
 }
 
+/** One flock by id alone — the checker's simulation route has no session. */
+export async function getFlockById(
+  db: AnyDb,
+  flockId: string,
+): Promise<typeof flock.$inferSelect | undefined> {
+  const rows = await db.select().from(flock).where(eq(flock.id, flockId)).limit(1);
+  return rows[0];
+}
+
 /** The workspace's hunches not yet dismissed and not yet flocks (K-2). */
 export async function listOpenHunches(
   db: AnyDb,

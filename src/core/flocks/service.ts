@@ -13,6 +13,7 @@ import {
   findOpenFlocksByFingerprint,
   findOpenFlocksWithIssue,
   getFlock,
+  getFlockById,
   getFlockIssue,
   getFlockMembership,
   getReturnFlight,
@@ -23,6 +24,7 @@ import {
   recordReturnFlightEvent,
   recordReturnFlightNote,
   setReturnFlightArmed,
+  updateFlockIssueStatus,
   upsertHunch,
   attachHunchToFlock,
   getHunch,
@@ -32,6 +34,7 @@ import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
 import type { AnyDb } from '@/data-access/types';
 import type { flockReturnFlightEvent } from '@/db/schema';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
+import { flockLiveConnectors } from './connectors';
 import {
   returnFlightEmailSubject,
   UNKNOWN_ISSUE_COPY,
@@ -547,4 +550,41 @@ export async function checkAllFlockLandings(
     failed += result.failed;
   }
   return { landed, notes, failed };
+}
+
+/**
+ * The checker's simulation of a merged pull request (BUILD-NOTES
+ * recipe): mark the flock's linked issue shipped — what a merged PR
+ * writes — then run the landing check for its workspace on the spot.
+ * Refuses a flock that is not in the air or has no linked issue, so a
+ * checker sees the mistake instead of a silent no-op.
+ */
+export async function simulateFlockMerge(
+  db: AnyDb,
+  connectors: FlockDeliveryConnectors,
+  input: { flockId: string },
+): Promise<
+  | { ok: true; landed: string[]; notes: number; failed: number }
+  | { ok: false; reason: 'not_found' | 'no_issue' | 'not_open' }
+> {
+  const flockRow = await getFlockById(db, input.flockId);
+  if (!flockRow) {
+    return { ok: false, reason: 'not_found' };
+  }
+  if (flockRow.status !== 'in_the_air') {
+    return { ok: false, reason: 'not_open' };
+  }
+  const issue = await getFlockIssue(db, flockRow.organizationId, input.flockId);
+  if (!issue) {
+    return { ok: false, reason: 'no_issue' };
+  }
+  await updateFlockIssueStatus(db, {
+    organizationId: flockRow.organizationId,
+    flockId: input.flockId,
+    issueStatus: 'shipped',
+  });
+  const result = await checkFlockLandings(db, flockLiveConnectors().github, connectors, {
+    organizationId: flockRow.organizationId,
+  });
+  return { ok: true, ...result };
 }
