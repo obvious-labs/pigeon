@@ -24,6 +24,24 @@ import { resolveAdapterMode } from '@/integrations/modes';
 /** The magic-link lifetime: 15 minutes, per W-2 and the emails prototype. */
 export const SIGN_IN_LINK_TTL_SECONDS = 15 * 60;
 
+/**
+ * The product's own domains. Production serves trypigeon.app (the Google
+ * redirect and every email link point here), while a Vercel production
+ * deployment derives its appUrl from VERCEL_URL — the *.vercel.app domain —
+ * so the request origin does not match baseURL and Better Auth refuses the
+ * request with "Invalid origin". Trusting the canonical origins explicitly
+ * keeps the deploy valid whichever way appUrl resolves.
+ */
+const PRODUCTION_ORIGINS = ['https://trypigeon.app', 'https://www.trypigeon.app'] as const;
+
+/** Deployed environments trust the canonical origins; local ones need nothing. */
+export function trustedOriginsFor(env: Pick<Env, 'appEnv' | 'appUrl'>): string[] {
+  if (env.appEnv === 'production') {
+    return [env.appUrl, ...PRODUCTION_ORIGINS];
+  }
+  return [env.appUrl];
+}
+
 export interface AuthWiring {
   // AnyDb: the deployed wiring passes the postgres-js handle, the auth tests
   // pass PGlite's — Better Auth's drizzle adapter speaks both (see AnyDb).
@@ -95,6 +113,7 @@ function authWiringFromEnv(env: Env, db: AnyDb, email: EmailConnector): AuthWiri
     db,
     email,
     baseUrl: env.appUrl,
+    trustedOrigins: trustedOriginsFor(env),
     secret: env.betterAuthSecret ?? DEV_ONLY_AUTH_SECRET,
     google:
       env.googleClientId && env.googleClientSecret
