@@ -344,21 +344,24 @@ async function replyWithinLeash(
     context: [],
     houseRules: rules.map((rule) => rule.text),
   });
-  await addMessage(db, {
-    id: randomUUID(),
-    conversationId: input.conversationId,
-    organizationId: input.organizationId,
-    direction: 'outgoing',
-    channel: 'chat',
-    body: outcome.text,
-    sentByType: 'ami',
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: input.conversationId,
-    action: 'sent',
-    actorType: 'ami',
-    detail: 'chat reply sent in the widget',
+  // The reply and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await addMessage(tx, {
+      id: randomUUID(),
+      conversationId: input.conversationId,
+      organizationId: input.organizationId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: outcome.text,
+      sentByType: 'ami',
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversationId,
+      action: 'sent',
+      actorType: 'ami',
+      detail: 'chat reply sent in the widget',
+    });
   });
 }
 
@@ -433,21 +436,24 @@ export async function handVisitorToPerson(
   }
   const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;
   const personName = owner?.name.split(' ')[0] ?? undefined;
-  await addMessage(db, {
-    id: randomUUID(),
-    conversationId: conversationRow.id,
-    organizationId: input.organizationId,
-    direction: 'outgoing',
-    channel: 'chat',
-    body: handoffChatLine(personName),
-    sentByType: 'ami',
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: conversationRow.id,
-    action: 'handed_off',
-    actorType: 'ami',
-    detail: `moved to ${hole.name} at the visitor's request`,
+  // The handoff's message and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await addMessage(tx, {
+      id: randomUUID(),
+      conversationId: conversationRow.id,
+      organizationId: input.organizationId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: handoffChatLine(personName),
+      sentByType: 'ami',
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      action: 'handed_off',
+      actorType: 'ami',
+      detail: `moved to ${hole.name} at the visitor's request`,
+    });
   });
   return {
     ...(await readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken)),
@@ -623,6 +629,10 @@ export async function emailFallbackIfClosed(
     html: rendered.html,
     text: rendered.text,
   });
+  // The log line rides its own write after the provider call (idempotency
+  // comes from the FALLBACK_SENT_DETAIL check above — pagehide can fire
+  // twice), so a retry never re-sends, and a crash between the two only
+  // allows one honest retry.
   await recordActivity(db, {
     organizationId: input.organizationId,
     conversationId: conversationRow.id,

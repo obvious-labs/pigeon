@@ -496,30 +496,36 @@ export async function makeFlockFromHunch(
   const title = subjects[0] ?? 'A problem Ami spotted';
   // The hunch's fingerprint rides on the flock (K-5): later messages that
   // match it auto-join, once per person.
-  const created = await createFlock(db, {
-    organizationId: input.organizationId,
-    title,
-    fingerprint: hunch.fingerprint,
-  });
   // K-5: the sample can hold several conversations from one customer;
   // the first conversation of each person joins, the rest are skipped.
   const rows = await listConversationCustomers(db, input.organizationId, conversationIds);
   const seenCustomers = new Set<string>();
-  for (const row of rows) {
-    if (seenCustomers.has(row.customerId)) {
-      continue;
-    }
-    seenCustomers.add(row.customerId);
-    await addFlockMember(db, {
+  // The flock, its founding members and the hunch's attachment commit
+  // together: a flock pointing at no hunch (or the reverse) is a half
+  // build nobody can join or dismiss.
+  const created = await db.transaction(async (tx) => {
+    const flock = await createFlock(tx, {
       organizationId: input.organizationId,
-      flockId: created.id,
-      conversationId: row.id,
+      title,
+      fingerprint: hunch.fingerprint,
     });
-  }
-  await attachHunchToFlock(db, {
-    organizationId: input.organizationId,
-    hunchId: input.hunchId,
-    flockId: created.id,
+    for (const row of rows) {
+      if (seenCustomers.has(row.customerId)) {
+        continue;
+      }
+      seenCustomers.add(row.customerId);
+      await addFlockMember(tx, {
+        organizationId: input.organizationId,
+        flockId: flock.id,
+        conversationId: row.id,
+      });
+    }
+    await attachHunchToFlock(tx, {
+      organizationId: input.organizationId,
+      hunchId: input.hunchId,
+      flockId: flock.id,
+    });
+    return flock;
   });
   return { ok: true, flockId: created.id, title, people: seenCustomers.size };
 }

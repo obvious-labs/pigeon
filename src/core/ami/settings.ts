@@ -175,18 +175,21 @@ export async function addHouseRule(
   if (count >= RULE_MAX_COUNT) {
     throw new RuleLimitReachedError();
   }
-  await insertHouseRule(db, {
-    organizationId: input.organizationId,
-    text,
-    createdById: input.userId,
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: 'House rule added.',
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The rule and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await insertHouseRule(tx, {
+      organizationId: input.organizationId,
+      text,
+      createdById: input.userId,
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: 'House rule added.',
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
   });
 }
 
@@ -195,18 +198,25 @@ export async function removeHouseRule(
   db: AnyDb,
   input: { organizationId: string; userId: string | null; ruleId: string },
 ): Promise<void> {
-  const removed = await deleteHouseRule(db, input.organizationId, input.ruleId);
+  // The removal and its log line commit together or not at all.
+  const removed = await db.transaction(async (tx) => {
+    const deleted = await deleteHouseRule(tx, input.organizationId, input.ruleId);
+    if (!deleted) {
+      return false;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: 'House rule removed.',
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
+    return true;
+  });
   if (!removed) {
     return;
   }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: 'House rule removed.',
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
-  });
 }
 
 /**
@@ -217,14 +227,17 @@ export async function pauseAmi(
   db: AnyDb,
   input: { organizationId: string; userId: string | null; at: Date },
 ): Promise<void> {
-  await setAmiPausedAt(db, input.organizationId, input.at);
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: 'Ami paused. Messages are still sorted, and nothing is drafted or sent.',
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The pause and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await setAmiPausedAt(tx, input.organizationId, input.at);
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: 'Ami paused. Messages are still sorted, and nothing is drafted or sent.',
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
   });
 }
 
@@ -233,14 +246,17 @@ export async function resumeAmi(
   db: AnyDb,
   input: { organizationId: string; userId: string | null; at: Date },
 ): Promise<void> {
-  await setAmiPausedAt(db, input.organizationId, null);
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: 'Ami resumed.',
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The resume and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await setAmiPausedAt(tx, input.organizationId, null);
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: 'Ami resumed.',
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
   });
 }
 
@@ -262,16 +278,19 @@ export async function setPigeonholeAutonomy(
   if (!isAutonomyLevel(input.level)) {
     throw new Error(`Unknown autonomy level: ${input.level}`);
   }
-  await updatePigeonhole(db, input.organizationId, input.pigeonholeId, {
-    autonomy: input.level,
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: `Autonomy for ${input.pigeonholeName} set to ${autonomyLabel(input.level)}.`,
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The autonomy change and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await updatePigeonhole(tx, input.organizationId, input.pigeonholeId, {
+      autonomy: input.level,
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: `Autonomy for ${input.pigeonholeName} set to ${autonomyLabel(input.level)}.`,
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
   });
 }
 
@@ -311,21 +330,24 @@ export async function editPigeonhole(
   // A reserved behavior (Never Ami, No reply) is not a level the dialog
   // offers; the edit keeps whatever the hole already had.
   const autonomy = isReservedAutonomy(input.autonomy) ? undefined : input.autonomy;
-  await updatePigeonhole(db, input.organizationId, input.pigeonholeId, {
-    name,
-    nameKey,
-    description: input.description.trim(),
-    ownerId,
-    goesTo,
-    ...(autonomy === undefined ? {} : { autonomy }),
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: `Pigeonhole ${name} edited. Ami sorts new messages by the new description.`,
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The edit and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await updatePigeonhole(tx, input.organizationId, input.pigeonholeId, {
+      name,
+      nameKey,
+      description: input.description.trim(),
+      ownerId,
+      goesTo,
+      ...(autonomy === undefined ? {} : { autonomy }),
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: `Pigeonhole ${name} edited. Ami sorts new messages by the new description.`,
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
   });
 }
 
@@ -356,24 +378,28 @@ export async function addPigeonhole(
   const sortOrder = await nextPigeonholeSortOrder(db, input.organizationId);
   const goesTo = input.goesTo !== null && isGoesToSpecial(input.goesTo) ? input.goesTo : null;
   const ownerId = input.goesTo !== null && !isGoesToSpecial(input.goesTo) ? input.goesTo : null;
-  const inserted = await insertPigeonhole(db, {
-    organizationId: input.organizationId,
-    name,
-    nameKey,
-    description: input.description.trim(),
-    ownerId,
-    goesTo,
-    autonomy: 'draft_only',
-    color: 'custom',
-    sortOrder,
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: `Pigeonhole ${name} added. It starts at Draft only.`,
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The new hole and its log line commit together or not at all.
+  const inserted = await db.transaction(async (tx) => {
+    const created = await insertPigeonhole(tx, {
+      organizationId: input.organizationId,
+      name,
+      nameKey,
+      description: input.description.trim(),
+      ownerId,
+      goesTo,
+      autonomy: 'draft_only',
+      color: 'custom',
+      sortOrder,
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: `Pigeonhole ${name} added. It starts at Draft only.`,
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
+    return created;
   });
   return { id: inserted.id, name: inserted.name };
 }
@@ -390,14 +416,17 @@ export async function renameWorkspace(
   if (name.length === 0) {
     throw new WorkspaceNameEmptyError();
   }
-  await renameOrganization(db, input.organizationId, name);
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: null,
-    action: 'edited',
-    detail: `Workspace renamed to ${name}.`,
-    actorType: input.userId ? 'user' : 'ami',
-    actorUserId: input.userId,
+  // The rename and its log line commit together or not at all.
+  await db.transaction(async (tx) => {
+    await renameOrganization(tx, input.organizationId, name);
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail: `Workspace renamed to ${name}.`,
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
   });
 }
 

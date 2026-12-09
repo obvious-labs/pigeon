@@ -200,27 +200,37 @@ export async function acceptInvitation(
 
   const invitee = await findUserByEmail(db, found.invitation.email);
   let inviteeId: string;
-  if (invitee) {
-    inviteeId = invitee.id;
-    // Magic-link sign-in creates the user row with an empty name before the
-    // invitation is accepted; backfill it so the roster has a name to show.
-    if (invitee.name === '') {
-      await backfillUserName(db, invitee.id, found.invitation.email);
+  // The accept stamp, the member row and the user backfill commit together:
+  // a half-applied acceptance would spend the invite without seating the
+  // teammate (or seat them twice across tabs).
+  const accepted = await db.transaction(async (tx) => {
+    if (invitee) {
+      inviteeId = invitee.id;
+      // Magic-link sign-in creates the user row with an empty name before the
+      // invitation is accepted; backfill it so the roster has a name to show.
+      if (invitee.name === '') {
+        await backfillUserName(tx, invitee.id, found.invitation.email);
+      }
+    } else {
+      inviteeId = await insertInviteeUser(tx, found.invitation.email);
     }
-  } else {
-    inviteeId = await insertInviteeUser(db, found.invitation.email);
-  }
 
-  const accepted = await markInvitationAccepted(db, found.invitation.id);
-  if (!accepted) {
+    const accepted = await markInvitationAccepted(tx, found.invitation.id);
+    if (!accepted) {
+      // Lost a race: another tab accepted first. The link is used.
+      return { ok: false, outcome: 'used' } as const;
+    }
+    await insertMember(tx, {
+      organizationId: found.invitation.organizationId,
+      userId: inviteeId,
+      role: found.invitation.role ?? 'member',
+    });
+    return { ok: true } as const;
+  });
+  if (!accepted.ok) {
     // Lost a race: another tab accepted first. The link is used.
     return { ok: false, outcome: 'used' };
   }
-  await insertMember(db, {
-    organizationId: found.invitation.organizationId,
-    userId: inviteeId,
-    role: found.invitation.role ?? 'member',
-  });
   return {
     ok: true,
     organizationId: found.invitation.organizationId,

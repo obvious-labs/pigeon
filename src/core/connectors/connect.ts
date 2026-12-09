@@ -266,6 +266,8 @@ export async function completeSlackConnect(
   // surviving rows at the fresh connector row. Channels the adapter
   // reports now (the real install lists them; the double's arrive through
   // the workspace seed) are seeded for a first-ever connect.
+  // The channel re-point and seed inserts commit together (W-53): a crash
+  // between them would leave intake reading half a routing map.
   const connectorRow = await db
     .select({ id: connector.id })
     .from(connector)
@@ -273,21 +275,23 @@ export async function completeSlackConnect(
     .limit(1);
   const connectorId = connectorRow[0]?.id;
   if (connectorId) {
-    await db
-      .update(slackChannel)
-      .set({ connectorId })
-      .where(eq(slackChannel.organizationId, input.organizationId));
-    for (const channel of channels) {
-      await db
-        .insert(slackChannel)
-        .values({
-          id: randomUUID(),
-          connectorId,
-          organizationId: input.organizationId,
-          ...channel,
-        })
-        .onConflictDoNothing();
-    }
+    await db.transaction(async (tx) => {
+      await tx
+        .update(slackChannel)
+        .set({ connectorId })
+        .where(eq(slackChannel.organizationId, input.organizationId));
+      for (const channel of channels) {
+        await tx
+          .insert(slackChannel)
+          .values({
+            id: randomUUID(),
+            connectorId,
+            organizationId: input.organizationId,
+            ...channel,
+          })
+          .onConflictDoNothing();
+      }
+    });
   }
   return { ok: true, notice: null };
 }
@@ -494,13 +498,18 @@ export async function saveWidgetSites(
       invalid,
     };
   }
-  await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
-  for (const origin of sites) {
-    await db
-      .insert(chatWidgetSite)
-      .values({ id: randomUUID(), connectorId, organizationId: input.organizationId, origin })
-      .onConflictDoNothing();
-  }
+  // W-57: the sites are replaced wholesale — the delete and the reinserts
+  // commit together, so a crash can never leave the widget with no allow
+  // list (a visitor mid-chat would be locked out).
+  await db.transaction(async (tx) => {
+    await tx.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
+    for (const origin of sites) {
+      await tx
+        .insert(chatWidgetSite)
+        .values({ id: randomUUID(), connectorId, organizationId: input.organizationId, origin })
+        .onConflictDoNothing();
+    }
+  });
   const notice =
     sites.length === 1
       ? 'Saved. 1 site can show your chat.'

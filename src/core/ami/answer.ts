@@ -90,7 +90,6 @@ export async function answerConversation(
   ) {
     return { ok: true, outcome: 'paused' };
   }
-
   let confidence: number;
   try {
     const outcome = await ami.sort({
@@ -98,18 +97,22 @@ export async function answerConversation(
       text: conversationRow.subject,
     });
     confidence = outcome.confidence;
-    await setConversationSort(db, {
-      organizationId: input.organizationId,
-      conversationId: conversationRow.id,
-      pigeonholeId: outcome.pigeonholeId,
-      sortConfidence: outcome.confidence,
-    });
-    await recordActivity(db, {
-      organizationId: input.organizationId,
-      conversationId: conversationRow.id,
-      action: 'sorted',
-      actorType: 'ami',
-      detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+    // The sort and its log line commit together or not at all (W-33): a
+    // half-applied sort would leave a sorted conversation with no line.
+    await db.transaction(async (tx) => {
+      await setConversationSort(tx, {
+        organizationId: input.organizationId,
+        conversationId: conversationRow.id,
+        pigeonholeId: outcome.pigeonholeId,
+        sortConfidence: outcome.confidence,
+      });
+      await recordActivity(tx, {
+        organizationId: input.organizationId,
+        conversationId: conversationRow.id,
+        action: 'sorted',
+        actorType: 'ami',
+        detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+      });
     });
   } catch (error) {
     // W-33: the message still arrived; the catch-up cron re-runs the
@@ -163,44 +166,53 @@ export async function answerConversation(
       })),
       houseRules: rules.map((rule) => rule.text),
     });
-    const draft = await createAmiDraft(db, {
-      organizationId: input.organizationId,
-      conversationId: conversationRow.id,
-      body: draftOutcome.text,
-    });
-    await createAmiFacts(
-      db,
-      facts.map((fact) => ({ draftId: draft.id, source: fact.source, text: fact.text })),
-    );
-    await recordActivity(db, {
-      organizationId: input.organizationId,
-      conversationId: conversationRow.id,
-      action: 'drafted',
-      actorType: 'ami',
-    });
-
-    if (amiSendsAlone(autonomy)) {
-      // W-28: at Send, Ami sends alone — no person taps anything first.
-      await markDraftSendAlone(db, {
+    // Draft, facts and log line commit together: a draft without its
+    // grounding facts would show the composer a body nothing supports.
+    const draft = await db.transaction(async (tx) => {
+      const created = await createAmiDraft(tx, {
         organizationId: input.organizationId,
-        draftId: draft.id,
-        now,
+        conversationId: conversationRow.id,
+        body: draftOutcome.text,
       });
-      await createAmiDecision(db, {
-        draftId: draft.id,
+      await createAmiFacts(
+        tx,
+        facts.map((fact) => ({ draftId: created.id, source: fact.source, text: fact.text })),
+      );
+      await recordActivity(tx, {
+        organizationId: input.organizationId,
+        conversationId: conversationRow.id,
+        action: 'drafted',
+        actorType: 'ami',
+      });
+      if (amiSendsAlone(autonomy)) {
+        // W-28: at Send, Ami sends alone — no person taps anything first.
+        // The pending-send stamp and the decision record ride the same
+        // transaction: a sent_alone draft without its decision is a send
+        // nobody can account for.
+        await markDraftSendAlone(tx, {
+          organizationId: input.organizationId,
+          draftId: created.id,
+          now,
+        });
+        await createAmiDecision(tx, {
+          draftId: created.id,
+          autonomy,
+          confidence,
+          actedOn: 'sent_alone',
+        });
+        return { id: created.id, alone: true as const };
+      }
+      await createAmiDecision(tx, {
+        draftId: created.id,
         autonomy,
         confidence,
-        actedOn: 'sent_alone',
+        actedOn: 'drafted',
       });
+      return { id: created.id, alone: false as const };
+    });
+    if (draft.alone) {
       return { ok: true, outcome: 'sent_alone' };
     }
-
-    await createAmiDecision(db, {
-      draftId: draft.id,
-      autonomy,
-      confidence,
-      actedOn: 'drafted',
-    });
     return { ok: true, outcome: 'drafted' };
   } catch (error) {
     console.warn(`ami answer: draft failed for ${conversationRow.id}`, error);

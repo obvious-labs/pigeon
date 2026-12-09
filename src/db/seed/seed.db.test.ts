@@ -159,14 +159,18 @@ describe('Bird Seed workspace (Q-6)', () => {
     const legal = handoffs.find((h) => h.conversationId === 'cnv-viktor-renewal-terms');
     expect(legal?.theRule).toContain('anything legal or about contracts goes to a human');
 
-    // Malin Ostrander is snoozed until tomorrow 9:00 AM.
+    // Malin Ostrander is snoozed until 9:00 AM UTC on a day still ahead —
+    // the seed rolls the pinned demo date forward so the snooze never goes
+    // stale (queue membership reads snoozedUntil against now, W-17).
     const malins = await harness.db
       .select()
       .from(conversation)
       .where(eq(conversation.id, 'cnv-malin-pause-plan'));
     expect(malins).toHaveLength(1);
     const malin = must(malins[0], 'Malin Ostrander');
-    expect(malin.snoozedUntil?.toISOString().slice(0, 10)).toBe('2026-12-09');
+    expect(malin.snoozedUntil).not.toBeNull();
+    expect(malin.snoozedUntil!.getTime()).toBeGreaterThan(Date.now());
+    expect(malin.snoozedUntil!.toISOString().slice(11, 16)).toBe('09:00');
   });
 
   test('W-40: every handoff holds the customer with exactly one holding reply', async () => {
