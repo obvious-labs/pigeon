@@ -1,0 +1,24 @@
+/**
+ * The one server-action result (OD4-09): every action that hands an outcome
+ * back to the client returns this envelope, so the edge contract has one
+ * shape instead of one per screen. Success carries the action's data, plus
+ * an optional navigation URL (the wizard's whole-page moves) or notice
+ * (the connectors' status line); failure carries one error line the
+ * dialog or banner draws.
+ */
+export type ActionResult<T> =
+  | { ok: true; data: T; url?: string; notice?: string }
+  | { ok: false; error: string };
+
+/** A succeeded action carrying `data` (and any navigation or notice). */
+export function actionOk<T>(
+  data: T,
+  extra: { url?: string; notice?: string } = {},
+): ActionResult<T> {
+  return { ok: true, data, ...extra };
+}
+
+/** A refused action. `ActionResult<never>` fits every action's return type. */
+export function actionFail(error: string): ActionResult<never> {
+  return { ok: false, error };
+}

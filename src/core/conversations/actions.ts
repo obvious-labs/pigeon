@@ -1,9 +1,8 @@
 /**
  * The person-driven conversation actions (W-16, W-17, W-18): snooze, mark
  * done, reopen, move and assign. The data-access layer owns the SQL and
- * already writes
- * the activity log line; these wrappers are the core vocabulary the edges
- * call, so no page reaches into data-access itself.
+ * already writes the activity log line; these wrappers are the core
+ * vocabulary the edges call, so no page reaches into data-access itself.
  */
 import {
   assignConversation,
@@ -16,13 +15,17 @@ import {
 
 import type { AnyDb } from '@/data-access/types';
 
-/** A missing id (another workspace's, or a stale screen) returns false. */
-export type ActionResult = 'done' | 'not_found';
+/**
+ * What these wrappers hand back: whether the row was there to act on. A
+ * missing id (another workspace's, or a stale screen) is `not_found`. The
+ * edges wrap it in the one ActionResult envelope.
+ */
+export type ConversationActionOutcome = 'done' | 'not_found';
 
 export async function snooze(
   db: AnyDb,
   input: { organizationId: string; conversationId: string; until: Date; userId: string },
-): Promise<ActionResult> {
+): Promise<ConversationActionOutcome> {
   const row = await snoozeConversation(db, {
     organizationId: input.organizationId,
     conversationId: input.conversationId,
@@ -35,7 +38,7 @@ export async function snooze(
 export async function markDone(
   db: AnyDb,
   input: { organizationId: string; conversationId: string; userId: string },
-): Promise<ActionResult> {
+): Promise<ConversationActionOutcome> {
   const row = await markConversationDone(db, {
     organizationId: input.organizationId,
     conversationId: input.conversationId,
@@ -47,7 +50,7 @@ export async function markDone(
 export async function reopen(
   db: AnyDb,
   input: { organizationId: string; conversationId: string; userId: string },
-): Promise<ActionResult> {
+): Promise<ConversationActionOutcome> {
   const row = await reopenConversation(db, {
     organizationId: input.organizationId,
     conversationId: input.conversationId,
@@ -64,7 +67,7 @@ export async function move(
     pigeonholeId: string;
     userId: string;
   },
-): Promise<ActionResult> {
+): Promise<ConversationActionOutcome> {
   const row = await moveConversation(db, {
     organizationId: input.organizationId,
     conversationId: input.conversationId,
@@ -82,7 +85,7 @@ export async function assign(
     assignedToId: string;
     userId: string;
   },
-): Promise<ActionResult> {
+): Promise<ConversationActionOutcome> {
   const row = await assignConversation(db, {
     organizationId: input.organizationId,
     conversationId: input.conversationId,
