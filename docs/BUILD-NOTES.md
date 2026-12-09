@@ -239,4 +239,30 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - **Test sign-in as a seeded persona**: with the venue running, open `http://localhost:3100/api/dev/test-sign-in?email=wren.castellanos%40birdseed.example` (any seeded address: wren/marisol/ingrid/kwame/teo `.castellanos/.achterberg/.halvorsen/.oyelaran/.banks` `@birdseed.example`). The route mints a single-use sign-in (decision 0010) and lands signed-in on `/onboarding`; "Open the inbox" then renders the workspace with the W-12 counts in the sidebar. Verified in a real browser on the `9db2f1b` build.
 - **On-demand flock landing (the checker's recipe)**: `curl -s -X POST http://localhost:3100/api/cron/flock-merge-simulation -H "Authorization: Bearer $CRON_SECRET" -H 'content-type: application/json' -d '{"flockId":"flock-safari-export"}'` — the bearer is `CRON_SECRET` from `venue.env`; verified 401 without/with a wrong bearer, 200 with the right one (`{"ok":true,"landed":["flock-safari-export"],"notes":41,"failed":0}`), after which a reset restores the three in-the-air flocks.
 - **Never run against production** (`trypigeon.app` and the production Neon): `src/db/seed/cli.ts reset` or `seed`, any `pnpm db:reset`, the flock-merge-simulation POST, or test sign-in with intent to write. The production demo database is shared; keep production checks read-only. The disposable venue's credentials live only in `/home/user/work/t11/venue.env` on the project sandbox — never copy them into the production pigeon project's environment.
+### The release-candidate venue build-out: portable reset recipe and the code-level gate (todo_A0TXIcC7, 2026-12-09)
+
+- **The gate, from the route's code.** `testSignInDecision` (`src/app/api/dev/test-sign-in/route.ts`) serves the checker route only when `appEnv === 'sandbox'` and `ALLOW_TEST_SIGNIN=1`; every Vercel deployment carries `VERCEL_ENV` (`preview` or `production`), so the route 404s on all of them regardless of the flag — the mechanism cannot exist in production by construction (decision 0010). A `next start` host without `VERCEL_ENV` resolves `appEnv` to `sandbox`, which is why the venue lives on the project sandbox, not Vercel. The T11 section above documents the live venue built exactly this way (disposable Neon `pigeon_verify_t11`, tmux `svc-3100`, test sign-in and the flock-landing bearer verified against it) — for the deployed venue, use that section; the recipe below is the portable version, proven from a plain repo checkout.
+- **DO NOT run any of this against production** (`trypigeon.app` and its Neon): `pnpm db:reset`, the seed CLI, or the flock-merge-simulation POST. The production demo database is shared and stays reset-free; keep production checks read-only. `ALLOW_TEST_SIGNIN=1` belongs on the venue deployment only.
+- **Portable reset recipe** (proven on scratch Postgres 17 on 2026-12-09: two consecutive resets with identical summaries, then the count check green; a disposable Neon branch is the same Postgres 17):
+  1. `git checkout <deployed commit>`, `pnpm install`.
+  2. `DATABASE_URL=<venue db url> pnpm db:reset` — truncates every table (the table list is derived from `pg_tables` at run time, so a schema change cannot leave one behind), re-applies migrations, re-seeds Bird Seed. Expected summary: 1 organization, 5 team members, 8 pigeonholes, 6 connectors, 210 conversations (78 flock members), 121 drafts, 5 flocks, 201 customers, 338 activity entries.
+  3. Count check through the canonical service (do not invent SQL). File form — tsx's `--eval` mode compiles as CJS and cannot top-level-await:
+
+     ```sh
+     cat > .check-counts.mts <<'EOF'
+     import { drizzle } from 'drizzle-orm/postgres-js';
+     import postgres from 'postgres';
+     import { organization } from '@/db/schema';
+     import { getShellCounts } from '@/core/shell/counts';
+
+     const db = drizzle(postgres(process.env.DATABASE_URL!, { max: 1 }));
+     const org = (await db.select().from(organization))[0]!;
+     console.log(JSON.stringify(await getShellCounts(db, org.id)));
+     EOF
+     DATABASE_URL=<venue db url> pnpm exec tsx .check-counts.mts; rm .check-counts.mts
+     ```
+
+     Expected exactly: `inboxOpen 61, flocksInAir 3, amiDrafts 6, connectorsConnected 6, connectorsTotal 6` (W-12).
+- **Seed-date caveat.** The seed anchors its dates to 2026-12-08, so `amiAnsweredToday` (which the check above prints) reads 0 on any later day; note it in evidence rather than "fixing" the seed.
+
 
