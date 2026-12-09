@@ -7,10 +7,22 @@
  */
 
 /**
- * Settles with the promise's outcome, or rejects with `timeoutError()` once
- * `budgetMs` passes. The loser keeps running in the background — its result
- * is simply no longer waited on — so callers should pass an abortable fetch
- * where stopping the work matters.
+ * A deadline raced out: the await never settled inside its budget. Typed so a
+ * caller can tell a timeout from a provider refusal (the github-failed reason
+ * codes do exactly that) without matching on message strings.
+ */
+export class DeadlineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DeadlineError';
+  }
+}
+
+/**
+ * Settles with the promise's outcome, or rejects with a DeadlineError carrying
+ * `timeoutError()`'s message once `budgetMs` passes. The loser keeps running in
+ * the background — its result is simply no longer waited on — so callers should
+ * pass an abortable fetch where stopping the work matters.
  */
 export async function raceDeadline<T>(
   promise: Promise<T>,
@@ -19,7 +31,7 @@ export async function raceDeadline<T>(
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(timeoutError()), budgetMs);
+    timer = setTimeout(() => reject(new DeadlineError(timeoutError().message)), budgetMs);
   });
   try {
     return await Promise.race([promise, deadline]);

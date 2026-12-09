@@ -66,6 +66,18 @@ interface InstallationsResponse {
 }
 
 /**
+ * How hard to believe a "not listed" answer. A brand-new installation can
+ * take a few seconds to appear in GET /user/installations for the user who
+ * just created it (the run-4 production signature: the exchange succeeded,
+ * then the check ran ~1s after the install and saw nothing, while the same
+ * installation listed fine minutes later) — so a false verdict is retried
+ * briefly before the connect is failed for good. HTTP errors are not
+ * retried: they surface immediately with their reason code.
+ */
+const INSTALLATION_CHECK_ATTEMPTS = 3;
+const INSTALLATION_CHECK_RETRY_DELAY_MS = 750;
+
+/**
  * The real gate: true only when GitHub lists the installation among the ones
  * the user's own account may access. A user token from the exchanged code
  * speaks for the user; the app JWT or an installation token cannot answer it.
@@ -74,7 +86,12 @@ export async function userCanAccessGithubInstallation(request: {
   userToken: string;
   installationId: string;
   fetchImpl?: typeof fetch;
+  /** Test seam: pin the retry count and pacing; defaults are production's. */
+  attempts?: number;
+  retryDelayMs?: number;
 }): Promise<boolean> {
+  const attempts = request.attempts ?? INSTALLATION_CHECK_ATTEMPTS;
+  const retryDelayMs = request.retryDelayMs ?? INSTALLATION_CHECK_RETRY_DELAY_MS;
   const response = await fetchWithDeadline(
     request.fetchImpl ?? fetch,
     `${GITHUB_API_BASE}/user/installations`,
@@ -93,5 +110,15 @@ export async function userCanAccessGithubInstallation(request: {
   }
   const data = (await response.json().catch(() => undefined)) as InstallationsResponse | undefined;
   const ids = data?.installations?.map((installation) => String(installation.id)) ?? [];
-  return ids.includes(request.installationId);
+  if (ids.includes(request.installationId)) return true;
+  // Not listed: the fresh-installation race is still live — look again
+  // before concluding the user is not authorized.
+  if (attempts > 1) {
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    return userCanAccessGithubInstallation({
+      ...request,
+      attempts: attempts - 1,
+    });
+  }
+  return false;
 }
