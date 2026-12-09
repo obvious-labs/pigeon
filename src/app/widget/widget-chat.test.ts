@@ -7,9 +7,10 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { WidgetChat, replyToastCopy } from './WidgetChat';
+import { WidgetChat, replyToastCopy, widgetTagline } from './WidgetChat';
 
 function render(
   authorization:
@@ -20,8 +21,11 @@ function render(
         allowed: false;
         reason: 'not_set_up' | 'not_allowed';
       },
+  organizationName?: string,
 ): string {
-  return renderToStaticMarkup(createElement(WidgetChat, { authorization, widgetKey: 'wk-test' }));
+  return renderToStaticMarkup(
+    createElement(WidgetChat, { authorization, widgetKey: 'wk-test', organizationName }),
+  );
 }
 
 describe('the widget refusal screens (C-10)', () => {
@@ -88,5 +92,40 @@ describe('the reply toast words (the checker\u2019s row H, W-39 at the widget)',
     expect(html).not.toContain('&#x27;');
     expect(html).toContain('Bird Seed’s AI agent. A person is one tap away.');
     expect(html).toContain('Something isn’t working');
+  });
+});
+
+describe('the tagline follows the widget key’s organization (checker finding B)', () => {
+  it('names the connector’s workspace, not the demo workspace', () => {
+    const html = render({ allowed: true }, 'Trypigeon');
+    expect(html).toContain('Trypigeon’s AI agent. A person is one tap away.');
+    expect(html).not.toContain('Bird Seed’s AI agent');
+  });
+
+  it('keeps the Bird Seed demo widget reading Bird Seed’s', () => {
+    const html = render({ allowed: true }, 'Bird Seed');
+    expect(html).toContain('Bird Seed’s AI agent. A person is one tap away.');
+  });
+
+  it('keeps the fixed words after the name exact (Q-10)', () => {
+    expect(widgetTagline('Anything')).toBe('Anything’s AI agent. A person is one tap away.');
+    // The apostrophe between the name and ’s must stay curly (U+2019).
+    expect(widgetTagline('Anything')).toContain('’');
+    expect(widgetTagline('Anything')).not.toContain("'s");
+  });
+});
+
+describe('the email-capture panel spacing (padding PR #175 defect class)', () => {
+  // The email form renders only in the person phase with a live
+  // conversation; pin the symmetric padding in the source, the same way
+  // widget-chat-layout.test.ts pins the form's panel placement.
+  const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
+
+  it('gives the email form the actions row’s symmetric vertical padding', () => {
+    expect(source).toMatch(
+      /padding:\s*'var\(--space-3\) var\(--space-4\) var\(--space-3\)'/,
+    );
+    // No zero-bottom-padding shape left anywhere in the file.
+    expect(source).not.toMatch(/padding:\s*'[^']*\s0'/);
   });
 });
