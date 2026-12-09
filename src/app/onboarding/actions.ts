@@ -13,6 +13,7 @@ import {
   startGmailConsent,
   type AutonomyLevel,
   type PastMailChoice,
+  type SetupReadResult,
   type SortRead,
 } from '@/core/setup/service';
 import { getDb } from '@/db';
@@ -102,14 +103,17 @@ export async function releaseAction(): Promise<ActionResult> {
  * model calls, and awaiting it in the page render blew Vercel's function
  * budget. The wizard asks for it here — the card shows its progress while
  * the bounded read runs — and hands back the tallies or the failure.
+ * The read never throws: a workspace with no usable mailbox comes back as
+ * `notConnected` (step 2's empty-mailbox onboarding copy), any other
+ * adapter failure as a sentence — never an HTTP 500 (2026-12-09).
  */
 export async function runSetupReadAction(): Promise<
-  { read: SortRead } | { read: null; error: string }
+  { read: SortRead } | { read: null; error: string; notConnected?: true }
 > {
   const { db, organizationId } = await workspace();
-  const result = await runSetupRead(db, { env: getEnv(), organizationId });
+  const result: SetupReadResult = await runSetupRead(db, { env: getEnv(), organizationId });
   if ('error' in result) {
-    return { read: null, error: result.error };
+    return { read: null, error: result.error, notConnected: result.notConnected };
   }
   return { read: result.read };
 }

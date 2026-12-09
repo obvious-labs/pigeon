@@ -38,6 +38,31 @@ import { sortRecentMail, type SortRead } from './read';
 
 export type { SortRead };
 
+/** The sentence step 2 shows when no usable mailbox is connected (W-8). */
+export const NO_MAILBOX_ERROR = 'Connect your support inbox first.';
+
+/**
+ * The read's result. `notConnected` marks the honest empty-mailbox state —
+ * no Gmail connector, or a connector row that says connected but never
+ * minted a consent token (the seeded demo workspace, a callback that hung
+ * before the exchange) — so step 2 can render its onboarding copy instead
+ * of an error. Every other failure comes back as a sentence, never a
+ * thrown error: the read runs inside a server action, and a throw is an
+ * HTTP 500 (the mailbox-read 500, 2026-12-09).
+ */
+export type SetupReadResult =
+  | { organization: OrganizationRow; read: SortRead }
+  | { error: string; notConnected?: true };
+
+/**
+ * Connected means usable: in a real mode the connector row must carry the
+ * consent token the callback stored. A connected row without one cannot
+ * read a single message — the real adapter would refuse it — so the read
+ * treats it exactly like no connection at all. Inlined in `runSetupRead`
+ * (not a helper) so TypeScript keeps the narrowing for the adapter calls.
+ */
+const NOT_CONNECTED = { error: NO_MAILBOX_ERROR, notConnected: true } as const;
+
 /** The setup steps, in the prototype's order (W-6). */
 export const SETUP_STEPS = ['Your inbox', 'Pigeonholes', 'Connectors', 'The leash'] as const;
 export type SetupStep = 1 | 2 | 3 | 4;
@@ -301,34 +326,47 @@ export async function runSetupRead(
     gmailEmulated?: Parameters<typeof createGmailConnector>[1];
     amiEmulated?: Parameters<typeof createAmiModel>[1];
   },
-): Promise<{ organization: OrganizationRow; read: SortRead } | { error: string }> {
+): Promise<SetupReadResult> {
   const organization = await getOrganization(db, input.organizationId);
   if (!organization) return { error: 'Workspace not found.' };
   const gmail = await getConnector(db, { organizationId: input.organizationId, kind: 'gmail' });
-  if (!gmail || gmail.state !== 'connected') {
-    return { error: 'Connect your support inbox first.' };
-  }
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
-  const connector = createGmailConnector(mode, input.gmailEmulated, {
-    accessToken: gmail.accessToken ?? undefined,
-  });
-  const holes = await listPigeonholes(db, input.organizationId);
-  const ami = createAmiModel(mode, input.amiEmulated, {
-    apiKey: input.env.aiGatewayApiKey,
-    model: input.env.aiGatewayModel,
-    pigeonholes: holes.map((hole) => ({
-      id: hole.id,
-      name: hole.name,
-      description: hole.description,
-    })),
-  });
-  const messages = await connector.fetchMessages();
-  const read = await sortRecentMail(
-    messages,
-    ami,
-    (id) => holes.find((hole) => hole.id === id)?.name ?? id,
-  );
-  return { organization, read };
+  // Emulated mode needs no consent token (the scripted double reads a
+  // scripted inbox); a real mode reads the real Gmail, so connected means
+  // the callback stored its token.
+  if (!gmail || gmail.state !== 'connected' || (mode !== 'emulated' && !gmail.accessToken)) {
+    return NOT_CONNECTED;
+  }
+  try {
+    const connector = createGmailConnector(mode, input.gmailEmulated, {
+      accessToken: gmail.accessToken ?? undefined,
+    });
+    const holes = await listPigeonholes(db, input.organizationId);
+    const ami = createAmiModel(mode, input.amiEmulated, {
+      apiKey: input.env.aiGatewayApiKey,
+      model: input.env.aiGatewayModel,
+      pigeonholes: holes.map((hole) => ({
+        id: hole.id,
+        name: hole.name,
+        description: hole.description,
+      })),
+    });
+    const messages = await connector.fetchMessages();
+    const read = await sortRecentMail(
+      messages,
+      ami,
+      (id) => holes.find((hole) => hole.id === id)?.name ?? id,
+    );
+    return { organization, read };
+  } catch (error) {
+    // The read runs inside a server action: an uncaught adapter failure
+    // (missing consent token, Gmail API error, Ami sort failure) becomes an
+    // HTTP 500. Every failure here is a sentence for step 2, never a 500
+    // (the mailbox-read 500, 2026-12-09).
+    return {
+      error: error instanceof Error ? error.message : 'The read could not run. Try again.',
+    };
+  }
 }
 
 /**

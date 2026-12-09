@@ -519,6 +519,7 @@ function StepPigeonholes(props: StepPigeonholesProps) {
   // next mount.
   const [read, setRead] = useState<SortRead | null>(null);
   const [readError, setReadError] = useState<string | undefined>(props.readError);
+  const [notConnected, setNotConnected] = useState(false);
   const [reading, setReading] = useState(false);
 
   useEffect(() => {
@@ -529,7 +530,10 @@ function StepPigeonholes(props: StepPigeonholesProps) {
       .then((result) => {
         if (cancelled) return;
         if (result.read) setRead(result.read);
-        else setReadError(result.error);
+        else {
+          setReadError(result.error);
+          setNotConnected(result.notConnected === true);
+        }
       })
       .catch(() => {
         if (!cancelled) setReadError('The read could not run. Reload this step to try again.');
@@ -562,12 +566,12 @@ function StepPigeonholes(props: StepPigeonholesProps) {
             : 'Ami is about to read your last messages.'}
         </p>
       ) : null}
-      {readError && (
+      {readError && !notConnected && (
         <p className="ob-step-error" role="alert">
           {readError}
         </p>
       )}
-      {!props.connected && (
+      {(!props.connected || notConnected) && (
         <p className="pg-t-meta ob-address-note">
           Connect your support inbox in step 1 and Ami&rsquo;s read shows here.
         </p>

@@ -12,7 +12,8 @@ import {
   startGmailConsent,
 } from './service';
 import { SUPPORT_ADDRESS_ERROR } from './validation';
-import { getConnector, listOrganizationsForUser, listPigeonholes } from '@/data-access/setup';
+import { NO_MAILBOX_ERROR } from './service';
+import { getConnector, listOrganizationsForUser, listPigeonholes, upsertConnector } from '@/data-access/setup';
 import { buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
@@ -250,7 +251,53 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       const result = await runSetupRead(db, { env: EMULATED_ENV, organizationId: organization.id });
-      expect(result).toEqual({ error: 'Connect your support inbox first.' });
+      expect(result).toEqual({ error: NO_MAILBOX_ERROR, notConnected: true });
+    });
+
+    /**
+     * The mailbox-read 500 (2026-12-09): a connector row that says connected
+     * but never minted a consent token — the seeded demo workspace's shape —
+     * threw CredentialModeError out of the read and out of the server
+     * action, an HTTP 500 in ~125ms on the deployed environment. The read
+     * treats that row exactly like no connection: the empty-mailbox state,
+     * never a throw.
+     */
+    it('treats a connected connector without a consent token as not connected in a real mode', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await upsertConnector(db, {
+        organizationId: organization.id,
+        kind: 'gmail',
+        state: 'connected',
+        scopes: 'read,send',
+        externalAccount: 'support@example.com',
+        // No accessToken: the callback never completed its exchange.
+      });
+      const result = await runSetupRead(db, { env: REAL_ENV, organizationId: organization.id });
+      expect(result).toEqual({ error: NO_MAILBOX_ERROR, notConnected: true });
+    });
+
+    it('returns a sentence, not a throw, when a real-mode adapter cannot run', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await upsertConnector(db, {
+        organizationId: organization.id,
+        kind: 'gmail',
+        state: 'connected',
+        scopes: 'read,send',
+        externalAccount: 'support@example.com',
+        accessToken: 'token-without-a-gateway-key',
+      });
+      // REAL_ENV carries no AI gateway key, so the real Ami adapter
+      // refuses at construction — the same escape hatch that 500ed before
+      // the catch. The read returns the refusal as a sentence.
+      const result = await runSetupRead(db, { env: REAL_ENV, organizationId: organization.id });
+      expect('error' in result && typeof result.error === 'string').toBe(true);
+      expect('notConnected' in result).toBe(false);
     });
   });
 
