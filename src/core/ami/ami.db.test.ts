@@ -342,8 +342,10 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(gmail.outbox).toHaveLength(1);
       expect(gmail.outbox[0]).toMatchObject({
         threadId: 'thread-dark-mode',
-        to: must((await db.select().from(customer).where(eq(customer.id, customerId)))[0], 'customer')
-          .email,
+        to: must(
+          (await db.select().from(customer).where(eq(customer.id, customerId)))[0],
+          'customer',
+        ).email,
         subject: `Re: ${conv.subject}`,
         text: 'The reply a person wrote.',
       });

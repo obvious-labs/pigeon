@@ -124,7 +124,10 @@ export async function sendGmailReply(
     {
       method: 'POST',
       headers: { ...authHeaders(options.accessToken), 'content-type': 'application/json' },
-      body: JSON.stringify({ raw: base64Url(raw), ...(request.threadId ? { threadId: request.threadId } : {}) }),
+      body: JSON.stringify({
+        raw: base64Url(raw),
+        ...(request.threadId ? { threadId: request.threadId } : {}),
+      }),
     },
     GMAIL_TIMEOUT_MS,
     () => new Error(`Gmail send did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),

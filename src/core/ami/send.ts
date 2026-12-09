@@ -147,11 +147,7 @@ export async function dispatchDraft(
         // W-39: the reply carries its recipient and subject with it — the
         // customer's address and the conversation's subject — so the
         // provider gets a complete request assembled from the thread.
-        const customerRow = await getCustomer(
-          db,
-          input.organizationId,
-          conversationRow.customerId,
-        );
+        const customerRow = await getCustomer(db, input.organizationId, conversationRow.customerId);
         if (!customerRow?.email) {
           providerFailure = 'No recipient to send to.';
         } else {

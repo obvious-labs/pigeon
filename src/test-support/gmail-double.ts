@@ -1,4 +1,9 @@
-import type { GmailConnector, GmailReplyRequest, IncomingEmail, SendReplyResult } from '@/integrations/gmail/types';
+import type {
+  GmailConnector,
+  GmailReplyRequest,
+  IncomingEmail,
+  SendReplyResult,
+} from '@/integrations/gmail/types';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
 
 /**
