@@ -24,6 +24,11 @@ import { AdapterFaultError } from '@/integrations/faults';
 import { createStripeConnector } from '@/integrations/stripe';
 import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
 import { createNotionConnector } from '@/integrations/notion';
+import {
+  buildNotionAuthorizeUrl,
+  exchangeNotionCode,
+  countSharedNotionPages,
+} from '@/integrations/notion/real';
 import { buildSlackInstallUrl, buildSlackState, verifySlackState } from '@/integrations/slack/real';
 import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
@@ -104,11 +109,125 @@ export async function connectStripe(
 }
 
 /**
- * W-55: connect Notion. Read-only in every mode; the real adapter arrives
- * with its connection package. A deployed environment (preview or
- * production) refuses honestly (OD-8, decision 0016): no live Notion
- * adapter exists in v1, and before this gate the emulated double wrote a
- * fake connected row on production. Sandboxes and CI keep the double.
+ * W-55: connect Notion (decision 0019). The connect start hands the browser
+ * to Notion's OAuth authorization page with a signed, workspace-bound state
+ * (the GitHub flow's anti-forgery pattern); the callback verifies it,
+ * exchanges the code, counts the pages shared with the integration through
+ * the read-only search endpoint, and stores the token. Without the app's
+ * credentials a deployed environment refuses honestly with the decision
+ * 0017 words; sandboxes and CI keep the emulated double.
+ */
+export function startNotionConnect(
+  env: Pick<Env, 'notionClientId' | 'betterAuthSecret' | 'appUrl'>,
+  organizationId: string,
+  nonce?: string,
+): { mode: 'redirect'; url: string } | { mode: 'unconfigured'; reason: string } {
+  if (!env.notionClientId || !env.betterAuthSecret) {
+    return { mode: 'unconfigured', reason: NOTION_NOT_AVAILABLE_COPY };
+  }
+  return {
+    mode: 'redirect',
+    url: buildNotionAuthorizeUrl(
+      { clientId: env.notionClientId, clientSecret: '' },
+      {
+        state: buildSignedState(organizationId, env.betterAuthSecret, nonce),
+        redirectUri: `${env.appUrl}/api/connectors/notion/callback`,
+      },
+    ),
+  };
+}
+
+/**
+ * The callback's finish (W-55, decision 0019): verify the signed,
+ * workspace-bound state, exchange the code, count the shared pages through
+ * the read-only search endpoint, and store the token. Every refusal —
+ * missing code, forged state, state from another workspace — writes
+ * nothing, exactly like the Slack and GitHub flows. The page count lands
+ * on the row's externalAccount ("142 pages") and the upsert stamps
+ * lastSyncedAt, so the card shows both from the row.
+ */
+export async function completeNotionConnect(
+  db: AnyDb,
+  env: Pick<Env, 'appEnv' | 'notionClientId' | 'notionClientSecret' | 'betterAuthSecret'>,
+  input: {
+    organizationId: string;
+    state: string | null;
+    code: string | null;
+    connectedById: string;
+    redirectUri: string;
+    /** For tests: pin the verification clock and run the exchange offline. */
+    now?: number;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<{ ok: true } | ConnectFailure> {
+  // Decision 0016's gate, narrowed by 0018: a deployed environment without
+  // the app's credentials refuses before anything is exchanged, so a
+  // forged direct hit on the callback can no more reach the emulated
+  // exchange than the Connect button can. With credentials set, the real
+  // flow runs on every environment.
+  if ((!env.notionClientId || !env.notionClientSecret) && isDeployedEnv(env.appEnv)) {
+    return { ok: false, reason: NOTION_NOT_AVAILABLE_COPY };
+  }
+  // A connect with no state or no code is a no-op error: nothing was
+  // verified, so nothing is written — a bare GET must not mark the
+  // connector refused or wipe a stored token.
+  if (!input.state || !input.code) {
+    return { ok: false, reason: 'Notion did not complete the connection. Try again.' };
+  }
+  if (!env.betterAuthSecret) {
+    return { ok: false, reason: 'Notion is not configured in this environment yet.' };
+  }
+  let verified: { nonce: string; organizationId: string };
+  try {
+    verified = verifySignedState(input.state, env.betterAuthSecret, input.now);
+  } catch (error) {
+    // The state helpers throw sentences meant for the user (forged,
+    // malformed, expired); say them and store nothing.
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : 'Notion did not complete the connection.',
+    };
+  }
+  if (verified.organizationId !== input.organizationId) {
+    return {
+      ok: false,
+      reason: 'That connection was started in a different workspace. Try again.',
+    };
+  }
+  if (!env.notionClientId || !env.notionClientSecret) {
+    return { ok: false, reason: 'Notion is not configured in this environment yet.' };
+  }
+  try {
+    await guardConnectorFault(db, input.organizationId, 'notion');
+    const exchanged = await exchangeNotionCode(
+      { clientId: env.notionClientId, clientSecret: env.notionClientSecret },
+      { code: input.code, redirectUri: input.redirectUri, fetchImpl: input.fetchImpl },
+    );
+    if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
+    const { pageCount } = await countSharedNotionPages({
+      accessToken: exchanged.accessToken,
+      fetchImpl: input.fetchImpl,
+    });
+    await upsertConnectedConnector(db, input.organizationId, 'notion', {
+      state: 'connected',
+      scopes: 'read only',
+      externalAccount: `${pageCount} pages`,
+      accessToken: exchanged.accessToken,
+      connectedById: input.connectedById,
+    });
+  } catch (error) {
+    if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+    throw error;
+  }
+  return { ok: true };
+}
+
+/**
+ * W-55: connect Notion through its read-only double on CI and sandboxes
+ * (decision 0008's environment matrix). Deployed environments never reach
+ * this path: the connect start redirects to Notion's OAuth page when the
+ * app's credentials are set (startNotionConnect) and the callback refuses
+ * honestly when they are not (completeNotionConnect).
  */
 export async function connectNotion(
   db: AnyDb,

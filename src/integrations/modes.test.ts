@@ -58,18 +58,17 @@ describe('isDeployedEnv (OD-8, decision 0016)', () => {
 });
 
 describe('adapter factories', () => {
-  // Three connectors still have no real implementation: they refuse real
-  // modes outright. Gmail, Stripe and the Ami model have real adapters
-  // (decision 0008's connection packages) — theirs is a credentials
-  // contract: they refuse to run in a real mode without the credential
-  // that mode needs, never falling back to the emulated double. Stripe's
-  // real adapter answers real modes too, and refuses a live account at
-  // connect time with the W-54 sentence (tested against the service in
-  // the DB suite). GitHub's real adapter rides the workspace's stored
-  // installation id the same way.
+  // Two connectors still have no real implementation: they refuse real
+  // modes outright. Gmail, Stripe, the Ami model and Notion have real
+  // adapters (decision 0008's connection packages; Notion's per decision
+  // 0018) — theirs is a credentials contract: they refuse to run in a real
+  // mode without the credential that mode needs, never falling back to the
+  // emulated double. Stripe's real adapter answers real modes too, and
+  // refuses a live account at connect time with the W-54 sentence (tested
+  // against the service in the DB suite). GitHub's real adapter rides the
+  // workspace's stored installation id the same way.
   const notImplemented = [
     ['Slack', createSlackConnector],
-    ['Notion', createNotionConnector],
     ['the chat widget', createChatWidgetConnector],
   ] as const;
 
@@ -106,6 +105,17 @@ describe('adapter factories', () => {
     const adapter = createGmailConnector('development', undefined, { accessToken: 'token' });
     expect(adapter).toBeDefined();
     void adapter;
+  });
+
+  it('drives the real Notion adapter from the stored OAuth token (decision 0019)', () => {
+    const adapter = createNotionConnector('production', undefined, { accessToken: 'token' });
+    expect(adapter).toBeDefined();
+    void adapter;
+  });
+
+  it('refuses a real Notion without the OAuth token the callback stored', () => {
+    expect(() => createNotionConnector('production')).toThrow(CredentialModeError);
+    expect(() => createNotionConnector('development')).toThrow(/token the callback stored/);
   });
 
   it('refuses a real GitHub without the workspace connection the callback stored', () => {
