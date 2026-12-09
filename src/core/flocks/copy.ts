@@ -5,6 +5,8 @@
  * lives here, so a copy change is one place.
  */
 
+import { sameUtcDay } from '@/core/shared/dates';
+
 /** The list page's two sections (K-1). */
 export const IN_THE_AIR_LABEL = 'In the air';
 export const LANDED_THIS_MONTH_LABEL = 'Landed this month';
@@ -55,10 +57,14 @@ export const RETURN_FLIGHT_PREVIEW_LABEL = 'Preview';
  * who switched it off and when, then how to arm it again.
  */
 export function returnFlightDisarmedLine(actorName: string, at: Date, now: Date): string {
-  const sameDay = at.toDateString() === now.toDateString();
+  const sameDay = sameUtcDay(at, now);
   const atWords = sameDay
-    ? `today at ${at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
-    : at.toLocaleDateString('en-US');
+    ? `today at ${at.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: 'UTC',
+      })}`
+    : at.toLocaleDateString('en-US', { timeZone: 'UTC' });
   return `Switched off by ${actorName}, ${atWords}. Switch it on to arm it again.`;
 }
 

@@ -13,13 +13,23 @@ export interface SlackFeedbackPosterOptions {
   webhookUrl?: string;
   /** Injectable transport, for tests. */
   post?: (url: string, body: string) => Promise<void>;
+  /**
+   * The post's deadline in milliseconds (the T7 rule: every network await
+   * races a budget, like the signup-alert's five seconds). Injectable so
+   * tests prove the deadline without waiting out the production budget.
+   */
+  timeoutMs?: number;
 }
 
-async function postJson(url: string, body: string): Promise<void> {
+/** The production deadline; the signup-alert's budget (T7, 2026-12-08). */
+const SLACK_POST_TIMEOUT_MS = 5_000;
+
+async function postJson(url: string, body: string, timeoutMs: number): Promise<void> {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     throw new Error(`The Slack incoming webhook responded ${response.status}`);
@@ -29,7 +39,8 @@ async function postJson(url: string, body: string): Promise<void> {
 export function createSlackFeedbackPoster(
   options: SlackFeedbackPosterOptions = {},
 ): (note: FeedbackDeliveryNote) => Promise<FeedbackSlackResult> {
-  const { webhookUrl, post = postJson } = options;
+  const { webhookUrl, timeoutMs = SLACK_POST_TIMEOUT_MS } = options;
+  const post = options.post ?? ((url: string, body: string) => postJson(url, body, timeoutMs));
 
   return async (note: FeedbackDeliveryNote): Promise<FeedbackSlackResult> => {
     if (webhookUrl === undefined || webhookUrl === '') {

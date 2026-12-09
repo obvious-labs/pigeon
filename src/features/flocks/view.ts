@@ -5,6 +5,8 @@
  */
 import type { StepItem } from '../../../design/system/patterns/flocks/steps/Steps';
 
+import { DAY_MS } from '@/core/shared/time';
+
 import {
   NO_ISSUE_META,
   RETURN_FLIGHT_NO_ISSUE_WORDS,
@@ -46,10 +48,10 @@ const CHANNEL_NAMES: Record<string, string> = {
 
 /** The prototype's day word for a date inside the last week. */
 function dayName(date: Date, now: Date): string {
-  const days = Math.floor((now.getTime() - date.getTime()) / 86_400_000);
+  const days = Math.floor((now.getTime() - date.getTime()) / DAY_MS);
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
-  return DAY_NAMES[date.getDay()]!;
+  return DAY_NAMES[date.getUTCDay()]!;
 }
 
 /**
@@ -58,20 +60,20 @@ function dayName(date: Date, now: Date): string {
  * Sep 22").
  */
 export function sinceChipWord(createdAt: Date, now: Date): string {
-  const days = Math.floor((now.getTime() - createdAt.getTime()) / 86_400_000);
+  const days = Math.floor((now.getTime() - createdAt.getTime()) / DAY_MS);
   if (days === 1) {
     return 'yesterday';
   }
   if (days >= 0 && days < 7) {
-    return DAY_NAMES[createdAt.getDay()]!;
+    return DAY_NAMES[createdAt.getUTCDay()]!;
   }
-  return createdAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return createdAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /** "Gmail, Thu" — the channel the person wrote on, and the day. */
 export function memberVia(channel: string | null, at: Date, _now: Date): string {
   const name = channel === null ? 'Gmail' : (CHANNEL_NAMES[channel] ?? channel);
-  const day = DAY_NAMES[at.getDay()]!.slice(0, 3);
+  const day = DAY_NAMES[at.getUTCDay()]!.slice(0, 3);
   return `${name}, ${day}`;
 }
 
@@ -82,7 +84,7 @@ export function memberVia(channel: string | null, at: Date, _now: Date): string 
 export function arrivalCounts(lastMessages: Date[], now: Date): number[] {
   const dayStart = (d: Date): Date => {
     const copy = new Date(d);
-    copy.setHours(0, 0, 0, 0);
+    copy.setUTCHours(0, 0, 0, 0);
     return copy;
   };
   const today = dayStart(now);
@@ -301,7 +303,7 @@ export function flockUpdateLine(input: {
   const fresh = input.now.getTime() - input.createdAt.getTime() < 3_600_000;
   const when = fresh
     ? `by ${input.sentByName} just now`
-    : `on ${DAY_NAMES[input.createdAt.getDay()]!}`;
+    : `on ${DAY_NAMES[input.createdAt.getUTCDay()]!}`;
   const audience = fresh ? `all ${input.toldCount}` : 'all';
   return `“${input.body}” Sent to ${audience} ${when}.`;
 }

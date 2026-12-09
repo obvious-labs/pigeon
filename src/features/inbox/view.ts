@@ -433,6 +433,15 @@ export function toLoopInView(detail: ConversationDetail): LoopInView | null {
   };
 }
 
+/**
+ * A loop-in's clock time in the thread's log line (W-38), read in UTC like
+ * every other calendar read (core/shared/dates.ts): a day boundary must not
+ * shift with the server's zone.
+ */
+export function loopInLogTime(at: Date): string {
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+}
+
 /** The human reply that went out (W-39): the "Sent by ..." chip and status line. */
 export interface HumanReplyView {
   who: string;

@@ -33,6 +33,7 @@ import {
   toEarlierView,
   toThreadMessageViews,
   toWhosOnItView,
+  loopInLogTime,
 } from '@/features/inbox/view';
 import { AMI_COPY } from '@/core/ami/copy';
 
@@ -142,7 +143,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
     AMI_COPY.loopInLogLine(
       // The detail rows carry the act's moment; the line words it like the
       // prototype's thread meta.
-      loopIn.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      loopInLogTime(loopIn.at),
       loopIn.actorName ? firstNameOf(loopIn.actorName) : 'Ami',
       firstNameOf(loopIn.loopedInName),
     ),
