@@ -240,9 +240,11 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       return innerSort(request);
     };
 
-    // Past the limit: the notice is showing and the walk found the counter
-    // stuck at 101 while a new conversation still auto-sorted at 95.
-    await updateSubscription(db, orgId, { conversationsUsed: 101 });
+    // At the limit: the meter counts the conversation the limit refuses,
+    // so Ami is already paused at exactly 100 used — the state the T9 walk
+    // caught (the notice showing, the counter advancing 100 → 101, and a
+    // fresh chat still auto-sorted into Bug at 95%).
+    await updateSubscription(db, orgId, { conversationsUsed: 100 });
     const state = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
       visitorToken: 'visitor-token-limit',
@@ -264,8 +266,8 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     const row = await getConversation(db, orgId, state.conversationId);
     expect(row?.pigeonholeId).toBe(howToId);
     expect(row?.sortConfidence).toBeNull();
-    // And the meter tells the truth about the arrival: 101 → 102.
-    expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(102);
+    // And the meter tells the truth about the arrival: 100 → 101.
+    expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(101);
   });
 
   it('hands off to Needs a human and a person reply lands in the same thread (C-8)', async () => {

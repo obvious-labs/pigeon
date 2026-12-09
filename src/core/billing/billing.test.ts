@@ -282,7 +282,11 @@ describe('conversation metering (W-66, W-67)', () => {
   });
 
   it('lets Ami work again after the reset or an upgrade (W-67)', () => {
-    expect(canAmiWork({ plan: 'fledgling', conversationsUsed: 100 })).toBe(true);
+    // 99 used leaves one conversation; at the 100th of 100 Ami is paused —
+    // the meter counts the conversation the limit refuses, so the gate
+    // closes when the count reaches the cap (the checker's W-67 walk).
+    expect(canAmiWork({ plan: 'fledgling', conversationsUsed: 99 })).toBe(true);
+    expect(canAmiWork({ plan: 'fledgling', conversationsUsed: 100 })).toBe(false);
     expect(canAmiWork({ plan: 'flock', conversationsUsed: 500 })).toBe(true);
     expect(canAmiWork({ plan: 'flock_trial', conversationsUsed: 500 })).toBe(true);
   });
