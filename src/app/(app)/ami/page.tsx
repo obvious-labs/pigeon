@@ -15,11 +15,13 @@ import { getDb } from '@/db';
 import { AmiScreen } from '@/features/ami/AmiScreen';
 import {
   activityChip,
-  activityHeadline,
   activityContext,
+  activityEvidence,
+  activityHeadline,
   activityTime,
   firstReplyWords,
 } from '@/features/ami/view';
+import { capabilityRows } from '@/core/ami/copy';
 import {
   addHouseRuleAction,
   pauseAmiAction,
@@ -72,7 +74,8 @@ export default async function AmiPage() {
         time: activityTime(new Date(row.entry.createdAt)),
         headline: activityHeadline(row),
         context: activityContext(row),
-        chip: activityChip(row.entry.action, row.entry.actorType),
+        evidence: activityEvidence(row),
+        chip: activityChip(row.entry.action, row.entry.actorType, row.holeOwnerName),
       }))}
       autonomy={holes
         // The reserved behaviors (Shooed's No reply, Needs a human's Never
@@ -84,11 +87,7 @@ export default async function AmiPage() {
           name: hole.name,
           level: hole.autonomy,
         }))}
-      connectors={connectors.map((connector) => ({
-        id: connector.id,
-        name: connector.kind,
-        detail: connector.externalAccount ?? connector.scopes ?? '',
-      }))}
+      connectors={capabilityRows(connectors)}
       rules={rules.map((rule) => ({ id: rule.id, text: rule.text }))}
       onPause={pauseAmiAction}
       onResume={resumeAmiAction}

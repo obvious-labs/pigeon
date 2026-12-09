@@ -16,6 +16,10 @@ import {
   renameWorkspace,
   WorkspaceNameEmptyError,
 } from '@/core/ami/settings';
+import { SUGGESTION_DESCRIPTION, SUGGESTION_NAME } from '@/core/ami/suggest';
+import { liveVerdict } from '@/core/ami/sandbox';
+import { defaultAmiModel } from '@/core/conversations/visitor';
+import { featureRequestOwnerId, listPigeonholes } from '@/data-access/setup';
 import { getDb } from '@/db';
 import { resolveWorkspaceId } from '@/core/workspace';
 
@@ -100,4 +104,55 @@ export async function renameWorkspaceAction(name: string): Promise<SettingsActio
   // so the whole app re-renders with the new name (W-49).
   revalidatePath('/', 'layout');
   return {};
+}
+
+/**
+ * The suggestion banner's "Add it" edge (W-47): creates Partnerships with
+ * the prototype's description, owned by the Feature request hole's owner
+ * (the teammate the suggestion names), starting at Draft only.
+ */
+export async function addSuggestedPigeonholeAction(): Promise<SettingsActionResult> {
+  const session = await requireAuthSession();
+  const db = getDb();
+  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const ownerId = await featureRequestOwnerId(db, organizationId);
+  try {
+    await addPigeonhole(db, {
+      organizationId,
+      name: SUGGESTION_NAME,
+      description: SUGGESTION_DESCRIPTION,
+      goesTo: ownerId,
+      userId: session.user.id,
+    });
+  } catch (error) {
+    if (error instanceof PigeonholeNameTakenError) {
+      // Another visitor added the hole between render and click; the
+      // banner's own predicate hides it on the next render.
+      return {};
+    }
+    throw error;
+  }
+  revalidatePath('/pigeonhole-settings');
+  revalidatePath('/ami');
+  revalidatePath('/inbox/all');
+  return {};
+}
+
+/** The sorting sandbox's live sort (W-48): the workspace's own Ami model. */
+export async function trySortingAction(
+  text: string,
+): Promise<{ holeName: string; why: string; next: string }> {
+  const session = await requireAuthSession();
+  const db = getDb();
+  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const [model, holes] = await Promise.all([
+    defaultAmiModel(db, organizationId),
+    listPigeonholes(db, organizationId),
+  ]);
+  const outcome = await model.sort({ conversationId: 'sandbox', text });
+  const hole = holes.find((candidate) => candidate.id === outcome.pigeonholeId);
+  if (!hole) {
+    throw new Error(`Ami sorted into an unknown pigeonhole: ${outcome.pigeonholeId}`);
+  }
+  return liveVerdict(hole.name, outcome.confidence, hole.autonomy);
 }

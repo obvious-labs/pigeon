@@ -51,13 +51,32 @@ function isGoesToSpecial(value: string): value is GoesToSpecial {
 export const RULE_MAX_LENGTH = 200;
 const RULE_MAX_COUNT = 20;
 
+/**
+ * The destination a built-in hole's row shows when its goes_to column is
+ * still unset (the seed's arrangement, W-8): the prototype's collective
+ * and special destinations. A hole the workspace has edited carries its
+ * own goes_to, so the fallback never masks a real choice. Pure.
+ */
+export function builtinGoesTo(nameKey: string): string | null {
+  if (nameKey === 'how-to') return 'ami';
+  if (nameKey === 'kind-words') return 'everyone';
+  if (nameKey === 'shooed') return 'nobody';
+  if (nameKey === 'urgent') return 'page';
+  return null;
+}
+
+/** The prototype's row words use first names: "Kwame", not "Kwame Oyelaran". */
+export function firstName(name: string): string {
+  return name.split(' ')[0] ?? name;
+}
+
 /** The words the settings row draws for a hole's destination (W-45). */
 export function goesToLabel(goesTo: string | null, ownerName: string | null): string {
   if (goesTo === 'ami') return 'Ami';
   if (goesTo === 'everyone') return 'Everyone';
   if (goesTo === 'nobody') return 'Nobody';
-  if (goesTo === 'page') return ownerName ? `${ownerName}, by page` : 'By page';
-  return ownerName ?? 'Unassigned';
+  if (goesTo === 'page') return ownerName ? `${firstName(ownerName)}, by page` : 'By page';
+  return ownerName ? firstName(ownerName) : 'Unassigned';
 }
 
 /** The chip words a hole's autonomy draws (W-45, W-8). */

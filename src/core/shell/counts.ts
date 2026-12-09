@@ -7,7 +7,7 @@
 import { getInboxSidebar } from '@/core/conversations/queue';
 import { amiMayDraft, parseAutonomyLevel } from '@/core/ami/autonomy';
 import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
-import { getOrganizationRow } from '@/data-access/ami';
+import { amiStatsAnchorDay, getLatestActivityAt, getOrganizationRow } from '@/data-access/ami';
 import { countFlocksInAir } from '@/data-access/flocks';
 import { countConnectors } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
@@ -29,10 +29,6 @@ export interface ShellCounts {
   amiPaused: boolean;
 }
 
-function startOfUtcDay(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
 /**
  * One round of the shell's counts for a workspace, composed from the
  * domain queries so every number is scoped by construction (W-63).
@@ -42,16 +38,19 @@ export async function getShellCounts(
   organizationId: string,
   now: Date = new Date(),
 ): Promise<ShellCounts> {
-  const [sidebar, flocksInAir, amiDrafts, connectors, amiAnsweredToday, orgRow] = await Promise.all(
-    [
-      getInboxSidebar(db, organizationId),
-      countFlocksInAir(db, organizationId),
-      countActiveAmiDrafts(db, organizationId),
-      countConnectors(db, organizationId),
-      countAmiSentSince(db, organizationId, startOfUtcDay(now)),
-      getOrganizationRow(db, organizationId),
-    ],
-  );
+  const [sidebar, flocksInAir, amiDrafts, connectors, latestActivity, orgRow] = await Promise.all([
+    getInboxSidebar(db, organizationId),
+    countFlocksInAir(db, organizationId),
+    countActiveAmiDrafts(db, organizationId),
+    countConnectors(db, organizationId),
+    getLatestActivityAt(db, organizationId),
+    getOrganizationRow(db, organizationId),
+  ]);
+  // The sidebar's "answered alone today" counts the same anchored day the
+  // Ami page's stats describe — one source of truth, so the chip and the
+  // page can never disagree (fidelity row 7).
+  const anchorDay = amiStatsAnchorDay(latestActivity, now);
+  const amiAnsweredToday = await countAmiSentSince(db, organizationId, anchorDay);
   return {
     inboxOpen: sidebar.inboxOpen,
     holes: sidebar.pigeonholes.map((hole) => ({

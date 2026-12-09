@@ -7,6 +7,7 @@
 
 import type { ActivityRow } from '@/data-access/ami';
 import { displayCustomerName } from '@/core/conversations/format';
+import { firstName } from '@/core/ami/settings';
 
 /** The chip words and tone one activity action draws (W-41's log). */
 export interface ActivityChip {
@@ -14,7 +15,11 @@ export interface ActivityChip {
   tone: 'neutral' | 'violet' | 'green' | 'solid';
 }
 
-export function activityChip(action: string, actorType: string): ActivityChip {
+export function activityChip(
+  action: string,
+  actorType: string,
+  holeOwnerName?: string | null,
+): ActivityChip {
   if (action === 'drafted') return { words: 'Waiting for approval', tone: 'violet' };
   if (action === 'sent') {
     return actorType === 'ami'
@@ -22,7 +27,14 @@ export function activityChip(action: string, actorType: string): ActivityChip {
       : { words: 'Sent', tone: 'green' };
   }
   if (action === 'approved') return { words: 'Approved', tone: 'green' };
-  if (action === 'handed_off') return { words: 'Handed off', tone: 'solid' };
+  if (action === 'handed_off') {
+    // The prototype names the person the handoff went to (row 7):
+    // "Handed to Wren", from the hole's owner.
+    return {
+      words: holeOwnerName ? `Handed to ${firstName(holeOwnerName)}` : 'Handed off',
+      tone: 'solid',
+    };
+  }
   if (action === 'flock_matched') return { words: 'Added to a flock', tone: 'neutral' };
   if (action === 'refunded') return { words: 'Refunded', tone: 'green' };
   if (action === 'undone') return { words: 'Undone', tone: 'neutral' };
@@ -34,20 +46,82 @@ export function activityChip(action: string, actorType: string): ActivityChip {
 }
 
 /**
- * The log line's headline: the entry's own detail when it has one, else
- * the action's plain words over the conversation it names.
+ * The log line's headline: a verb-first summary, as the prototype writes
+ * them ("Answered \"How do I invite a teammate?\"", "Drafted a refund
+ * reply for Nell Abara", "Passed a contract question to a person") —
+ * never the lowercase fragments the first build drew (fidelity row 7).
+ * The entry's stored detail is the evidence line (activityEvidence), not
+ * the headline.
  */
 export function activityHeadline(row: {
   entry: ActivityRow['entry'];
   subject: string | null;
   customerName: string | null;
+  pigeonholeName: string | null;
+  draftRefundCents?: number | null;
 }): string {
-  if (row.entry.detail) return row.entry.detail;
-  // A legacy row stored under a raw Slack user id reads as the honest
-  // label, never the bare id (W-53 walk finding).
-  const who = row.customerName ? ` for ${displayCustomerName(row.customerName)}` : '';
-  const what = row.subject ? `: "${row.subject}"` : '';
-  return `${row.entry.action}${who}${what}`;
+  const subject = row.subject ? `"${row.subject}"` : null;
+  const who = row.customerName ? displayCustomerName(row.customerName) : null;
+  switch (row.entry.action) {
+    case 'sent':
+      // Ami's shooed sends read as the sweep they are; a person's send is
+      // still an answer.
+      if (row.entry.actorType === 'ami' && row.pigeonholeName === 'Shooed') {
+        return subject ? `Shooed ${subject}` : 'Shooed a cold pitch';
+      }
+      return subject ? `Answered ${subject}` : `Answered ${who ?? 'a customer'}`;
+    case 'drafted':
+      // The prototype says "a refund reply" when the draft carries one.
+      return `Drafted a ${row.draftRefundCents != null ? 'refund ' : ''}reply for ${who ?? 'a customer'}`;
+    case 'handed_off':
+      return `Passed ${subject ?? 'a conversation'} to a person`;
+    case 'flock_matched':
+      return `Matched ${subject ?? 'a message'} to a flock`;
+    case 'sorted':
+      return `Sorted ${subject ?? 'a message'} into ${row.pigeonholeName ?? 'a pigeonhole'}`;
+    case 'approved':
+      return `Approved ${subject ?? 'a reply'}`;
+    case 'refunded':
+      return `Refunded ${who ?? 'the customer'}`;
+    case 'moved':
+      return `Moved ${subject ?? 'a conversation'} to ${row.pigeonholeName ?? 'another pigeonhole'}`;
+    case 'snoozed':
+      return `Snoozed ${subject ?? 'a conversation'}`;
+    case 'done':
+      return `Completed ${subject ?? 'a conversation'}`;
+    case 'reopened':
+      return `Reopened ${subject ?? 'a conversation'}`;
+    case 'undone':
+      return `Undid ${subject ?? 'the last step'}`;
+    case 'edited':
+      return `Edited ${subject ?? 'a reply'}`;
+    case 'assigned':
+      return `Assigned ${subject ?? 'a conversation'} to ${who ?? 'a teammate'}`;
+    default:
+      return row.entry.action;
+  }
+}
+
+/**
+ * The log line's evidence line: the entry's stored detail, with the
+ * seed's "95 percent sure" drawn as the prototype's "95% sure". A shooed
+ * send without a stored detail draws the prototype's honest fallback.
+ */
+export function activityEvidence(row: {
+  entry: ActivityRow['entry'];
+  pigeonholeName: string | null;
+}): string | null {
+  if (row.entry.detail) {
+    return row.entry.detail.replace(/(\d+) percent sure/g, '$1% sure');
+  }
+  if (
+    row.entry.action === 'sent' &&
+    row.entry.actorType === 'ami' &&
+    row.pigeonholeName === 'Shooed'
+  ) {
+    return 'None of them reached the inbox.';
+  }
+  return null;
 }
 
 /** The log line's second line: the conversation the entry is about. */

@@ -178,3 +178,151 @@
     margin-left: 0;
   }
 }
+
+/* Ami's suggestion banner (W-47): the prototype's pg-banner, scoped here
+   like the flocks and billing features scope their own copies. */
+.pg-banner {
+  background: var(--violet-tint);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4h) var(--space-5);
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3h);
+  flex-wrap: wrap;
+  display: flex;
+  margin-bottom: var(--space-5);
+}
+
+.pg-banner > div:first-child {
+  gap: var(--space-1);
+  flex-direction: column;
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+}
+
+.pg-banner-line {
+  color: var(--text-secondary);
+}
+
+.pigeonhole-settings-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The "Try the sorting" sandbox (W-48): the prototype's dark panel. */
+.pigeonhole-settings-panel {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+  gap: var(--space-4);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pigeonhole-settings-panel-head {
+  gap: var(--space-1);
+  flex-direction: column;
+  display: flex;
+}
+
+.pigeonhole-settings-panel-line {
+  color: var(--dark-text-secondary);
+  font-size: 14px;
+}
+
+.pigeonhole-settings-samples {
+  gap: var(--space-2);
+  border: 0;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  display: flex;
+}
+
+.pg-sample {
+  min-height: var(--control-height);
+  padding: var(--space-2h) var(--space-3h);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--dark-text-meta);
+  color: var(--ground);
+  font: 500 14px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+}
+
+.pg-sample[aria-pressed='true'] {
+  background: var(--ground);
+  border-color: var(--ground);
+  color: var(--ink);
+}
+
+.pigeonhole-settings-typed label {
+  color: var(--dark-text-meta);
+}
+
+.pigeonhole-settings-typed input {
+  background: var(--raised);
+  border-color: var(--dark-line);
+  color: var(--ground);
+}
+
+.pigeonhole-settings-try {
+  justify-content: flex-end;
+  display: flex;
+}
+
+.pigeonhole-settings-try .pg-btn--secondary {
+  border-color: var(--ground);
+  color: var(--ground);
+}
+
+.pigeonhole-settings-try .pg-btn--secondary:hover {
+  background: var(--raised);
+  color: var(--ground);
+}
+
+.pigeonhole-settings-try .pg-btn--secondary:disabled {
+  background: var(--raised);
+  border-color: var(--raised);
+  color: var(--dark-text-meta);
+}
+
+.pg-result {
+  background: var(--raised);
+  border-radius: var(--radius-field);
+  padding: var(--space-4);
+  gap: var(--space-2);
+  flex-direction: column;
+  display: flex;
+}
+
+.pg-result .pg-t-label {
+  color: var(--dark-text-meta);
+}
+
+.pigeonhole-settings-result-name {
+  color: var(--green-on-dark);
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pigeonhole-settings-result-why {
+  color: var(--dark-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pigeonhole-settings-result-next {
+  color: var(--ground);
+  font-size: 13px;
+  line-height: 1.5;
+}

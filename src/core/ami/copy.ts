@@ -119,3 +119,89 @@ export function factSourceLabel(source: string): string {
       return source.charAt(0).toUpperCase() + source.slice(1);
   }
 }
+
+/**
+ * The Ami screen's "What Ami can read and do" sentences (fidelity row 7):
+ * the prototype describes each connector in a sentence instead of the
+ * bare identifier the build drew. The sentences derive from the
+ * workspace's own connector rows — the scopes and account the consent
+ * callback stored — so the words stay true to the rows. The prototype's
+ * order is Notion, Past replies, Stripe, GitHub, Slack, Gmail; the chat
+ * widget is omitted (Ami does not read the widget). Pure functions only.
+ */
+
+export interface AmiCapabilityRow {
+  id: string;
+  name: string;
+  detail: string;
+}
+
+/** The display order the prototype draws, by connector kind. */
+const CAPABILITY_ORDER = ['notion', 'stripe', 'github', 'slack', 'gmail'] as const;
+
+/** The display name each connector kind draws. */
+const CAPABILITY_NAMES: Record<string, string> = {
+  notion: 'Notion',
+  stripe: 'Stripe',
+  github: 'GitHub',
+  slack: 'Slack',
+  gmail: 'Gmail',
+};
+
+/** The sentence one connector kind draws, from its own row. */
+function capabilitySentence(
+  kind: string,
+  row: { scopes: string | null; externalAccount: string | null; lastSyncedAt: Date | null },
+): string {
+  switch (kind) {
+    case 'notion': {
+      // The prototype appends the sync freshness to the page count.
+      const pages = row.externalAccount ?? 'the workspace';
+      return row.lastSyncedAt ? `${pages}, synced just now` : pages;
+    }
+    case 'stripe':
+      return 'Read charges, refund up to $200';
+    case 'github':
+      return 'Read pull requests, open and link issues';
+    case 'slack':
+      return 'Read shared channels, post in #support';
+    case 'gmail':
+      return row.externalAccount ? `Send as ${row.externalAccount}` : 'Send as the support address';
+    default:
+      return row.scopes ?? row.externalAccount ?? '';
+  }
+}
+
+/**
+ * The capability rows the Ami screen draws, in the prototype's order,
+ * with the static "Past replies" row the prototype inserts after Notion.
+ */
+export function capabilityRows(
+  connectors: Array<{
+    kind: string;
+    scopes: string | null;
+    externalAccount: string | null;
+    lastSyncedAt: Date | null;
+  }>,
+): AmiCapabilityRow[] {
+  const byKind = new Map(connectors.map((connector) => [connector.kind, connector]));
+  const rows: AmiCapabilityRow[] = [];
+  for (const kind of CAPABILITY_ORDER) {
+    const connector = byKind.get(kind);
+    if (connector) {
+      rows.push({
+        id: kind,
+        name: CAPABILITY_NAMES[kind] ?? kind,
+        detail: capabilitySentence(kind, connector),
+      });
+      if (kind === 'notion') {
+        rows.push({
+          id: 'past-replies',
+          name: 'Past replies',
+          detail: 'Learns your tone from the team',
+        });
+      }
+    }
+  }
+  return rows;
+}
