@@ -19,7 +19,7 @@ import {
   upsertConnectedConnector,
 } from '@/data-access/connectors';
 import type { Env } from '@/env';
-import { resolveAdapterMode } from '@/integrations/modes';
+import { isDeployedEnv, resolveAdapterMode } from '@/integrations/modes';
 import { AdapterFaultError } from '@/integrations/faults';
 import { createStripeConnector } from '@/integrations/stripe';
 import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
@@ -32,7 +32,13 @@ import {
   userCanAccessGithubInstallation,
 } from '@/integrations/github/oauth';
 import { buildSignedState, verifySignedState } from '@/integrations/signed-state';
-import { parseSiteList, parseStarterPrompts, type StarterPromptsResult } from './copy';
+import {
+  NOTION_NOT_AVAILABLE_COPY,
+  parseSiteList,
+  parseStarterPrompts,
+  SLACK_NOT_CONFIGURED_COPY,
+  type StarterPromptsResult,
+} from './copy';
 import type { ConnectorKind } from './copy';
 import { takeConnectorFault } from './connector-faults';
 
@@ -97,11 +103,21 @@ export async function connectStripe(
   return { ok: true };
 }
 
-/** W-55: connect Notion. Read-only in every mode; the real adapter arrives with its connection package. */
+/**
+ * W-55: connect Notion. Read-only in every mode; the real adapter arrives
+ * with its connection package. A deployed environment (preview or
+ * production) refuses honestly (OD-8, decision 0016): no live Notion
+ * adapter exists in v1, and before this gate the emulated double wrote a
+ * fake connected row on production. Sandboxes and CI keep the double.
+ */
 export async function connectNotion(
   db: AnyDb,
+  env: Pick<Env, 'appEnv'>,
   input: { organizationId: string; connectedById: string },
 ): Promise<{ ok: true } | ConnectFailure> {
+  if (isDeployedEnv(env.appEnv)) {
+    return { ok: false, reason: NOTION_NOT_AVAILABLE_COPY };
+  }
   // Emulated explicitly: the scripted double is Notion's adapter in v1.
   const notion = createNotionConnector('emulated');
   try {
@@ -125,16 +141,23 @@ export async function connectNotion(
  * the real pigeon-sev1138 OAuth install URL, carrying a signed,
  * workspace-bound state (the Gmail flow's anti-forgery pattern) so the
  * callback can refuse a forged or cross-workspace install; without the
- * credentials, the local flow connects in place through the double.
+ * credentials, the local flow connects in place through the double. A
+ * deployed environment refuses instead (OD-8, decision 0016): the double
+ * must never stand in for a real connection on preview or production.
  */
 export function startSlackConnect(
-  env: Pick<Env, 'slackClientId' | 'betterAuthSecret' | 'appUrl'>,
+  env: Pick<Env, 'appEnv' | 'slackClientId' | 'betterAuthSecret' | 'appUrl'>,
   organizationId: string,
 ):
   | { mode: 'redirect'; url: string }
   | { mode: 'emulated' }
   | { mode: 'unconfigured'; reason: string } {
-  if (!env.slackClientId) return { mode: 'emulated' };
+  if (!env.slackClientId) {
+    if (isDeployedEnv(env.appEnv)) {
+      return { mode: 'unconfigured', reason: SLACK_NOT_CONFIGURED_COPY };
+    }
+    return { mode: 'emulated' };
+  }
   // The state's HMAC needs a secret; without one there is no way to bind
   // the install to this workspace, so the redirect is refused rather than
   // sent with a guessable state.
@@ -173,6 +196,13 @@ export async function completeSlackConnect(
     now?: number;
   },
 ): Promise<{ ok: true; notice: string | null } | ConnectFailure> {
+  // OD-8's second gate (decision 0016): a deployed environment without
+  // the app's credentials refuses before anything is exchanged, so a
+  // forged direct hit on the callback (state and code hand-picked) can
+  // no more reach the emulated exchange than the Connect button can.
+  if ((!env.slackClientId || !env.slackClientSecret) && isDeployedEnv(env.appEnv)) {
+    return { ok: false, reason: SLACK_NOT_CONFIGURED_COPY };
+  }
   // A connect with no state or no code is a no-op error: nothing was
   // verified, so nothing is written — a bare GET must not mark the
   // connector refused or wipe a stored token.

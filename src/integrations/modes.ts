@@ -35,8 +35,12 @@ export function resolveAdapterMode(env: Pick<Env, 'appEnv'>): AdapterMode {
  * (the src/env.ts contract), never silently as scripted data in a real
  * render (the demo-mailbox verdict, todo_O780tOC1, 2026-12-09).
  */
+export function isDeployedEnv(appEnv: Env['appEnv']): boolean {
+  return appEnv === 'preview' || appEnv === 'production';
+}
+
 export function assertNotEmulatedOnDeployed(env: Pick<Env, 'appEnv'>, mode: AdapterMode): void {
-  if (mode === 'emulated' && (env.appEnv === 'preview' || env.appEnv === 'production')) {
+  if (mode === 'emulated' && isDeployedEnv(env.appEnv)) {
     throw new Error(
       `The emulated adapter cannot serve a mailbox read while APP_ENV is ${env.appEnv} ` +
         '(decision 0008): emulated belongs to CI and sandboxes only.',

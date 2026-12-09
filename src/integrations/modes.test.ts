@@ -6,7 +6,7 @@ import { AdapterNotImplementedError, CredentialModeError } from './errors';
 import { createGithubConnector } from './github';
 import { createGmailConnector } from './gmail';
 import { createNotionConnector } from './notion';
-import { resolveAdapterMode } from './modes';
+import { resolveAdapterMode, isDeployedEnv } from './modes';
 import { createSlackConnector } from './slack';
 import { createStripeConnector } from './stripe';
 import { createGmailDouble } from '@/emulated/gmail-double';
@@ -45,6 +45,15 @@ describe('resolveAdapterMode', () => {
         }),
       ),
     ).toBe('production');
+  });
+});
+
+describe('isDeployedEnv (OD-8, decision 0016)', () => {
+  it('treats preview and production as deployed; CI and sandbox are not', () => {
+    expect(isDeployedEnv('preview')).toBe(true);
+    expect(isDeployedEnv('production')).toBe(true);
+    expect(isDeployedEnv('ci')).toBe(false);
+    expect(isDeployedEnv('sandbox')).toBe(false);
   });
 });
 
