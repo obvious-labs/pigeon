@@ -6,7 +6,6 @@ import { requireAuthSession } from '@/auth/session';
 import { requireRole, requireWorkspaceContext } from '@/auth/workspace';
 import { actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
-  ensureWorkspaceForUser,
   fetchRecentMailPreview,
   goToSetupStep,
   releaseAmi,
@@ -19,6 +18,7 @@ import {
   type SetupReadResult,
   type SortRead,
 } from '@/core/setup/service';
+import { ensureWorkspaceForUser } from '@/auth/workspace';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 

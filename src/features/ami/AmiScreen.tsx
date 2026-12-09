@@ -43,7 +43,7 @@ interface AmiConnectorView {
   detail: string;
 }
 
-export interface AmiRuleView {
+interface AmiRuleView {
   id: string;
   text: string;
 }
@@ -175,10 +175,7 @@ export function AmiScreen({
                   <span className="ami-connector-detail">{connector.detail}</span>
                 </div>
               ))}
-              <SlotLink
-                className="pg-btn pg-btn--secondary pg-btn--sm"
-                href="/connectors"
-              >
+              <SlotLink className="pg-btn pg-btn--secondary pg-btn--sm" href="/connectors">
                 Manage connectors
               </SlotLink>
             </Card>

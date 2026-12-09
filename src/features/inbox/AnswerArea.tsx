@@ -101,9 +101,7 @@ export function AnswerArea({
   // before the client has read its clock (a serialized value, so the
   // server HTML and the first client paint agree).
   const deadlineMs =
-    card?.kind === 'sending' && card.undoDeadline !== null
-      ? Date.parse(card.undoDeadline)
-      : null;
+    card?.kind === 'sending' && card.undoDeadline !== null ? Date.parse(card.undoDeadline) : null;
   const [seedSeconds, setSeedSeconds] = useState<number | null>(
     card?.kind === 'sending' ? card.undoSeconds : null,
   );

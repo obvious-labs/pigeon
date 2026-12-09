@@ -92,10 +92,7 @@ export function PigeonholeSettingsScreen({
       </div>
 
       {suggestion ? (
-        <SuggestionBanner
-          suggestion={suggestion}
-          addSuggestedPigeonhole={addSuggestedPigeonhole}
-        />
+        <SuggestionBanner suggestion={suggestion} addSuggestedPigeonhole={addSuggestedPigeonhole} />
       ) : null}
 
       <div className="pigeonhole-settings-columns">

@@ -13,6 +13,7 @@ import { WorkspaceMissingError, resolveWorkspaceId } from '@/core/workspace';
 import { findMemberByUser, listMembersWithUsers } from '@/data-access/team';
 import { getWorkspaceIdForUser } from '@/data-access/workspace';
 import { getSubscription } from '@/data-access/billing';
+import { ensureWorkspaceForUser as ensureWorkspaceForUserUncached } from '@/core/setup/service';
 import type { AnyDb } from '@/data-access/types';
 import type { member } from '@/db/schema';
 import { getDb } from '@/db';
@@ -60,10 +61,23 @@ export class SeatLockedError extends Error {
  * Outside a server render (route handlers, tests) cache() calls straight
  * through.
  */
-export const requireWorkspaceContext = cache(async function requireWorkspaceContext(): Promise<WorkspaceContext> {
-  const session = await requireAuthSession();
-  return workspaceContext(session, { createOnMiss: true });
-});
+export const requireWorkspaceContext = cache(
+  async function requireWorkspaceContext(): Promise<WorkspaceContext> {
+    const session = await requireAuthSession();
+    return workspaceContext(session, { createOnMiss: true });
+  },
+);
+
+/**
+ * The request-scoped cache() wrapper for setup's workspace bootstrap
+ * (OD10-08): the layout and any page that also ensures the workspace share
+ * the one resolution per request, and the bootstrap is idempotent — repeated
+ * calls with the same person and db hit the same transaction once. The
+ * wrapper lives here, not in core, because core stays framework-free (the
+ * boundary rule). Outside a server render (route handlers, tests) cache()
+ * calls straight through, so tests keep their fresh behavior.
+ */
+export const ensureWorkspaceForUser = cache(ensureWorkspaceForUserUncached);
 
 /**
  * The same context for API edges whose clients parse JSON only: a signed-out

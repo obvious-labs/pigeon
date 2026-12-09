@@ -291,9 +291,7 @@ export function PhoneFrame({
 
       {sheet === 'pages' ? (
         <ShellCountsSlot counts={counts} fallback={null}>
-          {(live) => (
-            <PagesSheet counts={live} onResumeAmi={onResumeAmi} onClose={close} />
-          )}
+          {(live) => <PagesSheet counts={live} onResumeAmi={onResumeAmi} onClose={close} />}
         </ShellCountsSlot>
       ) : null}
 

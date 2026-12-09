@@ -5,7 +5,8 @@ import { after } from 'next/server';
 import { requireAuthSession } from '@/auth/session';
 import { startTrial } from '@/core/billing/service';
 import { parseSignupIntent, SIGNUP_INTENT_COOKIE } from '@/core/billing/signup-intent';
-import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
+import { ensureWorkspaceForUser } from '@/auth/workspace';
+import { getSetupState, isSetupIncomplete } from '@/core/setup/service';
 import { personDisplayName } from '@/core/shared/names';
 import { getShellCounts } from '@/core/shell/counts';
 import { getDb } from '@/db';
@@ -63,10 +64,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     getSetupState(db, organization.id),
     cookies().then((store) => store.get(SIGNUP_INTENT_COOKIE)?.value),
   ]);
-  if (
-    membership?.role === 'owner' &&
-    parseSignupIntent(intent) === 'flock_trial'
-  ) {
+  if (membership?.role === 'owner' && parseSignupIntent(intent) === 'flock_trial') {
     // The write out of the render path (OD10-08): the response — even a
     // redirect — is not held behind the trial write, and a failed write is
     // logged instead of failing the navigation. startTrial is idempotent,

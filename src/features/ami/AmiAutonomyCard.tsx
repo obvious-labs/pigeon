@@ -41,19 +41,14 @@ export function AmiAutonomyCard({
         return (
           <div key={hole.id} className="ami-autonomy-row">
             <span className="ami-autonomy-name">{hole.name}</span>
-            <fieldset
-              aria-label={`Autonomy for ${hole.name}`}
-              className="ami-autonomy-pills"
-            >
+            <fieldset aria-label={`Autonomy for ${hole.name}`} className="ami-autonomy-pills">
               {AUTONOMY_PILLS.map((pill, index) => (
                 <Button
                   key={pill}
                   size="sm"
                   tone={index === active ? 'primary' : 'secondary'}
                   pressed={index === active}
-                  onClick={() =>
-                    changeAutonomy(hole.id, LEVEL_FOR_PILL[index] ?? 'draft_only')
-                  }
+                  onClick={() => changeAutonomy(hole.id, LEVEL_FOR_PILL[index] ?? 'draft_only')}
                   disabled={pending}
                 >
                   {pill}

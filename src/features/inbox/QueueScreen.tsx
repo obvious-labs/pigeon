@@ -86,8 +86,7 @@ export function QueueScreen({
       {sub ? <p className="pg-queue-sub">{sub}</p> : null}
       {notice ? (
         <p className="pg-notice" role="status">
-          <b>{notice.head}</b> {notice.line}{' '}
-          <SlotLink href={notice.href}>{notice.action}</SlotLink>
+          <b>{notice.head}</b> {notice.line} <SlotLink href={notice.href}>{notice.action}</SlotLink>
         </p>
       ) : null}
       <fieldset aria-label="Show" className="pg-queue-pills">
