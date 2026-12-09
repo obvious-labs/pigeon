@@ -19,7 +19,7 @@ export async function retryMissedNotesAction(
     flockId,
   });
   if (!result.ok) {
-    return actionFail('The retry could not run. Try again.');
+    return actionFail('The retry could not run. No second note was sent. Try again.');
   }
   return actionOk({ sent: result.sent, failed: result.failed });
 }

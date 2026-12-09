@@ -9,6 +9,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { fetchWithDeadline } from '../deadline';
+import { connectIncompleteWords } from '../../core/shared/error-words';
 
 export interface SlackAppConfig {
   clientId: string;
@@ -131,7 +132,7 @@ export async function exchangeSlackCode(
     if (!data.ok || !data.access_token) {
       return {
         ok: false,
-        reason: `Slack could not complete the connection: ${data.error ?? 'unknown error'}`,
+        reason: `Slack could not be connected: ${data.error ?? 'unknown error'}. Nothing was connected. Try again from its card.`,
       };
     }
     return {
@@ -141,6 +142,6 @@ export async function exchangeSlackCode(
       teamName: data.team?.name ?? '',
     };
   } catch {
-    return { ok: false, reason: 'Slack could not complete the connection. Try again.' };
+    return { ok: false, reason: connectIncompleteWords('Slack') };
   }
 }

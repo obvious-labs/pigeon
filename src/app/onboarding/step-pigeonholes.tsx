@@ -4,6 +4,7 @@ import { Button } from '@design/components/Button';
 import { runSetupReadAction } from './actions';
 import { StepEyebrow } from './setup-wizard';
 import type { SortRead } from '@/core/setup/service';
+import { SETUP_READ_FAILED, setupReadPartialWords } from '@/core/shared/error-words';
 
 interface StepPigeonholesProps {
   read: SortRead | null;
@@ -39,7 +40,7 @@ export function StepPigeonholes(props: StepPigeonholesProps) {
         }
       })
       .catch(() => {
-        if (!cancelled) setReadError('The read could not run. Reload this step to try again.');
+        if (!cancelled) setReadError(SETUP_READ_FAILED);
       })
       .finally(() => {
         if (!cancelled) setReading(false);
@@ -51,12 +52,18 @@ export function StepPigeonholes(props: StepPigeonholesProps) {
   }, []);
 
   const shownRead = props.read ?? read;
+  // woc_er6: a timed-out read's honest total is what the mailbox actually
+  // held. The read knows it stopped early; the mailbox count comes from the
+  // last fetch, which the service stashes on the read when that happens.
+  const readTotal = shownRead?.mailboxTotal ?? shownRead?.sorted ?? 0;
   return (
     <>
       <StepEyebrow n={2} />
       <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
         {shownRead
-          ? `Ami read your last ${shownRead.sorted} messages.`
+          ? shownRead.stoppedEarly
+            ? `Ami sorted ${shownRead.sorted} of your messages.`
+            : `Ami read your last ${shownRead.sorted} messages.`
           : 'Ami sorts your mail into pigeonholes.'}
       </h1>
       <p className="pg-t-lead ob-onboard-lead">
@@ -81,6 +88,11 @@ export function StepPigeonholes(props: StepPigeonholesProps) {
       )}
       {shownRead && (
         <div className="ob-scan">
+          {shownRead.stoppedEarly ? (
+            <p className="ob-step-error" role="status">
+              {setupReadPartialWords(shownRead.sorted, readTotal)}
+            </p>
+          ) : null}
           {shownRead.tallies.map((tally) => (
             <div className="ob-scan-row" key={tally.pigeonholeId}>
               <span className="pg-t-meta">{tally.pigeonholeName}</span>

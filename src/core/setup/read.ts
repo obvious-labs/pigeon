@@ -27,6 +27,19 @@ interface ReadTallyEntry {
 export interface SortRead {
   /** Messages Ami actually sorted. */
   sorted: number;
+  /**
+   * True when the deadline stopped the read before the mailbox was
+   * exhausted (the T7 budget): the tallies cover the messages that were
+   * actually sorted, and the step says the read stopped early (woc_er6).
+   */
+  stoppedEarly?: boolean;
+  /**
+   * How many recent messages the mailbox fetch returned — the honest
+   * denominator for the partial-read sentence (woc_er6). Set only when
+   * the read stopped early; a complete read says "your last N messages"
+   * and needs no total.
+   */
+  mailboxTotal?: number;
   /** Tallies per pigeonhole, largest first (the scan card's order). */
   tallies: ReadTallyEntry[];
 }
@@ -116,7 +129,17 @@ export async function sortRecentMail(
   const settled = await Promise.allSettled(workers);
   const failed = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
   if (failed) throw failed.reason;
-  return tallySortOutcomes(outcomes, pigeonholeName);
+  // The deadline is the budget, not an error (woc_er6): when it stopped the
+  // read with mailbox left over, the read succeeds with what finished and
+  // the flag tells step 2 to say so.
+  const stoppedEarly = next < slice.length;
+  return stoppedEarly
+    ? {
+        ...tallySortOutcomes(outcomes, pigeonholeName),
+        stoppedEarly,
+        mailboxTotal: slice.length,
+      }
+    : tallySortOutcomes(outcomes, pigeonholeName);
 }
 
 function messageBody(message: IncomingEmail): string {
