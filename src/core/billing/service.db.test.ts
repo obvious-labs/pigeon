@@ -78,7 +78,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
   describe('the trial (W-69)', () => {
     it('starts a 14-day trial at once, with no card required', async () => {
       const now = new Date('2026-12-08T12:00:00Z');
-      const result = await startTrial(db, billing, orgId, now);
+      const result = await startTrial(db, orgId, now);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.trialEndsAt.toISOString()).toBe('2026-12-22T12:00:00.000Z');
@@ -91,12 +91,12 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
 
     it('gives one trial per workspace: a second press is refused', async () => {
       const now = new Date('2026-12-08T12:00:00Z');
-      expect((await startTrial(db, billing, orgId, now)).ok).toBe(true);
-      const again = await startTrial(db, billing, orgId, now);
+      expect((await startTrial(db, orgId, now)).ok).toBe(true);
+      const again = await startTrial(db, orgId, now);
       expect(again).toEqual({ ok: false, code: 'already_trialed' });
       // And after the trial downgrades back to Fledgling, still no second trial.
       await downgradeToFledgling(db, orgId);
-      expect(await startTrial(db, billing, orgId, now)).toEqual({
+      expect(await startTrial(db, orgId, now)).toEqual({
         ok: false,
         code: 'already_trialed',
       });
@@ -106,7 +106,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
   describe('the trial-end downgrade (W-71)', () => {
     it('returns to Fledgling with nothing deleted and the locks decided by join order', async () => {
       const now = new Date('2026-12-08T12:00:00Z');
-      await startTrial(db, billing, orgId, now);
+      await startTrial(db, orgId, now);
       expect(await findTrialExpired(db, orgId, now)).toBe(false);
       const later = new Date('2026-12-23T12:00:00Z');
       expect(await findTrialExpired(db, orgId, later)).toBe(true);
@@ -150,7 +150,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
     });
 
     it('moves a trial to Flock when its card checkout completes', async () => {
-      await startTrial(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
       await completeCardCheckout(db, billing, orgId, {
         stripePaymentMethodId: 'pm_double_1',
         brand: 'Visa',
@@ -316,7 +316,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
     });
 
     it('runs the downgrade when Stripe ends the subscription (W-71, W-75)', async () => {
-      await startTrial(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
       await applyBillingEvent(db, {
         id: 'evt_test_2',
         type: 'customer.subscription.deleted',
@@ -342,7 +342,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
     it('never lets one workspace read another\u2019s billing state', async () => {
       const other = await db.insert(organization).values(buildOrganization()).returning();
       const otherId = other[0]!.id;
-      await startTrial(db, billing, orgId, new Date('2026-12-08T12:00:00Z'));
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
       expect((await getOrCreateSubscription(db, otherId)).plan).toBe('fledgling');
       expect(await listInvoices(db, otherId)).toEqual([]);
       expect(await getCard(db, otherId)).toBeUndefined();

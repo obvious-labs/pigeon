@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
 
 import { requireAuthSession } from '@/auth/session';
 import { getInboxSidebar } from '@/core/conversations/queue';
+import { startTrial } from '@/core/billing/service';
+import { parseSignupIntent, SIGNUP_INTENT_COOKIE } from '@/core/billing/signup-intent';
 import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
 import { getDb } from '@/db';
 import { findMemberByEmail } from '@/data-access/team';
@@ -35,6 +38,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     id: session.user.id,
     email: session.user.email,
   });
+  // The Flock-trial sign-up intent (P-7): the pricing CTA marked the
+  // browser, the mark rides sign-in in a first-party cookie, and a fresh
+  // sign-up from it starts the 14-day trial here, before the setup
+  // redirect can drop the request. startTrial is idempotent per the
+  // billing domain's rules (one trial, fledgling only), so a stale cookie
+  // on an existing workspace is a no-op, and a sign-up without the mark
+  // stays on Fledgling. The cookie is read-only here: a server component
+  // cannot clear it, and the expired mark changes nothing.
+  if (parseSignupIntent((await cookies()).get(SIGNUP_INTENT_COOKIE)?.value) === 'flock_trial') {
+    await startTrial(db, organization.id);
+  }
   const state = await getSetupState(db, organization.id);
   if (state && isSetupIncomplete(state)) {
     redirect('/onboarding');

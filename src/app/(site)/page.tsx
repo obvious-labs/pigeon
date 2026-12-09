@@ -5,6 +5,7 @@ import { Avatar } from '../../../design/system/components/Avatar';
 import { buttonClass } from '../../../design/system/components/Button';
 import { chipClass } from '../../../design/system/components/Chip';
 import { AutonomyDemo } from './_components/AutonomyDemo';
+import { FlockTrialCta } from './_components/FlockTrialCta';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
 
@@ -588,12 +589,10 @@ export default async function HomePage() {
                     Open Pigeon
                   </a>
                 ) : (
-                  <a
+                  <FlockTrialCta
                     className="pg-btn pg-btn--light pg-btn--md site-pricing-button"
                     href={startHref}
-                  >
-                    Try Flock free for 14 days
-                  </a>
+                  />
                 )}
               </div>
               <div className="pg-card pg-card--site site-pricing-card">
