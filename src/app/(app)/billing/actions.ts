@@ -26,7 +26,7 @@ import {
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { getOrganization, findMemberByEmail } from '@/data-access/team';
-import { updateSubscription } from '@/data-access/billing';
+import { updateSubscription, getSubscription } from '@/data-access/billing';
 import { organizationIdForMemberUser } from '@/data-access/feedback';
 
 type CardEvent = 'card_added' | 'card_changed';
@@ -83,11 +83,14 @@ export async function startCheckoutAction(variant: 'trial' | 'change' | 'restart
   if (mode === 'emulated') {
     await completeCardCheckout(db, billing, organizationId, EMULATED_CHECKOUT_CARD);
     // The Stripe subscription sync — the adapter package's job in production —
-    // is what stamps the paid period on the row; without it a cancellation
-    // runs to "now" and cannot be undone (W-75). The emulated walk mirrors
-    // the sync the double's own checkout describes: a first payment 30 days out.
+    // is what stamps the paid period and seat quantity on the row; without it a
+    // cancellation runs to "now" and cannot be undone (W-75), and seats read 0.
+    // The emulated walk mirrors the sync the double's own checkout describes:
+    // a first payment 30 days out, quantity max(1, seats) as the session asked.
+    const current = await getSubscription(db, organizationId);
     await updateSubscription(db, organizationId, {
       currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      seatCount: Math.max(1, current?.seatCount ?? 0),
     });
     revalidatePath('/billing');
     redirect(`/billing?event=${eventFor(variant)}`);
