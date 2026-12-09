@@ -1,5 +1,6 @@
 import { MenuPopover, MenuItem, MenuLabel, MenuSublabel } from '../../components/Menu';
 import { Button } from '../../components/Button';
+import { Avatar } from '../../components/Avatar';
 
 export default {
   title: 'Components/MenuPopover',
@@ -166,9 +167,7 @@ export const SheetGrabPhone = {
       </div>
       <h3 className="pg-sheet-label">Account</h3>
       <div className="pg-me">
-        <span className="pg-av" style={{ '--pg-av-fill': '#C9CFD9', '--pg-av-ink': '#15171C' }}>
-          WC
-        </span>
+        <Avatar fill="#C9CFD9" ink="#15171C">WC</Avatar>
         <span className="pg-me-words">
           <b>Wren Castellanos</b>
           <small>Head of customers</small>

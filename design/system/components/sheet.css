@@ -152,8 +152,13 @@
 }
 
 /* The person block inside the Menu sheet, drawn light on the sheet
-   (the sidebar's dark-surface pg-me colors do not carry over). */
+   (the sidebar's dark-surface pg-me colors do not carry over). Flex
+   layout restated here so the sheet renders the person block correctly
+   wherever account-trigger.css is not loaded (design-system stories). */
 .pg-phone-sheet .pg-me {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
   margin: var(--space-1) 0;
   padding: var(--space-3);
   border-radius: var(--radius-md);
@@ -162,5 +167,16 @@
 }
 
 .pg-phone-sheet .pg-me small {
+  display: block;
   color: var(--text-meta);
+}
+
+/* The words column restated with the block: without account-trigger.css
+   (design-system stories) the name, role and workspace would run inline. */
+.pg-phone-sheet .pg-me-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.3;
 }
