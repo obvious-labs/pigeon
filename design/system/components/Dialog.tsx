@@ -11,6 +11,8 @@ export function DialogScrim() {
 export interface DialogProps {
   /** The question or the task, e.g. "Cancel Flock?". */
   title: string;
+  /** A confirmation that holds for the decision: Escape does not dismiss it. */
+  alert?: boolean;
   /** Keep the title for screen readers only, as the phone Find dialog does. */
   titleHidden?: boolean;
   /** id of the element that describes the dialog, for aria-describedby. */
@@ -60,7 +62,7 @@ export function Dialog({
   // Native dialogs fire `cancel` on Escape. The dialog's visibility is
   // owned by React (mount/unmount), so the default dismissal is always
   // prevented; a closable dialog hands the gesture to its owner instead.
-  const handleCancel = (event: NativeDialogCancelEvent) => {
+  const handleCancel: ReactEventHandler<HTMLDialogElement> = (event) => {
     event.preventDefault();
     if (!alert && onClose) onClose();
   };

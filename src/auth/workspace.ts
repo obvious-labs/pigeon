@@ -4,6 +4,8 @@
  * refusals billing and the seat lockout need. Every edge resolves the
  * workspace server-side here; the client never supplies an organization id.
  */
+import { cache } from 'react';
+
 import { requireAuthSession, readAuthSession } from '@/auth/session';
 import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
 import { isMemberLockedOut } from '@/core/billing/state-machine';
@@ -51,11 +53,17 @@ export class SeatLockedError extends Error {
  * The signed-in edge's preamble, once: the session (redirecting a signed-out
  * visitor to /sign-in), the workspace (throwing the setup flow's own error
  * when none exists) and the person's member row in it.
+ *
+ * Wrapped in cache() (OD10-08): the layout and the page — or several leaves
+ * on one screen — share the one resolution per request, so the S-1 parallel
+ * render resolves once and the create-on-miss runs at most once per request.
+ * Outside a server render (route handlers, tests) cache() calls straight
+ * through.
  */
-export async function requireWorkspaceContext(): Promise<WorkspaceContext> {
+export const requireWorkspaceContext = cache(async function requireWorkspaceContext(): Promise<WorkspaceContext> {
   const session = await requireAuthSession();
   return workspaceContext(session, { createOnMiss: true });
-}
+});
 
 /**
  * The same context for API edges whose clients parse JSON only: a signed-out

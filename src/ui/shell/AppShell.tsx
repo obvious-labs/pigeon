@@ -18,8 +18,13 @@ export interface AppShellProps {
   pathname: string;
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
-  /** The workspace's live counts (W-13); without it the demo numbers show. */
-  sidebar?: ShellSidebarCounts;
+  /**
+   * The workspace's live counts (W-13), or the promise for them (OD10-08):
+   * the layout streams the reads, this boundary suspends on them, so the
+   * page's own content renders while the sidebar finishes. Without it the
+   * demo numbers show.
+   */
+  sidebar?: ShellCountsValue;
   /** Find's results panel, replacing the idle sidebar field. */
   find?: ReactNode;
   /** Find's results for the phone sheet, replacing its placeholder copy. */

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+
+import { SlotLink } from '../../../components/slot-link';
 import './conversation-row.css';
 
 export interface ConversationRowProps {

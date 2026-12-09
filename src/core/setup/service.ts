@@ -4,6 +4,8 @@
  * release. Route handlers call these; every db and adapter touch lives here
  * or below (src/data-access, src/integrations).
  */
+import { cache } from 'react';
+
 import {
   buildGmailConsentUrl,
   buildGmailState,
@@ -169,7 +171,17 @@ export function asSetupStep(value: number): SetupStep {
  * the flow is idempotent across sign-ins. On creation (never on the
  * untouched return) the team channel gets the OD-3 sign-up alert.
  */
-export async function ensureWorkspaceForUser(
+/**
+ * The first-sign-in workspace bootstrap (W-5): find the person's workspace
+ * or create it with its owner membership and pigeonholes.
+ *
+ * Wrapped in cache() (OD10-08): the layout and any page that also ensures
+ * the workspace share the one resolution per request, and the bootstrap is
+ * idempotent — repeated calls with the same person and db hit the same
+ * transaction once. Outside a server render cache() calls straight through,
+ * so tests keep their fresh behavior.
+ */
+export const ensureWorkspaceForUser = cache(async function ensureWorkspaceForUser(
   db: AnyDb,
   user: { id: string; email: string },
   input?: {
@@ -216,7 +228,7 @@ export async function ensureWorkspaceForUser(
     signedUpAt: organization.createdAt.toISOString(),
   });
   return organization;
-}
+});
 
 /** The org's setup snapshot: the row, its holes, and the Gmail connector. */
 export interface SetupState {

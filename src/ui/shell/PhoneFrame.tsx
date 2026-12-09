@@ -10,6 +10,7 @@ import { MenuPopover, MenuItem } from '@design/components/Menu';
 import { Marker } from '@design/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
+import { ShellCountsSlot, type ShellCountsValue } from './ShellCounts';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import type { ShellSidebarCounts } from './AppShell';
 import type { ActionResult } from '@/core/shared/action-result';
