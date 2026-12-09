@@ -62,8 +62,12 @@ describe('the consent URL (W-7 scopes)', () => {
       }),
     );
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    // The empty external_account bug (2026-12-09): without openid and
+    // userinfo.email Google returns no id_token, so the callback could never
+    // learn which account consented and the mismatch check was untestable.
+    // They carry no mail access; the mail scopes stay read and send only.
     expect(url.searchParams.get('scope')).toBe(
-      'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send',
+      'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send openid https://www.googleapis.com/auth/userinfo.email',
     );
     expect(url.searchParams.get('redirect_uri')).toBe(
       'https://app.trypigeon.test/api/connectors/gmail/callback',
@@ -93,6 +97,43 @@ describe('the code-for-token exchange', () => {
       fetchImpl,
     );
     expect(result.accessToken).toBe('at-1');
+  });
+
+  it('reads the granted account from the id_token and keeps the refresh token', async () => {
+    // The exact shape Google answers with once the consent asks openid +
+    // userinfo.email: an id_token whose payload names the account, and the
+    // offline refresh credential.
+    const idToken = [
+      'header',
+      Buffer.from(JSON.stringify({ email: 'support@acme.example' })).toString('base64url'),
+      'signature',
+    ].join('.');
+    const fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({ access_token: 'at-1', refresh_token: 'rt-1', id_token: idToken }),
+        { status: 200 },
+      )) as typeof fetch;
+    const result = await exchangeGmailCode(
+      CONFIG,
+      { code: 'abc', appUrl: 'https://app.trypigeon.test' },
+      fetchImpl,
+    );
+    expect(result.accessToken).toBe('at-1');
+    expect(result.refreshToken).toBe('rt-1');
+    expect(result.grantedEmail).toBe('support@acme.example');
+  });
+
+  it('reports no granted account when Google answers without an id_token', async () => {
+    // The pre-fix production shape: no identity scopes, no id_token, no
+    // email — the callback must see the absence, not guess.
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ access_token: 'at-1' }), { status: 200 })) as typeof fetch;
+    const result = await exchangeGmailCode(
+      CONFIG,
+      { code: 'abc', appUrl: 'https://app.trypigeon.test' },
+      fetchImpl,
+    );
+    expect(result.grantedEmail).toBeUndefined();
   });
 
   it('says the exchange failed with Google\u2019s status', async () => {

@@ -2,7 +2,9 @@
  * The Gmail consent flow (W-7): build the Google consent URL with the
  * read-and-send scopes, sign the anti-forgery state, and exchange the code
  * for a token. Decision 0008: scopes are read and send only, for the one
- * connected support address.
+ * connected support address. The identity scopes (openid, userinfo.email)
+ * carry no mail access — they exist so Google reports WHICH account
+ * consented, the account the mismatch check verifies (2026-12-09).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
@@ -12,6 +14,11 @@ import { fetchWithDeadline } from '../deadline';
 const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.send',
+  // Without these Google returns no id_token, so the callback could never
+  // learn which account consented — the empty external_account bug
+  // (2026-12-09). They carry no mail access.
+  'openid',
+  'https://www.googleapis.com/auth/userinfo.email',
 ] as const;
 
 const GOOGLE_CONSENT_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -115,6 +122,8 @@ export interface GmailTokenResult {
   accessToken: string;
   /** Who consented, as Google reports it — recorded as the connector's account. */
   grantedEmail?: string;
+  /** Google's long-lived credential, returned because the consent asks offline access. */
+  refreshToken?: string;
 }
 
 /** The code-for-token exchange. fetch is injected so tests need no network. */
@@ -147,6 +156,7 @@ export async function exchangeGmailCode(
   }
   const body = (await response.json()) as {
     access_token?: string;
+    refresh_token?: string;
     error?: string;
     id_token?: string;
   };
@@ -155,7 +165,11 @@ export async function exchangeGmailCode(
       `Google token exchange returned no access token${body.error ? `: ${body.error}` : '.'}`,
     );
   }
-  return { accessToken: body.access_token, grantedEmail: decodeIdTokenEmail(body.id_token) };
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    grantedEmail: decodeIdTokenEmail(body.id_token),
+  };
 }
 
 /** Reads email out of the id_token payload (unverified here; Google just minted it). */

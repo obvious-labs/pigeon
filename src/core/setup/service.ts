@@ -350,6 +350,7 @@ export async function completeGmailConsent(
       scopes: 'read,send',
       externalAccount: token.grantedEmail,
       accessToken: token.accessToken,
+      refreshToken: token.refreshToken,
     });
     // Step 1 keeps the user for the past-mail choice; its Continue advances.
     return { ok: true, redirectTo: '/onboarding?connected=1' };
