@@ -964,6 +964,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       id: f.id,
       organizationId: ORGANIZATION_ID,
       title: f.title,
+      fingerprint: 'fingerprint' in f ? f.fingerprint : null,
       status: f.status,
       landedAt: f.landedAt ? at(f.landedAt) : null,
       createdAt: at(f.since),

@@ -81,6 +81,7 @@ const envSchema = z.object({
   // Dev-only checker mechanism (decision 0010): the test-sign-in route
   // serves only when this is set AND the environment is not deployed.
   allowTestSignIn: z.boolean(),
+  allowFaultSwitches: z.boolean(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -215,6 +216,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     stripeSecretKey: raw.STRIPE_SECRET_KEY ?? raw.SECRET_STRIPE_TEST_SECRET_KEY,
     stripeWebhookSecret: raw.STRIPE_WEBHOOK_SECRET ?? raw.SECRET_STRIPE_WEBHOOK_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
+    allowFaultSwitches: raw.ALLOW_FAULT_SWITCHES === '1',
   });
   if (!parsed.success) {
     throw new EnvError(`Invalid environment: ${parsed.error.message}`);

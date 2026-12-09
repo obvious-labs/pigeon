@@ -34,6 +34,7 @@ import {
 import { listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
+import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
 import { ChatReplyEmail } from '@/emails/customer';
 import { renderEmail } from '@/emails/render';
 import { createAmiModel } from '@/integrations/ami';
@@ -197,6 +198,23 @@ export async function sendVisitorMessage(
   const hole = await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId);
   if (!hole) {
     throw new Error(`conversation ${conversationRow.id} names a missing pigeonhole`);
+  }
+  // Flock seams (K-3, K-5): the visitor's message can auto-join an open
+  // flock and joins Ami's hunch sample. A failure here never fails the
+  // chat itself.
+  try {
+    await autoJoinFlock(db, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      messageText: input.text,
+    });
+  } catch (error) {
+    console.error('flock auto-join failed.', error);
+  }
+  try {
+    await clusterHunches(db, { organizationId: input.organizationId });
+  } catch (error) {
+    console.error('hunch clustering failed.', error);
   }
   await replyWithinLeash(db, model, {
     organizationId: input.organizationId,

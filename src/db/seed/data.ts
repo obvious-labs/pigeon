@@ -1072,6 +1072,10 @@ export const FLOCKS = [
   {
     id: 'flock-safari-export',
     title: 'Export to CSV fails on Safari',
+    // Precomputed from fingerprintFromText(title) (K-5): a new message with
+    // the same words auto-joins the open flock. Kept as literals because
+    // the seed's data layer does not import from core.
+    fingerprint: 'csv export fails safari',
     status: 'in_the_air',
     since: '2026-12-07',
     landedAt: null,
@@ -1093,6 +1097,7 @@ export const FLOCKS = [
   {
     id: 'flock-dark-mode',
     title: 'Dark mode, please',
+    fingerprint: 'dark mode please',
     status: 'in_the_air',
     since: '2026-09-30',
     landedAt: null,
@@ -1105,6 +1110,7 @@ export const FLOCKS = [
   {
     id: 'flock-login-loop',
     title: 'Login loop on mobile',
+    fingerprint: 'login loop mobile',
     status: 'in_the_air',
     since: '2026-12-07',
     landedAt: null,
@@ -1117,6 +1123,7 @@ export const FLOCKS = [
   {
     id: 'flock-vat-number',
     title: 'Invoices missing the VAT number',
+    fingerprint: 'invoices missing vat number',
     status: 'landed',
     since: '2026-10-10',
     landedAt: '2026-10-29',
@@ -1129,6 +1136,7 @@ export const FLOCKS = [
   {
     id: 'flock-slack-notifications',
     title: 'Slack notifications arriving twice',
+    fingerprint: 'slack notifications arriving twice',
     status: 'landed',
     since: '2026-10-15',
     landedAt: '2026-10-21',

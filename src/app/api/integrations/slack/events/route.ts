@@ -10,7 +10,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 import { intakeSlackEvent } from '@/core/conversations/slack-intake';
-import { autoJoinFlock } from '@/core/flocks/service';
+import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
 
 /** Slack's replay window: a signature older than this is refused. */
 const SIGNATURE_MAX_AGE_SECONDS = 5 * 60;
@@ -71,15 +71,26 @@ export async function POST(request: Request): Promise<Response> {
   const outcome = await intakeSlackEvent(getDb(), payload);
   // Auto-join (K-5): a received message about a problem that already has
   // a flock in the air adds that conversation to it, once per person.
-  // A failed or skipped join never fails the intake itself.
+  // Hunch clustering (K-3): the message joins the sample Ami counts, and
+  // a third different customer with the same problem raises the hunch.
+  // A failed or skipped step never fails the intake itself.
   if (outcome.action === 'received') {
     const event = (payload as { event?: { text?: string } }).event;
     if (event?.text) {
-      await autoJoinFlock(getDb(), {
-        organizationId: outcome.organizationId,
-        conversationId: outcome.conversationId,
-        messageText: event.text,
-      });
+      try {
+        await autoJoinFlock(getDb(), {
+          organizationId: outcome.organizationId,
+          conversationId: outcome.conversationId,
+          messageText: event.text,
+        });
+      } catch (error) {
+        console.error('flock auto-join failed.', error);
+      }
+      try {
+        await clusterHunches(getDb(), { organizationId: outcome.organizationId });
+      } catch (error) {
+        console.error('hunch clustering failed.', error);
+      }
     }
   }
   return Response.json(outcome, { headers: { 'cache-control': 'no-store' } });

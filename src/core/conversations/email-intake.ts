@@ -10,6 +10,7 @@
  */
 import { getConnectorByKind } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
+import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
 import {
   createEmailCustomer,
   createEmailIntakeConversation,
@@ -134,6 +135,22 @@ export async function intakeEmail(db: AnyDb, event: InboundEmailEvent): Promise<
   });
   if (!created) {
     await touchConversation(db, organizationId, conversationId, sentAt);
+  }
+  // Flock seams (K-3, K-5): the stored message can auto-join an open flock
+  // and joins Ami's hunch sample. A failure here never fails the intake.
+  try {
+    await autoJoinFlock(db, {
+      organizationId,
+      conversationId,
+      messageText: event.body,
+    });
+  } catch (error) {
+    console.error('flock auto-join failed.', error);
+  }
+  try {
+    await clusterHunches(db, { organizationId });
+  } catch (error) {
+    console.error('hunch clustering failed.', error);
   }
   return { ok: true, organizationId, conversationId, created };
 }
