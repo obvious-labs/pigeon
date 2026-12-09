@@ -7,7 +7,7 @@
 import { z } from 'zod';
 
 import { getDb } from '@/db';
-import { getConnectorByWidgetKey } from '@/data-access/inbox';
+import { getConnectorByWidgetKey } from '@/core/inbox/data';
 import { NOT_SET_UP_COPY } from '@/core/conversations/visitor';
 
 export interface WidgetAuth {

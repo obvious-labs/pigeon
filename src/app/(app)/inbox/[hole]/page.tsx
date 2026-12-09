@@ -18,7 +18,7 @@ import {
   listPigeonholeRows,
 } from '@/core/conversations/queue';
 import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversations';
-import { getOrCreateSubscription } from '@/data-access/billing';
+import { getOrCreateSubscription } from '@/core/billing/data';
 import type { PlanId } from '@/core/billing/plans';
 import { EmptyState } from '@design/components/EmptyState';
 import { QueueScreen } from '@/features/inbox/QueueScreen';

@@ -8,7 +8,7 @@ import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core
 import { personDisplayName } from '@/core/shared/names';
 import { getShellCounts } from '@/core/shell/counts';
 import { getDb } from '@/db';
-import { findMemberByEmail } from '@/data-access/team';
+import { findMemberByEmail } from '@/core/team/data';
 import { FindController } from '@/features/inbox/FindController';
 import { RevisionPoller } from '@/features/inbox/RevisionPoller';
 import { ShellFrame } from '@/ui/shell/ShellFrame';

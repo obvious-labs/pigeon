@@ -10,7 +10,7 @@ import {
   snoozedNotice,
 } from '@/core/conversations/copy';
 import { getConversationDetail } from '@/core/conversations/detail';
-import { listMembersWithUsers } from '@/data-access/team';
+import { listMembersWithUsers } from '@/core/team/data';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { firstNameOf } from '@/core/shared/names';

@@ -21,7 +21,7 @@ import {
   getPigeonholeName,
   listConversationSubjects,
   listReturnFlightNotes,
-} from '@/data-access/flocks';
+} from '@/core/flocks/data';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
 import {
   arrivalCounts,

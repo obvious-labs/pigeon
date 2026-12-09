@@ -2,9 +2,9 @@ import { redirect } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
 import { requireWorkspaceContext } from '@/auth/workspace';
-import { getOrCreateSubscription, getCard, listInvoices } from '@/data-access/billing';
-import { listMembersWithUsers } from '@/data-access/team';
-import { getOrganization } from '@/data-access/workspace';
+import { getOrCreateSubscription, getCard, listInvoices } from '@/core/billing/data';
+import { listMembersWithUsers } from '@/core/team/data';
+import { getOrganization } from '@/core/workspace';
 
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';

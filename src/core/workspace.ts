@@ -4,8 +4,11 @@
  * finished setup — the setup routes own that flow, so this is a loud error
  * rather than a silent empty inbox.
  */
-import { getWorkspaceIdForUser } from '@/data-access/workspace';
+import { getOrganization, getWorkspaceIdForUser } from '@/data-access/workspace';
 import type { AnyDb } from '@/data-access/types';
+
+/** The workspace row, re-exported for the edges (OD4-11). */
+export { getOrganization };
 
 /** @public — the setup edge catches it by name (T2b's territory). */
 export class WorkspaceMissingError extends Error {

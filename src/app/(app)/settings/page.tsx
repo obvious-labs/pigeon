@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
-import { getOrganization } from '@/data-access/workspace';
+import { getOrganization } from '@/core/workspace';
 import { WorkspaceSettingsScreen } from '@/features/settings/WorkspaceSettingsScreen';
 import { renameWorkspaceAction } from '../pigeonhole-settings/actions';
 

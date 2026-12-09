@@ -8,7 +8,7 @@ import { readAuthSession } from '@/auth/session';
 import { acceptInvitation } from '@/core/team/service';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
-import { getInvitationDetail } from '@/data-access/team';
+import { getInvitationDetail } from '@/core/team/data';
 
 /**
  * The "Join <workspace>" server action (W-61, W-79): the app edge for one

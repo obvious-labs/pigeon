@@ -9,9 +9,9 @@ import {
   NOT_AN_EMAIL,
   type SendInvitationResult,
 } from '@/core/team/service';
-import { findMemberByEmail } from '@/data-access/team';
-import { getOrganization } from '@/data-access/workspace';
-import { getSubscription } from '@/data-access/billing';
+import { findMemberByEmail } from '@/core/team/data';
+import { getOrganization } from '@/core/workspace';
+import { getSubscription } from '@/core/billing/data';
 import type { PlanId } from '@/core/billing/plans';
 import { requireAuthSession } from '@/auth/session';
 

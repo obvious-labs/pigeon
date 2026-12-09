@@ -3,13 +3,14 @@
  * channel names, the widget sites and the starter prompts. Read only;
  * every mutation lives in ./connect.
  */
-import { asc, eq } from 'drizzle-orm';
-
-import { chatWidgetSite, connector, slackChannel, user } from '@/db/schema';
+import type { PageDataInput, ConnectorRowInput } from './view';
+import {
+  listConnectorsForPage,
+  listSlackChannelNames,
+  listWidgetSiteOrigins,
+} from '@/data-access/connectors';
 import type { AnyDb } from '@/data-access/types';
 import { getOrganization } from '@/data-access/workspace';
-
-import type { PageDataInput, ConnectorRowInput } from './view';
 
 /**
  * The page's data. When a workspace's rows have not been seeded yet, the
@@ -20,34 +21,11 @@ export async function loadConnectorsPageData(
   db: AnyDb,
   organizationId: string,
 ): Promise<PageDataInput> {
-  const rows = await db
-    .select({
-      kind: connector.kind,
-      state: connector.state,
-      scopes: connector.scopes,
-      externalAccount: connector.externalAccount,
-      widgetKey: connector.widgetKey,
-      starterPrompts: connector.starterPrompts,
-      connectedByName: user.name,
-      createdAt: connector.createdAt,
-      lastSyncedAt: connector.lastSyncedAt,
-    })
-    .from(connector)
-    .leftJoin(user, eq(user.id, connector.connectedById))
-    .where(eq(connector.organizationId, organizationId))
-    .orderBy(asc(connector.kind));
+  const rows = await listConnectorsForPage(db, organizationId);
 
-  const channels = await db
-    .select({ name: slackChannel.name })
-    .from(slackChannel)
-    .where(eq(slackChannel.organizationId, organizationId))
-    .orderBy(asc(slackChannel.name));
+  const channels = await listSlackChannelNames(db, organizationId);
 
-  const sites = await db
-    .select({ origin: chatWidgetSite.origin })
-    .from(chatWidgetSite)
-    .where(eq(chatWidgetSite.organizationId, organizationId))
-    .orderBy(asc(chatWidgetSite.origin));
+  const sites = await listWidgetSiteOrigins(db, organizationId);
 
   const widgetRow = rows.find((row) => row.kind === 'chat_widget');
   const starterPrompts = (widgetRow?.starterPrompts ?? []) as string[];
@@ -64,8 +42,8 @@ export async function loadConnectorsPageData(
 
   return {
     rows: rowInputs,
-    slackChannelNames: channels.map((channel) => channel.name),
-    widgetSites: sites.map((site) => site.origin),
+    slackChannelNames: channels,
+    widgetSites: sites,
     widgetKey: widgetRow?.widgetKey ?? null,
     starterPrompts,
     notice: null,

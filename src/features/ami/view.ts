@@ -5,7 +5,7 @@
  * the copy (Q-5).
  */
 
-import type { ActivityRow } from '@/data-access/ami';
+import type { ActivityRow } from '@/core/ami/data';
 import { displayCustomerName } from '@/core/conversations/format';
 import { firstName } from '@/core/ami/settings';
 

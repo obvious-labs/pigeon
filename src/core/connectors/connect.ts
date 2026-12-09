@@ -7,10 +7,17 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, eq } from 'drizzle-orm';
-
-import { chatWidgetSite, connector, slackChannel } from '@/db/schema';
 import type { AnyDb } from '@/data-access/types';
+import {
+  deleteWidgetSites,
+  getConnectorIdByKind,
+  markConnectorNeedsAttention as markConnectorRowNeedsAttention,
+  repointSlackChannels,
+  replaceWidgetSites,
+  resetConnectorToDisconnected,
+  setConnectorStarterPrompts,
+  upsertConnectedConnector,
+} from '@/data-access/connectors';
 import type { Env } from '@/env';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { AdapterFaultError } from '@/integrations/faults';
@@ -51,50 +58,9 @@ async function guardConnectorFault(
 ): Promise<void> {
   const fault = takeConnectorFault(kind);
   if (fault) {
-    await markConnectorNeedsAttention(db, { organizationId, kind });
+    await markConnectorRowNeedsAttention(db, organizationId, kind);
     throw new AdapterFaultError(fault);
   }
-}
-
-async function upsertConnector(
-  db: AnyDb,
-  organizationId: string,
-  kind: ConnectorKind,
-  values: {
-    state: string;
-    scopes?: string | null;
-    externalAccount?: string | null;
-    accessToken?: string | null;
-    widgetKey?: string | null;
-    connectedById?: string | null;
-  },
-): Promise<void> {
-  await db
-    .insert(connector)
-    .values({
-      id: randomUUID(),
-      organizationId,
-      kind,
-      state: values.state,
-      scopes: values.scopes ?? null,
-      externalAccount: values.externalAccount ?? null,
-      accessToken: values.accessToken ?? null,
-      widgetKey: values.widgetKey ?? null,
-      connectedById: values.connectedById ?? null,
-      lastSyncedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: [connector.organizationId, connector.kind],
-      set: {
-        state: values.state,
-        scopes: values.scopes ?? null,
-        externalAccount: values.externalAccount ?? null,
-        accessToken: values.accessToken ?? null,
-        widgetKey: values.widgetKey ?? null,
-        connectedById: values.connectedById ?? null,
-        lastSyncedAt: new Date(),
-      },
-    });
 }
 
 /**
@@ -122,7 +88,7 @@ export async function connectStripe(
     if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
     throw error;
   }
-  await upsertConnector(db, input.organizationId, 'stripe', {
+  await upsertConnectedConnector(db, input.organizationId, 'stripe', {
     state: 'connected',
     scopes: 'read charges, refund up to $200',
     externalAccount: 'Bird Seed, test mode',
@@ -141,7 +107,7 @@ export async function connectNotion(
   try {
     await guardConnectorFault(db, input.organizationId, 'notion');
     const snapshot = await notion.getWorkspaceSnapshot();
-    await upsertConnector(db, input.organizationId, 'notion', {
+    await upsertConnectedConnector(db, input.organizationId, 'notion', {
       state: 'connected',
       scopes: 'read only',
       externalAccount: `${snapshot.pageCount} pages`,
@@ -252,7 +218,7 @@ export async function completeSlackConnect(
   if (!connect.ok) return { ok: false, reason: connect.reason };
   const { botToken, teamName, sharedChannelCount } = connect;
 
-  await upsertConnector(db, input.organizationId, 'slack', {
+  await upsertConnectedConnector(db, input.organizationId, 'slack', {
     state: 'connected',
     scopes: 'read, post',
     externalAccount:
@@ -265,32 +231,15 @@ export async function completeSlackConnect(
   // connection: disconnect keeps it, so a reconnect only re-points the
   // surviving rows at the fresh connector row. Channels the adapter
   // reports now (the real install lists them; the double's arrive through
-  // the workspace seed) are seeded for a first-ever connect.
-  // The channel re-point and seed inserts commit together (W-53): a crash
-  // between them would leave intake reading half a routing map.
-  const connectorRow = await db
-    .select({ id: connector.id })
-    .from(connector)
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'slack')))
-    .limit(1);
-  const connectorId = connectorRow[0]?.id;
+  // the workspace seed) are seeded for a first-ever connect. The re-point
+  // and the seed inserts commit together (W-53): a crash between them
+  // would leave intake reading half a routing map.
+  const connectorId = await getConnectorIdByKind(db, input.organizationId, 'slack');
   if (connectorId) {
-    await db.transaction(async (tx) => {
-      await tx
-        .update(slackChannel)
-        .set({ connectorId })
-        .where(eq(slackChannel.organizationId, input.organizationId));
-      for (const channel of channels) {
-        await tx
-          .insert(slackChannel)
-          .values({
-            id: randomUUID(),
-            connectorId,
-            organizationId: input.organizationId,
-            ...channel,
-          })
-          .onConflictDoNothing();
-      }
+    await repointSlackChannels(db, {
+      organizationId: input.organizationId,
+      connectorId,
+      channels,
     });
   }
   return { ok: true, notice: null };
@@ -399,7 +348,7 @@ export async function completeGithubConnect(
       reason: error instanceof Error ? error.message : 'GitHub refused the connection.',
     };
   }
-  await upsertConnector(db, input.organizationId, 'github', {
+  await upsertConnectedConnector(db, input.organizationId, 'github', {
     state: 'connected',
     scopes: 'issues, pull requests',
     externalAccount: 'birdseed/app',
@@ -415,7 +364,7 @@ export async function connectChatWidget(
   input: { organizationId: string; connectedById: string },
 ): Promise<string> {
   const widgetKey = newWidgetKey();
-  await upsertConnector(db, input.organizationId, 'chat_widget', {
+  await upsertConnectedConnector(db, input.organizationId, 'chat_widget', {
     state: 'connected',
     widgetKey,
     connectedById: input.connectedById,
@@ -434,27 +383,11 @@ export async function disconnectConnector(
   db: AnyDb,
   input: { organizationId: string; kind: ConnectorKind },
 ): Promise<void> {
-  const row = await db
-    .select({ id: connector.id })
-    .from(connector)
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)))
-    .limit(1);
-  const connectorId = row[0]?.id;
+  const connectorId = await getConnectorIdByKind(db, input.organizationId, input.kind);
   if (connectorId) {
-    await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
+    await deleteWidgetSites(db, connectorId);
   }
-  await db
-    .update(connector)
-    .set({
-      state: 'not_connected',
-      scopes: null,
-      externalAccount: null,
-      accessToken: null,
-      widgetKey: null,
-      connectedById: null,
-      lastSyncedAt: null,
-    })
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
+  await resetConnectorToDisconnected(db, input.organizationId, input.kind);
 }
 
 /** W-59: the provider stopped accepting. Nothing is read until connected again. */
@@ -462,10 +395,7 @@ export async function markConnectorNeedsAttention(
   db: AnyDb,
   input: { organizationId: string; kind: ConnectorKind },
 ): Promise<void> {
-  await db
-    .update(connector)
-    .set({ state: 'needs_attention' })
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
+  await markConnectorRowNeedsAttention(db, input.organizationId, input.kind);
 }
 
 export type SaveSitesResult =
@@ -478,14 +408,7 @@ export async function saveWidgetSites(
   db: AnyDb,
   input: { organizationId: string; text: string },
 ): Promise<SaveSitesResult> {
-  const row = await db
-    .select({ id: connector.id })
-    .from(connector)
-    .where(
-      and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')),
-    )
-    .limit(1);
-  const connectorId = row[0]?.id;
+  const connectorId = await getConnectorIdByKind(db, input.organizationId, 'chat_widget');
   if (!connectorId) {
     return { ok: false, reason: 'no_connector', message: 'Connect the chat widget first.' };
   }
@@ -501,14 +424,10 @@ export async function saveWidgetSites(
   // W-57: the sites are replaced wholesale — the delete and the reinserts
   // commit together, so a crash can never leave the widget with no allow
   // list (a visitor mid-chat would be locked out).
-  await db.transaction(async (tx) => {
-    await tx.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
-    for (const origin of sites) {
-      await tx
-        .insert(chatWidgetSite)
-        .values({ id: randomUUID(), connectorId, organizationId: input.organizationId, origin })
-        .onConflictDoNothing();
-    }
+  await replaceWidgetSites(db, {
+    organizationId: input.organizationId,
+    connectorId,
+    origins: sites,
   });
   const notice =
     sites.length === 1
@@ -527,25 +446,14 @@ export async function saveStarterPrompts(
   db: AnyDb,
   input: { organizationId: string; text: string },
 ): Promise<SavePromptsResult> {
-  const row = await db
-    .select({ id: connector.id })
-    .from(connector)
-    .where(
-      and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')),
-    )
-    .limit(1);
-  if (!row[0]?.id) {
+  const connectorId = await getConnectorIdByKind(db, input.organizationId, 'chat_widget');
+  if (!connectorId) {
     return { ok: false, reason: 'no_connector', message: 'Connect the chat widget first.' };
   }
   const parsed: StarterPromptsResult = parseStarterPrompts(input.text);
   if (!parsed.ok) {
     return { ok: false, reason: 'invalid', message: parsed.error };
   }
-  await db
-    .update(connector)
-    .set({ starterPrompts: parsed.prompts })
-    .where(
-      and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')),
-    );
+  await setConnectorStarterPrompts(db, input.organizationId, parsed.prompts);
   return { ok: true, prompts: parsed.prompts };
 }
