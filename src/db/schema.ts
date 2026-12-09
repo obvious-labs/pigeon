@@ -8,7 +8,7 @@
  *   facts, decisions, handoffs, loop-ins and the activity log
  * - flocks.ts — flocks, members, issue links, return flight, hunches, house rules
  * - connectors.ts — the six connectors, chat widget sites, feedback notes
- * - billing.ts — subscription state, the card on file, invoices
+ * - billing.ts — subscription state, the card on file, invoices, webhook events
  */
 export * from './schema/auth';
 export * from './schema/inbox';

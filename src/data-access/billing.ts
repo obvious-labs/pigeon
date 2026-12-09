@@ -8,13 +8,42 @@ import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { startOfUtcMonth } from '@/core/shared/dates';
-import { invoice, member, organization, paymentCard, subscription, user } from '@/db/schema';
+import { invoice, member, organization, paymentCard, subscription, user, webhookEvent } from '@/db/schema';
 import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
 export type SubscriptionRow = typeof subscription.$inferSelect;
 export type InvoiceRow = typeof invoice.$inferSelect;
 export type CardRow = typeof paymentCard.$inferSelect;
+export type WebhookEventRow = typeof webhookEvent.$inferSelect;
+
+/**
+ * The event receipt (OD10-02): insert the delivery's record and report
+ * whether it is new. A replay lands on the event id's primary key and
+ * inserts nothing, so "no row returned" means this exact event was
+ * already applied — the caller confirms receipt without applying twice.
+ */
+export async function recordWebhookEvent(
+  db: AnyDb,
+  event: Omit<WebhookEventRow, 'receivedAt'>,
+): Promise<boolean> {
+  const rows = await db
+    .insert(webhookEvent)
+    .values(event)
+    .onConflictDoNothing()
+    .returning({ id: webhookEvent.id });
+  return rows.length > 0;
+}
+
+/** Whether the delivery has been processed before (the replay fast path). */
+export async function hasWebhookEvent(db: AnyDb, id: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: webhookEvent.id })
+    .from(webhookEvent)
+    .where(eq(webhookEvent.id, id))
+    .limit(1);
+  return rows.length > 0;
+}
 
 /**
  * Count one new conversation against the monthly meter (W-67): the count

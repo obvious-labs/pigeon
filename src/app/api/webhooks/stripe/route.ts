@@ -9,7 +9,7 @@
  * deliveries and a live-mode account is refused at the env boundary.
  */
 import { defaultBillingConnector } from '@/core/billing/connector';
-import { applyStripeWebhook } from '@/core/billing/webhook-events';
+import { applyStripeWebhook, isStripeSignatureError } from '@/core/billing/webhook-events';
 import { getDb } from '@/db/index';
 import { getEnv } from '@/env';
 
@@ -34,6 +34,11 @@ export async function POST(request: Request): Promise<Response> {
     const applied = await applyStripeWebhook(getDb(), billing, secret, payload, signature);
     return Response.json(applied);
   } catch (error) {
+    // A bad signature (OD10-02): 400 — Stripe does not retry what nobody
+    // signed, and nothing was applied.
+    if (isStripeSignatureError(error)) {
+      return Response.json({ error: 'Invalid stripe-signature' }, { status: 400 });
+    }
     // Never swallow: log loudly and answer 500 so Stripe retries the
     // delivery — the event is not lost, only delayed.
     console.error('[billing] Stripe webhook failed:', error);
