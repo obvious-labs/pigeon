@@ -205,6 +205,7 @@ export async function createIntakeMessage(
     direction: 'incoming' | 'outgoing';
     body: string;
     externalThreadId: string;
+    externalChannelId?: string | null;
     sentByType?: 'ami' | 'user' | null;
     sentAt: Date;
   },
@@ -220,6 +221,7 @@ export async function createIntakeMessage(
       body: input.body,
       sentByType: input.sentByType ?? null,
       externalThreadId: input.externalThreadId,
+      externalChannelId: input.externalChannelId ?? null,
       createdAt: input.sentAt,
     })
     .returning();
@@ -246,17 +248,22 @@ export async function touchConversation(
 }
 
 /**
- * The Slack thread a conversation replies into: the external thread id of
- * any Slack message on it. Undefined when the conversation did not arrive
- * through Slack, so a reply cannot be routed.
+ * The Slack thread and channel a conversation replies into: the external
+ * thread id and channel id of any Slack message on it. Undefined when the
+ * conversation did not arrive through Slack, so a reply cannot be routed.
+ * Both ids go together: Slack's chat.postMessage takes channel plus
+ * thread_ts, and a ts alone cannot be resolved back to a channel.
  */
-export async function findSlackThreadIdForConversation(
+export async function findSlackThreadForConversation(
   db: AnyDb,
   organizationId: string,
   conversationId: string,
-): Promise<string | undefined> {
+): Promise<{ threadId: string; channelId: string | null } | undefined> {
   const rows = await db
-    .select({ externalThreadId: message.externalThreadId })
+    .select({
+      threadId: message.externalThreadId,
+      channelId: message.externalChannelId,
+    })
     .from(message)
     .where(
       and(
@@ -267,5 +274,9 @@ export async function findSlackThreadIdForConversation(
       ),
     )
     .limit(1);
-  return rows[0]?.externalThreadId ?? undefined;
+  const row = rows[0];
+  if (!row?.threadId) {
+    return undefined;
+  }
+  return { threadId: row.threadId, channelId: row.channelId ?? null };
 }

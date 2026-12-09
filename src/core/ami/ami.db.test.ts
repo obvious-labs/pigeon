@@ -14,6 +14,7 @@ import {
 } from './send';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createGmailDouble } from '@/test-support/gmail-double';
+import { createSlackDouble } from '@/test-support/slack-double';
 import { createStripeDouble } from '@/test-support/stripe-double';
 import {
   buildConversation,
@@ -142,6 +143,22 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
           conversationId,
           channel: 'gmail',
           externalThreadId: 'thread-dark-mode',
+        }),
+      ])
+      .returning();
+    return must(rows[0], 'message');
+  }
+
+  async function seedIncomingSlackMessage(conversationId: string) {
+    const rows = await db
+      .insert(message)
+      .values([
+        buildMessage({
+          organizationId: orgId,
+          conversationId,
+          channel: 'slack',
+          externalThreadId: '1779000000.100100',
+          externalChannelId: 'C-shared-support',
         }),
       ])
       .returning();
@@ -637,6 +654,99 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         .where(eq(activityLog.conversationId, conv.id));
       const refundEntry = logged.find((row) => row.action === 'refunded');
       expect(refundEntry?.detail).toBe('Stripe did not refund: no Stripe connection');
+    });
+
+    it('replies to a Slack-origin conversation through the Slack connector (C-11)', async () => {
+      const conv = await seedConversation();
+      await seedIncomingSlackMessage(conv.id);
+      const created = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Try version 2.3.',
+      });
+      const approved = await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: created.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      expect(approved).toBe('pending');
+
+      const slack = createSlackDouble();
+      // Without the fix the dispatch never consulted the Slack connector: a
+      // Slack-origin conversation routed through Gmail and failed there.
+      const outcome = await dispatchDraft(
+        db,
+        { slack },
+        {
+          organizationId: orgId,
+          draftId: created.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+      expect(outcome).toBe('sent');
+      expect(gmail.outbox).toHaveLength(0);
+      expect(slack.outbox).toHaveLength(1);
+      // The reply lands in the customer's channel and thread, not just a ts.
+      expect(slack.outbox[0]).toMatchObject({
+        channelId: 'C-shared-support',
+        threadId: '1779000000.100100',
+        text: 'Try version 2.3.',
+      });
+      const stored = await db
+        .select()
+        .from(message)
+        .where(and(eq(message.conversationId, conv.id), eq(message.direction, 'outgoing')));
+      expect(stored).toHaveLength(1);
+      expect(stored[0]).toMatchObject({
+        channel: 'slack',
+        externalThreadId: '1779000000.100100',
+        externalChannelId: 'C-shared-support',
+      });
+    });
+
+    it('reports the honest failure when the Slack thread carries no channel', async () => {
+      const conv = await seedConversation();
+      // A thread stored before the channel id was persisted: the ts alone
+      // cannot name a channel, so the send fails instead of guessing.
+      await db
+        .insert(message)
+        .values([
+          buildMessage({
+            organizationId: orgId,
+            conversationId: conv.id,
+            channel: 'slack',
+            externalThreadId: '1779000000.100100',
+          }),
+        ])
+        .returning();
+      const created = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Try version 2.3.',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: created.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+
+      const outcome = await dispatchDraft(
+        db,
+        { slack: createSlackDouble() },
+        {
+          organizationId: orgId,
+          draftId: created.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+      expect(outcome).toBe('failed');
+      const failed = (await db.select().from(amiDraft).where(eq(amiDraft.id, created.id)))[0];
+      expect(must(failed, 'draft').status).toBe('failed');
+      expect(must(failed, 'draft').failureMessage).toContain('Slack');
     });
   });
 });

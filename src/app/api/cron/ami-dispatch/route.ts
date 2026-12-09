@@ -4,7 +4,7 @@
  * reports the count. A checker runs it on demand with the environment's
  * CRON_SECRET — the recipe lives in docs/BUILD-NOTES.md.
  */
-import { amiLiveConnectors } from '@/core/ami/connectors';
+import { amiLiveConnectorsForOrganization } from '@/core/ami/connectors';
 import { dispatchDueDrafts } from '@/core/ami/send';
 import { getDb } from '@/db';
 import { cronGuard } from '../authorize';
@@ -12,6 +12,9 @@ import { cronGuard } from '../authorize';
 export async function GET(request: Request): Promise<Response> {
   const denied = cronGuard(request);
   if (denied) return denied;
-  const result = await dispatchDueDrafts(getDb(), amiLiveConnectors());
+  // Each draft's send builds its own connector set from its organization's
+  // stored tokens: one cron sweep serves every workspace (Gmail's consent
+  // token W-39, Slack's bot token C-11).
+  const result = await dispatchDueDrafts(getDb(), amiLiveConnectorsForOrganization);
   return Response.json(result);
 }

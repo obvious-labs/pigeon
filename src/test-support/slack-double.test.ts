@@ -25,9 +25,22 @@ describe('the Slack double', () => {
 
   it('posts replies in-thread and records them in the outbox', async () => {
     const slack = createSlackDouble();
-    await expect(slack.postReply('t1', 'Try version 2.3.')).resolves.toMatchObject({ ok: true });
+    await expect(
+      slack.postReply({ channelId: 'C-support', threadId: 't1', text: 'Try version 2.3.' }),
+    ).resolves.toMatchObject({ ok: true });
     expect(slack.outbox satisfies readonly SentSlackReply[]).toHaveLength(1);
     expect(slack.outbox[0]).toMatchObject({ threadId: 't1', text: 'Try version 2.3.' });
+  });
+
+  it('refuses a reply whose thread carries no channel (a ts cannot name a channel)', async () => {
+    const slack = createSlackDouble();
+    await expect(slack.postReply({ channelId: null, threadId: 't1', text: 'hi' })).resolves.toEqual(
+      {
+        ok: false,
+        reason: 'The Slack channel this thread lives in was not stored.',
+      },
+    );
+    expect(slack.outbox).toHaveLength(0);
   });
 
   it('models the person declining on Slack page (W-53: nothing was read)', async () => {
@@ -40,7 +53,9 @@ describe('the Slack double', () => {
     await expect(slack.fetchSharedChannelMessages('C-support')).rejects.toMatchObject({
       fault: { kind: 'declined' },
     });
-    await expect(slack.postReply('t1', 'hi')).rejects.toMatchObject({
+    await expect(
+      slack.postReply({ channelId: 'C-support', threadId: 't1', text: 'hi' }),
+    ).rejects.toMatchObject({
       fault: { kind: 'declined' },
     });
     expect(slack.outbox).toHaveLength(0);

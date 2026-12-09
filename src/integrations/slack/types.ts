@@ -29,8 +29,17 @@ export type SlackConnectResult =
 
 export type SlackPostReplyResult = { ok: true; postedAt: string } | { ok: false; reason: string };
 
+/** The full request a threaded reply needs: Slack's chat.postMessage takes
+ * the channel id and the parent message's ts together — a ts alone cannot
+ * be resolved back to a channel. */
+export interface SlackReplyRequest {
+  channelId: string | null;
+  threadId: string;
+  text: string;
+}
+
 export interface SlackConnector {
   connect(): Promise<SlackConnectResult>;
   fetchSharedChannelMessages(channelId: string): Promise<ChannelMessage[]>;
-  postReply(threadId: string, text: string): Promise<SlackPostReplyResult>;
+  postReply(request: SlackReplyRequest): Promise<SlackPostReplyResult>;
 }

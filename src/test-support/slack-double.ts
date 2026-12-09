@@ -15,6 +15,7 @@ import { createFaultGate, type FaultSwitches } from './fault-gate';
  */
 
 export interface SentSlackReply {
+  channelId: string | null;
   threadId: string;
   text: string;
   postedAt: string;
@@ -73,11 +74,19 @@ export function createSlackDouble(config: SlackDoubleConfig = {}): SlackDouble {
         .map((message) => ({ ...message }));
     },
 
-    async postReply(threadId: string, text: string): Promise<SlackPostReplyResult> {
+    async postReply(request): Promise<SlackPostReplyResult> {
       await gate();
       if (!connected) throw declinedFault();
+      if (!request.channelId) {
+        return { ok: false, reason: 'The Slack channel this thread lives in was not stored.' };
+      }
       const postedAt = new Date().toISOString();
-      outbox.push({ threadId, text, postedAt });
+      outbox.push({
+        channelId: request.channelId,
+        threadId: request.threadId,
+        text: request.text,
+        postedAt,
+      });
       return { ok: true, postedAt };
     },
   };

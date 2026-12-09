@@ -19,7 +19,7 @@ import {
   findCustomerByEmail,
   findCustomerByName,
   findIncomingSlackMessage,
-  findSlackThreadIdForConversation,
+  findSlackThreadForConversation,
   getSlackChannel,
   healCustomerIdentity,
   touchConversation,
@@ -251,6 +251,7 @@ export async function intakeSlackMessage(
     direction: 'incoming',
     body: event.text,
     externalThreadId: event.threadId,
+    externalChannelId: event.channelId,
     sentAt,
   });
   if (!created) {
@@ -317,15 +318,19 @@ export async function postReplyToSlackThread(
   if (!target) {
     return { ok: false, reason: 'not_found' };
   }
-  const threadId = await findSlackThreadIdForConversation(
+  const route = await findSlackThreadForConversation(
     db,
     input.organizationId,
     input.conversationId,
   );
-  if (!threadId) {
+  if (!route) {
     return { ok: false, reason: 'not_a_slack_conversation' };
   }
-  const sent = await connector.postReply(threadId, input.text);
+  const sent = await connector.postReply({
+    channelId: route.channelId,
+    threadId: route.threadId,
+    text: input.text,
+  });
   if (!sent.ok) {
     return { ok: false, reason: 'connector_refused' };
   }
@@ -334,7 +339,8 @@ export async function postReplyToSlackThread(
     conversationId: input.conversationId,
     direction: 'outgoing',
     body: input.text,
-    externalThreadId: threadId,
+    externalThreadId: route.threadId,
+    externalChannelId: route.channelId,
     sentByType: 'ami',
     sentAt: input.sentAt ?? new Date(),
   });

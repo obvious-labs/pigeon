@@ -1,5 +1,5 @@
 {
-  "id": "a7efa1bc-89b2-47ee-aea5-54b7b44d5a7b",
+  "id": "982f901a-430b-4801-88cf-46bc153c8bd8",
   "prevId": "a7efa1bc-89b2-47ee-aea5-54b7b44d5a7b",
   "version": "7",
   "dialect": "postgresql",
@@ -2577,7 +2577,7 @@
           "name": "conversation_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "action": {
           "name": "action",
@@ -3865,6 +3865,12 @@
         },
         "owner_id": {
           "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goes_to": {
+          "name": "goes_to",
           "type": "text",
           "primaryKey": false,
           "notNull": false
