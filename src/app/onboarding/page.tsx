@@ -60,6 +60,7 @@ export default async function OnboardingPage({
       step={step}
       finished={state.finished}
       replay={replay}
+      released={params.released === '1'}
       connected={connected}
       connectedNotice={connectedNotice}
       consentError={consentError}
