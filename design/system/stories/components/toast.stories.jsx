@@ -27,3 +27,28 @@ export const Undo = {
     </Toast>
   ),
 };
+
+export const Failure = {
+  name: 'A send that did not go through',
+  render: () => (
+    <Toast
+      tone="failure"
+      line="Pigeon will try again in a moment. Nothing was lost."
+      action={
+        <Button size="sm" tone="quiet">
+          Retry
+        </Button>
+      }
+    >
+      Reply didn't send
+    </Toast>
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The failure variant draws the failure pill. It still announces politely; for a failure people must read and act on, use the failure Notice on the page.',
+      },
+    },
+  },
+};

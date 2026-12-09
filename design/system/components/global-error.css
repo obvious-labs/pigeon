@@ -1,0 +1,52 @@
+/* GlobalErrorState — the CSS-only copy for the root boundary (woc_er8).
+   Raw values on purpose: global-error replaces the whole document, so
+   tokens.css and the app shell may be exactly what failed. Values are the
+   tokens they mirror (--ink #15171c, --ground #f2f3ef, --text-secondary
+   #454a55), nothing more. */
+
+.pg-root-error {
+  min-height: 100dvh;
+  padding: 32px 20px;
+  gap: 8px;
+  color: #454a55;
+  background: #f2f3ef;
+  font: 400 14px/1.45 "Inter", system-ui, sans-serif;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  display: flex;
+}
+
+.pg-root-error-title {
+  font: 700 clamp(36px, 4.6vw, 64px)/1 "Bricolage Grotesque", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+  color: #15171c;
+}
+
+.pg-root-error-actions {
+  margin-top: 8px;
+  display: flex;
+}
+
+/* The one way forward, drawn as the app's filled button without its CSS. */
+.pg-root-error-actions a,
+.pg-root-error-actions button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #15171c;
+  color: #f2f3ef;
+  font: 600 14px "Inter", system-ui, sans-serif;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  cursor: pointer;
+}
+
+.pg-root-error-actions a:focus-visible,
+.pg-root-error-actions button:focus-visible {
+  outline: 2px solid #5b3fd9;
+  outline-offset: 2px;
+}

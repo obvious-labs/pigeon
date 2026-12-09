@@ -1,4 +1,5 @@
 import { PageBanner } from '../../../patterns/inbox/page-banner/PageBanner';
+import { Button } from '../../../components/Button';
 import '../../../tokens.css';
 import '../../../fonts.css';
 
@@ -34,5 +35,25 @@ export const Default = {
   ),
   parameters: {
     design: { prototype: 'billing.html#billing-card-added', size: '720x66', viewport: 1440 },
+  },
+};
+
+export const Failure = {
+  name: 'A failure at the top of a page',
+  render: () => (
+    <PageBanner
+      tone="failure"
+      title="Gmail disconnected"
+      line="New mail waits in Gmail. Nothing is lost; reconnect by December 12, 9:00 AM to keep sorting."
+      action={<Button>Reconnect</Button>}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The failure tone draws the failure tint and announces as an alert; one action, as every banner keeps.',
+      },
+    },
   },
 };

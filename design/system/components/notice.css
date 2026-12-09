@@ -7,3 +7,9 @@
   padding: var(--space-3) var(--space-3h);
   font-size: var(--text-md);
 }
+
+/* The failure tone (woc_er8): what did not go through. Ink text on the
+   failure tint, as the notice draws it. */
+.pg-notice--failure {
+  background: var(--red-tint);
+}

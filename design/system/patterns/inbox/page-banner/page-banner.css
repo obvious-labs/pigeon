@@ -23,3 +23,9 @@
 .pg-banner-line {
   color: var(--text-secondary);
 }
+
+/* The failure tone (woc_er8): what went wrong at the top of a page. Ink text
+   on the failure tint, as the banner draws it. */
+.pg-banner--failure {
+  background: var(--red-tint);
+}
