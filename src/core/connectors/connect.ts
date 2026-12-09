@@ -1,0 +1,377 @@
+/**
+ * The connectors' connect, disconnect and manage flows (W-52..W-59). Every
+ * provider call goes through the integrations layer's mode dispatch — never
+ * a direct SDK call — and the scripted doubles are the default mode. The
+ * module owns rows in the connector table; the page's loader (./page) only
+ * reads.
+ */
+import { randomUUID } from 'node:crypto';
+
+import { and, eq } from 'drizzle-orm';
+
+import { chatWidgetSite, connector, slackChannel } from '@/db/schema';
+import type { AnyDb } from '@/data-access/types';
+import type { Env } from '@/env';
+import { resolveAdapterMode } from '@/integrations/modes';
+import { createStripeConnector } from '@/integrations/stripe';
+import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
+import { createNotionConnector } from '@/integrations/notion';
+import {
+  buildSlackInstallUrl,
+  exchangeSlackCode,
+} from '@/integrations/slack/real';
+import {
+  buildGithubInstallUrl,
+  mintInstallationToken,
+} from '@/integrations/github/real';
+import {
+  parseSiteList,
+  parseStarterPrompts,
+  type StarterPromptsResult,
+} from './copy';
+import type { ConnectorKind } from './copy';
+
+/** The widget's snippet key: 24 hex characters, unguessable in a URL. */
+function newWidgetKey(): string {
+  return randomUUID().replaceAll('-', '');
+}
+
+type ConnectFailure = { ok: false; reason: string };
+
+async function upsertConnector(
+  db: AnyDb,
+  organizationId: string,
+  kind: ConnectorKind,
+  values: {
+    state: string;
+    scopes?: string | null;
+    externalAccount?: string | null;
+    accessToken?: string | null;
+    widgetKey?: string | null;
+    connectedById?: string | null;
+  },
+): Promise<void> {
+  await db
+    .insert(connector)
+    .values({
+      id: randomUUID(),
+      organizationId,
+      kind,
+      state: values.state,
+      scopes: values.scopes ?? null,
+      externalAccount: values.externalAccount ?? null,
+      accessToken: values.accessToken ?? null,
+      widgetKey: values.widgetKey ?? null,
+      connectedById: values.connectedById ?? null,
+    })
+    .onConflictDoUpdate({
+      target: [connector.organizationId, connector.kind],
+      set: {
+        state: values.state,
+        scopes: values.scopes ?? null,
+        externalAccount: values.externalAccount ?? null,
+        accessToken: values.accessToken ?? null,
+        widgetKey: values.widgetKey ?? null,
+        connectedById: values.connectedById ?? null,
+        lastSyncedAt: new Date(),
+      },
+    });
+}
+
+/**
+ * W-54: connect Stripe by pasted key. The adapter refuses live and
+ * unrestricted keys before anything is recorded; this module records the
+ * connection only after the adapter says ok.
+ */
+export async function connectStripe(
+  db: AnyDb,
+  env: Pick<Env, 'appEnv'>,
+  input: { organizationId: string; key: string; connectedById: string },
+): Promise<{ ok: true } | ConnectFailure> {
+  const mode = resolveAdapterMode(env);
+  const stripe = createStripeConnector(mode);
+  const result = await stripe.connect(input.key.trim());
+  if (!result.ok) {
+    return { ok: false, reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason };
+  }
+  await upsertConnector(db, input.organizationId, 'stripe', {
+    state: 'connected',
+    scopes: 'read charges, refund up to $200',
+    externalAccount: 'Bird Seed, test mode',
+    connectedById: input.connectedById,
+  });
+  return { ok: true };
+}
+
+/** W-55: connect Notion. Read-only in every mode; the real adapter arrives with its connection package. */
+export async function connectNotion(
+  db: AnyDb,
+  input: { organizationId: string; connectedById: string },
+): Promise<{ ok: true } | ConnectFailure> {
+  // Emulated explicitly: the scripted double is Notion's adapter in v1.
+  const notion = createNotionConnector('emulated');
+  const snapshot = await notion.getWorkspaceSnapshot();
+  await upsertConnector(db, input.organizationId, 'notion', {
+    state: 'connected',
+    scopes: 'read only',
+    externalAccount: `${snapshot.pageCount} pages`,
+    connectedById: input.connectedById,
+  });
+  return { ok: true };
+}
+
+/**
+ * W-53: the Slack connect start. With the app's credentials set, this is
+ * the real pigeon-sev1138 OAuth install URL; without them, the local flow
+ * connects in place through the double.
+ */
+export function startSlackConnect(
+  env: Pick<Env, 'slackClientId'> & { appUrl: string },
+): { mode: 'redirect'; url: string } | { mode: 'emulated' } {
+  if (!env.slackClientId) return { mode: 'emulated' };
+  return {
+    mode: 'redirect',
+    url: buildSlackInstallUrl(
+      { clientId: env.slackClientId, clientSecret: '' },
+      {
+        state: 'connectors',
+        redirectUri: `${env.appUrl}/api/connectors/slack/callback`,
+      },
+    ),
+  };
+}
+
+/** The callback's finish (W-53): exchange the code, store the bot token, seed the channels. */
+export async function completeSlackConnect(
+  db: AnyDb,
+  env: Pick<Env, 'appEnv' | 'slackClientId' | 'slackClientSecret'>,
+  input: {
+    organizationId: string;
+    code: string | null;
+    connectedById: string;
+    redirectUri: string;
+  },
+): Promise<{ ok: true; notice: string | null } | ConnectFailure> {
+  // A declined connect lands here with no code: the card says so, nothing was read.
+  if (!input.code) {
+    await upsertConnector(db, input.organizationId, 'slack', { state: 'refused' });
+    return { ok: true, notice: 'Slack was not connected. Nothing was read.' };
+  }
+  let botToken: string;
+  let teamName: string | null = null;
+  let sharedChannelCount: number | null = null;
+  const channels: { channelId: string; name: string }[] = [];
+
+  if (env.slackClientId && env.slackClientSecret) {
+    const exchanged = await exchangeSlackCode(
+      { clientId: env.slackClientId, clientSecret: env.slackClientSecret },
+      { code: input.code, redirectUri: input.redirectUri },
+    );
+    if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
+    botToken = exchanged.botToken;
+    teamName = exchanged.teamName || null;
+    sharedChannelCount = null;
+  } else {
+    // Emulated: the scripted double connects in place; its channel rows
+    // arrive through the workspace seed.
+    const { createSlackDouble } = await import('@/test-support/slack-double');
+    const result = await createSlackDouble().connect();
+    if (!result.ok) return { ok: false, reason: result.reason };
+    botToken = 'xoxb-emulated';
+    sharedChannelCount = result.sharedChannels;
+  }
+
+  await upsertConnector(db, input.organizationId, 'slack', {
+    state: 'connected',
+    scopes: 'read, post',
+    externalAccount: teamName ?? (sharedChannelCount !== null ? `${sharedChannelCount} shared channels` : 'Slack'),
+    accessToken: botToken,
+    connectedById: input.connectedById,
+  });
+
+  if (channels.length > 0) {
+    const connectorRow = await db
+      .select({ id: connector.id })
+      .from(connector)
+      .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'slack')))
+      .limit(1);
+    const connectorId = connectorRow[0]?.id;
+    if (connectorId) {
+      for (const channel of channels) {
+        await db
+          .insert(slackChannel)
+          .values({ id: randomUUID(), connectorId, organizationId: input.organizationId, ...channel })
+          .onConflictDoNothing();
+      }
+    }
+  }
+  return { ok: true, notice: null };
+}
+
+/**
+ * W-56: the GitHub connect start. The app's slug is required — without it
+ * there is nothing to send the workspace to.
+ */
+export function startGithubConnect(
+  env: Pick<Env, 'githubAppSlug'>,
+): { mode: 'redirect'; url: string } | { mode: 'unconfigured'; reason: string } {
+  if (!env.githubAppSlug) {
+    return { mode: 'unconfigured', reason: 'GitHub is not configured for this deployment yet.' };
+  }
+  return {
+    mode: 'redirect',
+    url: buildGithubInstallUrl(env.githubAppSlug, 'connectors'),
+  };
+}
+
+/** The callback's finish (W-56): mint a token to prove the install, then record it. */
+export async function completeGithubConnect(
+  db: AnyDb,
+  env: Pick<Env, 'appEnv' | 'githubAppId' | 'githubPrivateKey'>,
+  input: { organizationId: string; installationId: string; connectedById: string },
+): Promise<{ ok: true } | ConnectFailure> {
+  if (!env.githubAppId || !env.githubPrivateKey) {
+    return { ok: false, reason: 'GitHub is not configured for this deployment yet.' };
+  }
+  try {
+    await mintInstallationToken(
+      { appId: env.githubAppId, privateKey: env.githubPrivateKey },
+      { installationId: input.installationId },
+    );
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : 'GitHub refused the connection.' };
+  }
+  await upsertConnector(db, input.organizationId, 'github', {
+    state: 'connected',
+    scopes: 'issues, pull requests',
+    externalAccount: 'birdseed/app',
+    accessToken: input.installationId,
+    connectedById: input.connectedById,
+  });
+  return { ok: true };
+}
+
+/** W-57: connect the chat widget, generating its snippet key. */
+export async function connectChatWidget(
+  db: AnyDb,
+  input: { organizationId: string; connectedById: string },
+): Promise<string> {
+  const widgetKey = newWidgetKey();
+  await upsertConnector(db, input.organizationId, 'chat_widget', {
+    state: 'connected',
+    widgetKey,
+    connectedById: input.connectedById,
+  });
+  return widgetKey;
+}
+
+/** W-58: disconnect. The rows' evidence of the connection goes; the conversations stay. */
+export async function disconnectConnector(
+  db: AnyDb,
+  input: { organizationId: string; kind: ConnectorKind },
+): Promise<void> {
+  const row = await db
+    .select({ id: connector.id })
+    .from(connector)
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)))
+    .limit(1);
+  const connectorId = row[0]?.id;
+  if (connectorId) {
+    await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
+    await db.delete(slackChannel).where(eq(slackChannel.connectorId, connectorId));
+  }
+  await db
+    .update(connector)
+    .set({
+      state: 'not_connected',
+      scopes: null,
+      externalAccount: null,
+      accessToken: null,
+      widgetKey: null,
+      connectedById: null,
+      lastSyncedAt: null,
+    })
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
+}
+
+/** W-59: the provider stopped accepting. Nothing is read until connected again. */
+export async function markConnectorNeedsAttention(
+  db: AnyDb,
+  input: { organizationId: string; kind: ConnectorKind },
+): Promise<void> {
+  await db
+    .update(connector)
+    .set({ state: 'needs_attention' })
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
+}
+
+export type SaveSitesResult =
+  | { ok: true; count: number; notice: string }
+  | { ok: false; reason: 'no_connector'; message: string }
+  | { ok: false; reason: 'invalid'; message: string; invalid: readonly string[] };
+
+/** W-57: save the allowed sites. Rows are replaced wholesale. */
+export async function saveWidgetSites(
+  db: AnyDb,
+  input: { organizationId: string; text: string },
+): Promise<SaveSitesResult> {
+  const row = await db
+    .select({ id: connector.id })
+    .from(connector)
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')))
+    .limit(1);
+  const connectorId = row[0]?.id;
+  if (!connectorId) {
+    return { ok: false, reason: 'no_connector', message: 'Connect the chat widget first.' };
+  }
+  const { sites, invalid } = parseSiteList(input.text);
+  if (invalid.length > 0) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message: 'Enter domains like app.example.com, one per line.',
+      invalid,
+    };
+  }
+  await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
+  for (const origin of sites) {
+    await db
+      .insert(chatWidgetSite)
+      .values({ id: randomUUID(), connectorId, organizationId: input.organizationId, origin })
+      .onConflictDoNothing();
+  }
+  const notice =
+    sites.length === 1
+      ? 'Saved. 1 site can show your chat.'
+      : `Saved. ${sites.length} sites can show your chat.`;
+  return { ok: true, count: sites.length, notice };
+}
+
+export type SavePromptsResult =
+  | { ok: true; prompts: readonly string[] }
+  | { ok: false; reason: 'no_connector'; message: string }
+  | { ok: false; reason: 'invalid'; message: string };
+
+/** W-57: save the starter prompts, three at most, 80 characters or fewer each. */
+export async function saveStarterPrompts(
+  db: AnyDb,
+  input: { organizationId: string; text: string },
+): Promise<SavePromptsResult> {
+  const row = await db
+    .select({ id: connector.id })
+    .from(connector)
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')))
+    .limit(1);
+  if (!row[0]?.id) {
+    return { ok: false, reason: 'no_connector', message: 'Connect the chat widget first.' };
+  }
+  const parsed: StarterPromptsResult = parseStarterPrompts(input.text);
+  if (!parsed.ok) {
+    return { ok: false, reason: 'invalid', message: parsed.error };
+  }
+  await db
+    .update(connector)
+    .set({ starterPrompts: parsed.prompts })
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')));
+  return { ok: true, prompts: parsed.prompts };
+}

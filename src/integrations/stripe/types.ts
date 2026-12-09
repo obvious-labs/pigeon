@@ -35,7 +35,12 @@ export interface CustomerBillingSnapshot {
 }
 
 export type StripeConnectResult =
-  { ok: true; accountMode: 'test' } | { ok: false; code: 'live_account'; reason: string };
+  | { ok: true; accountMode: 'test' }
+  | {
+      ok: false;
+      code: 'live_account' | 'secret_key' | 'bad_key' | 'unreachable';
+      reason: string;
+    };
 
 export interface RefundRequest {
   chargeId: string;

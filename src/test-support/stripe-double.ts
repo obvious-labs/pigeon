@@ -8,6 +8,7 @@ import type {
   StripeSubscription,
 } from '@/integrations/stripe/types';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
+import { STRIPE_LIVE_ACCOUNT_COPY, isLiveAccountKey } from '@/integrations/stripe/keys';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
 
 /**
@@ -42,13 +43,6 @@ export interface StripeDouble extends StripeConnector {
   readonly accountKey: string;
 }
 
-const LIVE_ACCOUNT_COPY = 'That Stripe account is live. Connect a test account.';
-const LIVE_PREFIXES = ['sk_live_', 'pk_live_'];
-
-function isLiveAccountKey(key: string): boolean {
-  return LIVE_PREFIXES.some((prefix) => key.startsWith(prefix));
-}
-
 export function createStripeDouble(config: StripeDoubleConfig = {}): StripeDouble {
   const accountKey = config.accountKey ?? 'sk_test_birdseed';
   if (isLiveAccountKey(accountKey)) {
@@ -66,7 +60,7 @@ export function createStripeDouble(config: StripeDoubleConfig = {}): StripeDoubl
     async connect(key: string): Promise<StripeConnectResult> {
       await gate();
       if (isLiveAccountKey(key)) {
-        return { ok: false, code: 'live_account', reason: LIVE_ACCOUNT_COPY };
+        return { ok: false, code: 'live_account', reason: STRIPE_LIVE_ACCOUNT_COPY };
       }
       return { ok: true, accountMode: 'test' };
     },

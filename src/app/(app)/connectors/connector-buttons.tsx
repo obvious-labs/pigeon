@@ -1,0 +1,378 @@
+'use client';
+
+/**
+ * The Connectors page's buttons and dialogs (W-51..W-59), as the connect
+ * prototype draws them: manage, disconnect, the Stripe and GitHub
+ * permission dialogs, and the chat widget's manage view.
+ */
+import { useActionState, useState, useTransition } from 'react';
+
+import { Button, buttonClass } from '../../../../design/system/components/Button';
+import { Dialog } from '../../../../design/system/components/Dialog';
+import { Field } from '../../../../design/system/components/Field';
+import {
+  CANCEL_LABEL,
+  CLOSE_LABEL,
+  CONNECT_LABEL,
+  CONNECTOR_NAMES,
+  DISCONNECT_LABEL,
+  DISCONNECT_STOPS,
+  DISCONNECT_STOPS_TITLE,
+  DISCONNECT_STAYS,
+  DISCONNECT_STAYS_TITLE,
+  disconnectLead,
+  disconnectTitle,
+  GITHUB_CONTINUE_LABEL,
+  GITHUB_DIALOG_TITLE,
+  GITHUB_WILL_ASK,
+  GITHUB_WILL_ASK_TITLE,
+  MANAGE_DOES,
+  MANAGE_LABEL,
+  MANAGE_NOTES,
+  MANAGE_READS,
+  needsAttentionLine,
+  STRIPE_DIALOG_TITLE,
+  STRIPE_KEY_HINT,
+  STRIPE_KEY_LABEL,
+  STRIPE_STEPS,
+  STRIPE_WILL_ASK,
+  STRIPE_WILL_ASK_TITLE,
+  STRIPE_WILL_NEVER,
+  STRIPE_WILL_NEVER_TITLE,
+  WIDGET_COPIED,
+  WIDGET_COPY_SNIPPET,
+  WIDGET_COPIED_NOTICE,
+  WIDGET_PROMPTS_LEAD,
+  WIDGET_PROMPTS_LABEL,
+  WIDGET_PROMPTS_SAVE,
+  WIDGET_PROMPTS_TITLE,
+  WIDGET_SITES_LEAD,
+  WIDGET_SITES_LABEL,
+  WIDGET_SITES_SAVE,
+  WIDGET_SITES_TITLE,
+  WIDGET_SNIPPET_HINT,
+  WIDGET_SNIPPET_LABEL,
+  WIDGET_SNIPPET_LEAD,
+  buildWidgetSnippet,
+} from '@/core/connectors/copy';
+import type { ConnectorKind } from '@/core/connectors/copy';
+import type { ConnectorCardVm } from '@/core/connectors/view';
+import {
+  connectChatWidgetAction,
+  connectGmailAction,
+  connectGithubAction,
+  connectNotionAction,
+  connectSlackAction,
+  disconnectAction,
+  connectStripeAction,
+  saveStarterPromptsAction,
+  saveWidgetSitesAction,
+} from './connector-actions';
+
+/** Navigates to the provider when the action returns a URL. */
+function useConnectAction() {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const connect = (action: () => Promise<{ ok: boolean; url?: string; error?: string }>) => {
+    startTransition(async () => {
+      setError(null);
+      const result = await action();
+      if (!result.ok && result.error) {
+        setError(result.error);
+        return;
+      }
+      if (result.url) window.location.assign(result.url);
+      else window.location.reload();
+    });
+  };
+  return { connect, pending, error };
+}
+
+/** The dialog open state: which connector's which dialog. */
+type OpenDialog = { kind: ConnectorKind; which: 'manage' | 'disconnect' | 'connect' } | null;
+
+export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
+  const [open, setOpen] = useState<OpenDialog>(null);
+  const { connect, pending, error } = useConnectAction();
+
+  const directAction = () => {
+    if (card.kind === 'gmail') return connectGmailAction();
+    if (card.kind === 'slack') return connectSlackAction();
+    if (card.kind === 'notion') return connectNotionAction();
+    return connectChatWidgetAction();
+  };
+
+  const startConnect = () => {
+    if (card.kind === 'stripe' || card.kind === 'github') {
+      setOpen({ kind: card.kind, which: 'connect' });
+      return;
+    }
+    connect(directAction);
+  };
+
+  return (
+    <div className="ob-connector-actions">
+      {card.state === 'connected' ? (
+        <Button tone="secondary" size="sm" disabled={pending} onClick={() => setOpen({ kind: card.kind, which: 'manage' })}>
+          {MANAGE_LABEL}
+        </Button>
+      ) : (
+        <Button size="sm" disabled={pending} onClick={startConnect}>
+          {CONNECT_LABEL(card.kind)}
+        </Button>
+      )}
+
+      {card.state === 'needs_attention' ? (
+        <p className="ob-connector-attention" role="status">
+          {needsAttentionLine(card.kind)}
+        </p>
+      ) : null}
+
+      {error ? (
+        <p className="ob-connector-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {open?.which === 'manage' ? (
+        <ManageDialog card={card} onClose={() => setOpen(null)} onDisconnect={() => setOpen({ kind: card.kind, which: 'disconnect' })} />
+      ) : null}
+      {open?.which === 'disconnect' ? (
+        <DisconnectDialog card={card} onClose={() => setOpen(null)} />
+      ) : null}
+      {open?.which === 'connect' && card.kind === 'stripe' ? (
+        <StripeDialog onClose={() => setOpen(null)} />
+      ) : null}
+      {open?.which === 'connect' && card.kind === 'github' ? (
+        <GithubDialog onClose={() => setOpen(null)} onContinue={() => connect(connectGithubAction)} />
+      ) : null}
+    </div>
+  );
+}
+
+/** W-51: the manage dialog. What Ami reads, what Pigeon does, disconnect. */
+function ManageDialog({ card, onClose, onDisconnect }: { card: ConnectorCardVm; onClose: () => void; onDisconnect: () => void }) {
+  return (
+    <Dialog title={`${MANAGE_LABEL} ${CONNECTOR_NAMES[card.kind]}`} alert={false} actions={
+      <>
+        <Button tone="quiet" onClick={onClose}>{CLOSE_LABEL}</Button>
+        <Button tone="secondary" onClick={onDisconnect}>{DISCONNECT_LABEL}</Button>
+      </>
+    }>
+      <div className="ob-connector-dialog-body">
+        {card.scopeLine ? <p className="ob-connector-meta">{card.scopeLine}</p> : null}
+        {card.connectedMeta ? <p className="ob-connector-meta">{card.connectedMeta}</p> : null}
+        <p className="ob-connector-section">{`What Ami reads`}</p>
+        <ul>
+          {MANAGE_READS[card.kind].map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className="ob-connector-section">{`What Pigeon does`}</p>
+        <ul>
+          {MANAGE_DOES[card.kind].map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        {(MANAGE_NOTES[card.kind] ?? []).map((line) => (
+          <p key={line} className="ob-connector-note">{line}</p>
+        ))}
+        {card.kind === 'chat_widget' ? <WidgetManageBody card={card} /> : null}
+      </div>
+    </Dialog>
+  );
+}
+
+/** W-58: the disconnect dialog, What stops and What stays. */
+function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: () => void }) {
+  const [pending, startTransition] = useTransition();
+  const disconnect = () => {
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set('kind', card.kind);
+      await disconnectAction(formData);
+      window.location.reload();
+    });
+  };
+  return (
+    <Dialog title={disconnectTitle(card.kind)} alert actions={
+      <>
+        <Button tone="quiet" onClick={onClose}>{`Keep ${CONNECTOR_NAMES[card.kind]}`}</Button>
+        <Button tone="secondary" disabled={pending} onClick={disconnect}>{DISCONNECT_LABEL}</Button>
+      </>
+    }>
+      <div className="ob-connector-dialog-body">
+        <p>{disconnectLead(card.kind, null)}</p>
+        <p className="ob-connector-section">{DISCONNECT_STOPS_TITLE}</p>
+        <ul>
+          {DISCONNECT_STOPS[card.kind].map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className="ob-connector-section">{DISCONNECT_STAYS_TITLE}</p>
+        <ul>
+          {DISCONNECT_STAYS(card.kind).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </div>
+    </Dialog>
+  );
+}
+
+/** W-54: the Stripe permission dialog, Paste a key first. */
+function StripeDialog({ onClose }: { onClose: () => void }) {
+  const [state, formAction, pending] = useActionState(connectStripeAction, undefined);
+  return (
+    <Dialog title={STRIPE_DIALOG_TITLE} alert actions={
+      <>
+        <Button tone="quiet" onClick={onClose}>{CANCEL_LABEL}</Button>
+        <button className={buttonClass()} type="submit" form="ob-stripe-connect" disabled={pending}>
+          {STRIPE_DIALOG_TITLE}
+        </button>
+      </>
+    }>
+      <div className="ob-connector-dialog-body">
+        <p className="ob-connector-section">{STRIPE_WILL_ASK_TITLE}</p>
+        <ul>
+          {STRIPE_WILL_ASK.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className="ob-connector-section">{STRIPE_WILL_NEVER_TITLE}</p>
+        <ul>
+          {STRIPE_WILL_NEVER.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <ol className="ob-connector-steps">
+          {STRIPE_STEPS.map((step, index) => (
+            <li key={step}>{`${index + 1}. ${step}`}</li>
+          ))}
+        </ol>
+        <form id="ob-stripe-connect" action={formAction}>
+          <Field
+            label={STRIPE_KEY_LABEL}
+            id="ob-stripe-key"
+            state={state?.error ? 'error' : 'default'}
+            error={state?.error}
+          >
+            <input
+              id="ob-stripe-key-input"
+              className="pg-input"
+              type="password"
+              name="key"
+              autoComplete="off"
+              placeholder="rk_test_"
+            />
+          </Field>
+          <p className="ob-connector-note">{STRIPE_KEY_HINT}</p>
+        </form>
+      </div>
+    </Dialog>
+  );
+}
+
+/** W-56: the GitHub permission dialog, then the install page. */
+function GithubDialog({
+  onClose,
+  onContinue,
+}: {
+  onClose: () => void;
+  onContinue: () => void;
+}) {
+  return (
+    <Dialog title={GITHUB_DIALOG_TITLE} alert actions={
+      <>
+        <Button tone="quiet" onClick={onClose}>{CANCEL_LABEL}</Button>
+        <Button onClick={onContinue}>{GITHUB_CONTINUE_LABEL}</Button>
+      </>
+    }>
+      <div className="ob-connector-dialog-body">
+        <p className="ob-connector-section">{GITHUB_WILL_ASK_TITLE}</p>
+        <ul>
+          {GITHUB_WILL_ASK.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </div>
+    </Dialog>
+  );
+}
+
+/** W-57: the chat widget's manage view: snippet, allowed sites, starter prompts. */
+function WidgetManageBody({ card }: { card: ConnectorCardVm }) {
+  const snippet = card.widgetKey ? buildWidgetSnippet(`${window.location.origin}/widget.js`, card.widgetKey) : '';
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <div className="ob-widget-manage">
+      <p className="ob-connector-section">{WIDGET_SNIPPET_LABEL}</p>
+      <p className="ob-connector-note">{WIDGET_SNIPPET_LEAD}</p>
+      <pre className="ob-widget-snippet" data-testid="widget-snippet">{snippet}</pre>
+      <div className="ob-widget-copy-row">
+        <Button
+          tone="secondary"
+          size="sm"
+          onClick={() => {
+            void navigator.clipboard.writeText(snippet);
+            setCopied(true);
+          }}
+        >
+          {copied ? WIDGET_COPIED : WIDGET_COPY_SNIPPET}
+        </Button>
+        {copied ? <span role="status">{WIDGET_COPIED_NOTICE}</span> : null}
+      </div>
+      <p className="ob-connector-note">{WIDGET_SNIPPET_HINT}</p>
+
+      <SitesForm card={card} />
+      <PromptsForm card={card} />
+    </div>
+  );
+}
+
+function SitesForm({ card }: { card: ConnectorCardVm }) {
+  const [state, formAction, pending] = useActionState(saveWidgetSitesAction, undefined);
+  return (
+    <form action={formAction} className="ob-widget-sites">
+      <p className="ob-connector-section">{WIDGET_SITES_TITLE}</p>
+      <p className="ob-connector-note">{WIDGET_SITES_LEAD}</p>
+      <Field label={WIDGET_SITES_LABEL} id="ob-widget-sites" state={state?.error ? 'error' : 'default'} error={state?.error}>
+        <textarea
+          id="ob-widget-sites-input"
+          className="pg-input"
+          name="sites"
+          rows={3}
+          defaultValue={card.widgetSites.join('\n')}
+        />
+      </Field>
+      <button className={buttonClass('secondary', 'sm')} type="submit" disabled={pending}>
+        {WIDGET_SITES_SAVE}
+      </button>
+      {state?.notice ? <p role="status">{state.notice}</p> : null}
+    </form>
+  );
+}
+
+function PromptsForm({ card }: { card: ConnectorCardVm }) {
+  const [state, formAction, pending] = useActionState(saveStarterPromptsAction, undefined);
+  return (
+    <form action={formAction} className="ob-widget-prompts">
+      <p className="ob-connector-section">{WIDGET_PROMPTS_TITLE}</p>
+      <p className="ob-connector-note">{WIDGET_PROMPTS_LEAD}</p>
+      <Field label={WIDGET_PROMPTS_LABEL} id="ob-widget-prompts" state={state?.error ? 'error' : 'default'} error={state?.error}>
+        <textarea
+          id="ob-widget-prompts-input"
+          className="pg-input"
+          name="prompts"
+          rows={3}
+          defaultValue={card.starterPrompts.join('\n')}
+        />
+      </Field>
+      <button className={buttonClass('secondary', 'sm')} type="submit" disabled={pending}>
+        {WIDGET_PROMPTS_SAVE}
+      </button>
+      {state?.notice ? <p role="status">{state.notice}</p> : null}
+    </form>
+  );
+}
