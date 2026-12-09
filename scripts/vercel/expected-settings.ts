@@ -25,6 +25,9 @@ export const expectedSettings: ExpectedSettings = {
     // The bearer secret Vercel cron sends to the /api/cron routes and a
     // checker sends to run a job on demand (decision 0007).
     { name: 'CRON_SECRET', targets: ['production', 'preview'] },
+    // Slack OAuth credentials for the real connect flow on deployed envs; the refusal gate fails honestly when unset (OD-8).
+    { name: 'SLACK_CLIENT_ID', targets: ['production', 'preview'] },
+    { name: 'SLACK_CLIENT_SECRET', targets: ['production', 'preview'] },
   ],
   git: {
     createDeployments: 'enabled',
