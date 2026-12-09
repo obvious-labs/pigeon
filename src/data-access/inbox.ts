@@ -3,12 +3,14 @@
  * `organizationId` and filters on it — scope by construction, never by
  * remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import {
   activityLog,
+  amiDecision,
   amiDraft,
+  amiFact,
   chatWidgetSite,
   connector,
   conversation,
@@ -320,17 +322,21 @@ export async function reopenConversation(
 }
 
 /**
- * Create Ami's draft (W-23). Any earlier draft on the conversation is set
- * aside first, so exactly one active draft exists (W-27).
+ * Create a pending reply (W-23, W-27). Ami's drafts and a person's composer
+ * reply share the one pending-send mechanism; senderType says whose. Any
+ * earlier active draft on the conversation is set aside first, so exactly
+ * one active draft exists (W-27).
  */
 export async function createAmiDraft(
   db: AnyDb,
   input: {
-    id: string;
+    id?: string;
     organizationId: string;
     conversationId: string;
     body: string;
     refundAmountCents?: number;
+    refundChargeId?: string;
+    senderType?: 'ami' | 'user';
   },
 ): Promise<typeof amiDraft.$inferSelect> {
   await db
@@ -345,10 +351,12 @@ export async function createAmiDraft(
   const rows = await db
     .insert(amiDraft)
     .values({
-      id: input.id,
+      id: input.id ?? randomUUID(),
       conversationId: input.conversationId,
       body: input.body,
       refundAmountCents: input.refundAmountCents,
+      refundChargeId: input.refundChargeId,
+      senderType: input.senderType ?? 'ami',
       status: 'draft',
     })
     .returning();
@@ -360,61 +368,67 @@ export async function createAmiDraft(
 }
 
 /**
- * Approve and send (W-24). One caller wins the sent-once index; the loser
- * gets undefined and shows "That can't be done now" (W-32).
+ * Approve a draft (W-24): it goes pending, holds through the 10-second undo
+ * window, and only the dispatch claim (claimDueDraftForDispatch) actually
+ * sends. One caller wins the claim; the loser gets undefined and shows
+ * "That can't be done now" (W-32).
  */
-export async function approveAndSendDraft(
+export async function approveDraft(
   db: AnyDb,
-  input: { organizationId: string; draftId: string; approvedById: string },
+  input: {
+    organizationId: string;
+    draftId: string;
+    approvedById: string;
+    refundApproved: boolean;
+    undoDeadline: Date;
+  },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
-  const current = await db
-    .select()
-    .from(amiDraft)
-    .where(and(eq(amiDraft.id, input.draftId), ne(amiDraft.status, 'set_aside')))
-    .limit(1);
-  const draft = current[0];
-  if (!draft || draft.status === 'sent') {
-    return undefined;
-  }
   const rows = await db
     .update(amiDraft)
-    .set({ status: 'sent', sentAt: new Date() })
-    .where(and(eq(amiDraft.id, input.draftId), ne(amiDraft.status, 'sent')))
+    .set({
+      status: 'pending_send',
+      undoDeadline: input.undoDeadline,
+      approvedById: input.approvedById,
+      refundApproved: input.refundApproved,
+    })
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'draft')))
     .returning();
-  const sent = rows[0];
-  if (!sent) {
+  const approved = rows[0];
+  if (!approved) {
     return undefined;
   }
   await recordActivity(db, {
     organizationId: input.organizationId,
-    conversationId: sent.conversationId,
+    conversationId: approved.conversationId,
     action: 'approved',
     actorType: 'user',
     actorUserId: input.approvedById,
   });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: sent.conversationId,
-    action: 'sent',
-    actorType: 'ami',
-  });
-  return sent;
+  return approved;
 }
 
-/** Undo inside the 10-second window (W-25): the draft is back as it was. */
+/**
+ * Undo inside the undo window (W-25): the draft is back as it was, and
+ * nothing reaches the customer (W-24). After the window — or once the
+ * dispatch claim has it — undo is refused.
+ */
 export async function undoDraftSend(
   db: AnyDb,
   input: { organizationId: string; draftId: string; undoneById: string },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
-  const current = await db.select().from(amiDraft).where(eq(amiDraft.id, input.draftId)).limit(1);
+  const current = await db
+    .select()
+    .from(amiDraft)
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'pending_send')))
+    .limit(1);
   const draft = current[0];
-  if (!draft || draft.status !== 'sent' || !draft.undoDeadline || draft.undoDeadline < new Date()) {
+  if (!draft || !draft.undoDeadline || draft.undoDeadline <= new Date()) {
     return undefined;
   }
   const rows = await db
     .update(amiDraft)
-    .set({ status: 'draft', sentAt: null })
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'sent')))
+    .set({ status: 'draft', undoDeadline: null, approvedById: null, refundApproved: false })
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'pending_send')))
     .returning();
   const undone = rows[0];
   if (!undone) {
@@ -430,7 +444,140 @@ export async function undoDraftSend(
   return undone;
 }
 
-/** The active draft on a conversation, if any. */
+/**
+ * Claim a due pending reply for dispatch: the conditional update is the
+ * send-once lock. Only the winner talks to the provider; the draft already
+ * reads sent, and the loser (or a crashed dispatch) rolls it to failed
+ * rather than sending twice (W-31).
+ */
+export async function claimDueDraftForDispatch(
+  db: AnyDb,
+  input: { draftId: string; now: Date },
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'sending', sentAt: input.now })
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'pending_send'),
+        lte(amiDraft.undoDeadline, input.now),
+      ),
+    )
+    .returning();
+  return rows[0];
+}
+
+/**
+ * Mark a claimed draft sent once the provider accepted the reply. Only a
+ * claimed ('sending') draft may complete, so the state can never go
+ * backwards behind a second dispatcher's back.
+ */
+export async function markDraftSent(
+  db: AnyDb,
+  input: { draftId: string },
+): Promise<void> {
+  await db
+    .update(amiDraft)
+    .set({ status: 'sent' })
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'sending')));
+}
+
+/** A provider refused the claimed send: roll the claim back to failed (W-31). */
+export async function markDraftSendFailed(
+  db: AnyDb,
+  input: { draftId: string; failureMessage: string },
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'failed', failureMessage: input.failureMessage })
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'sending')))
+    .returning();
+  return rows[0];
+}
+
+/** Ami steps back: the person owns the conversation (W-27). */
+export async function setDraftAside(db: AnyDb, draftId: string): Promise<boolean> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'set_aside' })
+    .where(
+      and(
+        eq(amiDraft.id, draftId),
+        or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
+      ),
+    )
+    .returning();
+  return rows.length > 0;
+}
+
+/** A person edits Ami's draft before approving (W-26); the log says who. */
+export async function editDraft(
+  db: AnyDb,
+  input: { organizationId: string; draftId: string; body: string; editedById: string },
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ body: input.body, editedById: input.editedById })
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'failed')),
+      ),
+    )
+    .returning();
+  return rows[0];
+}
+
+/**
+ * Try again (W-31): a refused send re-enters the undo window. The approval
+ * and refund tick from the first attempt stand.
+ */
+export async function retryDraftForSend(
+  db: AnyDb,
+  input: { draftId: string; undoDeadline: Date },
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'pending_send', undoDeadline: input.undoDeadline, failureMessage: null })
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'failed')))
+    .returning();
+  return rows[0];
+}
+
+/**
+ * At Send autonomy (W-28) Ami sends alone: the draft goes pending with its
+ * undo window already passed, so the next dispatch claim sends it — no
+ * approver, and refundApproved stays false (W-29: never without a person).
+ */
+export async function markDraftSendAlone(
+  db: AnyDb,
+  input: { draftId: string; now: Date },
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'pending_send', undoDeadline: input.now })
+    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'draft')))
+    .returning();
+  return rows[0];
+}
+
+/** A draft the workspace owns, by id. */
+export async function getDraftById(
+  db: AnyDb,
+  organizationId: string,
+  draftId: string,
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .select({ draft: amiDraft })
+    .from(amiDraft)
+    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .where(and(eq(amiDraft.id, draftId), eq(conversation.organizationId, organizationId)))
+    .limit(1);
+  return rows[0]?.draft;
+}
+
+/** The active draft on a conversation, if any (draft or pending_send). */
 export async function getActiveDraft(
   db: AnyDb,
   conversationId: string,
@@ -446,6 +593,171 @@ export async function getActiveDraft(
     )
     .limit(1);
   return rows[0];
+}
+
+/**
+ * The conversation's newest draft in any state — the screen's send-state
+ * machine reads this: draft, pending_send, sent, failed, or set_aside
+ * (the take-over state).
+ */
+export async function getLatestDraft(
+  db: AnyDb,
+  conversationId: string,
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(amiDraft)
+    .where(eq(amiDraft.conversationId, conversationId))
+    .orderBy(desc(amiDraft.createdAt), desc(amiDraft.id))
+    .limit(1);
+  return rows[0];
+}
+
+/** The facts Ami checked for a draft (W-22). */
+export async function listFactsForDraft(
+  db: AnyDb,
+  draftId: string,
+): Promise<Array<typeof amiFact.$inferSelect>> {
+  return db.select().from(amiFact).where(eq(amiFact.draftId, draftId)).orderBy(amiFact.createdAt);
+}
+
+/** Record the facts a lookup found, linked to the draft they ground (W-22). */
+export async function createAmiFacts(
+  db: AnyDb,
+  facts: Array<{
+    id?: string;
+    draftId: string;
+    source: string;
+    text: string;
+    sourceUrl?: string;
+  }>,
+): Promise<Array<typeof amiFact.$inferSelect>> {
+  if (facts.length === 0) {
+    return [];
+  }
+  return db
+    .insert(amiFact)
+    .values(
+      facts.map((fact) => ({
+        id: fact.id ?? randomUUID(),
+        draftId: fact.draftId,
+        source: fact.source,
+        text: fact.text,
+        sourceUrl: fact.sourceUrl,
+      })),
+    )
+    .returning();
+}
+
+/** Ami's decision record: the autonomy and confidence at the moment it acted (W-28). */
+export async function createAmiDecision(
+  db: AnyDb,
+  decision: {
+    id?: string;
+    draftId: string;
+    autonomy: string;
+    confidence: number;
+    actedOn: string;
+  },
+): Promise<typeof amiDecision.$inferSelect> {
+  const rows = await db
+    .insert(amiDecision)
+    .values({
+      id: decision.id ?? randomUUID(),
+      draftId: decision.draftId,
+      autonomy: decision.autonomy,
+      confidence: decision.confidence,
+      actedOn: decision.actedOn,
+    })
+    .returning();
+  const inserted = rows[0];
+  if (!inserted) {
+    throw new Error('decision insert returned no row');
+  }
+  return inserted;
+}
+
+/**
+ * Write Ami's sort result onto the conversation (W-19's other half, W-30).
+ * The confidence and the second-choice hole ride with the sort; the activity
+ * line is the caller's, so a person's move and Ami's sort stay distinct.
+ */
+export async function setConversationSort(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    pigeonholeId: string;
+    sortConfidence: number;
+    sortAlternativeId?: string | null;
+  },
+): Promise<void> {
+  await db
+    .update(conversation)
+    .set({
+      pigeonholeId: input.pigeonholeId,
+      sortConfidence: input.sortConfidence,
+      sortAlternativeId: input.sortAlternativeId ?? null,
+    })
+    .where(
+      and(
+        eq(conversation.id, input.conversationId),
+        eq(conversation.organizationId, input.organizationId),
+      ),
+    );
+}
+
+/**
+ * Every pending reply whose undo window has passed, with the conversation
+ * facts the dispatch needs. The catch-up cron and the flush-on-read sweep
+ * walk this list (W-24, W-27).
+ */
+export async function listDuePendingDrafts(
+  db: AnyDb,
+  now: Date,
+): Promise<
+  Array<{
+    draft: typeof amiDraft.$inferSelect;
+    conversation: typeof conversation.$inferSelect;
+  }>
+> {
+  const rows = await db
+    .select({ draft: amiDraft, conversation: conversation })
+    .from(amiDraft)
+    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .where(and(eq(amiDraft.status, 'pending_send'), lte(amiDraft.undoDeadline, now)))
+    .orderBy(amiDraft.undoDeadline);
+  return rows;
+}
+
+/**
+ * The channel and external thread id the conversation's first incoming
+ * message carries — the route a reply goes back through (gmail threads,
+ * Slack thread_ts). Chat conversations have no external thread; their
+ * reply is the message row itself, which the widget polls for.
+ */
+export async function getFirstIncomingRoute(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<{ channel: string; externalThreadId: string | null }> {
+  const rows = await db
+    .select({ channel: message.channel, externalThreadId: message.externalThreadId })
+    .from(message)
+    .where(
+      and(
+        eq(message.conversationId, conversationId),
+        eq(message.direction, 'incoming'),
+        isNull(message.sentByType),
+      ),
+    )
+    .orderBy(message.createdAt)
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    return { channel: 'gmail', externalThreadId: null };
+  }
+  return row;
 }
 
 /**

@@ -1,0 +1,185 @@
+/**
+ * The answer pipeline (W-19's other half, W-22, W-28, W-30, W-33): for one
+ * conversation, sort with confidence, respect the hole's confidence floor
+ * and autonomy level, check the facts, and leave a draft — or send alone
+ * at Send autonomy. A model failure leaves the conversation unsorted for
+ * the catch-up cron (W-33): nothing half-written.
+ */
+import type { AnyDb } from '@/data-access/types';
+import type { AmiModel, LookupProvider } from '@/integrations/ami/types';
+import {
+  createAmiDecision,
+  createAmiDraft,
+  createAmiFacts,
+  getConversation,
+  getOrganization,
+  getPigeonholeById,
+  listUnsorted,
+  markDraftSendAlone,
+  recordActivity,
+  setConversationSort,
+} from '@/data-access/inbox';
+
+import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
+
+/** W-30: below this confidence Ami does not draft. */
+export const CONFIDENCE_FLOOR = 60;
+
+export type AnswerResult =
+  | { ok: true; outcome: 'sorted' | 'drafted' | 'sent_alone' | 'no_draft' | 'skipped' }
+  | { ok: false; reason: 'model_down' | 'missing' };
+
+/**
+ * Answer one conversation. Never throws on a model fault — the caller
+ * (intake edge or cron) keeps going and the catch-up cron re-runs this
+ * conversation when the model is back (W-33).
+ */
+export async function answerConversation(
+  db: AnyDb,
+  ami: AmiModel,
+  input: { organizationId: string; conversationId: string; now?: Date },
+): Promise<AnswerResult> {
+  const now = input.now ?? new Date();
+  const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
+  if (!conversationRow) {
+    return { ok: false, reason: 'missing' };
+  }
+  const hole = await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId);
+  if (!hole) {
+    throw new Error(`conversation ${input.conversationId} names a missing pigeonhole`);
+  }
+  // W-29: prices, contracts and legal matters always go to a person, and a
+  // hole at Never Ami or No reply never gets a draft — whatever the level.
+  if (conversationRow.handoffReason || !amiMayDraft(parseAutonomyLevel(hole.autonomy))) {
+    return { ok: true, outcome: 'skipped' };
+  }
+  // The leash (W-9, W-10): Ami works only after setup released it.
+  const org = await getOrganization(db, input.organizationId);
+  if (!org?.setupFinishedAt) {
+    return { ok: true, outcome: 'skipped' };
+  }
+
+  let confidence: number;
+  try {
+    const outcome = await ami.sort({
+      conversationId: conversationRow.id,
+      text: conversationRow.subject,
+    });
+    confidence = outcome.confidence;
+    await setConversationSort(db, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      pigeonholeId: outcome.pigeonholeId,
+      sortConfidence: outcome.confidence,
+    });
+    await recordActivity(db, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      action: 'sorted',
+      actorType: 'ami',
+      detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+    });
+  } catch (error) {
+    // W-33: the message still arrived; the catch-up cron re-runs the
+    // pipeline when the model is back. The fault is reported, not swallowed.
+    console.warn(`ami answer: model down for ${conversationRow.id}`, error);
+    return { ok: false, reason: 'model_down' };
+  }
+
+  // W-30: under the confidence floor (default 60) Ami drafts nothing.
+  const floor = hole.confidenceThreshold ?? CONFIDENCE_FLOOR;
+  if (confidence < floor) {
+    return { ok: true, outcome: 'no_draft' };
+  }
+
+  const autonomy = parseAutonomyLevel(hole.autonomy);
+  try {
+    // Facts first (W-22): whatever the lookups return grounds the draft.
+    const facts: Array<{ source: string; text: string }> = [];
+    for (const provider of (['stripe', 'github', 'notion'] as LookupProvider[])) {
+      try {
+        const found = await ami.lookup({
+          provider,
+          query: conversationRow.subject,
+        });
+        for (const fact of found) {
+          facts.push({ source: fact.provider, text: fact.summary });
+        }
+      } catch (error) {
+        // One connector down downgrades the context; it does not stop the
+        // draft. The failure is reported, not swallowed.
+        console.warn(`ami answer: ${provider} lookup failed for ${conversationRow.id}`, error);
+      }
+    }
+
+    const draftOutcome = await ami.draft({
+      conversationId: conversationRow.id,
+      text: conversationRow.subject,
+      context: facts.map((fact) => ({ provider: fact.source as LookupProvider, summary: fact.text })),
+    });
+    const draft = await createAmiDraft(db, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      body: draftOutcome.text,
+    });
+    await createAmiFacts(
+      db,
+      facts.map((fact) => ({ draftId: draft.id, source: fact.source, text: fact.text })),
+    );
+    await recordActivity(db, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      action: 'drafted',
+      actorType: 'ami',
+    });
+
+    if (amiSendsAlone(autonomy)) {
+      // W-28: at Send, Ami sends alone — no person taps anything first.
+      await markDraftSendAlone(db, { draftId: draft.id, now });
+      await createAmiDecision(db, {
+        draftId: draft.id,
+        autonomy,
+        confidence,
+        actedOn: 'sent_alone',
+      });
+      return { ok: true, outcome: 'sent_alone' };
+    }
+
+    await createAmiDecision(db, {
+      draftId: draft.id,
+      autonomy,
+      confidence,
+      actedOn: 'drafted',
+    });
+    return { ok: true, outcome: 'drafted' };
+  } catch (error) {
+    console.warn(`ami answer: draft failed for ${conversationRow.id}`, error);
+    return { ok: false, reason: 'model_down' };
+  }
+}
+
+/**
+ * Ami catches up (W-33): re-run the pipeline over every conversation still
+ * missing a sort. Called by the catch-up cron; each conversation's fault
+ * is its own.
+ */
+export async function answerUnsortedConversations(
+  db: AnyDb,
+  ami: AmiModel,
+  organizationId: string,
+  now?: Date,
+): Promise<{ sorted: number; failed: number }> {
+  const unsorted = await listUnsorted(db, organizationId);
+  let sorted = 0;
+  let failed = 0;
+  for (const conversationRow of unsorted) {
+    const result = await answerConversation(db, ami, {
+      organizationId,
+      conversationId: conversationRow.id,
+      now,
+    });
+    if (result.ok) sorted += 1;
+    else failed += 1;
+  }
+  return { sorted, failed };
+}
