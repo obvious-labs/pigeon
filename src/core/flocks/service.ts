@@ -483,7 +483,7 @@ export async function sendFlockUpdate(
  */
 export async function checkFlockLandings(
   db: AnyDb,
-  github: GithubConnector,
+  github: GithubConnector | null,
   connectors: FlockDeliveryConnectors,
   input: { organizationId: string },
 ): Promise<{ landed: string[]; notes: number; failed: number }> {
@@ -518,7 +518,7 @@ export async function checkFlockLandings(
 /** The cron's sweep: the landing check across every workspace (K-9). */
 export async function checkAllFlockLandings(
   db: AnyDb,
-  github: GithubConnector,
+  github: GithubConnector | null,
   connectors: FlockDeliveryConnectors,
 ): Promise<{ landed: string[]; notes: number; failed: number }> {
   const candidates = await findOpenFlocksWithIssue(db);
