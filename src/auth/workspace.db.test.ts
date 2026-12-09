@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
@@ -14,6 +15,7 @@ const mocked = vi.hoisted(() => ({
 
 vi.mock('@/auth/session', () => ({
   requireAuthSession: () => Promise.resolve(mocked.session),
+  readAuthSession: () => Promise.resolve(mocked.session),
 }));
 vi.mock('@/db', () => ({
   getDb: () => Promise.resolve(mocked.db),
@@ -22,7 +24,13 @@ vi.mock('@/db', () => ({
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { member, organization, subscription, user } from '@/db/schema';
-import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from './workspace';
+import { WorkspaceMissingError } from '@/core/workspace';
+import {
+  SeatLockedError,
+  requireWritableSeat,
+  requireWorkspaceContext,
+  requireWorkspaceContextForApi,
+} from './workspace';
 
 describe('auth workspace helpers', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
@@ -76,6 +84,45 @@ describe('auth workspace helpers', () => {
       expect(context.userId).toBe(thirdMemberId);
       expect(context.member.userId).toBe(thirdMemberId);
       expect(context.member.role).toBe('member');
+    });
+
+    // S-1: the (app) layout and its pages render in parallel, so a page's
+    // resolve can read before the layout's ensureWorkspaceForUser commits.
+    // The create-on-miss page path must create the workspace and resolve
+    // instead of throwing the missing-workspace error.
+    it('creates on miss: a signed-in person with no workspace gets one (S-1)', async () => {
+      const [newcomer] = await db
+        .insert(user)
+        .values(buildUser({ name: 'Newcomer', email: 'newcomer@birdseed.example' }))
+        .returning();
+      mocked.session = { user: { id: newcomer!.id, email: newcomer!.email } };
+
+      const context = await requireWorkspaceContext();
+
+      // The workspace exists, with the person as its owner, and the context
+      // resolves to it.
+      const memberships = await db.select().from(member).where(eq(member.userId, newcomer!.id));
+      expect(memberships).toHaveLength(1);
+      expect(memberships[0]!.role).toBe('owner');
+      expect(context.organizationId).toBe(memberships[0]!.organizationId);
+      expect(context.member.userId).toBe(newcomer!.id);
+    });
+  });
+
+  describe('requireWorkspaceContextForApi', () => {
+    it('still throws the missing-workspace error for a person with none (S-1)', async () => {
+      const [stranger] = await db
+        .insert(user)
+        .values(buildUser({ name: 'Stranger', email: 'stranger@birdseed.example' }))
+        .returning();
+      mocked.session = { user: { id: stranger!.id, email: stranger!.email } };
+
+      // The API edge throws the domain error; it does not create.
+      await expect(requireWorkspaceContextForApi()).rejects.toThrow(WorkspaceMissingError);
+
+      // Prove creation did not happen for the API edge.
+      const memberships = await db.select().from(member).where(eq(member.userId, stranger!.id));
+      expect(memberships).toHaveLength(0);
     });
   });
 

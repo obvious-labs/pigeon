@@ -17,6 +17,13 @@ export interface VercelConfig {
   installCommand: string;
   framework: string;
   functions: Record<string, { maxDuration: number }>;
+  /** Edge redirects, e.g. the www→apex canonicalization (S-6, decision 0021). */
+  redirects: Array<{
+    source: string;
+    destination: string;
+    /** 308 (default) or 302. */
+    statusCode?: number;
+  }>;
   /** The cron schedules (decision 0007), evaluated in UTC. */
   crons: Array<{ path: string; schedule: string }>;
 }
@@ -29,6 +36,15 @@ export const vercelConfig: VercelConfig = {
   buildCommand: 'pnpm db:migrate && pnpm build',
   installCommand: 'pnpm install --frozen-lockfile',
   framework: 'nextjs',
+  // One canonical origin (S-6, decision 0021): every www visit moves to the
+  // apex at the edge, so the OAuth state cookie and callback always share a
+  // single host and PRODUCTION_ORIGINS can trust the apex alone.
+  redirects: [
+    {
+      source: 'www\\.trypigeon\\.app/:path*',
+      destination: 'https://trypigeon.app/:path*',
+    },
+  ],
   functions: {
     'src/app/**/route.ts': { maxDuration: 60 },
     'src/app/**/page.tsx': { maxDuration: 60 },
