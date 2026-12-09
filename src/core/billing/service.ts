@@ -187,6 +187,7 @@ export async function startCheckout(
   billing: BillingAdapter,
   organizationId: string,
   context: CheckoutContext,
+  options: { isCardChange?: boolean } = {},
 ): Promise<{ url: string; sessionId: string; display: AdapterCheckoutDisplay }> {
   const row = await getOrCreateSubscription(db, organizationId);
   const seats = Math.max(1, row.seatCount);
@@ -197,6 +198,9 @@ export async function startCheckout(
     workspaceName: context.workspaceName,
     seats,
     returnUrl: context.checkoutReturnUrl ?? context.returnUrl,
+    // A card change rides a setup-mode session (W-80): no new subscription,
+    // the collected card becomes the one the next payment charges.
+    isCardChange: options.isCardChange === true,
     trialEndAt:
       row.plan === 'flock_trial' ? (row.trialEndsAt?.toISOString() ?? undefined) : undefined,
   });
@@ -247,7 +251,12 @@ export async function startCheckoutForOwner(
   // when Stripe calls, and the checkout-return route applies the same
   // idempotent writes when the person lands back first (W-70).
   if (mode !== 'emulated') {
-    const checkout = await startCheckout(db, billing, organizationId, context);
+    // The variant rides along: a card change (W-80) asks the adapter for a
+    // setup-mode session; every other variant starts (or restarts) the
+    // subscription. The emulated branches below decide their own writes.
+    const checkout = await startCheckout(db, billing, organizationId, context, {
+      isCardChange: variant === 'change',
+    });
     return { kind: 'hosted', url: checkout.url };
   }
   const notify: CheckoutNotify = { context, email };
