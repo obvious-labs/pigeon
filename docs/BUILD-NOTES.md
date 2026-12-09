@@ -403,6 +403,15 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 - The sidebar's New pigeonhole row carries the prototype's muted `pg-side-item--new` style (meta-gray, brightens to --ground on hover) via a `new` prop on `SideItem`. The phone Pages sheet draws no New pigeonhole row in either the build or the prototype (it ends at "Edit pigeonholes"), so nothing changed there.
 
+### Learned by the OD4-06 residual fix (dead workspace-lookup alias, todo_RzrtdQfa, 2026-12-09)
+
+- **knip passes with an unused exported function — knip-clean does not prove no dead exports.** `getOrganizationIdByUser` sat exported in `src/data-access/inbox.ts` with zero callers while `pnpm check` (which runs knip) stayed green. Worth a lint rule or a knip config tweak (e.g. `--include exports` on entry-reachable files) later, so the next dead alias cannot pass the gate.
+- **docs/security-audit-2026-12-09.md is cited by criterion OD4-17 but is not in the repo** — it exists only as project artifacts. Builders relying on it in-repo will not find it; cite the artifact id, not a repo path, until it lands in the tree.
+- **PR #132's CI showed the Vercel deployment check failed with "Deployment was blocked" (known Neon provisioning issue).** The code checks all passed; the 7/7 green counts exclude that blocked check. Do not read a failed Vercel deploy check on OD-4 PRs as a code regression without checking the cause.
+
+- **Slack implements the signed-state scheme inline in `integrations/slack/real.ts`** rather than importing `src/integrations/signed-state.ts` like GitHub/Gmail do. Consolidating it is a follow-up candidate.
+- **The seed snooze pinned in #140 is live-clock-dependent by design** (`seedWorkspace.ts` rolls it forward), so checkers should not treat its count as frozen.
+
 ### The 0016 migration-journal mismatch, and how renumbering must be done hereafter (todo_2xB8KX9K, 2026-12-09)
 
 - **What broke.** Every production deploy from 06:33Z Dec 9 failed at `pnpm db:migrate` with `column "access_token_expires_at" of relation "connector" already exists`. PR #118's branch carried its expiry migration as `0015_whole_harrier` (journal stamp `1796796270377`); a deploy against the shared production Neon database applied it there. Main then landed its own `0015_grey_iron_fist` (#116), and the renumber commit `4d11d0e` restamped the same ALTER TABLE as `0016_quiet_jimmy_woo` with a new, later stamp (`1796797119698`). The drizzle-orm migrator (0.45.4, `pg-core/dialect.js`) compares only the last applied row's `created_at` against each journal entry's `when` — it never compares hashes — so production, whose last journal row was stamped `1796796270377` (its sha256 matches the current `0016_quiet_jimmy_woo.sql` byte for byte), re-ran 0016 on every deploy and died on the duplicate `ALTER`.
