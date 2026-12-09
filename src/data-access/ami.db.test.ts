@@ -85,7 +85,7 @@ describe('the Ami data layer (PGlite)', () => {
   });
 
   afterAll(async () => {
-    await client?.end?.();
+    await client.close();
   });
 
   describe('listWorkspaceActivity (CK-4)', () => {
@@ -102,13 +102,11 @@ describe('the Ami data layer (PGlite)', () => {
       await db.insert(amiDraft).values([
         buildAmiDraft({
           conversationId,
-          organizationId: orgId,
           status: 'set_aside',
           createdAt: new Date('2026-12-08T10:00:00Z'),
         }),
         buildAmiDraft({
           conversationId,
-          organizationId: orgId,
           status: 'draft',
           createdAt: new Date('2026-12-08T10:01:00Z'),
         }),
