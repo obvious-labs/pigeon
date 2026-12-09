@@ -87,8 +87,8 @@ export function InviteEmail({
       <Card>
         <CardTitle>Join {workspaceName} on Pigeon</CardTitle>
         <Text style={paragraphStyle}>
-          {inviterName}, {inviterRole}, invited you to answer {workspaceName}&apos;s customers with
-          the team.
+          {inviterName}, {inviterRole} at {workspaceName}, invited you to answer {workspaceName}
+          &apos;s customers with the team.
         </Text>
         <Text style={paragraphStyle}>
           Press the button and you&apos;re in. There&apos;s nothing to set up.

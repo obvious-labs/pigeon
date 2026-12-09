@@ -105,7 +105,7 @@ describe('the invite email (W-61, W-79)', () => {
     const words = stripTags(html);
     expect(words).toContain('Join Bird Seed on Pigeon');
     expect(words).toContain(
-      "Wren Castellanos, Head of customers, invited you to answer Bird Seed's customers with the team.",
+      "Wren Castellanos, Head of customers at Bird Seed, invited you to answer Bird Seed's customers with the team.",
     );
     expect(words).toContain("Press the button and you're in. There's nothing to set up.");
     expect(words).toContain('Join Bird Seed');

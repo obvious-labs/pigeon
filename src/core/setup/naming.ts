@@ -105,6 +105,22 @@ export function slugifyWorkspaceName(name: string): string {
   return slug === '' ? 'workspace' : slug;
 }
 
+/**
+ * The person's display name: their name when the user row has one, else a
+ * name derived from the address. Magic-link sign-ins before the create-hook
+ * filled names at the source left rows empty (W-60, W-79) — those rows still
+ * render a person, never a blank.
+ */
+export function personDisplayName(name: string | null | undefined, email: string): string {
+  const trimmed = name?.trim() ?? '';
+  if (trimmed !== '') return trimmed;
+  try {
+    return personNameFromLocalPart(splitEmailAddress(email).local);
+  } catch {
+    return '';
+  }
+}
+
 function capitalize(word: string): string {
   if (word === '') return word;
   return word.charAt(0).toUpperCase() + word.slice(1);

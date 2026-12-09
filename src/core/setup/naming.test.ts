@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   companyNameFromDomain,
   isPersonalEmailDomain,
+  personDisplayName,
   personNameFromLocalPart,
   slugifyWorkspaceName,
   splitEmailAddress,
@@ -77,5 +78,26 @@ describe('slugifyWorkspaceName', () => {
     expect(slugifyWorkspaceName('Acme')).toBe('acme');
     expect(slugifyWorkspaceName("Sam's workspace")).toBe('sams-workspace');
     expect(slugifyWorkspaceName('Acme Corp!')).toBe('acme-corp');
+  });
+});
+
+describe('personDisplayName (W-60, W-79, T2)', () => {
+  it('keeps a name the row already has', () => {
+    expect(personDisplayName('Wren Castellanos', 'wren@birdseed.example')).toBe('Wren Castellanos');
+  });
+
+  it('derives a name from the address when the row is blank', () => {
+    // Magic-link rows created before the auth create-hook filled names at
+    // the source: the account menu and member card drew a blank (W-60, T2).
+    expect(personDisplayName(null, 'kwame.oyelaran@birdseed.example')).toBe('Kwame');
+    expect(personDisplayName('', 'nell@gmail.com')).toBe('Nell');
+  });
+
+  it('trims whitespace-only names to the derived one', () => {
+    expect(personDisplayName('   ', 'sam.smith@acme.example')).toBe('Sam');
+  });
+
+  it('returns an empty string for an unusable address rather than a crash', () => {
+    expect(personDisplayName(null, 'not-an-email')).toBe('');
   });
 });

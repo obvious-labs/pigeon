@@ -6,6 +6,7 @@ import { requireAuthSession } from '@/auth/session';
 import {
   defaultEmailConnector,
   sendInvitation,
+  NOT_AN_EMAIL,
   type SendInvitationResult,
 } from '@/core/team/service';
 import { findMemberByEmail, getOrganization } from '@/data-access/team';
@@ -37,7 +38,7 @@ export async function sendInviteAction(
   const address = formData.get('email');
 
   if (typeof address !== 'string' || address.trim() === '') {
-    return { message: 'Enter an email address.', tone: 'error', email: '' };
+    return { message: NOT_AN_EMAIL, tone: 'error', email: '' };
   }
 
   const result: SendInvitationResult = await sendInvitation(db, defaultEmailConnector(), {
@@ -51,7 +52,18 @@ export async function sendInviteAction(
   });
 
   if (!result.ok) {
-    return { message: result.message, tone: 'error', email: address };
+    // The already-on-team refusal bolds the person's name, per the
+    // prototype: "<b>Kwame Oyelaran is already on the team.</b> Check the
+    // address, or invite someone new."
+    const boldLead =
+      result.code === 'already_on_team'
+        ? `${result.refusedName} is already on the team.`
+        : undefined;
+    const rest =
+      result.code === 'already_on_team'
+        ? ' Check the address, or invite someone new.'
+        : result.message;
+    return { message: rest, tone: 'error', email: address, boldLead };
   }
 
   revalidatePath('/team');
