@@ -1,4 +1,5 @@
 import { SignInScreen } from './sign-in-screen';
+import { safeNextPath } from '@/core/shared/safe-path';
 
 /**
  * /sign-in — the first-run prototype's sign-in screen, word for word (W-1).
@@ -14,7 +15,10 @@ export default async function SignInPage({
 }) {
   const params = await searchParams;
   const nextParam = typeof params.next === 'string' ? params.next : undefined;
-  const safeNext = nextParam && nextParam.startsWith('/') ? nextParam : undefined;
+  // safeNextPath refuses the scheme-relative and backslash forms a bare
+  // startsWith('/') lets through (S-5); the screen falls back to /inbox/all
+  // on an undefined next.
+  const safeNext = safeNextPath(nextParam);
 
   return <SignInScreen next={safeNext} />;
 }

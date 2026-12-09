@@ -8,10 +8,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { getAuth } from '@/auth';
+import { safeNextPath } from '@/core/shared/safe-path';
 
 export async function GET(request: NextRequest) {
   const next = request.nextUrl.searchParams.get('next');
-  const callbackURL = next && next.startsWith('/') ? next : '/inbox/all';
+  // safeNextPath refuses the scheme-relative and backslash forms a bare
+  // startsWith('/') lets through (S-5).
+  const callbackURL = safeNextPath(next);
 
   const result = await getAuth().api.signInSocial({
     body: { provider: 'google', callbackURL },
