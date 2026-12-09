@@ -126,6 +126,12 @@ export interface BillingAdapter {
   /** Undoes a cancellation before the period ends (W-75). */
   resumeSubscription(organizationId: string): Promise<AdapterSubscription>;
   /**
+   * Moves the subscription to the given seat count (W-72): a join grows
+   * the quantity Stripe bills. Null when no subscription exists — a trial
+   * or Fledgling workspace has nothing to sync. Test mode only (W-77).
+   */
+  updateQuantity(organizationId: string, seats: number): Promise<AdapterSubscription | null>;
+  /**
    * Reads back a hosted checkout the person has returned from, so the
    * billing page can finish the flow even when the webhook has not landed
    * yet. Null while the session is still open (then the webhook decides).

@@ -13,6 +13,8 @@ export type JoinScreenState =
   | 'ready'
   /** Used, expired, or unknown id: the prototype's invite-expired screen. */
   | 'unusable'
+  /** The workspace has no open seat (B-4); the invitation stays live. */
+  | 'full'
   /** Signed in as someone other than the invited address. */
   | 'mismatch';
 
@@ -78,6 +80,26 @@ export function JoinScreen({
             <p className="join-signin-line">
               Already joined? <a href="/sign-in">Sign in</a>
             </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (state === 'full') {
+    return (
+      <main className="sign-in">
+        <div className="sign-in-card">
+          <Brand />
+          <div className="pg-card">
+            <div className="sign-in-outcome" role="status" aria-live="polite">
+              <h1 className="sign-in-title">This workspace is out of seats</h1>
+              <p className="sign-in-line">
+                {inviterName
+                  ? ` Ask ${inviterName}, who invited you, to open a seat, then come back.`
+                  : ' Ask the person who invited you to open a seat, then come back.'}
+              </p>
+            </div>
           </div>
         </div>
       </main>
