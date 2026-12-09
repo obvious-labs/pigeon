@@ -27,10 +27,15 @@ import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
 import { getEnv } from '@/env';
 
-/** What a connector action hands back: a status line, a redirect, or an error. */
+/**
+ * What a connector action carries in its data slot: a status line only. A
+ * redirect never rides here — ActionResult owns `url` at the top level and
+ * the client reads it there, so a URL passed through `actionOk`'s data
+ * argument would silently strand it (the W-56 regression: PR #143 nested
+ * the GitHub install URL in data, the client saw no `result.url` and the
+ * dialog just reloaded). Navigation URLs go through `actionOk({}, { url })`.
+ */
 export interface ConnectPayload {
-  /** When set, the browser navigates to the provider's consent or install page. */
-  url?: string;
   /** The page's status line after the action lands. */
   notice?: string;
 }
@@ -49,7 +54,7 @@ export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>
     supportAddress,
   });
   if (!consent.ok) return actionFail(consent.error);
-  return actionOk({ url: consent.url });
+  return actionOk({}, { url: consent.url });
 }
 
 /** W-53: Connect Slack. Redirects to the Slack app when configured; the double connects in place. */
@@ -57,7 +62,7 @@ export async function connectSlackAction(): Promise<ActionResult<ConnectPayload>
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const env = getEnv();
   const start = startSlackConnect(env, organizationId);
-  if (start.mode === 'redirect') return actionOk({ url: start.url });
+  if (start.mode === 'redirect') return actionOk({}, { url: start.url });
   if (start.mode === 'unconfigured') return actionFail(start.reason);
   const done = await completeSlackConnect(db, env, {
     organizationId,
@@ -103,7 +108,7 @@ export async function connectGithubAction(): Promise<ActionResult<ConnectPayload
   const { organizationId } = await requireWorkspaceContext();
   const start = startGithubConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return actionFail(start.reason);
-  return actionOk({ url: start.url });
+  return actionOk({}, { url: start.url });
 }
 
 /** W-57: Connect the chat widget, generating its snippet key. */
