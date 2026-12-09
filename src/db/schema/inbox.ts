@@ -170,6 +170,16 @@ export const message = pgTable(
     }),
     externalThreadId: text('external_thread_id'),
     /**
+     * The provider's message id — the identity of one inbound email, and
+     * the intake idempotency key (C-1): the provider delivers at least
+     * once, and a re-delivery of the same email carries the same id. The
+     * unique index below makes the storage itself refuse a second row for
+     * one message, even when two deliveries race. Null for rows stored
+     * before the column existed (they dedupe on thread id + body, the
+     * pre-identity rule) and for every channel but intake.
+     */
+    externalMessageId: text('external_message_id'),
+    /**
      * The provider channel the message lives in, when the channel needs
      * naming on the way back (C-11): Slack's chat.postMessage takes the
      * channel id and the thread ts together, and a ts alone cannot be
@@ -183,6 +193,12 @@ export const message = pgTable(
   (table) => [
     index('message_conversation_idx').on(table.conversationId, table.createdAt),
     index('message_org_idx').on(table.organizationId),
+    uniqueIndex('message_intake_identity_idx').on(
+      table.organizationId,
+      table.channel,
+      table.direction,
+      table.externalMessageId,
+    ),
   ],
 );
 

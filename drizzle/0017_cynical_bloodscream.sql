@@ -1,0 +1,2 @@
+ALTER TABLE "message" ADD COLUMN "external_message_id" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "message_intake_identity_idx" ON "message" USING btree ("organization_id","channel","direction","external_message_id");

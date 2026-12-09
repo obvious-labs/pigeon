@@ -5,7 +5,7 @@
  * recipient address map: an email event names a support address, and the
  * workspace's own row is what says which workspace it belongs to.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { conversation, customer, message, organization, pigeonhole } from '@/db/schema';
@@ -33,14 +33,18 @@ export async function getOrganizationBySupportAddress(
 
 /**
  * At-least-once delivery: the provider may deliver the same event twice
- * (and the emulated sender's round trip replays it). A repeated event is
- * the same thread key and body arriving on the gmail channel, so intake
- * is a no-op instead of a second message — the same idempotency shape
- * the Slack intake uses.
+ * (and Resend retries a non-2xx or a timed-out delivery). A repeated
+ * delivery is the same email — the same provider message id — so intake
+ * is a no-op instead of a second message. Identity first: any row stored
+ * with the message id makes the delivery a replay, whatever the body.
+ * Rows stored before the identity column existed (external_message_id
+ * null) keep the pre-identity rule — the same thread key and body
+ * arriving on the gmail channel — so an old replay still dedupes.
  */
 export async function findIncomingEmailMessage(
   db: AnyDb,
   organizationId: string,
+  messageId: string,
   threadKey: string,
   body: string,
 ): Promise<typeof message.$inferSelect | undefined> {
@@ -52,8 +56,41 @@ export async function findIncomingEmailMessage(
         eq(message.organizationId, organizationId),
         eq(message.channel, 'gmail'),
         eq(message.direction, 'incoming'),
-        eq(message.externalThreadId, threadKey),
-        eq(message.body, body),
+        or(
+          eq(message.externalMessageId, messageId),
+          and(
+            isNull(message.externalMessageId),
+            eq(message.externalThreadId, threadKey),
+            eq(message.body, body),
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * The stored message a lost insert race answers with: after the unique
+ * intake-identity index refuses a second row for one message id, the
+ * losing delivery re-selects the winner's row and answers a replay
+ * instead of failing. Undefined when no row holds the id (the caller
+ * rethrows the conflict).
+ */
+export async function findIncomingEmailMessageByIdentity(
+  db: AnyDb,
+  organizationId: string,
+  messageId: string,
+): Promise<typeof message.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(message)
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        eq(message.channel, 'gmail'),
+        eq(message.direction, 'incoming'),
+        eq(message.externalMessageId, messageId),
       ),
     )
     .limit(1);
@@ -170,8 +207,10 @@ export async function createEmailIntakeConversation(
 /**
  * An email message on a conversation. `externalThreadId` carries the
  * provider thread id when the mail continues a thread (C-3) and the
- * provider message id on the first message, which is also the
- * idempotency key for redelivery.
+ * provider message id on the first message, which is also the thread
+ * key. `externalMessageId` always carries the provider message id — the
+ * delivery identity the unique intake-identity index (migration 0017)
+ * enforces, so a redelivery of the same email cannot store a second row.
  */
 export async function createEmailIntakeMessage(
   db: AnyDb,
@@ -180,6 +219,7 @@ export async function createEmailIntakeMessage(
     conversationId: string;
     body: string;
     externalThreadId: string;
+    externalMessageId: string;
     sentAt: Date;
   },
 ): Promise<typeof message.$inferSelect> {
@@ -194,6 +234,7 @@ export async function createEmailIntakeMessage(
       body: input.body,
       sentByType: null,
       externalThreadId: input.externalThreadId,
+      externalMessageId: input.externalMessageId,
       createdAt: input.sentAt,
     })
     .returning();
