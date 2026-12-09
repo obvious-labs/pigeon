@@ -36,6 +36,14 @@ export const connector = pgTable(
      * (2026-12-09). Rotation and revocation are track 7's job.
      */
     refreshToken: text('refresh_token'),
+    /**
+     * Gmail only: when the stored access token stops working. Google mints
+     * them for about an hour (2026-12-09); the connector refreshes through
+     * the refresh token before this moment instead of failing same-day.
+     * Null on legacy rows — unknown, treated as still usable until a call
+     * says otherwise.
+     */
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
     /** Chat widget only: the snippet key (C-10). */
     widgetKey: text('widget_key'),
     /** Chat widget only: the words the chat offers before anyone writes (W-57). */

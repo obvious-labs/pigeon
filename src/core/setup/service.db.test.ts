@@ -390,6 +390,9 @@ describe('setup service over PGlite with the scripted doubles', () => {
         // the support address, stored lower-cased.
         const after = await getSetupState(db, organization.id);
         expect(after?.organization.supportAddress).toBe('support@acme.example');
+        // And the hour itself must be tracked, or the refresh token is
+        // decorative: expiry lands about now + Google's reported lifetime.
+        expect(stored?.accessTokenExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 3500 * 1000);
       } finally {
         fetchSpy.mockRestore();
       }

@@ -216,6 +216,7 @@ export async function upsertConnector(
     externalAccount?: string;
     accessToken?: string;
     refreshToken?: string;
+    accessTokenExpiresAt?: Date;
   },
 ): Promise<ConnectorRow> {
   const [row] = await db
@@ -229,6 +230,7 @@ export async function upsertConnector(
       externalAccount: input.externalAccount,
       accessToken: input.accessToken,
       refreshToken: input.refreshToken,
+      accessTokenExpiresAt: input.accessTokenExpiresAt,
       lastSyncedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -239,6 +241,7 @@ export async function upsertConnector(
         externalAccount: input.externalAccount,
         accessToken: input.accessToken,
         refreshToken: input.refreshToken,
+        accessTokenExpiresAt: input.accessTokenExpiresAt,
         lastSyncedAt: new Date(),
       },
     })
@@ -247,6 +250,32 @@ export async function upsertConnector(
     throw new Error('The connector row was not returned after upsert.');
   }
   return row;
+}
+
+/**
+ * The one write a token refresh makes (2026-12-09): the new short-lived
+ * access token and its expiry, on the one workspace's row for the kind.
+ * The refresh token is never touched here — Google does not rotate it on
+ * the refresh grant. Matching zero rows (the connector was disconnected
+ * mid-flight) is a no-op, not an error.
+ */
+export async function updateConnectorToken(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    kind: string;
+    accessToken: string;
+    accessTokenExpiresAt: Date;
+  },
+): Promise<void> {
+  await db
+    .update(connector)
+    .set({
+      accessToken: input.accessToken,
+      accessTokenExpiresAt: input.accessTokenExpiresAt,
+      lastSyncedAt: new Date(),
+    })
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
 }
 
 export async function getConnector(

@@ -115,6 +115,8 @@ export interface GmailTokenResult {
   grantedEmail?: string;
   /** Google's long-lived credential, returned because the consent asks offline access. */
   refreshToken?: string;
+  /** Seconds the access token lives (Google's token endpoint reports it; ~3600). */
+  expiresIn: number;
 }
 
 /** The code-for-token exchange. fetch is injected so tests need no network. */
@@ -148,6 +150,7 @@ export async function exchangeGmailCode(
   const body = (await response.json()) as {
     access_token?: string;
     refresh_token?: string;
+    expires_in?: number;
     error?: string;
     id_token?: string;
   };
@@ -160,7 +163,61 @@ export async function exchangeGmailCode(
     accessToken: body.access_token,
     refreshToken: body.refresh_token,
     grantedEmail: decodeIdTokenEmail(body.id_token),
+    // Google always reports it for the token grant; 3600 is its documented
+    // value, kept as the floor so an omitted field never stores a token
+    // that looks immortal.
+    expiresIn: body.expires_in ?? 3600,
   };
+}
+
+/** The refreshed credential: a new short-lived access token, same lifetime shape. */
+export interface GmailRefreshResult {
+  accessToken: string;
+  expiresIn: number;
+}
+
+/**
+ * Trades the stored refresh token for a fresh access token once the old one
+ * has run out (2026-12-09: without this the stored Gmail token died about an
+ * hour after consent and the connector silently stopped working same-day).
+ * Google does not rotate the refresh token on this grant, so the caller keeps
+ * the one it has. fetch is injected so tests need no network.
+ */
+export async function refreshGmailAccessToken(
+  config: GmailOAuthConfig,
+  refreshToken: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GmailRefreshResult> {
+  const response = await fetchWithDeadline(
+    fetchImpl,
+    GOOGLE_TOKEN_URL,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        refresh_token: refreshToken,
+        client_id: config.googleClientId,
+        client_secret: config.googleClientSecret,
+        grant_type: 'refresh_token',
+      }),
+    },
+    10_000,
+    () => new Error('Google token refresh did not answer within 10s.'),
+  );
+  if (!response.ok) {
+    throw new Error(`Google token refresh failed (${response.status}).`);
+  }
+  const body = (await response.json()) as {
+    access_token?: string;
+    expires_in?: number;
+    error?: string;
+  };
+  if (!body.access_token) {
+    throw new Error(
+      `Google token refresh returned no access token${body.error ? `: ${body.error}` : '.'}`,
+    );
+  }
+  return { accessToken: body.access_token, expiresIn: body.expires_in ?? 3600 };
 }
 
 /** Reads email out of the id_token payload (unverified here; Google just minted it). */
