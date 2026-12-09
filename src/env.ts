@@ -31,6 +31,13 @@ const envSchema = z.object({
    * intake still works (CI, previews) but production refuses the route.
    */
   slackSigningSecret: z.string().min(1).optional(),
+  /**
+   * Optional signing secret for the inbound-email intake webhook (C-1). The
+   * provider's connection package mints it when the endpoint is registered;
+   * the emulated sender script signs with the same value. When unset the
+   * intake route refuses the request (503), never an unauthenticated write.
+   */
+  emailIntakeWebhookSecret: z.string().min(1).optional(),
   // The real Ami model's gateway credentials (decision 0005). Optional so
   // builds and emulated environments need nothing; the real adapter refuses
   // to run while either is unset.
@@ -164,6 +171,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
     slackSigningSecret: raw.SLACK_SIGNING_SECRET,
+    emailIntakeWebhookSecret: raw.EMAIL_INTAKE_WEBHOOK_SECRET,
     aiGatewayApiKey: raw.AI_GATEWAY_API_KEY,
     aiGatewayModel: raw.AI_GATEWAY_MODEL,
     /**
