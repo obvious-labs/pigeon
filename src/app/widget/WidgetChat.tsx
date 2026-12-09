@@ -202,6 +202,19 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
         }}
       >
         <div className="pg-widget-hd">
+          {/* Same Close as the chat's own header (ChatWidgetFrame), so a
+          refused visitor can dismiss the panel: the host launcher hides
+          itself while the panel is open (public/widget.js contract), and
+          customer.html's C-10 states draw no close affordance — a
+          build-owner-directed divergence (todo_zapZGUtF follow-up). */}
+          <button
+            type="button"
+            className="pg-widget-close"
+            aria-label="Close chat"
+            onClick={closeChat}
+          >
+            ×
+          </button>
           <b>Ami</b>
         </div>
         <div
