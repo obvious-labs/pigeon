@@ -88,9 +88,7 @@ describe('opening a card-change session (W-80)', () => {
     const request = fakes.sessionsCreate.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(request.mode).toBe('subscription');
     expect(request.currency).toBeUndefined();
-    expect(request.line_items).toEqual([
-      { price: FLOCK_TEST_PRICE_ID, quantity: 5 },
-    ]);
+    expect(request.line_items).toEqual([{ price: FLOCK_TEST_PRICE_ID, quantity: 5 }]);
   });
 });
 
