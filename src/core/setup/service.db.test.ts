@@ -12,7 +12,7 @@ import {
   setAutonomy,
   startGmailConsent,
 } from './service';
-import { SUPPORT_ADDRESS_ERROR } from './validation';
+import { SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
 import { MISSING_CONSENT_TOKEN_ERROR, NO_MAILBOX_ERROR } from './service';
 import { buildGmailState, verifyGmailState } from '@/integrations/gmail/oauth';
 import {

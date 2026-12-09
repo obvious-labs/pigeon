@@ -2,8 +2,11 @@
  * The workspace name rule (W-5): a work address names the workspace after the
  * company (ops@acme.example -> "Acme"); a personal address names it after the
  * person (sam@gmail.com -> "Sam's workspace"). Never the mail provider's own
- * name — the criteria call that out explicitly.
+ * name — the criteria call that out explicitly. The pure string pieces it
+ * builds on live in `@/core/shared/names` and `@/core/shared/text`.
  */
+import { personNameFromLocalPart, splitEmailAddress } from '@/core/shared/names';
+import { capitalize } from '@/core/shared/text';
 
 /** Email providers where the local part is a person, not a company. */
 const PERSONAL_EMAIL_DOMAINS = new Set([
@@ -29,31 +32,8 @@ const PERSONAL_EMAIL_DOMAINS = new Set([
   'fastmail.com',
 ]);
 
-export interface EmailParts {
-  local: string;
-  domain: string;
-}
-
-/**
- * Splits an address that has already passed validation. Throws on an address
- * without a single @ — callers validate first; this is not the validator.
- */
-export function splitEmailAddress(email: string): EmailParts {
-  const at = email.lastIndexOf('@');
-  if (at <= 0 || at === email.length - 1) {
-    throw new Error(`Not a parsed email address: ${email}`);
-  }
-  return { local: email.slice(0, at), domain: email.slice(at + 1).toLowerCase() };
-}
-
 export function isPersonalEmailDomain(domain: string): boolean {
   return PERSONAL_EMAIL_DOMAINS.has(domain.toLowerCase());
-}
-
-/** A person's name from the local part: first token, dots and digits dropped. */
-export function personNameFromLocalPart(local: string): string {
-  const token = local.split(/[._\-+\d]+/).filter(Boolean)[0] ?? local;
-  return capitalize(token);
 }
 
 /**
@@ -103,25 +83,4 @@ export function slugifyWorkspaceName(name: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return slug === '' ? 'workspace' : slug;
-}
-
-/**
- * The person's display name: their name when the user row has one, else a
- * name derived from the address. Magic-link sign-ins before the create-hook
- * filled names at the source left rows empty (W-60, W-79) — those rows still
- * render a person, never a blank.
- */
-export function personDisplayName(name: string | null | undefined, email: string): string {
-  const trimmed = name?.trim() ?? '';
-  if (trimmed !== '') return trimmed;
-  try {
-    return personNameFromLocalPart(splitEmailAddress(email).local);
-  } catch {
-    return '';
-  }
-}
-
-function capitalize(word: string): string {
-  if (word === '') return word;
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }

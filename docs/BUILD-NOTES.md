@@ -14,6 +14,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The activity log (W-42) is append-only with who and what; treat any UPDATE/DELETE on it as a defect.
 - Verification mechanisms (test sign-in, clock override, fault switches) are off-production only, with stated boundaries the deploy-parity check proves (decision 0010).
 - Webhook signatures and the GitHub App JWT each have one home now: `src/integrations/signatures.ts` (the timestamped-HMAC verify every scheme shares) and `src/integrations/github/app-auth.ts` (the app JWT plus the REST base and version header). Slack request verification — including which environment may take an unsigned event — is a core policy in `src/core/intake/slack.ts`; the events route only reports its verdict.
+- P1 (core/shared, 2026-12-09): `no-restricted-imports` groups are gitignore matchers — a plain `*` crosses `/`, so `@/core/*` does ban nested paths; negation inside one group object (`['@/core/*', '!@/core/shared/**']`) carves out shared's pure helpers for the ui zone, while extglobs (`@/core/!(shared)*`) silently match nothing.
 
 ### Learned by the scaffold package (F1, 2026-12-08)
 

@@ -19,7 +19,7 @@ import type { AnswerAreaProps } from './AnswerArea';
 import { AnswerArea } from './AnswerArea';
 import { QueueScreen } from './QueueScreen';
 import { ConversationTools } from './ConversationTools';
-import { initialsOf } from './view';
+import { initialsOf } from '@/core/shared/names';
 import type { ThreadMessageView } from './view';
 // The snoozed and done notices are pg-card pg-plain-notice divs (the
 // prototype's markup); nothing else on this route imports Card, so the

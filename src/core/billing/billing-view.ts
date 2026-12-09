@@ -9,7 +9,8 @@
 import type { InvoiceRow, SubscriptionRow } from '@/data-access/billing';
 import { snapshotOf } from '@/core/billing/service';
 import type { SubscriptionSnapshot } from '@/core/billing/state-machine';
-import { formatUsd, flockTotalCents, PLANS, AIRFORCE_EMAIL } from '@/core/billing/plans';
+import { formatUsd } from '@/core/shared/money';
+import { flockTotalCents, PLANS, AIRFORCE_EMAIL } from '@/core/billing/plans';
 import { conversationMeter, type ConversationMeter } from '@/core/billing/conversations';
 
 /** "November 18" — the day as every billing screen shows it (UTC). */

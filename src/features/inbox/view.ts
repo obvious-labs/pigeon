@@ -16,6 +16,7 @@ import {
 } from '@/core/conversations/format';
 import type { CustomerEarlierConversation } from '@/data-access/inbox';
 import type { ConversationRow } from '@/core/conversations/rows';
+import { firstNameOf } from '@/core/shared/names';
 
 import { chipToneFor } from './chip-tone';
 import { HOLDING_REPLY_CONTEXT } from '@/core/conversations/copy';
@@ -103,7 +104,7 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
         context: message.holdingReply
           ? HOLDING_REPLY_CONTEXT
           : message.approvedBy
-            ? AMI_COPY.approvedByContext(firstName(message.approvedBy))
+            ? AMI_COPY.approvedByContext(firstNameOf(message.approvedBy))
             : undefined,
         time,
         body: message.body,
@@ -197,7 +198,7 @@ export function toDraftCardView(
   // A composer reply's card is headed by the person's name, Ami's by Ami
   // (W-39: a failed human reply must not read as Ami's draft).
   const heading =
-    draft.senderType === 'user' ? `${firstName(personName)}'s reply` : AMI_COPY.draftHeading;
+    draft.senderType === 'user' ? `${firstNameOf(personName)}'s reply` : AMI_COPY.draftHeading;
 
   if (draft.status === 'draft' || draft.status === 'failed') {
     // W-28/W-33: a hole at Never Ami or No reply keeps the draft card's
@@ -244,8 +245,8 @@ export function toDraftCardView(
           : null,
       ),
       composer: {
-        label: AMI_COPY.composerLabel(firstName(detail.customer.name)),
-        note: AMI_COPY.composerNote(firstName(personName)),
+        label: AMI_COPY.composerLabel(firstNameOf(detail.customer.name)),
+        note: AMI_COPY.composerNote(firstNameOf(personName)),
       },
     };
   }
@@ -259,14 +260,10 @@ export function toDraftCardView(
       draft.refundApproved && draft.refundAmountCents !== null
         ? {
             title: AMI_COPY.refundDoneTitle(draft.refundAmountCents / 100),
-            words: AMI_COPY.refundDoneWords(firstName(detail.customer.name)),
+            words: AMI_COPY.refundDoneWords(firstNameOf(detail.customer.name)),
           }
         : null,
   };
-}
-
-export function firstNameOf(name: string): string {
-  return name.split(/\s+/)[0] ?? name;
 }
 
 /**
@@ -275,10 +272,6 @@ export function firstNameOf(name: string): string {
  */
 export function assigneeChipOf(assigneeName: string | null): string | null {
   return assigneeName ? `Assigned to ${firstNameOf(assigneeName)}` : null;
-}
-
-function firstName(name: string): string {
-  return firstNameOf(name);
 }
 
 /**
@@ -358,15 +351,6 @@ export function toEarlierView(earlier: CustomerEarlierConversation[]): EarlierRo
         }, ${formatMonthDay(row.answeredAt ?? row.lastMessageAt)}`
       : null,
   }));
-}
-
-export function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
 }
 
 /** The handoff note (W-36), display-ready; null when Ami never stepped back. */

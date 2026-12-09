@@ -13,6 +13,7 @@ import { listMembersWithUsers } from '@/data-access/team';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { resolveWorkspaceId } from '@/core/workspace';
+import { firstNameOf } from '@/core/shared/names';
 import { amiLiveConnectorsForOrganization } from '@/core/ami/connectors';
 import { flushDueDraftForConversation } from '@/core/ami/send';
 import { getDb } from '@/db';
@@ -21,7 +22,6 @@ import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {
   assigneeChipOf,
   customerFactRows,
-  firstNameOf,
   toDraftCardView,
   toEvidenceView,
   toHandoffNoteView,

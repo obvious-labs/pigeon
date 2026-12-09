@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-import { SUPPORT_ADDRESS_ERROR, signInAddressError } from './validation';
+import {
+  capitalize,
+  isValidSupportAddress,
+  signInAddressError,
+  SUPPORT_ADDRESS_ERROR,
+} from './text';
+
+describe('isValidSupportAddress (W-7: a malformed support address is refused)', () => {
+  it('accepts well-formed addresses and trims padding', () => {
+    expect(isValidSupportAddress('wren.castellanos@birdseed.example')).toBe(true);
+    expect(isValidSupportAddress('  wren@birdseed.example  ')).toBe(true);
+  });
+
+  it('refuses an address without an @, domain dot, or local part', () => {
+    expect(isValidSupportAddress('wren.castellanos')).toBe(false);
+    expect(isValidSupportAddress('wren@birdseed')).toBe(false);
+    expect(isValidSupportAddress('')).toBe(false);
+    expect(isValidSupportAddress('   ')).toBe(false);
+  });
+});
 
 describe('signInAddressError (W-3: a malformed address is refused before any send)', () => {
   it('refuses an address without an @ with the prototype\u2019s sentence', () => {
@@ -37,5 +56,16 @@ describe('signInAddressError (W-3: a malformed address is refused before any sen
     const send = source.indexOf('authClient.signIn.magicLink');
     expect(gate).toBeGreaterThan(-1);
     expect(send).toBeGreaterThan(gate);
+  });
+});
+
+describe('capitalize', () => {
+  it('uppercases the first letter and leaves the rest alone', () => {
+    expect(capitalize('wren')).toBe('Wren');
+    expect(capitalize('castellanos-smith')).toBe('Castellanos-smith');
+  });
+
+  it('keeps the empty string empty', () => {
+    expect(capitalize('')).toBe('');
   });
 });

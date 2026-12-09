@@ -5,6 +5,7 @@
  * `accountPersonFor`; DEMO_PERSON is only the shell's no-session fallback —
  * the Bird Seed demo workspace's signed-in Wren (Q-6).
  */
+import { initialsOf } from '@/core/shared/names';
 
 export const DEMO_PERSON = {
   name: 'Wren Castellanos',
@@ -38,15 +39,6 @@ const AVATAR_PALETTE = [
 function avatarFor(id: string): { fill: string; ink: string } {
   const hash = [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length] ?? AVATAR_PALETTE[0];
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AIRFORCE_EMAIL, FLOCK, formatUsd, flockTotalCents, seatIncreaseQuote } from './plans';
+import { AIRFORCE_EMAIL, FLOCK, flockTotalCents, seatIncreaseQuote } from './plans';
 import {
   canRestartFlock,
   decideCancel,
@@ -48,16 +48,7 @@ describe('plans and money (W-64, W-77)', () => {
     expect(flockTotalCents(5)).toBe(14500);
   });
 
-  it('formats cents to the cent, never floats (W-77)', () => {
-    expect(formatUsd(14500)).toBe('$145.00');
-    expect(formatUsd(2900)).toBe('$29.00');
-    expect(formatUsd(1)).toBe('$0.01');
-    expect(formatUsd(99)).toBe('$0.99');
-  });
-
-  it('refuses non-integer or negative cents (W-77)', () => {
-    expect(() => formatUsd(145.5)).toThrow();
-    expect(() => formatUsd(-1)).toThrow();
+  it('refuses non-integer seat counts (W-72)', () => {
     expect(() => flockTotalCents(0)).toThrow();
   });
 
