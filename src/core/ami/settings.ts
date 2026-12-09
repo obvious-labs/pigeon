@@ -89,7 +89,9 @@ export function firstName(name: string): string {
 export function goesToLabel(goesTo: string | null, ownerName: string | null): string {
   if (goesTo === 'ami') return 'Ami';
   if (goesTo === 'everyone') return 'Everyone';
-  if (goesTo === 'nobody') return 'Nobody';
+  // CK-9: one word for the empty assignee everywhere — the list row and the
+  // editor's select both say Unassigned.
+  if (goesTo === 'nobody') return 'Unassigned';
   if (goesTo === 'page') return ownerName ? `${firstName(ownerName)}, by page` : 'By page';
   return ownerName ? firstName(ownerName) : 'Unassigned';
 }
@@ -605,6 +607,6 @@ export async function listGoesToOptions(
     ...members.map((m) => ({ value: m.id, label: m.name })),
     { value: 'ami', label: 'Ami' },
     { value: 'everyone', label: 'Everyone' },
-    { value: 'nobody', label: 'Nobody' },
+    { value: 'nobody', label: 'Unassigned' },
   ];
 }
