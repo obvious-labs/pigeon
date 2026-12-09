@@ -204,7 +204,7 @@ export async function askAmiAction(input: {
   conversationId: string;
 }): Promise<AnswerActionOutcome> {
   const { db, organizationId } = await actionContext();
-  const result = await answerConversation(db, amiModel(), {
+  const result = await answerConversation(db, await amiModel(db, organizationId), {
     organizationId,
     conversationId: input.conversationId,
   });

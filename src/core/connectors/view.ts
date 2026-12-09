@@ -22,6 +22,8 @@ export interface ConnectorCardVm {
   widgetKey: string | null;
   widgetSites: readonly string[];
   starterPrompts: readonly string[];
+  /** The live last-synced time (W-55): the card reads it from the scope line. */
+  lastSyncedAt: Date | null;
 }
 
 interface ConnectorGroupVm {
@@ -44,6 +46,7 @@ export interface ConnectorRowInput {
   externalAccount: string | null;
   connectedByName: string | null;
   createdAt: Date | null;
+  lastSyncedAt: Date | null;
 }
 
 export interface PageDataInput {
@@ -69,6 +72,19 @@ function formatConnectedAt(date: Date): string {
 }
 
 /**
+ * The synced segment of the Notion card's scope line (W-55): the live
+ * last-synced time, the prototype's "synced just now" while fresh and the
+ * clock time afterwards, so the card always matches the row's
+ * last_synced_at. Null when the row has never synced.
+ */
+export function syncedSegment(lastSyncedAt: Date | null, now: Date): string | null {
+  if (lastSyncedAt === null) return null;
+  const freshMs = 5 * 60 * 1000;
+  if (now.getTime() - lastSyncedAt.getTime() < freshMs) return 'synced just now';
+  return `synced ${formatConnectedAt(lastSyncedAt)}`;
+}
+
+/**
  * The connected scope line (W-51), the way each card words it:
  * "support@birdseed.example / read, send", "142 pages / synced just now /
  * read only", "3 shared channels / read, post", "Installed on app and
@@ -78,6 +94,7 @@ function connectedScopeLine(
   row: ConnectorRowInput,
   widgetSiteCount: number,
   channelCount: number,
+  now: Date,
 ): string | null {
   const account = row.externalAccount;
   const scopes = row.scopes;
@@ -91,8 +108,13 @@ function connectedScopeLine(
     return scopes ? `${channels} / ${scopes}` : channels;
   }
   if (row.kind === 'notion') {
-    // The prototype draws the sync state between the account and the scopes.
-    if (account && scopes) return `${account} / synced just now / ${scopes}`;
+    // W-55: the prototype's three-part line — pages, the live synced time,
+    // scopes. The synced segment is what a sync updates on the card.
+    const synced = syncedSegment(row.lastSyncedAt, now);
+    const head = account ?? scopes;
+    if (synced && head) return `${head} / ${synced} / ${scopes ?? 'read only'}`;
+    if (synced) return `${synced} / ${scopes ?? 'read only'}`;
+    return head;
   }
   if (account && scopes) return `${account} / ${scopes}`;
   return account ?? scopes;
@@ -120,6 +142,7 @@ function cardFor(
   widgetSites: readonly string[],
   channelNames: readonly string[],
   starterPrompts: readonly string[],
+  now: Date,
 ): ConnectorCardVm {
   const kind = row.kind as ConnectorKind;
   const isWidget = kind === 'chat_widget';
@@ -130,13 +153,14 @@ function cardFor(
     account: row.externalAccount,
     scopeLine:
       row.state === 'connected'
-        ? connectedScopeLine(row, widgetSiteCount, channelNames.length)
+        ? connectedScopeLine(row, widgetSiteCount, channelNames.length, now)
         : null,
     connectedMeta: connectedMetaLine(row),
     channelNames: kind === 'slack' ? channelNames : [],
     widgetKey: isWidget ? widgetKey : null,
     widgetSites: isWidget ? widgetSites : [],
     starterPrompts: isWidget ? starterPrompts : [],
+    lastSyncedAt: row.lastSyncedAt,
   };
 }
 
@@ -159,7 +183,7 @@ const GROUP_ORDER: readonly { title: string; blurb: string; kinds: readonly Conn
 ];
 
 /** Builds the page's view model from the loaded rows. Pure. */
-export function buildConnectorsView(data: PageDataInput): ConnectorsView {
+export function buildConnectorsView(data: PageDataInput, now: Date = new Date()): ConnectorsView {
   const byKind = new Map<string, ConnectorRowInput>();
   for (const row of data.rows) byKind.set(row.kind, row);
 
@@ -183,12 +207,14 @@ export function buildConnectorsView(data: PageDataInput): ConnectorsView {
           externalAccount: null,
           connectedByName: null,
           createdAt: null,
+          lastSyncedAt: null,
         },
         widgetSiteCount,
         kind === 'chat_widget' ? data.widgetKey : null,
         kind === 'chat_widget' ? data.widgetSites : [],
         data.slackChannelNames,
         data.starterPrompts,
+        now,
       );
     }),
   }));
