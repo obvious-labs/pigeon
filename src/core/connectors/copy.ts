@@ -66,6 +66,10 @@ export function needsAttentionLine(kind: ConnectorKind): string {
 }
 
 export const CONNECT_LABEL = (kind: ConnectorKind) => `Connect ${CONNECTOR_NAMES[kind]}`;
+
+/** W-59: the Needs-attention card's button, as the prototype draws Stripe's. */
+export const CONNECT_AGAIN_LABEL = (kind: ConnectorKind) =>
+  `Connect ${CONNECTOR_NAMES[kind]} again`;
 export const MANAGE_LABEL = 'Manage';
 
 /** W-53: the notice when the person says no on Slack's page. */
@@ -232,7 +236,7 @@ export const WIDGET_SNIPPET_HINT =
   'To tell Ami who is chatting, add data-name and data-email to this line.';
 export const WIDGET_SITES_TITLE = 'Allowed sites';
 export const WIDGET_SITES_LEAD =
-  'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow {origin} only.';
+  'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow birdseed.example only.';
 export const WIDGET_SITES_LABEL = 'Allowed sites';
 export const WIDGET_SITES_SAVE = 'Save sites';
 export const WIDGET_PROMPTS_TITLE = 'Starter prompts';

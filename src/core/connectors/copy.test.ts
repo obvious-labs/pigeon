@@ -4,8 +4,10 @@ import {
   buildWidgetSnippet,
   CARD_DESCRIPTION,
   COMING_SOON_CARDS,
+  CONNECT_AGAIN_LABEL,
   CONNECTOR_KINDS,
   CONNECTOR_NAMES,
+  needsAttentionLine,
   normalizeSiteOrigin,
   NEST_ITEMS,
   NOT_CONNECTED_ASK,
@@ -15,6 +17,7 @@ import {
   STRIPE_WILL_ASK,
   STRIPE_WILL_NEVER,
   WIDGET_PROMPTS_TOO_MANY,
+  WIDGET_SITES_LEAD,
 } from './copy';
 
 describe('connector copy (W-50)', () => {
@@ -97,6 +100,30 @@ describe('buildWidgetSnippet (W-57)', () => {
   it('renders the script tag with the key', () => {
     expect(buildWidgetSnippet('https://app.example/widget.js', 'key123')).toBe(
       '<script src="https://app.example/widget.js" data-key="key123" async></script>',
+    );
+  });
+});
+
+describe('the Needs-attention card (W-59)', () => {
+  it('labels the button "Connect … again", as the prototype draws Stripe\'s', () => {
+    expect(CONNECT_AGAIN_LABEL('stripe')).toBe('Connect Stripe again');
+  });
+
+  it("carries the prototype's revoked words", () => {
+    expect(needsAttentionLine('stripe')).toBe(
+      'Access was revoked in Stripe / nothing is read until you connect again',
+    );
+  });
+});
+
+describe('the Allowed-sites helper (Q-10)', () => {
+  it('never leaks a literal {origin} placeholder into the copy', () => {
+    expect(WIDGET_SITES_LEAD).not.toContain('{origin}');
+  });
+
+  it("names the prototype's example domain", () => {
+    expect(WIDGET_SITES_LEAD).toBe(
+      'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow birdseed.example only.',
     );
   });
 });

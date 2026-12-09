@@ -13,6 +13,7 @@ import { Field } from '../../../../design/system/components/Field';
 import {
   CANCEL_LABEL,
   CLOSE_LABEL,
+  CONNECT_AGAIN_LABEL,
   CONNECT_LABEL,
   CONNECTOR_NAMES,
   DISCONNECT_LABEL,
@@ -30,7 +31,6 @@ import {
   MANAGE_LABEL,
   MANAGE_NOTES,
   MANAGE_READS,
-  needsAttentionLine,
   STRIPE_DIALOG_TITLE,
   STRIPE_KEY_HINT,
   STRIPE_KEY_LABEL,
@@ -65,9 +65,21 @@ import {
   connectSlackAction,
   disconnectAction,
   connectStripeAction,
+  revokeConnectorAction,
   saveStarterPromptsAction,
   saveWidgetSitesAction,
 } from './connector-actions';
+
+/**
+ * W-59's checkers' seam: the connect prototype draws no revoke button (access
+ * is revoked at the provider), so the only way to reach the Needs-attention
+ * state on demand is the revokeConnectorAction server action. A server action
+ * no client module references never reaches the build's server-action
+ * manifest (the T7 finding: 42 registered actions, none of them this one),
+ * so this boundary keeps a reference to it. The trigger recipe lives in
+ * docs/BUILD-NOTES.md → "Checker recipe: W-59".
+ */
+void revokeConnectorAction;
 
 /** Navigates to the provider when the action returns a URL. */
 function useConnectAction() {
@@ -91,7 +103,7 @@ function useConnectAction() {
 /** The dialog open state: which connector's which dialog. */
 type OpenDialog = { kind: ConnectorKind; which: 'manage' | 'disconnect' | 'connect' } | null;
 
-export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
+export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appUrl: string }) {
   const [open, setOpen] = useState<OpenDialog>(null);
   const { connect, pending, error } = useConnectAction();
 
@@ -123,15 +135,11 @@ export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
         </Button>
       ) : (
         <Button size="sm" disabled={pending} onClick={startConnect}>
-          {CONNECT_LABEL(card.kind)}
+          {card.state === 'needs_attention'
+            ? CONNECT_AGAIN_LABEL(card.kind)
+            : CONNECT_LABEL(card.kind)}
         </Button>
       )}
-
-      {card.state === 'needs_attention' ? (
-        <p className="ob-connector-attention" role="status">
-          {needsAttentionLine(card.kind)}
-        </p>
-      ) : null}
 
       {error ? (
         <p className="ob-connector-error" role="alert">
@@ -142,6 +150,7 @@ export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
       {open?.which === 'manage' ? (
         <ManageDialog
           card={card}
+          appUrl={appUrl}
           onClose={() => setOpen(null)}
           onDisconnect={() => setOpen({ kind: card.kind, which: 'disconnect' })}
         />
@@ -165,10 +174,12 @@ export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
 /** W-51: the manage dialog. What Ami reads, what Pigeon does, disconnect. */
 function ManageDialog({
   card,
+  appUrl,
   onClose,
   onDisconnect,
 }: {
   card: ConnectorCardVm;
+  appUrl: string;
   onClose: () => void;
   onDisconnect: () => void;
 }) {
@@ -207,7 +218,7 @@ function ManageDialog({
             {line}
           </p>
         ))}
-        {card.kind === 'chat_widget' ? <WidgetManageBody card={card} /> : null}
+        {card.kind === 'chat_widget' ? <WidgetManageBody card={card} appUrl={appUrl} /> : null}
       </div>
     </Dialog>
   );
@@ -348,10 +359,11 @@ function GithubDialog({ onClose, onContinue }: { onClose: () => void; onContinue
 }
 
 /** W-57: the chat widget's manage view: snippet, allowed sites, starter prompts. */
-function WidgetManageBody({ card }: { card: ConnectorCardVm }) {
-  const snippet = card.widgetKey
-    ? buildWidgetSnippet(`${window.location.origin}/widget.js`, card.widgetKey)
-    : '';
+function WidgetManageBody({ card, appUrl }: { card: ConnectorCardVm; appUrl: string }) {
+  // Q-4: the origin comes from the server's env, not window.location — the
+  // browser may be viewing through a different port or a stale host, and the
+  // snippet it hands out must point at the deployment that serves widget.js.
+  const snippet = card.widgetKey ? buildWidgetSnippet(`${appUrl}/widget.js`, card.widgetKey) : '';
   const [copied, setCopied] = useState(false);
 
   return (

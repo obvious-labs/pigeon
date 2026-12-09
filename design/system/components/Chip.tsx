@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import './chip.css';
 
-export type ChipTone = 'neutral' | 'violet' | 'green' | 'solid';
+export type ChipTone = 'neutral' | 'violet' | 'green' | 'orange' | 'solid';
 
 export interface ChipProps {
-  /** neutral = default; violet/green = semantic tints; solid = on strong cards. */
+  /** neutral = default; violet/green/orange = semantic tints; solid = on strong cards. */
   tone?: ChipTone;
   children: ReactNode;
 }

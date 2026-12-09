@@ -18,10 +18,12 @@ import {
   NEST_VOTE_LABEL,
   NOT_CONNECTED_ASK,
   SLACK_DECLINED_COPY,
+  needsAttentionLine,
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
 import { buildConnectorsView } from '@/core/connectors/view';
 import { getDb } from '@/db';
+import { getEnv } from '@/env';
 
 /** The copy for the callback routes' one-word result flags. */
 const CONNECT_FLAGS: Record<string, string> = {
@@ -47,6 +49,11 @@ export default async function ConnectorsPage({
   const view = buildConnectorsView(data);
   const { connect } = await searchParams;
   const flag = typeof connect === 'string' ? CONNECT_FLAGS[connect] : undefined;
+  // Q-4: the widget snippet's origin must be the deployment the widget is
+  // actually served from (server-derived), never the browser's location —
+  // a stale tab or proxy port could otherwise write a wrong src into the
+  // copied snippet.
+  const appUrl = getEnv().appUrl;
 
   return (
     <div className="connectors-page">
@@ -88,11 +95,17 @@ export default async function ConnectorsPage({
                     {card.state === 'connected' ? (
                       <Chip tone="green">Connected</Chip>
                     ) : card.state === 'needs_attention' ? (
-                      <Chip tone="violet">Needs attention</Chip>
+                      <Chip tone="orange">Needs attention</Chip>
                     ) : null}
                   </div>
                   <p className="connector-card-description">{CARD_DESCRIPTION[card.kind]}</p>
-                  {card.scopeLine ? <p className="connector-card-scope">{card.scopeLine}</p> : null}
+                  {/* W-59: the prototype draws the Needs-attention words in the
+                      card's scope-line slot, above the button. */}
+                  {card.scopeLine ? (
+                    <p className="connector-card-scope">{card.scopeLine}</p>
+                  ) : card.state === 'needs_attention' ? (
+                    <p className="connector-card-scope">{needsAttentionLine(card.kind)}</p>
+                  ) : null}
                   {card.state === 'not_connected' || card.state === 'refused' ? (
                     <p className="connector-card-ask">
                       {card.state === 'refused' && card.kind === 'slack'
@@ -103,7 +116,7 @@ export default async function ConnectorsPage({
                   {card.connectedMeta ? (
                     <p className="connector-card-meta">{card.connectedMeta}</p>
                   ) : null}
-                  <ConnectorActions card={card} />
+                  <ConnectorActions card={card} appUrl={appUrl} />
                 </Card>
               </div>
             ))}
