@@ -17,6 +17,7 @@ import {
 } from './actions';
 import type { AutonomyLevel, PastMailChoice, SortRead } from '@/core/setup/service';
 import { SETUP_STEPS } from '@/core/setup/service';
+import { isDoneScreen } from './wizard-view';
 
 /**
  * The setup wizard, the first-run prototype's four steps word for word
@@ -31,6 +32,8 @@ export interface SetupWizardProps {
   finished: boolean;
   /** The account menu's Replay setup opens the wizard on what it saved. */
   replay: boolean;
+  /** Set by ?released=1: the release just landed (see wizard-view.ts). */
+  released: boolean;
   connected: boolean;
   /** Set when the consent trip just landed back here (?connected=1). */
   connectedNotice: boolean;
@@ -243,7 +246,7 @@ export function SetupWizard(props: SetupWizardProps) {
     </aside>
   );
 
-  if (props.finished && !props.replay) {
+  if (isDoneScreen({ finished: props.finished, replay: props.replay, released: props.released })) {
     return (
       <div className="ob-wizard">
         {rail}

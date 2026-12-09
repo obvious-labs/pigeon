@@ -67,6 +67,7 @@ export default async function OnboardingPage({
       step={asSetupStep(state.organization.setupStep)}
       finished={state.finished}
       replay={replay}
+      released={params.released === '1'}
       connected={connected}
       connectedNotice={connectedNotice}
       consentError={consentError}

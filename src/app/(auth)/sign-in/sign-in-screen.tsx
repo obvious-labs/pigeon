@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { authClient } from '@/auth/client';
+import { signInAddressError } from '@/core/setup/validation';
 
 const GOOGLE_MARK =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0Ij48cGF0aCBkPSJNMjIuNTYgMTIuMjVjMC0uNzgtLjA3LTEuNTMtLjItMi4yNUgxMnY0LjI2aDUuOTJjLS4yNiAxLjM3LTEuMDQgMi41My0yLjIxIDMuMzF2Mi43N2gzLjU3YzIuMDgtMS45MiAzLjI4LTQuNzQgMy4yOC04LjA5eiIgZmlsbD0iIzQyODVGNCIvPjxwYXRoIGQ9Ik0xMiAyM2MyLjk3IDAgNS40Ni0uOTggNy4yOC0yLjY2bC0zLjU3LTIuNzdjLS45OC42Ni0yLjIzIDEuMDYtMy43MSAxLjA2LTIuODYgMC01LjI5LTEuOTMtNi4xNi00LjUzSDIuMTh2Mi44NEMzLjk5IDIwLjUzIDcuNyAyMyAxMiAyM3oiIGZpbGw9IiMzNEE4NTMiLz48cGF0aCBkPSJNNS44NCAxNC4wOWMtLjIyLS42Ni0uMzUtMS4zNi0uMzUtMi4wOXMuMTMtMS40My4zNS0yLjA5VjcuMDdIMi4xOEMxLjQzIDguNTUgMSAxMC4yMiAxIDEycy40MyAzLjQ1IDEuMTggNC45M2wyLjg1LTIuMjIuODEtLjYyeiIgZmlsbD0iI0ZCQkMwNSIvPjxwYXRoIGQ9Ik0xMiA1LjM4YzEuNjIgMCAzLjA2LjU2IDQuMjEgMS42NGwzLjE1LTMuMTVDMTcuNDUgMi4wOSAxNC45NyAxIDEyIDEgNy43IDEgMy45OSAzLjQ3IDIuMTggNy4wN2wzLjY2IDIuODRjLjg3LTIuNiAzLjMtNC41MyA2LjE2LTQuNTN6IiBmaWxsPSIjRUE0MzM1Ii8+PHBhdGggZD0iTTEgMWgyMnYyMkgxeiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==';
@@ -19,6 +20,7 @@ type Screen = 'form' | 'sent' | 'expired';
 export function SignInScreen({ next }: { next?: string }) {
   const [screen, setScreen] = useState<Screen>('form');
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
 
   // An expired or used link lands back here with ?error=INVALID_TOKEN
@@ -34,7 +36,16 @@ export function SignInScreen({ next }: { next?: string }) {
 
   async function sendLink(event: React.FormEvent) {
     event.preventDefault();
-    if (pending || email.trim() === '') return;
+    if (pending) return;
+    // A malformed address is refused here, client-side, with the prototype's
+    // sentence (W-7's words) — before any send is attempted, so "Check your
+    // email" is only ever shown for an address a link was actually sent to.
+    const malformed = signInAddressError(email);
+    if (malformed) {
+      setEmailError(malformed);
+      return;
+    }
+    setEmailError(undefined);
     setPending(true);
     const { error } = await authClient.signIn.magicLink({
       email: email.trim(),
@@ -125,8 +136,18 @@ export function SignInScreen({ next }: { next?: string }) {
                   autoComplete="email"
                   name="email"
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={emailError ? true : undefined}
+                  aria-describedby={emailError ? 'email-error' : undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (emailError) setEmailError(undefined);
+                  }}
                 />
+                {emailError && (
+                  <p className="pg-field-error" id="email-error" role="alert">
+                    {emailError}
+                  </p>
+                )}
               </div>
             </div>
             <div className="sign-in-submit">

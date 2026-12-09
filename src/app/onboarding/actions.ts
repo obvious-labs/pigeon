@@ -87,5 +87,9 @@ export async function releaseAction(): Promise<ActionResult> {
   const { db, organizationId } = await workspace();
   await releaseAmi(db, organizationId);
   revalidatePath('/onboarding');
-  return { ok: true };
+  // Whole-page navigation with the release flag: a replay's wizard must show
+  // the "All set" screen after this click, and ?released=1 is what tells it
+  // the release just landed (see wizard-view.ts — a replay cannot infer it
+  // from `finished`, which was already true when the replay began).
+  return { ok: true, url: '/onboarding?released=1' };
 }

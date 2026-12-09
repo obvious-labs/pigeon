@@ -12,3 +12,12 @@ export const SUPPORT_ADDRESS_ERROR = 'Enter an email address, like name@example.
 export function isValidSupportAddress(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+/**
+ * The sign-in form's gate (W-3's journey): a malformed address is refused
+ * client-side, before any send is attempted, with the same sentence the
+ * setup flow uses (W-7's words). Valid addresses (and only they) pass.
+ */
+export function signInAddressError(value: string): string | undefined {
+  return isValidSupportAddress(value) ? undefined : SUPPORT_ADDRESS_ERROR;
+}
