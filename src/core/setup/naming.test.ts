@@ -83,9 +83,7 @@ describe('slugifyWorkspaceName', () => {
 
 describe('personDisplayName (W-60, W-79, T2)', () => {
   it('keeps a name the row already has', () => {
-    expect(personDisplayName('Wren Castellanos', 'wren@birdseed.example')).toBe(
-      'Wren Castellanos',
-    );
+    expect(personDisplayName('Wren Castellanos', 'wren@birdseed.example')).toBe('Wren Castellanos');
   });
 
   it('derives a name from the address when the row is blank', () => {

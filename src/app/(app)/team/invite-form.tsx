@@ -35,7 +35,11 @@ export function InviteForm({
   return (
     <div className="team-invite-form">
       <form action={formAction} noValidate>
-        <Field label="Email" id="invite-email" state={state?.tone === 'error' ? 'error' : 'default'}>
+        <Field
+          label="Email"
+          id="invite-email"
+          state={state?.tone === 'error' ? 'error' : 'default'}
+        >
           <input
             id="invite-email-input"
             className="pg-input"

@@ -55,8 +55,14 @@ export async function sendInviteAction(
     // The already-on-team refusal bolds the person's name, per the
     // prototype: "<b>Kwame Oyelaran is already on the team.</b> Check the
     // address, or invite someone new."
-    const boldLead = result.code === 'already_on_team' ? `${result.refusedName} is already on the team.` : undefined;
-    const rest = result.code === 'already_on_team' ? ' Check the address, or invite someone new.' : result.message;
+    const boldLead =
+      result.code === 'already_on_team'
+        ? `${result.refusedName} is already on the team.`
+        : undefined;
+    const rest =
+      result.code === 'already_on_team'
+        ? ' Check the address, or invite someone new.'
+        : result.message;
     return { message: rest, tone: 'error', email: address, boldLead };
   }
 

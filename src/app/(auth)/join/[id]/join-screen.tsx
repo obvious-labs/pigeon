@@ -98,9 +98,8 @@ export function JoinScreen({
           <div className="sign-in-outcome" role="status" aria-live="polite">
             <h1 className="sign-in-title">{title}</h1>
             <p className="sign-in-line">
-              {inviterName ?? 'A teammate'} invited you to answer{' '}
-              {workspaceName ?? 'the workspace'}&apos;s customers together. This invitation is for{' '}
-              <b>{email}</b>.
+              {inviterName ?? 'A teammate'} invited you to answer {workspaceName ?? 'the workspace'}
+              &apos;s customers together. This invitation is for <b>{email}</b>.
             </p>
           </div>
           <form action={joinAction}>

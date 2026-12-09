@@ -123,4 +123,3 @@ export async function joinInvitationAction(invitationId: string): Promise<void> 
   }
   redirect('/inbox/all');
 }
-
