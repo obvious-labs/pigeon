@@ -27,6 +27,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const outcome = await intakeSlackEvent(getDb(), payload);
+  // Slack's URL verification (Events API): the response body must be
+  // exactly the challenge string, plain text — not JSON-wrapped. Shaped
+  // at the edge because Slack's contract is about raw HTTP bytes.
+  if (outcome.action === 'challenge') {
+    return new Response(outcome.challenge, {
+      status: 200,
+      headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' },
+    });
+  }
   // Auto-join (K-5): a received message about a problem that already has
   // a flock in the air adds that conversation to it, once per person.
   // Hunch clustering (K-3): the message joins the sample Ami counts, and
