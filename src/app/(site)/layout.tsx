@@ -25,7 +25,11 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       flow), so dogfood chats land in the team's own workspace, not the
       Bird Seed demo. Site group only; the app, auth and /widget pages
       never load it. See docs/BUILD-NOTES.md. */}
-      <script src="https://trypigeon.app/widget.js" data-key="dc0bfbac0aaf4ee28ba8a23d65bd1d4d" async />
+      <script
+        src="https://trypigeon.app/widget.js"
+        data-key="dc0bfbac0aaf4ee28ba8a23d65bd1d4d"
+        async
+      />
     </div>
   );
 }
