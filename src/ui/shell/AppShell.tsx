@@ -115,9 +115,7 @@ export function AppShell({
 function SidebarFallback() {
   return (
     <aside className="shell-side" aria-hidden="true">
-      <span className="shell-brand-slot">
-        <Brand href="/inbox/all" />
-      </span>
+      <Brand href="/inbox/all" />
     </aside>
   );
 }

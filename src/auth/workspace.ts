@@ -17,7 +17,6 @@ import { ensureWorkspaceForUser as ensureWorkspaceForUserUncached } from '@/core
 import type { AnyDb } from '@/data-access/types';
 import type { member } from '@/db/schema';
 import { getDb } from '@/db';
-import { ensureWorkspaceForUser } from '@/core/setup/service';
 
 /** The member row of the signed-in person, as the edges and checks read it. */
 type WorkspaceMember = typeof member.$inferSelect;
