@@ -8,6 +8,9 @@ import { eq } from 'drizzle-orm';
 
 import {
   PigeonholeNameTakenError,
+  RuleEmptyError,
+  RuleNotOneSentenceError,
+  RuleTooLongError,
   WorkspaceNameEmptyError,
   addPigeonhole,
   addHouseRule,
@@ -218,5 +221,52 @@ describe('Ami settings domain actions (PGlite)', () => {
     });
 
     expect(await db.select().from(houseRule)).toHaveLength(0);
+  });
+
+  it('refuses a two-sentence rule with its own words (W-44)', async () => {
+    // The walked build drew no refusal at all for two sentences.
+    await expect(
+      addHouseRule(db, {
+        organizationId: orgId,
+        text: 'Never offer a discount. Always be kind.',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(RuleNotOneSentenceError);
+    expect(await db.select().from(houseRule)).toHaveLength(0);
+
+    // An abbreviation is not a second sentence; the rule lands.
+    await addHouseRule(db, {
+      organizationId: orgId,
+      text: 'Use the U.S. spelling in every reply.',
+      userId,
+    });
+    expect(await db.select().from(houseRule)).toHaveLength(1);
+  });
+
+  it('refuses an empty rule with its own words (W-44)', async () => {
+    await expect(
+      addHouseRule(db, {
+        organizationId: orgId,
+        text: '   ',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(RuleEmptyError);
+    await expect(
+      addHouseRule(db, {
+        organizationId: orgId,
+        text: '',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(RuleEmptyError);
+  });
+
+  it('still refuses an over-length rule (W-44)', async () => {
+    await expect(
+      addHouseRule(db, {
+        organizationId: orgId,
+        text: 'x'.repeat(201),
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(RuleTooLongError);
   });
 });

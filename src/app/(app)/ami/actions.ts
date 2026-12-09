@@ -17,15 +17,18 @@ import {
   pauseAmi,
   removeHouseRule,
   resumeAmi,
+  RuleEmptyError,
   RuleLimitReachedError,
+  RuleNotOneSentenceError,
   RuleTooLongError,
   RULE_MAX_LENGTH,
+  ruleHasSecondSentence,
   setPigeonholeAutonomy,
 } from '@/core/ami/settings';
 import { listPigeonholesWithOwners } from '@/core/ami/data';
 
-/** The Ami screen's house-rule text (T6): trimmed, never empty, never over the cap. */
-const HouseRuleInput = z.string().trim().min(1).max(RULE_MAX_LENGTH);
+/** The Ami screen's house-rule text (T6): trimmed, never over the cap. */
+const HouseRuleInput = z.string().trim().max(RULE_MAX_LENGTH);
 
 /** The autonomy pills' levels (W-46): the domain's own closed set. */
 const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
@@ -33,9 +36,18 @@ const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
 export async function addHouseRuleAction(text: string): Promise<ActionResult<null>> {
   const parsed = HouseRuleInput.safeParse(text);
   if (!parsed.success) {
-    // The domain's own refusal words: the field cap is the same rule core
-    // enforces (the client pre-checks it before the action runs).
+    // Over the cap: the domain's own refusal words, so the field error is
+    // the same words whichever side caught it.
     return actionFail(new RuleTooLongError().message);
+  }
+  // Empty and multi-sentence rules are refused with the domain's own words
+  // (W-44's checker findings: both used to draw no refusal at all), before
+  // the round trip where the form's pre-check did not run.
+  if (parsed.data.length === 0) {
+    return actionFail(new RuleEmptyError().message);
+  }
+  if (ruleHasSecondSentence(parsed.data)) {
+    return actionFail(new RuleNotOneSentenceError().message);
   }
   const { db, organizationId, userId } = await requireWorkspaceContext();
   try {
@@ -45,7 +57,12 @@ export async function addHouseRuleAction(text: string): Promise<ActionResult<nul
       text: parsed.data,
     });
   } catch (error) {
-    if (error instanceof RuleTooLongError || error instanceof RuleLimitReachedError) {
+    if (
+      error instanceof RuleTooLongError ||
+      error instanceof RuleLimitReachedError ||
+      error instanceof RuleNotOneSentenceError ||
+      error instanceof RuleEmptyError
+    ) {
       return actionFail(error.message);
     }
     throw error;

@@ -200,6 +200,48 @@ describe('Ami obeys its controls from the next message (T6 regressions)', () => 
     expect(conv.sortConfidence).toBe(92);
   });
 
+  it("W-46: the destination hole's autonomy acts on the arriving message", async () => {
+    // The message is sorted across holes: it starts under a hole that lets
+    // Ami work, and the sort lands it in a hole at Never Ami. The level
+    // that must decide the draft is the destination's — the pre-sort row's
+    // level decided nothing about this message (the checker's W-46 finding).
+    const [shooedRows] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Invoices',
+          nameKey: 'invoices',
+          description: 'Charges and invoices.',
+          sortOrder: 1,
+          autonomy: 'never',
+        }),
+      )
+      .returning();
+    const shooedId = must(shooedRows, 'pigeonhole').id;
+
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: shooedId, confidence: 95 },
+      draftText: 'Here is the docs link: https://pigeon.app/docs',
+    });
+    const result = await intakeEmail(db, emailEvent(), ami);
+    expect(result).toMatchObject({ ok: true, created: true });
+    if (!result.ok) return;
+
+    // Sorted into the destination…
+    const conv = must(
+      (await db.select().from(conversation).where(eq(conversation.id, result.conversationId)))[0],
+      'conversation',
+    );
+    expect(conv.pigeonholeId).toBe(shooedId);
+    // …and the destination's Never Ami wrote no draft.
+    const drafts = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, result.conversationId));
+    expect(drafts).toHaveLength(0);
+  });
+
   it('W-46: a new autonomy level acts on the next message', async () => {
     await setPigeonholeAutonomy(db, {
       organizationId: orgId,

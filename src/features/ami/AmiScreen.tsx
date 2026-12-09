@@ -10,13 +10,27 @@ import { Field } from '@design/components/Field';
 import { Stat } from '@design/components/Stat';
 import { Switch } from '@design/components/Switch';
 import { Toast } from '@design/components/Toast';
-import { RULE_MAX_LENGTH } from '@/core/ami/settings';
+import {
+  RuleEmptyError,
+  RuleNotOneSentenceError,
+  RuleTooLongError,
+  RULE_MAX_LENGTH,
+  ruleHasSecondSentence,
+} from '@/core/ami/settings';
 import type { ActionResult } from '@/core/shared/action-result';
 import './ami.css';
 
-/** The rule-refusal words the prototype draws (W-44). */
-const RULE_TOO_LONG_ERROR =
-  'That rule is too long. Keep it to one sentence of up to 200 characters.';
+/**
+ * The rule-refusal words the prototype draws (W-44), one per refusal: the
+ * domain classes' own messages, imported so the field error is the same
+ * words whichever side caught it — the form pre-checks for instant
+ * feedback, the server stays the source of truth.
+ */
+const RULE_REFUSALS = {
+  empty: new RuleEmptyError().message,
+  notOneSentence: new RuleNotOneSentenceError().message,
+  tooLong: new RuleTooLongError().message,
+} as const;
 
 interface AmiStatsView {
   answeredAlone: number;
@@ -151,8 +165,19 @@ export function AmiScreen({
 
   const submitRule = async () => {
     const text = ruleText.trim();
+    // Every refusal has its own words (W-44's checker findings: an empty
+    // submit and a two-sentence rule drew nothing at all). The pre-checks
+    // answer instantly; the action re-refuses with the same words.
+    if (text.length === 0) {
+      setRuleError(RULE_REFUSALS.empty);
+      return;
+    }
+    if (ruleHasSecondSentence(text)) {
+      setRuleError(RULE_REFUSALS.notOneSentence);
+      return;
+    }
     if (text.length > RULE_MAX_LENGTH) {
-      setRuleError(RULE_TOO_LONG_ERROR);
+      setRuleError(RULE_REFUSALS.tooLong);
       return;
     }
     const result = await addRule(text);
@@ -374,7 +399,9 @@ export function AmiScreen({
                   }}
                 />
               </Field>
-              <Button tone="secondary" size="sm" disabled={pending}>
+              {/* type submit: the pointer click submits the form, exactly
+                  what Enter already did (W-44's checker finding). */}
+              <Button tone="secondary" size="sm" type="submit" disabled={pending}>
                 Add rule
               </Button>
             </form>
