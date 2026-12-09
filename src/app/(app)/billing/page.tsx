@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
 
 import { requireAuthSession } from '@/auth/session';
 import { getDb } from '@/db';
@@ -19,9 +18,6 @@ import {
   type BillingView,
   type BillingFailureKind,
 } from '@/core/billing/billing-view';
-import { defaultBillingConnector } from '@/core/billing/connector';
-import { completeCheckoutFromReturn } from '@/core/billing/service';
-import { getEnv } from '@/env';
 import { BillingActions, ReceiptDialog } from './billing-dialogs';
 import {
   startTrialAction,
@@ -36,7 +32,9 @@ import './billing.css';
  * billing.html, drawn for dec7) derived from the subscription row by
  * `billingView` and rendered from the design system. Nothing here decides
  * words or amounts; a refused domain transition simply draws the true
- * state on the next render.
+ * state on the next render. The render is read-only: the checkout
+ * return's reconciliation lives in /api/billing/checkout-return (W-70) —
+ * a render that wrote would run side effects in a GET.
  */
 
 const EVENTS = ['card_added', 'card_changed', 'payment_fixed'] as const;
@@ -52,11 +50,6 @@ const FAILURES: BillingFailureKind[] = ['checkout_failed', 'cancel_failed', 'res
 function failureOf(raw: string | string[] | undefined): BillingFailureKind | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return FAILURES.includes(value as BillingFailureKind) ? (value as BillingFailureKind) : null;
-}
-
-function firstParam(raw: string | string[] | undefined): string | null {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value ?? null;
 }
 
 function Banner({
@@ -275,38 +268,6 @@ export default async function BillingPage({
   ]);
   if (!workspace || !self) {
     redirect('/onboarding');
-  }
-  // The checkout return (W-70): the person is back from Stripe's hosted
-  // page with a session id. When the webhook has not landed yet, the
-  // return finishes the flow here; whoever lands first applies the same
-  // idempotent writes. A failure here changes nothing — the page draws
-  // the row's true state and the webhook retries the delivery.
-  if (self.role === 'owner') {
-    const sessionId = firstParam(params.session_id);
-    if (sessionId) {
-      let returnTarget: string | null = null;
-      try {
-        const { billing } = await defaultBillingConnector();
-        // The owner context lets the completed checkout fire its emails
-        // (W-73 receipt, W-74 failure) on the same idempotent gates the
-        // webhook applies — whoever lands first, never twice.
-        const event = await completeCheckoutFromReturn(db, billing, organizationId, sessionId, {
-          context: {
-            ownerEmail: self.email,
-            ownerName: self.name,
-            workspaceName: workspace.name,
-            returnUrl: `${getEnv().appUrl}/billing`,
-          },
-        });
-        if (event) {
-          revalidatePath('/billing');
-          returnTarget = `/billing?event=${event}`;
-        }
-      } catch (error) {
-        console.error('[billing] checkout return could not be reconciled:', error);
-      }
-      if (returnTarget) redirect(returnTarget);
-    }
   }
   const owner = members.find((member) => member.role === 'owner');
   const view = billingView({

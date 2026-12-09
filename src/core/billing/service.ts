@@ -33,6 +33,8 @@ import { ReceiptEmail, PaymentFailedEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { formatUsd } from '@/core/shared/money';
 import { flockTotalCents } from './plans';
+import { nextMonthlyPeriodEnd } from './dates';
+import type { ResolvedBilling } from './connector';
 import { shouldCountConversation } from './conversations';
 import {
   decideCancel,
@@ -148,7 +150,15 @@ export interface CheckoutContext {
   ownerEmail: string;
   ownerName: string;
   workspaceName: string;
+  /** Where the emails' "update card" link points (the /billing page). */
   returnUrl: string;
+  /**
+   * Where the hosted checkout sends the owner back — the route handler
+   * that reconciles the session (W-70); defaults to returnUrl. The page
+   * itself never reconciles: a render that wrote would run side effects
+   * in a GET.
+   */
+  checkoutReturnUrl?: string;
 }
 
 /**
@@ -187,7 +197,7 @@ export async function startCheckout(
     ownerName: context.ownerName,
     workspaceName: context.workspaceName,
     seats,
-    returnUrl: context.returnUrl,
+    returnUrl: context.checkoutReturnUrl ?? context.returnUrl,
     trialEndAt:
       row.plan === 'flock_trial' ? (row.trialEndsAt?.toISOString() ?? undefined) : undefined,
   });
@@ -200,6 +210,86 @@ type AdapterCheckoutDisplay = {
   total: string;
   firstPaymentDate: string;
 };
+
+/** The checkout variants the billing page's buttons name (W-69, W-70, W-74, W-75). */
+export type CheckoutVariant = 'trial' | 'change' | 'restart';
+
+/**
+ * What starting a checkout ended as: `hosted` carries the hosted page's
+ * URL for the browser to follow; `returned` names the one-shot banner
+ * event the /billing page shows (null when the row's true state needs no
+ * banner).
+ */
+export type StartCheckoutOutcome =
+  | { kind: 'hosted'; url: string }
+  | { kind: 'returned'; event: 'card_added' | 'card_changed' | 'payment_fixed' | null };
+
+/** The card the emulated in-process checkout "comes back" with (W-70). */
+type EmulatedCard = { stripePaymentMethodId: string; brand: string; last4: string };
+
+/**
+ * The whole checkout orchestration (W-70, W-73, W-74, W-75, W-80), one
+ * core function: which writes happen for each variant on each connector
+ * mode. The edges — the billing page's action and the checkout-return
+ * route — pass the owner's context and redirect to the outcome's target;
+ * none of the domain decisions live there.
+ */
+export async function startCheckoutForOwner(
+  db: AnyDb,
+  resolved: ResolvedBilling,
+  organizationId: string,
+  variant: CheckoutVariant,
+  context: CheckoutContext,
+  emulatedCard: EmulatedCard,
+  email?: EmailConnector,
+): Promise<StartCheckoutOutcome> {
+  const { billing, mode } = resolved;
+  // The hosted page completes the flow: the webhook applies the session
+  // when Stripe calls, and the checkout-return route applies the same
+  // idempotent writes when the person lands back first (W-70).
+  if (mode !== 'emulated') {
+    const checkout = await startCheckout(db, billing, organizationId, context);
+    return { kind: 'hosted', url: checkout.url };
+  }
+  const notify: CheckoutNotify = { context, email };
+  const row = await getSubscription(db, organizationId);
+  if (
+    variant === 'change' ||
+    (variant === 'restart' && row?.plan === 'flock' && row.paymentRetryUntil)
+  ) {
+    // A card change (W-80), or "Update card" on a past-due workspace
+    // (W-74): no new subscription — the card is stored, and the open
+    // invoice is retried at once.
+    await changeCard(db, billing, organizationId, emulatedCard.stripePaymentMethodId);
+    if (variant === 'restart') {
+      const result = await retryPaymentAfterCardUpdate(db, billing, organizationId, notify);
+      return { kind: 'returned', event: result.paid ? 'payment_fixed' : null };
+    }
+    return { kind: 'returned', event: 'card_changed' };
+  }
+  if (variant === 'trial') {
+    // W-70: the card is stored, the trial moves to Flock, and the first
+    // payment waits for the trial's end — the period runs one calendar
+    // month, never a raw ms count.
+    await completeCardCheckout(db, billing, organizationId, emulatedCard);
+    const current = await getSubscription(db, organizationId);
+    await updateSubscription(db, organizationId, {
+      currentPeriodEnd: nextMonthlyPeriodEnd(new Date()),
+      seatCount: Math.max(1, current?.seatCount ?? 0),
+    });
+    return { kind: 'returned', event: 'card_added' };
+  }
+  // W-73: a full payment checkout — Fledgling to Flock, or "Start Flock
+  // again" (W-75). The double's hosted page completes the payment; the
+  // same domain path the webhook uses applies the subscription, the
+  // invoice row and the receipt email. The row's true state draws: paid
+  // Flock, or past-due with the failure email sent when the forced
+  // decline was armed (W-74).
+  const checkout = await startCheckout(db, billing, organizationId, context);
+  const completed = await billing.retrieveCheckoutSession(checkout.sessionId);
+  if (completed) await applyCompletedCheckout(db, completed, notify);
+  return { kind: 'returned', event: null };
+}
 
 /**
  * The card comes back from the hosted page (W-70): store brand and last
