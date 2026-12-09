@@ -230,25 +230,32 @@ export async function completeSlackConnect(
     connectedById: input.connectedById,
   });
 
-  if (channels.length > 0) {
-    const connectorRow = await db
-      .select({ id: connector.id })
-      .from(connector)
-      .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'slack')))
-      .limit(1);
-    const connectorId = connectorRow[0]?.id;
-    if (connectorId) {
-      for (const channel of channels) {
-        await db
-          .insert(slackChannel)
-          .values({
-            id: randomUUID(),
-            connectorId,
-            organizationId: input.organizationId,
-            ...channel,
-          })
-          .onConflictDoNothing();
-      }
+  // The shared-channel map is routing configuration, not evidence of the
+  // connection: disconnect keeps it, so a reconnect only re-points the
+  // surviving rows at the fresh connector row. Channels the adapter
+  // reports now (the real install lists them; the double's arrive through
+  // the workspace seed) are seeded for a first-ever connect.
+  const connectorRow = await db
+    .select({ id: connector.id })
+    .from(connector)
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'slack')))
+    .limit(1);
+  const connectorId = connectorRow[0]?.id;
+  if (connectorId) {
+    await db
+      .update(slackChannel)
+      .set({ connectorId })
+      .where(eq(slackChannel.organizationId, input.organizationId));
+    for (const channel of channels) {
+      await db
+        .insert(slackChannel)
+        .values({
+          id: randomUUID(),
+          connectorId,
+          organizationId: input.organizationId,
+          ...channel,
+        })
+        .onConflictDoNothing();
     }
   }
   return { ok: true, notice: null };
@@ -315,7 +322,13 @@ export async function connectChatWidget(
   return widgetKey;
 }
 
-/** W-58: disconnect. The rows' evidence of the connection goes; the conversations stay. */
+/**
+ * W-58: disconnect. The connection's credentials go; the conversations
+ * stay, and so does the shared-channel map — it is the workspace's
+ * routing configuration, not evidence of the connection, and losing it
+ * would silently drop intake after a reconnect (W-53 walk finding).
+ * While the connector is not connected, intake refuses events instead.
+ */
 export async function disconnectConnector(
   db: AnyDb,
   input: { organizationId: string; kind: ConnectorKind },
@@ -328,7 +341,6 @@ export async function disconnectConnector(
   const connectorId = row[0]?.id;
   if (connectorId) {
     await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
-    await db.delete(slackChannel).where(eq(slackChannel.connectorId, connectorId));
   }
   await db
     .update(connector)

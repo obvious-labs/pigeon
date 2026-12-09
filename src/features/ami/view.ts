@@ -6,6 +6,7 @@
  */
 
 import type { ActivityRow } from '@/data-access/ami';
+import { displayCustomerName } from '@/core/conversations/format';
 
 /** The chip words and tone one activity action draws (W-41's log). */
 export interface ActivityChip {
@@ -42,7 +43,9 @@ export function activityHeadline(row: {
   customerName: string | null;
 }): string {
   if (row.entry.detail) return row.entry.detail;
-  const who = row.customerName ? ` for ${row.customerName}` : '';
+  // A legacy row stored under a raw Slack user id reads as the honest
+  // label, never the bare id (W-53 walk finding).
+  const who = row.customerName ? ` for ${displayCustomerName(row.customerName)}` : '';
   const what = row.subject ? `: "${row.subject}"` : '';
   return `${row.entry.action}${who}${what}`;
 }
@@ -54,7 +57,7 @@ export function activityContext(row: {
   pigeonholeName: string | null;
 }): string | null {
   const parts: string[] = [];
-  if (row.customerName) parts.push(row.customerName);
+  if (row.customerName) parts.push(displayCustomerName(row.customerName));
   if (row.pigeonholeName) parts.push(row.pigeonholeName);
   if (row.subject) parts.push(`"${row.subject}"`);
   return parts.length === 0 ? null : parts.join(' · ');
