@@ -74,7 +74,9 @@ describe('POST /api/integrations/slack/events', () => {
       }),
     );
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ action: 'challenge', challenge: 'q9xT1' });
+    // Slack requires the body to be exactly the challenge string, not JSON.
+    await expect(response.text()).resolves.toBe('q9xT1');
+    expect(response.headers.get('content-type')).toContain('text/plain');
   });
 
   it('refuses an unverifiable signature with 401', async () => {
@@ -109,9 +111,31 @@ describe('POST /api/integrations/slack/events', () => {
       new Request('http://x/api/integrations/slack/events', { method: 'POST', body }),
     );
     expect(response.status).toBe(200);
+    await expect(response.text()).resolves.toBe('open-sesame');
+  });
+
+  it('still returns a JSON outcome for a signed event_callback', async () => {
+    const body = JSON.stringify({
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C123',
+        text: 'hello',
+        ts: '1728732000.000100',
+        subtype: 'message_changed',
+      },
+    });
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', {
+        method: 'POST',
+        headers: signedHeaders('test-signing-secret', body),
+        body,
+      }),
+    );
+    expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
-      action: 'challenge',
-      challenge: 'open-sesame',
+      action: 'ignored',
+      reason: 'subtype_message_changed',
     });
   });
 
