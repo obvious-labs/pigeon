@@ -38,6 +38,32 @@ function defaultInbox(supportAddress: string): IncomingEmail[] {
       body: 'Any chance of a dark theme? My eyes are tired.',
       receivedAt: '2026-12-08T09:00:00.000Z',
     },
+    // The seeded Needs-a-human arrivals (W-39): replies to them go through
+    // this scripted inbox on the emulated path.
+    {
+      threadId: 'thread-renewal-terms',
+      from: 'viktor.elmgren@tidewater.example',
+      to: supportAddress,
+      subject: 'Changing our renewal terms',
+      body: 'Who should I speak to about a two-year term and a data storage clause?',
+      receivedAt: '2026-12-08T10:05:00.000Z',
+    },
+    {
+      threadId: 'thread-data-deletion',
+      from: 'paola@benedetti.example',
+      to: supportAddress,
+      subject: 'Second time asking about data deletion',
+      body: 'This is the second time I am asking about deleting our data.',
+      receivedAt: '2026-12-08T09:22:00.000Z',
+    },
+    {
+      threadId: 'thread-security-questionnaire',
+      from: 'emeka@nwosu.example',
+      to: supportAddress,
+      subject: 'Can you fill in our security questionnaire?',
+      body: 'Our procurement team needs a completed security questionnaire.',
+      receivedAt: '2026-12-07T13:10:00.000Z',
+    },
   ];
 }
 

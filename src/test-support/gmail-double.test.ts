@@ -6,7 +6,7 @@ describe('the Gmail double', () => {
     const gmail = createGmailDouble();
     expect(gmail.supportAddress).toBe('support@birdseed.example');
     const messages = await gmail.fetchMessages();
-    expect(messages).toHaveLength(1);
+    expect(messages).toHaveLength(4);
     expect(messages[0]).toMatchObject({
       subject: 'Dark mode, please',
       to: 'support@birdseed.example',

@@ -34,7 +34,7 @@ import {
   pigeonhole,
   user,
 } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) {
@@ -311,6 +311,49 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
           undoneById: userId,
         }),
       ).toBe('too_late');
+    });
+
+    it('sends the reply to the customer with the conversation subject through the connected thread (W-39)', async () => {
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'The reply a person wrote.',
+        senderType: 'user',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: draft.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      const outcome = await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+      expect(outcome).toBe('sent');
+      expect(gmail.outbox).toHaveLength(1);
+      expect(gmail.outbox[0]).toMatchObject({
+        threadId: 'thread-dark-mode',
+        to: must((await db.select().from(customer).where(eq(customer.id, customerId)))[0], 'customer')
+          .email,
+        subject: `Re: ${conv.subject}`,
+        text: 'The reply a person wrote.',
+      });
+      // The sent message names who sent it (W-39: never parked as Ami's).
+      const sent = await db
+        .select()
+        .from(message)
+        .where(and(eq(message.conversationId, conv.id), eq(message.direction, 'outgoing')));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ sentByType: 'user', sentByUserId: userId });
     });
 
     it('undoes inside the window: the draft is back as it was, nothing sent (W-25)', async () => {

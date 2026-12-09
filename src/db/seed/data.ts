@@ -965,6 +965,8 @@ export const CONVERSATIONS: ConversationSpec[] = [
     body: "Hi, our renewal is coming up on December 1st. Before we sign again we'd like to talk about a two-year term, and whether the contract can include a clause about where our data is stored. Who should I speak to?",
     at: '2026-12-08T10:05:00Z',
     conf: 89,
+    // W-39: the emulated send rides the Gmail double's scripted inbox.
+    externalThreadId: 'thread-renewal-terms',
     loopIn: 'marisol',
     handoff: {
       reason: 'contract_question',
@@ -986,12 +988,19 @@ export const CONVERSATIONS: ConversationSpec[] = [
     body: 'This is the second time I am asking about deleting our data, and nobody has answered me yet. Please write back today.',
     at: '2026-12-08T09:22:00Z',
     conf: 87,
+    // W-39: the emulated send rides the Gmail double's scripted inbox.
+    externalThreadId: 'thread-data-deletion',
     handoff: {
       reason: 'upset_twice',
       rule: 'House rule: if someone is upset twice, hand over and say so. Ami did not reply on its own.',
       facts:
         'Their first message about deleting data arrived December 1 and got no answer. No data has been deleted.',
       worth: 'A same-day reply from Wren matters more than a complete answer here.',
+      // W-40: the angry-second-time path gets the same holding reply the
+      // ask-for-a-person path (Viktor) sends, naming who will answer.
+      holdingAt: '2026-12-08T09:23:00Z',
+      holdingBody:
+        "Hi Paola, I'm sorry our first reply never reached you. I've passed your data deletion request to Wren, who will write back to you today.",
     },
   },
   {
@@ -1002,6 +1011,8 @@ export const CONVERSATIONS: ConversationSpec[] = [
     body: 'Our procurement team needs a completed security questionnaire before we can renew. Can you fill in the attached form?',
     at: '2026-12-07T13:10:00Z',
     conf: 82,
+    // W-39: the emulated send rides the Gmail double's scripted inbox.
+    externalThreadId: 'thread-security-questionnaire',
     handoff: {
       reason: 'legal_and_security',
       rule: 'House rule: anything legal or about contracts goes to a human. Ami did not open the attachment.',

@@ -266,6 +266,14 @@ export const handoff = pgTable(
     /** Holding reply Ami sent (W-35, C-4); null when it sent none. */
     holdingReplySentAt: timestamp('holding_reply_sent_at', { withTimezone: true }),
     holdingReplyBody: text('holding_reply_body'),
+    /**
+     * Ami's suggested teammate (W-38): the person the note points at
+     * ("Marisol handled the last two-year deal"). The loop-in act lives in
+     * conversation_loop_in; this only names the suggestion.
+     */
+    suggestedUserId: text('suggested_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('handoff_conversation_unique').on(table.conversationId)],
