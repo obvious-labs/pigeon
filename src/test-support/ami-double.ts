@@ -35,6 +35,8 @@ export interface AmiDouble extends AmiModel {
   readonly switches: FaultSwitches;
   setSorting(sorting: AmiSorting): void;
   setDraftText(text: string): void;
+  /** The house rules the last draft request carried (W-44's test seam). */
+  lastDraftHouseRules(): string[] | undefined;
 }
 
 const DEFAULT_SORTING: AmiSorting = { pigeonholeId: 'how-to', confidence: 95 };
@@ -51,6 +53,7 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   let sorting: AmiSorting = config.sorting ?? DEFAULT_SORTING;
   let draftText = config.draftText ?? DEFAULT_DRAFT_TEXT;
   const facts: CustomerFact[] = config.facts ?? [];
+  let lastHouseRules: string[] | undefined;
   assertValidSorting(sorting);
 
   // The shared AI fault (armed through the dev fault route with
@@ -77,6 +80,9 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     setDraftText(text) {
       draftText = text;
     },
+    lastDraftHouseRules() {
+      return lastHouseRules;
+    },
 
     async sort(request: SortRequest): Promise<SortOutcome> {
       await gated();
@@ -91,6 +97,7 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
 
     async draft(request: DraftRequest): Promise<DraftOutcome> {
       await gated();
+      lastHouseRules = request.houseRules;
       void request;
       return { text: draftText };
     },

@@ -44,6 +44,11 @@ export const AMI_COPY = {
   cantBeDoneTitle: "That can't be done now",
   cantBeDoneWords: 'Refresh to see where this stands.',
 
+  // W-44's honesty note: a model outage is not a refusal. The words say
+  // what happened and what to do, instead of the conflict card's words.
+  modelDownTitle: "Ami isn't responding right now",
+  modelDownWords: 'The AI model is not answering. Try again in a moment.',
+
   lowConfidenceTitle: "Ami isn't sure where this belongs",
   lowConfidenceWords: (alternativeName: string | null, holeName: string): string =>
     alternativeName

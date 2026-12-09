@@ -20,8 +20,8 @@ import {
   takeOverDraft,
   undoDraftWithinWindow,
 } from '@/core/ami/send';
-import { answerConversation } from '@/core/ami/answer';
-import { amiModel } from '@/core/ami/connectors';
+import { answerConversation, askAmiOutcome } from '@/core/ami/answer';
+import { amiModelForWorkspace } from '@/core/ami/connectors';
 import {
   assign,
   move,
@@ -113,7 +113,7 @@ export async function moveConversationAction(input: {
  * server-side and hands the outcome back, so the client's state card can
  * show the drawn conflict and too-late states instead of guessing.
  */
-export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late';
+export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
 
 export async function approveDraftAction(input: {
   draftId: string;
@@ -199,22 +199,22 @@ export async function sendReplyAction(input: {
  * W-37: only a real draft counts as success — a skipped call (the hole
  * pauses Ami) or a model-down call returns a refused outcome, which the
  * reply bar shows as visible feedback instead of doing nothing.
+ * W-44: the model is built per workspace, with the gateway credentials and
+ * the pigeonholes' current descriptions — the bare factory cannot sort in
+ * production, which is what turned every ask into "That can't be done now".
+ * The error path stays honest (W-44's checker note): a model outage is its
+ * own outcome, never dressed up as "That can't be done now".
  */
 export async function askAmiAction(input: {
   conversationId: string;
 }): Promise<AnswerActionOutcome> {
   const { db, organizationId } = await actionContext();
-  const result = await answerConversation(db, await amiModel(db, organizationId), {
+  const result = await answerConversation(db, await amiModelForWorkspace(db, organizationId), {
     organizationId,
     conversationId: input.conversationId,
   });
   revalidatePath('/inbox');
-  if (!result.ok) {
-    return 'cant_be_done';
-  }
-  // 'drafted' and 'sent_alone' both leave a reply behind; 'skipped' and
-  // 'no_draft' leave none, so they cannot read as success.
-  return result.outcome === 'drafted' || result.outcome === 'sent_alone' ? 'ok' : 'cant_be_done';
+  return askAmiOutcome(result);
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   setConversationSort,
 } from '@/data-access/inbox';
 
+import { listHouseRules } from '@/data-access/ami';
 import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
 
 /** W-30: below this confidence Ami does not draft. */
@@ -32,6 +33,21 @@ const CONFIDENCE_FLOOR = 60;
 export type AnswerResult =
   | { ok: true; outcome: 'sorted' | 'drafted' | 'sent_alone' | 'no_draft' | 'skipped' | 'paused' }
   | { ok: false; reason: 'model_down' | 'missing' };
+
+/**
+ * What the Ask-Ami button tells the person (W-44's honesty note): only a
+ * real draft is success; a model outage says so instead of wearing the
+ * conflict card's "That can't be done now"; a refusal or a skipped call
+ * (paused hole, paused Ami, no draft above the floor) is the conflict card.
+ */
+export function askAmiOutcome(
+  result: AnswerResult,
+): 'ok' | 'cant_be_done' | 'model_down' | 'not_found' {
+  if (!result.ok) {
+    return result.reason === 'model_down' ? 'model_down' : 'not_found';
+  }
+  return result.outcome === 'drafted' || result.outcome === 'sent_alone' ? 'ok' : 'cant_be_done';
+}
 
 /**
  * Answer one conversation. Never throws on a model fault — the caller
@@ -102,6 +118,13 @@ export async function answerConversation(
     return { ok: false, reason: 'model_down' };
   }
 
+  // W-43's logged promise ("Messages are still sorted, and nothing is
+  // drafted or sent") is enforced here: a paused workspace sorts on, but
+  // no draft is written and nothing goes out until someone resumes Ami.
+  if (org.amiPausedAt != null) {
+    return { ok: true, outcome: 'skipped' };
+  }
+
   // W-30: under the confidence floor (default 60) Ami drafts nothing.
   const floor = hole.confidenceThreshold ?? CONFIDENCE_FLOOR;
   if (confidence < floor) {
@@ -128,6 +151,9 @@ export async function answerConversation(
       }
     }
 
+    // W-44: the rules are read here, per draft — a rule added a moment ago
+    // binds this draft, with nothing cached between messages.
+    const rules = await listHouseRules(db, input.organizationId);
     const draftOutcome = await ami.draft({
       conversationId: conversationRow.id,
       text: conversationRow.subject,
@@ -135,6 +161,7 @@ export async function answerConversation(
         provider: fact.source as LookupProvider,
         summary: fact.text,
       })),
+      houseRules: rules.map((rule) => rule.text),
     });
     const draft = await createAmiDraft(db, {
       organizationId: input.organizationId,

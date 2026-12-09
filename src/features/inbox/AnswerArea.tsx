@@ -52,7 +52,7 @@ export interface AnswerAreaProps {
   loopIn: LoopInView | null;
 }
 
-type Outcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late';
+type Outcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
 
 /** A plain notice card under the thread (the prototype's pg-plain-notice). */
 function PlainNotice({ title, words }: { title: string; words: string }) {
@@ -81,6 +81,7 @@ export function AnswerArea({
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const [modelDown, setModelDown] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   // The undo countdown lives client-side; at zero the banner loses its Undo
   // and a refresh picks up the sent state once the cron has dispatched.
@@ -121,8 +122,10 @@ export function AnswerArea({
     try {
       const outcome = await action();
       if (outcome === 'cant_be_done') setConflict(true);
+      if (outcome === 'model_down') setModelDown(true);
       if (outcome === 'ok') {
         setConflict(false);
+        setModelDown(false);
         setEditing(false);
         setComposerOpen(false);
       }
@@ -277,6 +280,12 @@ export function AnswerArea({
       {conflict ? (
         <p className="pg-notice" role="alert" data-testid="conflict-notice">
           <b>{AMI_COPY.cantBeDoneTitle}</b> {AMI_COPY.cantBeDoneWords}
+        </p>
+      ) : null}
+
+      {modelDown ? (
+        <p className="pg-notice" role="alert" data-testid="model-down-notice">
+          <b>{AMI_COPY.modelDownTitle}</b> {AMI_COPY.modelDownWords}
         </p>
       ) : null}
 

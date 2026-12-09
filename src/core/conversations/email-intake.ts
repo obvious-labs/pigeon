@@ -26,6 +26,8 @@ import { createEmailIntakeConnector } from '@/integrations/email/intake';
 import { createEmulatedEmailIntakeConnector } from '@/integrations/email/intake-emulated';
 import { resolveAdapterMode, type AdapterMode } from '@/integrations/modes';
 import type { InboundEmailEvent } from '@/integrations/email/intake-types';
+import type { AmiModel } from '@/integrations/ami/types';
+import { answerOnArrival } from '@/core/ami/arrival';
 
 /**
  * The slice of the environment the intake webhook reads: the adapter mode
@@ -70,7 +72,11 @@ export type EmailIntakeResult =
  * provider delivers at least once, and a second delivery of the same
  * message id finds the message already stored and changes nothing.
  */
-export async function intakeEmail(db: AnyDb, event: InboundEmailEvent): Promise<EmailIntakeResult> {
+export async function intakeEmail(
+  db: AnyDb,
+  event: InboundEmailEvent,
+  ami?: AmiModel,
+): Promise<EmailIntakeResult> {
   // The recipient address is the routing key (C-1). Lower-cased once,
   // here, so the lookup and every comparison agree on one spelling.
   const recipient = senderName(event.to).email.toLowerCase();
@@ -162,6 +168,11 @@ export async function intakeEmail(db: AnyDb, event: InboundEmailEvent): Promise<
   } catch (error) {
     console.error('hunch clustering failed.', error);
   }
+  // Ami works on the arrival (W-44, W-45, W-46): sort by the holes'
+  // current descriptions, honor the current autonomy, follow the current
+  // house rules — all read now, not at enqueue time. A model fault never
+  // fails the intake; the message stays filed for the catch-up cron.
+  await answerOnArrival(db, { organizationId, conversationId }, ami);
   return { ok: true, organizationId, conversationId, created };
 }
 

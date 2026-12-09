@@ -27,6 +27,8 @@ import {
   touchConversation,
 } from '@/data-access/slack-intake';
 import type { ChannelMessage, SlackConnector } from '@/integrations/slack/types';
+import type { AmiModel } from '@/integrations/ami/types';
+import { answerOnArrival } from '@/core/ami/arrival';
 
 /** The subject a new conversation carries: the opening words of the request. */
 export function subjectFromMessage(text: string): string {
@@ -238,6 +240,7 @@ export type SlackIntakeResult =
 export async function intakeSlackMessage(
   db: AnyDb,
   event: ChannelMessage,
+  ami?: AmiModel,
 ): Promise<SlackIntakeResult> {
   const channel = await getSlackChannel(db, event.channelId);
   if (!channel) {
@@ -309,6 +312,11 @@ export async function intakeSlackMessage(
       console.error('conversation counting failed.', error);
     }
   }
+  // Ami works on the arrival (W-44, W-45, W-46): sort by the holes'
+  // current descriptions, honor the current autonomy, follow the current
+  // house rules — all read now, not at enqueue time. A model fault never
+  // fails the intake; the message stays filed for the catch-up cron.
+  await answerOnArrival(db, { organizationId, conversationId }, ami);
   return { ok: true, organizationId, conversationId, created };
 }
 

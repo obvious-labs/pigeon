@@ -829,6 +829,234 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     addIncoming(`cnv-howto-fill-${h.name.split(' ')[0]?.toLowerCase()}`, h.body, arrival);
   }
 
+  // 4b. The day's approved-and-done work (W-41): the stats' story needs
+  // sends Ami wrote and a person approved (14 drafted = 6 waiting + 8 of
+  // these) and handoffs Ami passed over that finished (6 handed = 2 open
+  // + 4 of these). All done, so the open-queue counts stay as pinned.
+  const APPROVED_DONE = [
+    {
+      name: 'Maren Kolb',
+      hole: 'how_to',
+      subject: 'Merge two workspaces',
+      body: 'We had a trial and a paid workspace. How do we merge them?',
+      at: '2026-12-08T06:40:00Z',
+    },
+    {
+      name: 'Tobias Renner',
+      hole: 'how_to',
+      subject: 'Export our conversations',
+      body: 'Can we export all conversations to CSV for our records?',
+      at: '2026-12-08T07:05:00Z',
+    },
+    {
+      name: 'Sana Qureshi',
+      hole: 'billing',
+      subject: 'Update the card on file',
+      body: 'Our company card was replaced. Where do I update it?',
+      at: '2026-12-08T07:25:00Z',
+    },
+    {
+      name: 'Piet Vos',
+      hole: 'billing',
+      subject: 'VAT number on the receipt',
+      body: 'Our receipt is missing our VAT number. Can you add it?',
+      at: '2026-12-08T07:45:00Z',
+    },
+    {
+      name: 'Judith Amsel',
+      hole: 'feature_request',
+      subject: 'Snooze until a date',
+      body: 'Snoozing by hours is nice; can I snooze until a chosen date?',
+      at: '2026-12-08T08:05:00Z',
+    },
+    {
+      name: 'Omar Benali',
+      hole: 'how_to',
+      subject: 'Invite an accountant',
+      body: 'Can I invite our accountant without giving her a full seat?',
+      at: '2026-12-08T08:30:00Z',
+    },
+    {
+      name: 'Lenny Truitt',
+      hole: 'bug',
+      subject: 'Search ignores attachments',
+      body: 'Searching finds the message text but not anything in attachments.',
+      at: '2026-12-08T09:00:00Z',
+    },
+    {
+      name: 'Frida Holm',
+      hole: 'feature_request',
+      subject: 'Dark mode for the widget',
+      body: 'The widget is very bright at night. Any plan for a dark widget?',
+      at: '2026-12-08T09:20:00Z',
+    },
+  ] as const;
+  for (const spec of APPROVED_DONE) {
+    const arrival = at(spec.at);
+    const approvedAt = new Date(arrival.getTime() + 2 * 60 * 1000);
+    const customerId = ensureCustomer({ name: spec.name, firstAt: arrival }).id;
+    const id = `cnv-approved-${spec.name.split(' ')[0]?.toLowerCase()}`;
+    buildConversation({
+      id,
+      hole: spec.hole as PigeonholeKey,
+      customerId,
+      subject: spec.subject,
+      body: spec.body,
+      at: arrival,
+      status: 'done',
+      conf: 91,
+      snoozedUntil: null,
+      lastMessageAt: approvedAt,
+    });
+    addIncoming(id, spec.body, arrival);
+    draftRows.push({
+      id: `draft-${id}`,
+      conversationId: id,
+      body: `Hi ${spec.name.split(' ')[0]}, here is the answer, checked against your workspace. Reply here if anything is still open.`,
+      status: 'sent',
+      approvedById: 'usr-wren',
+      sentAt: approvedAt,
+      createdAt: new Date(arrival.getTime() + 60 * 1000),
+    });
+    decisionRows.push({
+      id: `dec-${id}`,
+      draftId: `draft-${id}`,
+      autonomy: 'ask_first',
+      confidence: 91,
+      actedOn: 'approved',
+      createdAt: approvedAt,
+    });
+    messageRows.push({
+      id: `msg-${id}-out`,
+      conversationId: id,
+      organizationId: ORGANIZATION_ID,
+      direction: 'outgoing',
+      channel: 'gmail',
+      body: `Hi ${spec.name.split(' ')[0]}, here is the answer, checked against your workspace. Reply here if anything is still open.`,
+      sentByType: 'ami',
+      approvedByUserId: 'usr-wren',
+      createdAt: approvedAt,
+    });
+    activityRows.push(
+      {
+        id: `act-${id}-drafted`,
+        organizationId: ORGANIZATION_ID,
+        conversationId: id,
+        action: 'drafted',
+        actorType: 'ami',
+        createdAt: new Date(arrival.getTime() + 60 * 1000),
+      },
+      {
+        id: `act-${id}-approved`,
+        organizationId: ORGANIZATION_ID,
+        conversationId: id,
+        action: 'approved',
+        actorType: 'user',
+        actorUserId: 'usr-wren',
+        createdAt: approvedAt,
+      },
+      {
+        id: `act-${id}-sent`,
+        organizationId: ORGANIZATION_ID,
+        conversationId: id,
+        action: 'sent',
+        actorType: 'ami',
+        createdAt: approvedAt,
+      },
+    );
+  }
+
+  // Four handoffs Ami passed over earlier in the day and the team
+  // completed (W-41: 6 handed = these 4 + the 2 still open). Each holds
+  // the customer exactly once (W-40), like the open ones do.
+  const HANDED_DONE = [
+    {
+      name: 'Bruno Kastner',
+      subject: 'Contract clause question',
+      body: 'Section 4 of our contract conflicts with your terms. Who decides?',
+      at: '2026-12-08T06:10:00Z',
+    },
+    {
+      name: 'Alma Reyes',
+      subject: 'Security questionnaire',
+      body: 'Our SOC 2 review needs your security questionnaire filled in.',
+      at: '2026-12-08T06:35:00Z',
+    },
+    {
+      name: 'Dmitri Volkov',
+      subject: 'Legal hold on our account',
+      body: 'Please place a legal hold on our account until the dispute ends.',
+      at: '2026-12-08T07:15:00Z',
+    },
+    {
+      name: 'Greta Lindqvist',
+      subject: 'Data processing addendum',
+      body: 'We need a DPA signed before we can send customer data.',
+      at: '2026-12-08T07:55:00Z',
+    },
+  ] as const;
+  for (const spec of HANDED_DONE) {
+    const arrival = at(spec.at);
+    const heldAt = new Date(arrival.getTime() + 2 * 60 * 1000);
+    const customerId = ensureCustomer({ name: spec.name, firstAt: arrival }).id;
+    const id = `cnv-handed-${spec.name.split(' ')[0]?.toLowerCase()}`;
+    buildConversation({
+      id,
+      hole: 'needs_a_human',
+      customerId,
+      subject: spec.subject,
+      body: spec.body,
+      at: arrival,
+      status: 'done',
+      conf: 41,
+      snoozedUntil: null,
+      lastMessageAt: heldAt,
+      handoffReason: 'legal_and_security',
+    });
+    addIncoming(id, spec.body, arrival);
+    handoffRows.push({
+      id: `hand-${id}`,
+      conversationId: id,
+      organizationId: ORGANIZATION_ID,
+      theRule: 'House rule: anything legal or about contracts goes to a human.',
+      theFacts: spec.body,
+      worthKnowing: null,
+      holdingReplySentAt: heldAt,
+      holdingReplyBody: `Hi ${spec.name.split(' ')[0]}, this one goes to a person on our team, and you will hear from them here today.`,
+      suggestedUserId: 'usr-wren',
+      createdAt: arrival,
+    });
+    messageRows.push({
+      id: `msg-${id}-holding`,
+      conversationId: id,
+      organizationId: ORGANIZATION_ID,
+      direction: 'outgoing',
+      channel: 'gmail',
+      body: `Hi ${spec.name.split(' ')[0]}, this one goes to a person on our team, and you will hear from them here today.`,
+      sentByType: 'ami',
+      createdAt: heldAt,
+    });
+    activityRows.push(
+      {
+        id: `act-${id}-handed-off`,
+        organizationId: ORGANIZATION_ID,
+        conversationId: id,
+        action: 'handed_off',
+        actorType: 'ami',
+        createdAt: arrival,
+      },
+      {
+        id: `act-${id}-done`,
+        organizationId: ORGANIZATION_ID,
+        conversationId: id,
+        action: 'done',
+        actorType: 'user',
+        actorUserId: 'usr-wren',
+        createdAt: heldAt,
+      },
+    );
+  }
+
   // 5. Customer history beyond today (the "Earlier" list, W-16).
   const HISTORY = [
     {

@@ -71,6 +71,20 @@ describe('activityHeadline', () => {
   it('never draws a raw Slack user id (W-53 walk finding)', () => {
     expect(activityHeadline(row({ customerName: 'U0123ABCD' }))).not.toContain('U0123ABCD');
   });
+
+  it('names the person who acted on a person action (W-42)', () => {
+    // A rule Wren added must say so: the headline reads the joined actor
+    // name, not the anonymous verb alone.
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'edited', actorType: 'user', actorUserId: 'usr-wren' } as never,
+          actorName: 'Wren Castellanos',
+          subject: 'House rules',
+        }),
+      ),
+    ).toContain('by Wren');
+  });
 });
 
 describe('activityEvidence', () => {

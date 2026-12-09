@@ -36,6 +36,7 @@ import { getOrCreateSubscription } from '@/data-access/billing';
 import { recordConversationStarted } from '@/core/billing/service';
 import { canAmiWork } from '@/core/billing/conversations';
 import type { PlanId } from '@/integrations/billing/types';
+import { listHouseRules } from '@/data-access/ami';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
@@ -241,6 +242,9 @@ export async function sendVisitorMessage(
   } catch (error) {
     console.error('hunch clustering failed.', error);
   }
+  // The leash (W-28) and the house rules (W-44) are read per message: Send
+  // answers at once under the current rules, anything else holds with the
+  // standing line.
   await replyWithinLeash(db, model, {
     organizationId: input.organizationId,
     conversationId: conversationRow.id,
@@ -323,10 +327,14 @@ async function replyWithinLeash(
     });
     return;
   }
+  // W-44: the rules are read here, per message — a rule added a moment ago
+  // binds this reply, with nothing cached between messages.
+  const rules = await listHouseRules(db, input.organizationId);
   const outcome = await ami.draft({
     conversationId: input.conversationId,
     text: input.text,
     context: [],
+    houseRules: rules.map((rule) => rule.text),
   });
   await addMessage(db, {
     id: randomUUID(),
