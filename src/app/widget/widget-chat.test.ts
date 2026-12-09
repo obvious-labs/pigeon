@@ -9,7 +9,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { WidgetChat } from './WidgetChat';
+import { WidgetChat, replyToastCopy } from './WidgetChat';
 
 function render(
   authorization:
@@ -28,7 +28,7 @@ describe('the widget refusal screens (C-10)', () => {
   it('keeps the no-key words when the connector key is missing', () => {
     const html = render({ allowed: false, reason: 'not_set_up' });
     expect(html).toContain('This chat is not set up');
-    expect(html).toContain('The site&#x27;s chat cannot start right now. Try again later.');
+    expect(html).toContain('The site’s chat cannot start right now. Try again later.');
     expect(html).not.toContain('Chat is not available on this site');
   });
 
@@ -52,5 +52,25 @@ describe('"Talk to a person" (C-8)', () => {
   it('carries the empty state the prototype reads against', () => {
     const html = render({ allowed: true });
     expect(html).toContain('Ami answers first. Choose Talk to a person at any time.');
+  });
+});
+
+describe('the reply toast words (the checker\u2019s row H, W-39 at the widget)', () => {
+  it('reads the neutral line for a reply that carried no refund', () => {
+    expect(replyToastCopy(false)).toBe('Sent');
+  });
+
+  it('reads the refund words only when the reply carried the approved refund', () => {
+    expect(replyToastCopy(true)).toBe('Sent, and the refund is on its way');
+  });
+
+  it('keeps every visitor-facing apostrophe curly (Q-10)', () => {
+    const html = render({ allowed: true });
+    // React escapes a straight apostrophe as &#x27; in markup, so the
+    // escaped form is what a straight apostrophe in the copy would show
+    // as; the curly one renders literally.
+    expect(html).not.toContain('&#x27;');
+    expect(html).toContain('Bird Seed’s AI agent. A person is one tap away.');
+    expect(html).toContain('Something isn’t working');
   });
 });

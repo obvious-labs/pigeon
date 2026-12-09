@@ -18,6 +18,7 @@ import {
   getConversation,
   getConversationByVisitorToken,
   getCustomer,
+  getLatestDraftForConversation,
   getMemberByUser,
   getOrganization,
   getPigeonholeById,
@@ -48,7 +49,7 @@ import type { AmiModel } from '@/integrations/ami/types';
 import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
 import { resolveAdapterMode } from '@/integrations/modes';
-import type { conversation, pigeonhole } from '@/db/schema';
+import type { amiDraft, conversation, pigeonhole } from '@/db/schema';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
 const DEFAULT_HOLE_NAME_KEY = 'how-to';
@@ -91,7 +92,7 @@ export const NOT_SET_UP_COPY = 'This chat is not set up';
 
 /** Ami's holding line when the hole's leash is not Send (W-28). */
 const HOLDING_LINE_COPY =
-  "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.";
+  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
 
 /** One chat message as the widget renders it, oldest first. */
 interface VisitorChatMessage {
@@ -110,6 +111,13 @@ export interface VisitorChatState {
   /** The hole person's first name once the chat is handed off (C-8). */
   personName?: string;
   messages: VisitorChatMessage[];
+  /**
+   * Whether the conversation's sent reply carried the refund the draft
+   * offered and the person approved (W-39's honesty rule at the widget):
+   * the visitor's reply toast reads the refund words only when this is
+   * true, exactly as the team-side sent banner does.
+   */
+  personReplyRefunded: boolean;
 }
 
 /** Why the widget refuses a chat — each kind gets its own words (C-10). */
@@ -470,6 +478,16 @@ export class VisitorChatNotFoundError extends Error {
 }
 
 /**
+ * Whether the conversation's sent reply carried a refund: the draft the
+ * send dispatched must be sent, offer an amount, and carry the person's
+ * tick — the same three facts send.ts refunds on (W-29, W-39). A plain
+ * composer reply has no draft row, so it reads false.
+ */
+function sentReplyCarriedRefund(draft: typeof amiDraft.$inferSelect | undefined): boolean {
+  return draft?.status === 'sent' && draft.refundApproved && draft.refundAmountCents !== null;
+}
+
+/**
  * The poll behind the widget's live thread: every message on the
  * conversation, gated on the visitor token, with roles the widget renders.
  */
@@ -485,9 +503,10 @@ export async function readVisitorChat(
     conversationId,
     visitorToken,
   );
-  const [rows, hole] = await Promise.all([
+  const [rows, hole, draft] = await Promise.all([
     listMessages(db, organizationId, conversationId),
     getPigeonholeById(db, organizationId, conversationRow.pigeonholeId),
+    getLatestDraftForConversation(db, organizationId, conversationId),
   ]);
   const isHandedOff = hole?.nameKey === HANDOFF_HOLE_NAME_KEY;
   const owner = isHandedOff && hole?.ownerId ? await getUserById(db, hole.ownerId) : undefined;
@@ -495,6 +514,7 @@ export async function readVisitorChat(
     conversationId: conversationRow.id,
     phase: isHandedOff ? 'person' : 'ami',
     personName: owner?.name.split(' ')[0] ?? undefined,
+    personReplyRefunded: sentReplyCarriedRefund(draft),
     messages: rows.map((row) => ({
       id: row.id,
       role:
