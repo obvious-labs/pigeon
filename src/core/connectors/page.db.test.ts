@@ -4,6 +4,7 @@ import {
   connectChatWidget,
   connectStripe,
   connectNotion,
+  completeSlackConnect,
   disconnectConnector,
   markConnectorNeedsAttention,
   saveStarterPrompts,
@@ -13,8 +14,10 @@ import { needsAttentionLine } from './copy';
 import { armConnectorFault, resetConnectorFault } from '@/test-support/connector-faults';
 import { loadConnectorsPageData } from './page';
 import { buildConnectorsView } from './view';
-import { connector, organization, user } from '@/db/schema';
-import { buildOrganization, buildUser } from '@/testing/factories';
+import { intakeSlackMessage } from '@/core/conversations/slack-intake';
+import { and, eq } from 'drizzle-orm';
+import { connector, organization, pigeonhole, slackChannel, user } from '@/db/schema';
+import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
 import type { Env } from '@/env';
@@ -179,6 +182,112 @@ describe('connectors page (W-50..W-59)', () => {
     expect(row?.widgetKey).toBeNull();
     const data = await loadConnectorsPageData(db.db, orgId);
     expect(data.widgetSites).toEqual([]);
+  });
+
+  it('disconnect keeps the shared-channel map and a reconnect keeps intake flowing (W-53 walk)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    // Intake lands new conversations in the workspace's first pigeonhole.
+    await db.db
+      .insert(pigeonhole)
+      .values(buildPigeonhole({ organizationId: orgId, sortOrder: 0 }))
+      .returning();
+
+    // First connect seeds the channel map (the double's channels arrive
+    // through the workspace seed here).
+    await db.db.insert(connector).values({
+      id: 'cnx-reconnect',
+      organizationId: orgId,
+      kind: 'slack',
+      state: 'connected',
+      scopes: 'read, post',
+      externalAccount: 'Bird Seed HQ',
+    });
+    await db.db.insert(slackChannel).values({
+      id: 'slc-reconnect',
+      organizationId: orgId,
+      connectorId: 'cnx-reconnect',
+      // Not the seed's C-fieldnote-studio: channelId is unique across all
+      // workspaces and the seeded one is already taken.
+      channelId: 'C-reconnect-check',
+      name: '#reconnect-check',
+      company: 'Fieldnote Studio',
+    });
+
+    const event = {
+      channelId: 'C-reconnect-check',
+      threadId: '1728732000.000100',
+      author: 'Nell Abara',
+      text: 'How do I invite a teammate to our workspace?',
+      sentAt: '1728732000.000100',
+    };
+    const before = await intakeSlackMessage(db.db, event);
+    expect(before).toMatchObject({ ok: true, organizationId: orgId, created: true });
+
+    await disconnectConnector(db.db, { organizationId: orgId, kind: 'slack' });
+
+    // The map survives the disconnect; while disconnected the event refuses
+    // on the connector's state, not on a lost mapping.
+    const channelsAfterDisconnect = await db.db.select().from(slackChannel);
+    expect(channelsAfterDisconnect).toHaveLength(1);
+    const refused = await intakeSlackMessage(db.db, event);
+    expect(refused).toEqual({ ok: false, reason: 'connector_not_connected' });
+
+    // Reconnecting (the emulated finish) re-points the map at the connected
+    // connector row and intake flows again — into the same conversation.
+    const reconnected = await completeSlackConnect(db.db, EMULATED_ENV, {
+      organizationId: orgId,
+      code: 'emulated',
+      connectedById: userId,
+      redirectUri: 'https://app.example/api/connectors/slack/callback',
+    });
+    expect(reconnected.ok).toBe(true);
+    const slackRow = (
+      await db.db
+        .select()
+        .from(connector)
+        .where(and(eq(connector.organizationId, orgId), eq(connector.kind, 'slack')))
+    )[0]!;
+    expect(slackRow.state).toBe('connected');
+    const channelsAfterReconnect = await db.db.select().from(slackChannel);
+    expect(channelsAfterReconnect).toHaveLength(1);
+    expect(channelsAfterReconnect[0]).toMatchObject({
+      channelId: 'C-reconnect-check',
+      connectorId: slackRow.id,
+    });
+
+    const after = await intakeSlackMessage(db.db, event);
+    expect(after).toMatchObject({ ok: true, organizationId: orgId, created: false });
+    if (after.ok) {
+      expect(after.conversationId).toBe(before.ok ? before.conversationId : '');
+    }
+  });
+
+  it('a first-ever Slack connect through the emulated finish seeds nothing and still connects', async () => {
+    // The emulated double's channels arrive through the workspace seed,
+    // not the connect flow; a fresh workspace that connects through the
+    // UI gets a connected card with an empty map until its seed lands.
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    const result = await completeSlackConnect(db.db, EMULATED_ENV, {
+      organizationId: orgId,
+      code: 'emulated',
+      connectedById: userId,
+      redirectUri: 'https://app.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(true);
+    const rows = await db.db.select().from(connector);
+    const slack = rows.find(
+      (candidate) => candidate.organizationId === orgId && candidate.kind === 'slack',
+    );
+    expect(slack?.state).toBe('connected');
+    // Scoped to this workspace: the file's shared test database holds other
+    // tests' channel rows.
+    const channels = await db.db
+      .select()
+      .from(slackChannel)
+      .where(eq(slackChannel.organizationId, orgId));
+    expect(channels).toHaveLength(0);
   });
 
   it('a revoked provider shows needs attention (W-59)', async () => {

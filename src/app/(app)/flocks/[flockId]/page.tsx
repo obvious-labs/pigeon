@@ -21,6 +21,7 @@ import {
   partialRetryLine,
 } from '@/core/flocks/copy';
 import { resolveWorkspaceId } from '@/core/workspace';
+import { displayCustomerName } from '@/core/conversations/format';
 import {
   getFlock,
   getFlockIssue,
@@ -98,8 +99,10 @@ export default async function FlockDetailPage({
     .filter((note) => !note.delivered)
     .map((note) => ({
       name:
-        members.find((member) => member.conversationId === note.conversationId)?.customerName ??
-        'A person',
+        displayCustomerName(
+          members.find((member) => member.conversationId === note.conversationId)?.customerName ??
+            '',
+        ) || 'A person',
       reason: note.failureReason ?? 'the note could not be delivered',
     }));
   const flightView = returnFlightView({
@@ -202,7 +205,7 @@ export default async function FlockDetailPage({
                     href={`/inbox/all/${member.conversationId}`}
                     className="fl-member-name pg-link"
                   >
-                    {member.customerName}
+                    {displayCustomerName(member.customerName)}
                   </Link>
                   <blockquote className="fl-member-quote">
                     {member.firstMessageBody ?? member.subject}

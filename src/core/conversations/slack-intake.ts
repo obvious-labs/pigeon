@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 
-import { getConversation, getCustomer } from '@/data-access/inbox';
+import { getConversation, getConnectorByKind, getCustomer } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import {
   createCustomer,
@@ -194,7 +194,10 @@ async function healStoredCustomer(
 
 export type SlackIntakeResult =
   | { ok: true; organizationId: string; conversationId: string; created: boolean }
-  | { ok: false; reason: 'unknown_channel' | 'already_received' };
+  | {
+      ok: false;
+      reason: 'unknown_channel' | 'connector_not_connected' | 'already_received';
+    };
 
 /**
  * One inbound Slack message becomes (or joins) a conversation. Idempotent:
@@ -210,6 +213,15 @@ export async function intakeSlackMessage(
     return { ok: false, reason: 'unknown_channel' };
   }
   const organizationId = channel.organizationId;
+
+  // The channel map survives a disconnect (it is routing configuration),
+  // so the connector's own state is what says whether messages land:
+  // a disconnected workspace's events refuse until it connects again,
+  // the same gate email intake applies (W-51).
+  const slack = await getConnectorByKind(db, organizationId, 'slack');
+  if (!slack || slack.state !== 'connected') {
+    return { ok: false, reason: 'connector_not_connected' };
+  }
 
   const received = await findIncomingSlackMessage(db, organizationId, event.threadId, event.text);
   if (received) {
