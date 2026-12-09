@@ -116,6 +116,32 @@ describe('the invite email (W-61, W-79)', () => {
       'Pigeon, the shared support inbox Bird Seed uses. You get this email because Wren Castellanos invited you.',
     );
   });
+
+  it('refuses to render without the inviter’s name — a blank once drew “ invited you to…” (W-79)', async () => {
+    await expect(
+      renderEmail(
+        createElement(InviteEmail, {
+          inviterName: '',
+          inviterRole: 'Head of customers',
+          workspaceName: 'Bird Seed',
+          inviteUrl: 'https://pigeon.test/invite',
+        }),
+      ),
+    ).rejects.toThrow(/inviter/);
+  });
+
+  it('refuses to render without the workspace name — a blank would draw "Join  on Pigeon" (W-79)', async () => {
+    await expect(
+      renderEmail(
+        createElement(InviteEmail, {
+          inviterName: 'Wren Castellanos',
+          inviterRole: 'Head of customers',
+          workspaceName: '',
+          inviteUrl: 'https://pigeon.test/invite',
+        }),
+      ),
+    ).rejects.toThrow(/workspace/);
+  });
 });
 
 describe('the trial-ending email (W-71)', () => {

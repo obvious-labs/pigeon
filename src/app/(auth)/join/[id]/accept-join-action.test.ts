@@ -50,6 +50,7 @@ function liveInvitation() {
       },
       workspaceName: 'Victim Co',
       inviterName: 'Owner',
+      inviterEmail: 'owner@victim.example',
     },
   };
 }

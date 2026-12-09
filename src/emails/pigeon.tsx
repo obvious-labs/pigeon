@@ -81,6 +81,20 @@ export function InviteEmail({
   workspaceName,
   inviteUrl,
 }: InviteEmailProps) {
+  // The blank-name invitation (W-79) rendered " invited you to…" and
+  // ", a teammate , invited you" — undefined and '' both draw empty in JSX.
+  // Refuse here, where the words are made, so a missing name fails a test
+  // (and an operator's logs) instead of silently shipping a blank email.
+  if (inviterName.trim() === '') {
+    throw new Error(
+      'InviteEmail requires the inviter’s name (W-79): a blank renders " invited you to…".',
+    );
+  }
+  if (workspaceName.trim() === '') {
+    throw new Error(
+      'InviteEmail requires the workspace name (W-79): a blank renders "Join  on Pigeon".',
+    );
+  }
   return (
     <CardPage preview={`${inviterName} invited you to ${workspaceName} on Pigeon`}>
       <Wordmark />

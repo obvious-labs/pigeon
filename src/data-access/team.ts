@@ -84,6 +84,8 @@ export async function getInvitationDetail(
       invitation: InvitationRow;
       workspaceName: string;
       inviterName: string | null;
+      /** The inviter's address — the join page derives a name from it when the row's own is blank (W-79). */
+      inviterEmail: string | null;
     }
   | undefined
 > {
@@ -92,6 +94,7 @@ export async function getInvitationDetail(
       invitation: invitation,
       workspaceName: organization.name,
       inviterName: user.name,
+      inviterEmail: user.email,
     })
     .from(invitation)
     .innerJoin(organization, eq(invitation.organizationId, organization.id))
@@ -103,6 +106,7 @@ export async function getInvitationDetail(
     invitation: row.invitation,
     workspaceName: row.workspaceName,
     inviterName: row.inviterName,
+    inviterEmail: row.inviterEmail,
   };
 }
 
