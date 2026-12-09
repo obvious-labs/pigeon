@@ -8,7 +8,6 @@ import { randomUUID } from 'node:crypto';
 
 import { feedbackNote, organization, user } from '@/db/schema';
 import type { AnyDb } from './types';
-import { getWorkspaceIdForUser } from './workspace';
 
 /** One note with its author's name, as the list draws it. */
 export interface FeedbackNoteRow {
@@ -130,19 +129,4 @@ export async function organizationNameById(
     .where(eq(organization.id, organizationId))
     .limit(1);
   return rows[0]?.name;
-}
-
-/**
- * The workspace a signed-in user belongs to. Delegates to
- * `getWorkspaceIdForUser` (W-76): every resolver must pick the same
- * workspace — oldest organization first, the shell's rule — or a member
- * reads billing data and conversations for the wrong one. A user with no
- * member row has no workspace yet, so the page renders an empty list
- * rather than guessing an organization.
- */
-export async function organizationIdForMemberUser(
-  db: AnyDb,
-  userId: string,
-): Promise<string | undefined> {
-  return getWorkspaceIdForUser(db, userId);
 }

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { EmptyState } from '@design/components/EmptyState';
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   IN_THE_AIR_LABEL,
   LANDED_THIS_MONTH_LABEL,
@@ -14,7 +14,6 @@ import {
   trendAria,
   issueStatusLabel,
 } from '@/core/flocks/copy';
-import { resolveWorkspaceId } from '@/core/workspace';
 import {
   listFlocks,
   listFlockMembers,
@@ -23,7 +22,6 @@ import {
   listConversationSubjects,
   listReturnFlightNotes,
 } from '@/data-access/flocks';
-import { getDb } from '@/db';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
 import {
   arrivalCounts,
@@ -46,17 +44,7 @@ import { makeFlockFromHunchAction } from './make-flock-action';
  */
 
 export default async function FlocksPage() {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  if (!organizationId) {
-    return (
-      <main className="fl-page">
-        <h1 className="fl-page-title">Flocks</h1>
-        <EmptyState title="No workspace">Join a workspace to see its flocks.</EmptyState>
-      </main>
-    );
-  }
+  const { db, organizationId } = await requireWorkspaceContext();
 
   const now = new Date();
   const [rows, hunches] = await Promise.all([

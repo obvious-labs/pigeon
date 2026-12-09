@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   defaultEmailConnector,
   sendInvitation,
@@ -11,9 +11,8 @@ import {
 } from '@/core/team/service';
 import { findMemberByEmail, getOrganization } from '@/data-access/team';
 import { getSubscription } from '@/data-access/billing';
-import { resolveWorkspaceId } from '@/core/workspace';
 import type { PlanId } from '@/core/billing/plans';
-import { getDb } from '@/db';
+import { requireAuthSession } from '@/auth/session';
 
 import type { InviteFormState } from './invite-form';
 
@@ -27,9 +26,10 @@ export async function sendInviteAction(
   _prev: InviteFormState | undefined,
   formData: FormData,
 ): Promise<InviteFormState> {
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  // The invitation names its inviter — the session's name and address, the
+  // two fields the workspace context deliberately does not carry.
   const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
   const [workspace, subscription, membership] = await Promise.all([
     getOrganization(db, organizationId),
     getSubscription(db, organizationId),
@@ -43,7 +43,7 @@ export async function sendInviteAction(
 
   const result: SendInvitationResult = await sendInvitation(db, defaultEmailConnector(), {
     organizationId,
-    inviterUserId: user.id,
+    inviterUserId: userId,
     inviterName: user.name,
     inviterRole: membership?.jobTitle ?? 'a teammate',
     workspaceName: workspace?.name ?? 'the workspace',

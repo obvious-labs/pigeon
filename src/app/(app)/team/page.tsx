@@ -1,12 +1,10 @@
 import { Card } from '@design/components/Card';
 import { Avatar } from '@design/components/Avatar';
 import { PersonRow } from '@design/patterns/team/person-row/PersonRow';
-import { requireAuthSession } from '@/auth/session';
-import { resolveWorkspaceId } from '@/core/workspace';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { initialsOf, personDisplayName } from '@/core/shared/names';
 import { invitationSentWords } from '@/core/team/service';
 import { listMembersWithUsers, listPendingInvitations } from '@/data-access/team';
-import { getDb } from '@/db';
 
 import { InviteForm } from './invite-form';
 import { sendInviteAction } from './send-invite-action';
@@ -16,7 +14,7 @@ import './team.css';
  * The Team page (track 8, W-60): the roster and the invite card, the
  * prototype's /team screen. Every read is scoped to the session person's
  * workspace — an invitation list from another workspace is unreachable by
- * construction, because the query starts from resolveWorkspaceId (W-63).
+ * construction, because the query starts from requireWorkspaceContext (W-63).
  */
 
 /** The prototype's avatar pairs, cycled by the member's id. */
@@ -34,9 +32,7 @@ function avatarFor(id: string): { fill: string; ink: string } {
 }
 
 export default async function TeamPage() {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const [members, invitations] = await Promise.all([
     listMembersWithUsers(db, organizationId),
     listPendingInvitations(db, organizationId),

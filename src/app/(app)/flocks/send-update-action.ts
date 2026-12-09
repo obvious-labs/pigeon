@@ -1,10 +1,9 @@
 'use server';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { flockLiveConnectors } from '@/core/flocks/connectors';
 import { sendFlockUpdate } from '@/core/flocks/service';
-import { resolveWorkspaceId } from '@/core/workspace';
-import { getDb } from '@/db';
+import { requireAuthSession } from '@/auth/session';
 
 /**
  * The flock detail's update action (K-12): one written update goes to
@@ -15,16 +14,14 @@ export async function sendFlockUpdateAction(
   flockId: string,
   body: string,
 ): Promise<{ ok: true; sent: number; failed: number } | { ok: false; reason: string }> {
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  // The update's byline is the signed-in person's name — the one field the
+  // workspace context deliberately does not carry.
   const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  if (!organizationId) {
-    throw new Error(`No workspace for user ${user.id}`);
-  }
   return sendFlockUpdate(db, flockLiveConnectors().delivery, {
     organizationId,
     flockId,
-    senderId: user.id,
+    senderId: userId,
     senderName: user.name ?? 'A teammate',
     body,
   });

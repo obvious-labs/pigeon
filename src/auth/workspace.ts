@@ -15,7 +15,7 @@ import type { member } from '@/db/schema';
 import { getDb } from '@/db';
 
 /** The member row of the signed-in person, as the edges and checks read it. */
-export type WorkspaceMember = typeof member.$inferSelect;
+type WorkspaceMember = typeof member.$inferSelect;
 
 /** Everything a signed-in edge needs to act inside its own workspace. */
 export interface WorkspaceContext {
@@ -27,8 +27,7 @@ export interface WorkspaceContext {
 
 /** The API edge's alternative to a thrown error: a ready 401 response. */
 export type ApiWorkspaceContext =
-  | { ok: true; context: WorkspaceContext }
-  | { ok: false; response: Response };
+  { ok: true; context: WorkspaceContext } | { ok: false; response: Response };
 
 /** A member whose role does not meet the edge's requirement. */
 export class RoleRefusedError extends Error {
@@ -93,10 +92,7 @@ async function workspaceContext(
  * Throws rather than redirecting — the edge decides where a refusal sends
  * the person, and the API edges need an error, not a page.
  */
-export async function requireRole(
-  context: WorkspaceContext,
-  role: string,
-): Promise<void> {
+export async function requireRole(context: WorkspaceContext, role: string): Promise<void> {
   if (context.member.role !== role) {
     throw new RoleRefusedError(context.userId, role);
   }

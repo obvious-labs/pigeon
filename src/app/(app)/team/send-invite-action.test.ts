@@ -7,13 +7,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/auth/workspace', () => ({
+  requireWorkspaceContext: async () => ({
+    db: {},
+    organizationId: 'org-1',
+    userId: 'user-1',
+    member: { role: 'owner' },
+  }),
+}));
 vi.mock('@/auth/session', () => ({
   requireAuthSession: async () => ({
     user: { id: 'user-1', email: 'wren@birdseed.example', name: 'Wren Castellanos' },
   }),
 }));
-vi.mock('@/db', () => ({ getDb: () => ({}) }));
-vi.mock('@/core/workspace', () => ({ resolveWorkspaceId: async () => 'org-1' }));
 vi.mock('@/data-access/team', () => ({
   findMemberByEmail: async () => undefined,
   getOrganization: async () => undefined,

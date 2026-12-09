@@ -43,9 +43,7 @@ describe('requireRole', () => {
   });
 
   it('refuses a member who does not hold it', async () => {
-    await expect(requireRole(contextWithRole('member'), 'owner')).rejects.toThrow(
-      RoleRefusedError,
-    );
+    await expect(requireRole(contextWithRole('member'), 'owner')).rejects.toThrow(RoleRefusedError);
   });
 });
 

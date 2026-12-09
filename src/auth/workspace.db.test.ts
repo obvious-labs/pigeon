@@ -22,11 +22,7 @@ vi.mock('@/db', () => ({
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { member, organization, subscription, user } from '@/db/schema';
-import {
-  SeatLockedError,
-  requireWritableSeat,
-  requireWorkspaceContext,
-} from './workspace';
+import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from './workspace';
 
 describe('auth workspace helpers', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
@@ -59,11 +55,13 @@ describe('auth workspace helpers', () => {
 
     // Created in join order, so the state machine's "person who joined
     // first" is the second row.
-    await db.insert(member).values([
-      buildMember({ organizationId: orgId, userId: ownerId, role: 'owner' }),
-      buildMember({ organizationId: orgId, userId: firstJoinerId, role: 'member' }),
-      buildMember({ organizationId: orgId, userId: thirdMemberId, role: 'member' }),
-    ]);
+    await db
+      .insert(member)
+      .values([
+        buildMember({ organizationId: orgId, userId: ownerId, role: 'owner' }),
+        buildMember({ organizationId: orgId, userId: firstJoinerId, role: 'member' }),
+        buildMember({ organizationId: orgId, userId: thirdMemberId, role: 'member' }),
+      ]);
   });
 
   afterAll(async () => {

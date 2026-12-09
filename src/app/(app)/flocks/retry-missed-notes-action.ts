@@ -1,9 +1,7 @@
 'use server';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { retryMissedReturnFlightNotes } from '@/core/flocks/service';
-import { resolveWorkspaceId } from '@/core/workspace';
-import { getDb } from '@/db';
 import { flockLiveConnectors } from '@/core/flocks/connectors';
 
 /**
@@ -14,12 +12,7 @@ import { flockLiveConnectors } from '@/core/flocks/connectors';
 export async function retryMissedNotesAction(
   flockId: string,
 ): Promise<{ ok: boolean; sent?: number; failed?: number }> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  if (!organizationId) {
-    throw new Error(`No workspace for user ${user.id}`);
-  }
+  const { db, organizationId } = await requireWorkspaceContext();
   const result = await retryMissedReturnFlightNotes(db, flockLiveConnectors().delivery, {
     organizationId,
     flockId,

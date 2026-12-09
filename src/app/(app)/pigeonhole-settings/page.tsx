@@ -1,13 +1,11 @@
 import type { Metadata } from 'next';
 
-import { requireAuthSession } from '@/auth/session';
-import { resolveWorkspaceId } from '@/core/workspace';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   listMemberNames,
   listPigeonholeNameKeys,
   listPigeonholesWithOwners,
 } from '@/data-access/ami';
-import { getDb } from '@/db';
 import { PigeonholeSettingsScreen } from '@/features/ami/PigeonholeSettingsScreen';
 import {
   autonomyLabel,
@@ -45,9 +43,7 @@ export default async function PigeonholeSettingsPage({
 }: {
   searchParams: Promise<{ new?: string }>;
 }) {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const [holes, members, goesToOptions, nameKeys, params] = await Promise.all([
     listPigeonholesWithOwners(db, organizationId),
     listMemberNames(db, organizationId),

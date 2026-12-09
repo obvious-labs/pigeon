@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   EMPTY_QUEUE_TITLE,
   emptyQueueWords,
@@ -17,11 +17,9 @@ import {
   listInboxRows,
   listPigeonholeRows,
 } from '@/core/conversations/queue';
-import { resolveWorkspaceId } from '@/core/workspace';
 import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversations';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import type { PlanId } from '@/core/billing/plans';
-import { getDb } from '@/db';
 import { EmptyState } from '@design/components/EmptyState';
 import { QueueScreen } from '@/features/inbox/QueueScreen';
 import { toQueueRowView } from '@/features/inbox/view';
@@ -59,9 +57,7 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   const filter = parseFilter(filterParam);
   const limit = toLimit(limitParam);
 
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
 
   const sidebar = await getInboxSidebar(db, organizationId);
   const isAll = hole === 'all';

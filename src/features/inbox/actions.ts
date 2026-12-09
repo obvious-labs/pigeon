@@ -11,7 +11,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-import { requireAuthSession } from '@/auth/session';
 import {
   approveDraftForSend,
   editDraftBody,
@@ -32,21 +31,13 @@ import {
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
 import { getHandoffForConversation, getPigeonholeById } from '@/data-access/inbox';
-import { getDb } from '@/db';
-import { resolveWorkspaceId } from '@/core/workspace';
-
-async function actionContext() {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
-  return { db, organizationId, userId: session.user.id };
-}
+import { requireWorkspaceContext } from '@/auth/workspace';
 
 export async function snoozeConversationAction(input: {
   conversationId: string;
   choice: string;
 }): Promise<void> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const picked = snoozeChoice(input.choice, new Date());
   if (!picked) {
     throw new Error(`unknown snooze choice "${input.choice}"`);
@@ -61,13 +52,13 @@ export async function snoozeConversationAction(input: {
 }
 
 export async function markDoneAction(input: { conversationId: string }): Promise<void> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   await markDone(db, { organizationId, conversationId: input.conversationId, userId });
   revalidatePath('/inbox');
 }
 
 export async function reopenConversationAction(input: { conversationId: string }): Promise<void> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   await reopen(db, { organizationId, conversationId: input.conversationId, userId });
   revalidatePath('/inbox');
 }
@@ -76,7 +67,7 @@ export async function assignConversationAction(input: {
   conversationId: string;
   assignedToId: string;
 }): Promise<void> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   await assign(db, {
     organizationId,
     conversationId: input.conversationId,
@@ -90,7 +81,7 @@ export async function moveConversationAction(input: {
   conversationId: string;
   pigeonholeId: string;
 }): Promise<void> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   await move(db, {
     organizationId,
     conversationId: input.conversationId,
@@ -119,7 +110,7 @@ export async function approveDraftAction(input: {
   draftId: string;
   refundApproved: boolean;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const outcome = await approveDraftForSend(db, {
     organizationId,
     draftId: input.draftId,
@@ -131,7 +122,7 @@ export async function approveDraftAction(input: {
 }
 
 export async function undoDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const outcome = await undoDraftWithinWindow(db, {
     organizationId,
     draftId: input.draftId,
@@ -145,7 +136,7 @@ export async function editDraftAction(input: {
   draftId: string;
   body: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const outcome = await editDraftBody(db, {
     organizationId,
     draftId: input.draftId,
@@ -157,7 +148,7 @@ export async function editDraftAction(input: {
 }
 
 export async function takeOverAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const outcome = await takeOverDraft(db, {
     organizationId,
     draftId: input.draftId,
@@ -168,7 +159,7 @@ export async function takeOverAction(input: { draftId: string }): Promise<Answer
 }
 
 export async function retryDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId } = await actionContext();
+  const { db, organizationId } = await requireWorkspaceContext();
   const outcome = await retryFailedDraft(db, {
     organizationId,
     draftId: input.draftId,
@@ -183,7 +174,7 @@ export async function sendReplyAction(input: {
   conversationId: string;
   body: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const created = await sendComposerReply(db, {
     organizationId,
     conversationId: input.conversationId,
@@ -208,7 +199,7 @@ export async function sendReplyAction(input: {
 export async function askAmiAction(input: {
   conversationId: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId } = await actionContext();
+  const { db, organizationId } = await requireWorkspaceContext();
   const result = await answerConversation(db, await amiModelForWorkspace(db, organizationId), {
     organizationId,
     conversationId: input.conversationId,
@@ -225,7 +216,7 @@ export async function askAmiAction(input: {
 export async function loopInTeammateAction(input: {
   conversationId: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await actionContext();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const handoff = await getHandoffForConversation(db, organizationId, input.conversationId);
   if (!handoff?.suggestedUserId) {
     return 'not_found';

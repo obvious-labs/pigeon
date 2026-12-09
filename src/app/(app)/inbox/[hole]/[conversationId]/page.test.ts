@@ -33,12 +33,13 @@ vi.mock('@/auth/session', () => ({
   requireAuthSession: async () => ({ user: { id: 'user-1', name: 'Wren Tomblin' } }),
 }));
 
-vi.mock('@/db', () => ({
-  getDb: () => ({}),
-}));
-
-vi.mock('@/core/workspace', () => ({
-  resolveWorkspaceId: async () => 'org-1',
+vi.mock('@/auth/workspace', () => ({
+  requireWorkspaceContext: async () => ({
+    db: {},
+    organizationId: 'org-1',
+    userId: 'user-1',
+    member: { role: 'member' },
+  }),
 }));
 
 // W-39: the page reads the workspace's stored Gmail consent token; there is

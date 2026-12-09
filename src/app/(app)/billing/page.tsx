@@ -1,10 +1,9 @@
 import { redirect } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
-import { getDb } from '@/db';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { getOrCreateSubscription, getCard, listInvoices } from '@/data-access/billing';
-import { listMembersWithUsers, getOrganization, findMemberByEmail } from '@/data-access/team';
-import { organizationIdForMemberUser } from '@/data-access/feedback';
+import { listMembersWithUsers, getOrganization } from '@/data-access/team';
 
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
@@ -251,22 +250,17 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireAuthSession();
-  const db = await getDb();
-  const organizationId = await organizationIdForMemberUser(db, session.user.id);
-  if (!organizationId) {
-    redirect('/onboarding');
-  }
+  const { db, organizationId, member } = await requireWorkspaceContext();
+  const { user } = await requireAuthSession();
   const params = await searchParams;
-  const [workspace, subscription, cardRow, invoices, members, self] = await Promise.all([
+  const [workspace, subscription, cardRow, invoices, members] = await Promise.all([
     getOrganization(db, organizationId),
     getOrCreateSubscription(db, organizationId),
     getCard(db, organizationId),
     listInvoices(db, organizationId),
     listMembersWithUsers(db, organizationId),
-    findMemberByEmail(db, organizationId, session.user.email),
   ]);
-  if (!workspace || !self) {
+  if (!workspace) {
     redirect('/onboarding');
   }
   const owner = members.find((member) => member.role === 'owner');
@@ -274,10 +268,10 @@ export default async function BillingPage({
     subscription,
     card: cardRow ? { brand: cardRow.brand, last4: cardRow.last4 } : null,
     invoices,
-    viewerRole: self.role,
+    viewerRole: member.role,
     members,
     workspaceName: workspace.name,
-    manager: { name: owner?.name ?? self.name, email: owner?.email ?? self.email },
+    manager: { name: owner?.name ?? user.name, email: owner?.email ?? user.email },
     event: eventOf(params.event),
     now: new Date(),
   });
