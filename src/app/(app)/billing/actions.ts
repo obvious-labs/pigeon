@@ -12,6 +12,7 @@
  */
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { getEnv } from '@/env';
 import {
@@ -19,7 +20,6 @@ import {
   resumeFlock,
   startCheckoutForOwner,
   startTrial,
-  type CheckoutVariant,
   type StartCheckoutOutcome,
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
@@ -96,8 +96,18 @@ function targetOf(outcome: StartCheckoutOutcome): string {
  * on each connector mode) lives in `startCheckoutForOwner`; the action
  * only maps the outcome to where the owner lands. A provider failure
  * redirects to a plain-language error banner — never a silent 500.
+ *
+ * ActionResult exemption (OD10-10, the audit's own "write down the
+ * exemptions"): every outcome is a whole-page redirect — the hosted
+ * checkout, the error banner — so there is no envelope for a client to
+ * draw. The variant still parses with Zod: an unknown one is refused
+ * before any core call.
  */
-export async function startCheckoutAction(variant: CheckoutVariant): Promise<void> {
+export async function startCheckoutAction(variant: string): Promise<void> {
+  const parsed = z.enum(['trial', 'change', 'restart']).safeParse(variant);
+  if (!parsed.success) {
+    redirect(ERROR_TARGETS.checkout);
+  }
   const { db, organizationId, workspaceName, owner } = await requireOwnerBilling();
   const env = getEnv();
   let target: string;
@@ -107,7 +117,7 @@ export async function startCheckoutAction(variant: CheckoutVariant): Promise<voi
       db,
       resolved,
       organizationId,
-      variant,
+      parsed.data,
       {
         ownerEmail: owner.email,
         ownerName: owner.name,
