@@ -74,7 +74,15 @@ export function AnswerArea({
   const editBodyRef = useRef<HTMLTextAreaElement>(null);
   const composerId = `pg-composer-${conversationId}`;
 
-  const undoing = card?.kind === 'sending' && card.undoSeconds !== null && card.undoSeconds > 0;
+  // An approve re-renders this component in place, and useState keeps the
+  // ready state's null — resync the countdown from every card the server
+  // hands over (each render recomputes it from the deadline, so this is
+  // also the drift correction while the local interval ticks).
+  useEffect(() => {
+    setUndoSeconds(card?.kind === 'sending' ? card.undoSeconds : null);
+  }, [card]);
+
+  const undoing = card?.kind === 'sending' && undoSeconds !== null && undoSeconds > 0;
 
   useEffect(() => {
     if (!undoing) return;
