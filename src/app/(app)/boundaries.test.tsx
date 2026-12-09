@@ -27,7 +27,6 @@ describe('(app) error boundary', () => {
     const html = renderToStaticMarkup(<AppError error={boom} reset={() => {}} />);
     expect(html).toContain('Something went wrong');
     expect(html).toContain('Try again');
-    expect(html).toContain('role="alert"');
     expect(html).not.toContain('d1g3st');
     expect(html).not.toContain('render failed');
   });

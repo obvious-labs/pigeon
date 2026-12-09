@@ -19,7 +19,6 @@ export default function AppError({
     <EmptyState
       title="Something went wrong"
       titleAs="h1"
-      role="alert"
       actions={<Button onClick={() => reset()}>Try again</Button>}
     >
       The screen did not load. Nothing was changed. Try again.
