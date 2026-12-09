@@ -10,6 +10,8 @@ export interface ConnectorCardVm {
   kind: ConnectorKind;
   name: string;
   state: ConnectorCardState;
+  /** The connected account, e.g. the support address or "142 pages". */
+  account: string | null;
   /** The card's scope line when connected, e.g. "support@birdseed.example / read, send" (W-51). */
   scopeLine: string | null;
   /** "Connected Sep 14, 9:05 AM by Wren." when connected. */
@@ -69,14 +71,28 @@ function formatConnectedAt(date: Date): string {
 /**
  * The connected scope line (W-51), the way each card words it:
  * "support@birdseed.example / read, send", "142 pages / synced just now /
- * read only", "Installed on app and docs / 2 sites".
+ * read only", "3 shared channels / read, post", "Installed on app and
+ * docs / 2 sites".
  */
-function connectedScopeLine(row: ConnectorRowInput, widgetSiteCount: number): string | null {
+function connectedScopeLine(
+  row: ConnectorRowInput,
+  widgetSiteCount: number,
+  channelCount: number,
+): string | null {
   const account = row.externalAccount;
   const scopes = row.scopes;
   if (row.kind === 'chat_widget') {
     const sites = `${widgetSiteCount} ${widgetSiteCount === 1 ? 'site' : 'sites'}`;
     return account ? `${account} / ${sites}` : `Installed on app and docs / ${sites}`;
+  }
+  if (row.kind === 'slack') {
+    // The prototype ties Slack's scopes to the shared-channel behavior.
+    const channels = `${channelCount} shared ${channelCount === 1 ? 'channel' : 'channels'}`;
+    return scopes ? `${channels} / ${scopes}` : channels;
+  }
+  if (row.kind === 'notion') {
+    // The prototype draws the sync state between the account and the scopes.
+    if (account && scopes) return `${account} / synced just now / ${scopes}`;
   }
   if (account && scopes) return `${account} / ${scopes}`;
   return account ?? scopes;
@@ -85,7 +101,8 @@ function connectedScopeLine(row: ConnectorRowInput, widgetSiteCount: number): st
 /** The "Connected … by …." meta line, or null when the row is not connected. */
 function connectedMetaLine(row: ConnectorRowInput): string | null {
   if (row.state !== 'connected' || row.createdAt === null) return null;
-  const name = row.connectedByName ?? 'a workspace member';
+  // The prototype names the person by first name: "Connected … by Wren."
+  const name = row.connectedByName?.split(' ')[0] ?? 'a workspace member';
   return `Connected ${formatConnectedAt(row.createdAt)} by ${name}.`;
 }
 
@@ -110,7 +127,11 @@ function cardFor(
     kind,
     name: CONNECTOR_NAMES[kind] ?? row.kind,
     state: stateFor(row),
-    scopeLine: row.state === 'connected' ? connectedScopeLine(row, widgetSiteCount) : null,
+    account: row.externalAccount,
+    scopeLine:
+      row.state === 'connected'
+        ? connectedScopeLine(row, widgetSiteCount, channelNames.length)
+        : null,
     connectedMeta: connectedMetaLine(row),
     channelNames: kind === 'slack' ? channelNames : [],
     widgetKey: isWidget ? widgetKey : null,

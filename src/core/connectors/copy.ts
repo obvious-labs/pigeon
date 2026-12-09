@@ -116,10 +116,41 @@ export const COMING_SOON_CARDS: readonly {
   },
 ];
 export const COMING_SOON_LABEL = 'Coming soon';
+/** The coming-soon cards' scope line, as the prototype draws it. */
+export const COMING_SOON_NOTE = 'Coming in a later version.';
+
+const ACCOUNT_PLACEHOLDER = '{account}';
+
+/**
+ * Fills {account} with the connected account, so the Gmail lines name the
+ * workspace's real support address the way the prototype does. Falls back
+ * to the generic words when no account is recorded.
+ */
+function fillAccount(lines: readonly string[], account: string | null): readonly string[] {
+  const where = account ?? 'the support address';
+  return lines.map((line) => line.replaceAll(ACCOUNT_PLACEHOLDER, where));
+}
+
+/** The manage dialog's "What Ami reads" lines, with the account named. */
+export function manageReadsFor(kind: ConnectorKind, account: string | null): readonly string[] {
+  return fillAccount(MANAGE_READS[kind], account);
+}
+
+/** The manage dialog's "What Pigeon does" lines, with the account named. */
+export function manageDoesFor(kind: ConnectorKind, account: string | null): readonly string[] {
+  return fillAccount(MANAGE_DOES[kind], account);
+}
+
+/** The disconnect dialog's "What stops" lines, with the account named. */
+export function disconnectStopsFor(kind: ConnectorKind, account: string | null): readonly string[] {
+  return fillAccount(DISCONNECT_STOPS[kind], account);
+}
 
 /** Manage dialog bodies (W-51): what Ami reads, what Pigeon does. */
-export const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
-  gmail: ['Mail sent to the support address, and the conversations it belongs to'],
+const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
+  // The Gmail lines name the workspace's real support address, as the
+  // prototype does; {account} fills from the connected account.
+  gmail: ['Mail sent to {account}, and the conversations it belongs to'],
   slack: [
     'Messages in the channels you invite Pigeon to',
     'Channel and people names, and email addresses, to tell your team from customers',
@@ -133,10 +164,8 @@ export const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
   ],
 };
 
-export const MANAGE_DOES: Record<ConnectorKind, readonly string[]> = {
-  gmail: [
-    'Sends replies, holding replies, flock updates and Return flight notes from the support address',
-  ],
+const MANAGE_DOES: Record<ConnectorKind, readonly string[]> = {
+  gmail: ['Sends replies, holding replies, flock updates and Return flight notes from {account}'],
   slack: [
     "Posts replies in the customer's thread",
     'Posts one line in #support for each new conversation, and each Kind words message in #wins',
@@ -161,6 +190,9 @@ export const MANAGE_NOTES: Partial<Record<ConnectorKind, readonly string[]>> = {
 };
 
 export const DISCONNECT_LABEL = 'Disconnect';
+/** The disconnect dialog's confirm button, the prototype's full label. */
+export const DISCONNECT_CONFIRM_LABEL = (kind: ConnectorKind) =>
+  `Disconnect ${CONNECTOR_NAMES[kind]}`;
 export const CLOSE_LABEL = 'Close';
 
 /** W-58: the disconnect dialog. */
@@ -174,9 +206,9 @@ export function disconnectLead(kind: ConnectorKind, account: string | null): str
 }
 
 /** What stops, per kind; the prototype draws Gmail's list. */
-export const DISCONNECT_STOPS: Record<ConnectorKind, readonly string[]> = {
+const DISCONNECT_STOPS: Record<ConnectorKind, readonly string[]> = {
   gmail: [
-    'New mail to the support address no longer arrives in Pigeon',
+    'New mail to {account} no longer arrives in Pigeon',
     'Replies, holding replies, flock updates and Return flight notes can no longer go out from it',
   ],
   slack: [

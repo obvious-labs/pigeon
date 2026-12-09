@@ -4,12 +4,13 @@ import { Card } from '../../../../design/system/components/Card';
 import { Chip } from '../../../../design/system/components/Chip';
 import { requireAuthSession } from '@/auth/session';
 import { resolveWorkspaceId } from '@/core/workspace';
+import type { ConnectorKind } from '@/core/connectors/copy';
 import {
   CARD_DESCRIPTION,
   COMING_SOON_CARDS,
   COMING_SOON_LABEL,
+  COMING_SOON_NOTE,
   CONNECTED_COUNT,
-  CONNECTOR_NAMES,
   CONNECTORS_BLURB,
   CONNECTORS_TITLE,
   NEST_BLURB,
@@ -62,7 +63,12 @@ export default async function ConnectorsPage({
           <h1 className="connectors-title">{CONNECTORS_TITLE}</h1>
           <p className="connectors-blurb">{CONNECTORS_BLURB}</p>
         </div>
-        <Chip tone="neutral">{`${view.countConnected} of ${view.countTotal} ${CONNECTED_COUNT}`}</Chip>
+        {/* The prototype's count treatment: a display-font figure with the
+            word "connected" set small and quiet beside it. */}
+        <span className="connectors-count">
+          {`${view.countConnected} of ${view.countTotal}`}
+          <span className="connectors-count-word">{CONNECTED_COUNT}</span>
+        </span>
       </header>
 
       {flag ? (
@@ -78,20 +84,19 @@ export default async function ConnectorsPage({
 
       {view.groups.map((group) => (
         <section key={group.title} className="connectors-group">
-          <h2 className="connectors-group-title">{group.title}</h2>
-          <p className="connectors-group-blurb">{group.blurb}</p>
+          <div className="connectors-group-head">
+            <h2 className="connectors-group-title">{group.title}</h2>
+            <p className="connectors-group-blurb">{group.blurb}</p>
+          </div>
           <div className="connectors-cards">
             {group.cards.map((card) => (
               <div key={card.kind} className="connector-card">
                 <Card>
-                  <div className="connector-card-head">
-                    <span
-                      className={`connector-dot connector-dot--${card.kind}`}
-                      aria-hidden="true"
-                    >
-                      {CONNECTOR_NAMES[card.kind].charAt(0)}
-                    </span>
-                    <h3 className="connector-card-name">{card.name}</h3>
+                  <div className="connector-card-top">
+                    <div className="connector-tile">
+                      <ConnectorMark kind={card.kind} />
+                      <h3 className="connector-tile-name">{card.name}</h3>
+                    </div>
                     {card.state === 'connected' ? (
                       <Chip tone="green">Connected</Chip>
                     ) : card.state === 'needs_attention' ? (
@@ -113,9 +118,6 @@ export default async function ConnectorsPage({
                         : NOT_CONNECTED_ASK[card.kind]}
                     </p>
                   ) : null}
-                  {card.connectedMeta ? (
-                    <p className="connector-card-meta">{card.connectedMeta}</p>
-                  ) : null}
                   <ConnectorActions card={card} appUrl={appUrl} />
                 </Card>
               </div>
@@ -133,8 +135,8 @@ export default async function ConnectorsPage({
           {NEST_ITEMS.map((item) => (
             <div key={item.name} className="connector-nest-card">
               <Card>
-                <div className="connector-card-head">
-                  <h3 className="connector-card-name">{item.name}</h3>
+                <div className="connector-card-top">
+                  <h3 className="connector-tile-name">{item.name}</h3>
                   <Chip tone="neutral">{`${item.votes} votes`}</Chip>
                 </div>
                 <p className="connector-card-description">{item.description}</p>
@@ -150,17 +152,56 @@ export default async function ConnectorsPage({
   );
 }
 
-/** The coming-soon cards of one group. */
+/** The coming-soon cards of one group, with their artwork and scope line. */
 function comingSoonCards(group: 'context' | 'issues') {
   return COMING_SOON_CARDS.filter((card) => card.group === group).map((card) => (
     <div key={card.name} className="connector-card connector-card--coming">
       <Card>
-        <div className="connector-card-head">
-          <h3 className="connector-card-name">{card.name}</h3>
+        <div className="connector-card-top">
+          <div className="connector-tile">
+            <ConnectorMark kind={card.name.toLowerCase() as 'sentry' | 'linear'} />
+            <h3 className="connector-tile-name">{card.name}</h3>
+          </div>
           <Chip tone="neutral">{COMING_SOON_LABEL}</Chip>
         </div>
         <p className="connector-card-description">{card.description}</p>
+        <p className="connector-card-scope">{COMING_SOON_NOTE}</p>
       </Card>
     </div>
   ));
+}
+
+/**
+ * The connector's brand mark, as the prototype draws it: real artwork for
+ * the five providers (the same files the site uses) and the pigeon mark on
+ * its own ink chip for the chat widget.
+ */
+function ConnectorMark({ kind }: { kind: ConnectorKind | 'sentry' | 'linear' }) {
+  if (kind === 'chat_widget') {
+    return (
+      <span className="connector-icon connector-icon--own">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 40 40"
+          width="28"
+          height="28"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle cx="18" cy="20" r="14" fill="var(--ground)" />
+          <path d="M30 16 L39 20 L30 24 Z" fill="var(--ground)" />
+          <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
+          <circle cx="21" cy="17" r="2" fill="var(--ink)" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <img
+      alt=""
+      className="connector-icon"
+      height="44"
+      src={`/site/connector-${kind}.jpg`}
+      width="44"
+    />
+  );
 }

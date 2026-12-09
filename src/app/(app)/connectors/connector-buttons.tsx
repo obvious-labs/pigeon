@@ -16,21 +16,22 @@ import {
   CONNECT_AGAIN_LABEL,
   CONNECT_LABEL,
   CONNECTOR_NAMES,
+  DISCONNECT_CONFIRM_LABEL,
   DISCONNECT_LABEL,
-  DISCONNECT_STOPS,
   DISCONNECT_STOPS_TITLE,
   DISCONNECT_STAYS,
   DISCONNECT_STAYS_TITLE,
   disconnectLead,
+  disconnectStopsFor,
   disconnectTitle,
   GITHUB_CONTINUE_LABEL,
   GITHUB_DIALOG_TITLE,
   GITHUB_WILL_ASK,
   GITHUB_WILL_ASK_TITLE,
-  MANAGE_DOES,
   MANAGE_LABEL,
   MANAGE_NOTES,
-  MANAGE_READS,
+  manageDoesFor,
+  manageReadsFor,
   STRIPE_DIALOG_TITLE,
   STRIPE_KEY_HINT,
   STRIPE_KEY_LABEL,
@@ -190,11 +191,11 @@ function ManageDialog({
       onClose={onClose}
       actions={
         <>
-          <Button tone="quiet" onClick={onClose}>
-            {CLOSE_LABEL}
-          </Button>
-          <Button tone="secondary" onClick={onDisconnect}>
+          <Button tone="quiet" onClick={onDisconnect}>
             {DISCONNECT_LABEL}
+          </Button>
+          <Button tone="secondary" onClick={onClose}>
+            {CLOSE_LABEL}
           </Button>
         </>
       }
@@ -204,13 +205,13 @@ function ManageDialog({
         {card.connectedMeta ? <p className="ob-connector-meta">{card.connectedMeta}</p> : null}
         <p className="ob-connector-section">{`What Ami reads`}</p>
         <ul>
-          {MANAGE_READS[card.kind].map((line) => (
+          {manageReadsFor(card.kind, card.account).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
         <p className="ob-connector-section">{`What Pigeon does`}</p>
         <ul>
-          {MANAGE_DOES[card.kind].map((line) => (
+          {manageDoesFor(card.kind, card.account).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -243,17 +244,17 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
       actions={
         <>
           <Button tone="quiet" onClick={onClose}>{`Keep ${CONNECTOR_NAMES[card.kind]}`}</Button>
-          <Button tone="secondary" disabled={pending} onClick={disconnect}>
-            {DISCONNECT_LABEL}
+          <Button disabled={pending} onClick={disconnect}>
+            {DISCONNECT_CONFIRM_LABEL(card.kind)}
           </Button>
         </>
       }
     >
       <div className="ob-connector-dialog-body">
-        <p>{disconnectLead(card.kind, null)}</p>
+        <p>{disconnectLead(card.kind, card.account)}</p>
         <p className="ob-connector-section">{DISCONNECT_STOPS_TITLE}</p>
         <ul>
-          {DISCONNECT_STOPS[card.kind].map((line) => (
+          {disconnectStopsFor(card.kind, card.account).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
