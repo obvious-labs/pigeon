@@ -22,6 +22,8 @@ vi.mock('@/auth/session', () => ({
 }));
 vi.mock('@/data-access/team', () => ({
   findMemberByEmail: async () => undefined,
+}));
+vi.mock('@/data-access/workspace', () => ({
   getOrganization: async () => undefined,
 }));
 vi.mock('@/data-access/billing', () => ({ getSubscription: async () => undefined }));

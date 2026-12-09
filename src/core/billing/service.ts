@@ -25,6 +25,7 @@ import {
 } from '@/data-access/billing';
 import type { AnyDb } from '@/data-access/types';
 import { member, organization, user } from '@/db/schema';
+import { memberUserJoin } from '@/data-access/scoping';
 import { and, eq } from 'drizzle-orm';
 import { getEnv } from '@/env';
 import { createEmailConnector } from '@/integrations/email';
@@ -460,7 +461,7 @@ export async function ownerOf(db: AnyDb, organizationId: string) {
   const rows = await db
     .select({ userId: user.id, email: user.email, workspaceName: organization.name })
     .from(member)
-    .innerJoin(user, eq(user.id, member.userId))
+    .innerJoin(user, memberUserJoin)
     .innerJoin(organization, eq(organization.id, member.organizationId))
     .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
     .limit(1);

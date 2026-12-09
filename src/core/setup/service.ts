@@ -25,7 +25,6 @@ import type { AnyDb } from '@/data-access/types';
 import {
   firstFreeSlug,
   getConnector,
-  getOrganization,
   insertOrganization,
   insertOwnerMember,
   insertPigeonholes,
@@ -41,6 +40,7 @@ import {
 import { BUILTIN_PIGEONHOLES } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
 import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
+import { getOrganization } from '@/data-access/workspace';
 import { sortRecentMail, type SortRead } from './read';
 
 export type { SortRead };

@@ -23,7 +23,7 @@ import {
   type StartCheckoutOutcome,
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
-import { getOrganization } from '@/data-access/team';
+import { getOrganization } from '@/data-access/workspace';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 

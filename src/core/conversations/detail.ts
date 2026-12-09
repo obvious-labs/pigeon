@@ -4,6 +4,7 @@
  * and the customer's details.
  */
 import type { AnyDb } from '@/data-access/types';
+import { RowNotFoundError } from '@/data-access/scoping';
 import type { AutonomyLevel } from '@/core/ami/autonomy';
 import { parseAutonomyLevel } from '@/core/ami/autonomy';
 import {
@@ -149,7 +150,7 @@ export async function getConversationDetail(
   }
   const customerRow = await getCustomer(db, organizationId, conversationRow.customerId);
   if (!customerRow) {
-    throw new Error(`conversation ${conversationId} names a missing customer`);
+    throw new RowNotFoundError('customer', conversationRow.customerId);
   }
 
   const [assignee, messageRows, conversationCount, draftRow, handoffRow, loopInRows, earlier] =

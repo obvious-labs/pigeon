@@ -2,6 +2,7 @@
 import { eq } from 'drizzle-orm';
 
 import { member, organization } from '@/db/schema';
+import type { OrganizationRow } from './setup';
 import type { AnyDb } from './types';
 
 /**
@@ -23,4 +24,17 @@ export async function getWorkspaceIdForUser(
     .orderBy(organization.createdAt)
     .limit(1);
   return rows[0]?.organizationId;
+}
+
+/** The workspace row by id, undefined when the id is another workspace's. */
+export async function getOrganization(
+  db: AnyDb,
+  organizationId: string,
+): Promise<OrganizationRow | undefined> {
+  const rows = await db
+    .select()
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1);
+  return rows[0];
 }

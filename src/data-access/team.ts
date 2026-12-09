@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import { invitation, member, organization, user } from '@/db/schema';
+import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
 export type MemberRow = typeof member.$inferSelect;
@@ -41,7 +42,7 @@ export async function listMembersWithUsers(
       joinedAt: member.createdAt,
     })
     .from(member)
-    .innerJoin(user, eq(member.userId, user.id))
+    .innerJoin(user, memberUserJoin)
     .where(eq(member.organizationId, organizationId))
     .orderBy(asc(member.createdAt));
   return rows;
@@ -105,22 +106,6 @@ export async function getInvitationDetail(
   };
 }
 
-/** The workspace row: the team page's name and support address. */
-export async function getOrganization(
-  db: AnyDb,
-  organizationId: string,
-): Promise<{ id: string; name: string; supportAddress: string | null } | undefined> {
-  const rows = await db
-    .select({
-      id: organization.id,
-      name: organization.name,
-      supportAddress: organization.supportAddress,
-    })
-    .from(organization)
-    .where(eq(organization.id, organizationId));
-  return rows[0];
-}
-
 /**
  * The person's own membership row, found by userId — the role checks read
  * the session's identity, never an email spelling from a form or profile.
@@ -155,7 +140,7 @@ export async function findMemberByEmail(
       joinedAt: member.createdAt,
     })
     .from(member)
-    .innerJoin(user, eq(member.userId, user.id))
+    .innerJoin(user, memberUserJoin)
     .where(
       and(eq(member.organizationId, organizationId), sql`lower(${user.email}) = lower(${email})`),
     );

@@ -10,6 +10,7 @@
 import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm';
 
 import { member, organization, subscription, user } from '@/db/schema';
+import { memberUserJoin } from '@/data-access/scoping';
 import type { AnyDb } from '@/data-access/types';
 import { updateSubscription } from '@/data-access/billing';
 import { getEnv } from '@/env';
@@ -95,7 +96,7 @@ export async function sendTrialReminders(
       member,
       and(eq(member.organizationId, subscription.organizationId), eq(member.role, 'owner')),
     )
-    .innerJoin(user, eq(user.id, member.userId))
+    .innerJoin(user, memberUserJoin)
     .where(
       and(
         eq(subscription.plan, 'flock_trial'),

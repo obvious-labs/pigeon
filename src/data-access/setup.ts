@@ -75,18 +75,6 @@ export async function listOrganizationsForUser(
   return rows.map((row) => row.organization);
 }
 
-export async function getOrganization(
-  db: AnyDb,
-  organizationId: string,
-): Promise<OrganizationRow | undefined> {
-  const rows = await db
-    .select()
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1);
-  return rows[0];
-}
-
 export async function updateOrganization(
   db: AnyDb,
   organizationId: string,

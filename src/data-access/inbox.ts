@@ -7,6 +7,8 @@ import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-o
 import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
+import { draftConversationJoin, inQueue } from './scoping';
+
 import {
   activityLog,
   amiDecision,
@@ -22,7 +24,6 @@ import {
   handoff,
   member,
   message,
-  organization,
   pigeonhole,
   user,
 } from '@/db/schema';
@@ -33,11 +34,6 @@ import type { AnyDb } from './types';
 /** The user table joined twice for loop-ins: who was looped in, who acted. */
 const loopedInUser = alias(user, 'looped_in_user');
 const actorUser = alias(user, 'loop_in_actor');
-
-/** Queue membership: not done, and not snoozed into the future (W-14, W-17). */
-const inQueue = sql`(${conversation.status} <> 'done') and (
-  ${conversation.snoozedUntil} is null or ${conversation.snoozedUntil} <= now()
-)`;
 
 /**
  * The workspace's conversation ids as a subquery. `ami_draft` carries no
@@ -960,7 +956,7 @@ export async function getDraftById(
   const rows = await db
     .select({ draft: amiDraft })
     .from(amiDraft)
-    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .innerJoin(conversation, draftConversationJoin)
     .where(and(eq(amiDraft.id, draftId), eq(conversation.organizationId, organizationId)))
     .limit(1);
   return rows[0]?.draft;
@@ -1026,7 +1022,7 @@ export async function getLatestDraftForConversation(
   const rows = await db
     .select({ draft: amiDraft })
     .from(amiDraft)
-    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .innerJoin(conversation, draftConversationJoin)
     .where(
       and(
         eq(conversation.organizationId, organizationId),
@@ -1155,7 +1151,7 @@ export async function listDuePendingDrafts(
   const rows = await db
     .select({ draft: amiDraft, conversation: conversation })
     .from(amiDraft)
-    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .innerJoin(conversation, draftConversationJoin)
     .where(and(eq(amiDraft.status, 'pending_send'), lte(amiDraft.undoDeadline, now)))
     .orderBy(amiDraft.undoDeadline);
   return rows;
@@ -1262,7 +1258,7 @@ export async function countActiveAmiDrafts(db: AnyDb, organizationId: string): P
   const rows = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(amiDraft)
-    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .innerJoin(conversation, draftConversationJoin)
     .where(
       and(
         eq(conversation.organizationId, organizationId),
@@ -1401,14 +1397,17 @@ export async function getCustomerByEmail(
   return rows[0];
 }
 
-/** The workspace row, undefined when the id is another workspace's. */
-export async function getOrganization(db: AnyDb, organizationId: string) {
+/** The workspace id a signed-in user belongs to, undefined when they do not. */
+export async function getOrganizationIdByUser(
+  db: AnyDb,
+  userId: string,
+): Promise<string | undefined> {
   const rows = await db
-    .select()
-    .from(organization)
-    .where(eq(organization.id, organizationId))
+    .select({ organizationId: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, userId))
     .limit(1);
-  return rows[0];
+  return rows[0]?.organizationId;
 }
 
 /** A connector of one kind in the workspace, undefined when it is not connected. */

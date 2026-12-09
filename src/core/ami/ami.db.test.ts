@@ -484,7 +484,10 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         draftId: draft.id,
         approvedById: userId,
         refundApproved: true,
-        now: new Date('2026-12-09T10:00:00.000Z'),
+        // The undo window (10s, copy.ts) is checked against the real clock
+        // inside undoDraftSend; approving at a frozen past instant makes the
+        // undo permanently too_late once that instant is 10s behind us.
+        now: new Date(),
       });
       const undone = await undoDraftWithinWindow(db, {
         organizationId: orgId,

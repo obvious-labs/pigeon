@@ -8,6 +8,9 @@
 import { and, desc, eq, gte, like, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
+import { getOrganization } from './workspace';
+import { memberUserJoin } from './scoping';
+
 import {
   activityLog,
   amiDraft,
@@ -222,12 +225,7 @@ export async function setAmiPausedAt(
 }
 
 export async function getOrganizationRow(db: AnyDb, organizationId: string) {
-  const rows = await db
-    .select()
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1);
-  return rows[0];
+  return getOrganization(db, organizationId);
 }
 
 /**
@@ -414,7 +412,7 @@ export async function listMemberNames(
   return db
     .select({ id: user.id, name: user.name })
     .from(member)
-    .innerJoin(user, eq(member.userId, user.id))
+    .innerJoin(user, memberUserJoin)
     .where(eq(member.organizationId, organizationId))
     .orderBy(user.name);
 }
