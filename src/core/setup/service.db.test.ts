@@ -501,7 +501,12 @@ describe('setup service over PGlite with the scripted doubles', () => {
       const before = await getSetupState(db, organization.id);
       expect(before && isSetupIncomplete(before)).toBe(true);
 
-      await releaseAmi(db, organization.id, new Date('2026-12-08T12:00:00Z'));
+      await releaseAmi(
+        db,
+        organization.id,
+        { startingAutonomy: 'draft_only' },
+        new Date('2026-12-08T12:00:00Z'),
+      );
       const after = await getSetupState(db, organization.id);
       expect(after?.finished).toBe(true);
       expect(after && isSetupIncomplete(after)).toBe(false);

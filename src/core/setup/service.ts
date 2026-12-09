@@ -31,6 +31,7 @@ import {
   listPigeonholes,
   updateOrganization,
   updatePigeonholeAutonomy,
+  updatePigeonholeAutonomyForAll,
   upsertConnector,
   type ConnectorRow,
   type OrganizationRow,
@@ -472,12 +473,26 @@ export async function savePastMailChoice(
   });
 }
 
-/** Step 4's last click (W-9, W-10): the leash comes off; setup is finished. */
+/**
+ * Step 4's last click (W-9, W-10): the chosen starting autonomy applies to
+ * every pigeonhole (the prototype's step 4 is one choice for the whole
+ * workspace — "Pick a starting point for every pigeonhole"), then the leash
+ * comes off and setup is finished. Unknown levels are refused loudly — the
+ * UI only offers the three.
+ */
 export async function releaseAmi(
   db: AnyDb,
   organizationId: string,
+  input: { startingAutonomy: string },
   now: Date = new Date(),
 ): Promise<void> {
+  if (!isAutonomyLevel(input.startingAutonomy)) {
+    throw new Error(`Unknown leash level: ${input.startingAutonomy}`);
+  }
+  await updatePigeonholeAutonomyForAll(db, {
+    organizationId,
+    autonomy: input.startingAutonomy,
+  });
   await updateOrganization(db, organizationId, { setupFinishedAt: now });
 }
 

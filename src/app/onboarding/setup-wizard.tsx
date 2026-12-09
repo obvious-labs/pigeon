@@ -4,15 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { signOutAction } from '../(app)/sign-out-action';
 import { Button } from '../../../design/system/components/Button';
-import { Marker } from '../../../design/system/components/Marker';
-import { Segmented } from '../../../design/system/components/Segmented';
 import { Field } from '../../../design/system/components/Field';
 import {
   goToStepAction,
   releaseAction,
   runSetupReadAction,
   savePastMailChoiceAction,
-  setAutonomyAction,
   startConsentAction,
   type ActionResult,
 } from './actions';
@@ -82,10 +79,25 @@ const PAST_MAIL_OPTIONS: { value: PastMailChoice; label: string; note: string }[
   },
 ];
 
-const LEASH_LEVELS: { value: AutonomyLevel; label: string }[] = [
-  { value: 'draft_only', label: 'Draft only' },
-  { value: 'ask_first', label: 'Ask first' },
-  { value: 'send', label: 'Send' },
+/** The three leash levels, word for word from the prototype's step-4 fieldset
+ *  (first-run.html onboarding-autonomy): one starting autonomy for every
+ *  pigeonhole, each with its explanation under it. */
+const LEASH_LEVELS: { value: AutonomyLevel; label: string; note: string }[] = [
+  {
+    value: 'draft_only',
+    label: 'Draft only',
+    note: 'Ami writes every reply and a person sends it.',
+  },
+  {
+    value: 'ask_first',
+    label: 'Ask first',
+    note: 'Ami sends after one tap of approval.',
+  },
+  {
+    value: 'send',
+    label: 'Send',
+    note: 'Ami replies on its own and logs what it did.',
+  },
 ];
 
 const CONNECTORS: {
@@ -100,11 +112,6 @@ const CONNECTORS: {
   { name: 'GitHub', description: 'Know the moment a fix ships.', state: 'connectable' },
 ];
 
-/** nameKey ('kind_words') maps to the Marker component's kind ('kind-words'). */
-function markerKind(nameKey: string) {
-  return nameKey.replace(/_/g, '-') as Parameters<typeof Marker>[0]['kind'];
-}
-
 export function SetupWizard(props: SetupWizardProps) {
   const [address, setAddress] = useState(props.supportAddress);
   const [addressError, setAddressError] = useState<string | undefined>();
@@ -112,10 +119,11 @@ export function SetupWizard(props: SetupWizardProps) {
   const [pastChoice, setPastChoice] = useState<PastMailChoice>(
     props.pastMailChoice ?? 'from_now_on',
   );
-  // Step 4's clicked levels, held locally so the row shows the click at once
-  // (the Segmented control is uncontrolled) and the values survive the server
-  // props lagging behind a queued save.
-  const [leashLevels, setLeashLevels] = useState<Record<string, AutonomyLevel>>({});
+  // Step 4's chosen starting autonomy, held locally so the choice card shows
+  // the click at once; releasing applies it to every pigeonhole (the
+  // prototype's step 4 is one choice for the whole workspace, not one per
+  // hole).
+  const [leash, setLeash] = useState<AutonomyLevel>('draft_only');
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingDepth = useRef(0);
 
@@ -154,10 +162,6 @@ export function SetupWizard(props: SetupWizardProps) {
   }
 
   const goTo = (step: number) => run(() => goToStepAction(step));
-  const setAutonomyFor = (holeId: string, level: AutonomyLevel) => {
-    setLeashLevels((current) => ({ ...current, [holeId]: level }));
-    run(() => setAutonomyAction(holeId, level));
-  };
 
   const rail = (
     <aside className="ob-onboard-side">
@@ -280,6 +284,17 @@ export function SetupWizard(props: SetupWizardProps) {
     </aside>
   );
 
+  const phoneFoot = (
+    // The prototype's mobile-only Sign out foot (first-run.html:
+    // .ob-onboard-phonefoot is display:none above 799px, where the rail's
+    // own Sign out shows instead).
+    <div className="ob-onboard-phonefoot">
+      <Button tone="quiet" size="lg" onClick={signOut}>
+        Sign out
+      </Button>
+    </div>
+  );
+
   if (
     isDoneScreen({
       finished: props.finished,
@@ -296,13 +311,14 @@ export function SetupWizard(props: SetupWizardProps) {
         {rail}
         <main className="ob-onboard-step">
           <div className="ob-onboard-content">
-            <p className="pg-t-page ob-step-heading" tabIndex={-1}>
-              All set
-            </p>
+            <p className="pg-t-eyebrow ob-step-eyebrow">All set</p>
+            <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
+              Ami is in the air.
+            </h1>
             <p className="pg-t-lead ob-onboard-lead">
-              Ami is in the air. New messages are sorted as they land, and drafts wait for you.
+              New messages are sorted as they land, and drafts wait for you.
             </p>
-            <ul className="ob-done-list">
+            <ul className="ob-finish-bullets">
               {props.read ? (
                 <li>
                   {props.read.sorted} messages sorted into {props.read.tallies.length} pigeonholes
@@ -317,7 +333,7 @@ export function SetupWizard(props: SetupWizardProps) {
               </li>
               <li>{leashSentence(props.pigeonholes.map((hole) => hole.autonomy))}</li>
             </ul>
-            <div className="ob-done-actions">
+            <div className="ob-step-actions">
               <Button size="lg" onClick={() => (window.location.href = '/inbox/all')}>
                 Open the inbox
               </Button>
@@ -331,6 +347,7 @@ export function SetupWizard(props: SetupWizardProps) {
             </div>
           </div>
         </main>
+        {phoneFoot}
       </div>
     );
   }
@@ -359,7 +376,6 @@ export function SetupWizard(props: SetupWizardProps) {
           )}
           {props.step === 2 && (
             <StepPigeonholes
-              holes={props.pigeonholes}
               read={props.read ?? null}
               readError={props.readError}
               connected={props.connected}
@@ -378,18 +394,16 @@ export function SetupWizard(props: SetupWizardProps) {
           )}
           {props.step === 4 && (
             <StepLeash
-              holes={props.pigeonholes.map((hole) => ({
-                ...hole,
-                autonomy: leashLevels[hole.id] ?? hole.autonomy,
-              }))}
+              chosen={leash}
               pending={pending}
               onBack={() => run(() => goToStepAction(3))}
-              onRelease={() => run(releaseAction)}
-              onSetAutonomy={(holeId, level) => setAutonomyFor(holeId, level)}
+              onRelease={() => run(() => releaseAction(leash))}
+              onChoose={(level) => setLeash(level)}
             />
           )}
         </div>
       </main>
+      {phoneFoot}
     </div>
   );
 }
@@ -551,7 +565,6 @@ function StepInbox(props: StepInboxProps) {
 }
 
 interface StepPigeonholesProps {
-  holes: SetupWizardProps['pigeonholes'];
   read: SortRead | null;
   readError?: string;
   connected: boolean;
@@ -611,7 +624,7 @@ function StepPigeonholes(props: StepPigeonholesProps) {
       {shownRead ? null : props.connected && !readError ? (
         <p className="pg-t-meta" role="status">
           {reading
-            ? 'Ami is reading your last messages — this can take half a minute.'
+            ? 'Ami is reading your last messages. This can take half a minute.'
             : 'Ami is about to read your last messages.'}
         </p>
       ) : null}
@@ -642,15 +655,6 @@ function StepPigeonholes(props: StepPigeonholesProps) {
           ))}
         </div>
       )}
-      <div className="ob-scan-holes">
-        {props.holes.map((hole) => (
-          <div className="ob-scan-hole" key={hole.id}>
-            <Marker kind={markerKind(hole.nameKey)} />
-            <b>{hole.name}</b>
-            <span className="pg-t-meta">{hole.description}</span>
-          </div>
-        ))}
-      </div>
       <div className="ob-step-actions">
         <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onBack}>
           Back
@@ -683,13 +687,6 @@ function StepConnectors(props: StepConnectorsProps) {
         later.
       </p>
       <div className="ob-connectors">
-        <div className="ob-connector-row">
-          <div className="ob-connector-copy">
-            <b>Gmail</b>
-            <span className="pg-t-meta">Your support inbox, from step 1.</span>
-          </div>
-          {props.connected && <span className="ob-connector-state">Connected</span>}
-        </div>
         {CONNECTORS.map((connector) => (
           <div className="ob-connector-row" key={connector.name}>
             <div className="ob-connector-copy">
@@ -722,11 +719,11 @@ function StepConnectors(props: StepConnectorsProps) {
 }
 
 interface StepLeashProps {
-  holes: SetupWizardProps['pigeonholes'];
+  chosen: AutonomyLevel;
   pending: boolean;
   onBack: () => void;
   onRelease: () => void;
-  onSetAutonomy: (holeId: string, level: AutonomyLevel) => void;
+  onChoose: (level: AutonomyLevel) => void;
 }
 
 function StepLeash(props: StepLeashProps) {
@@ -739,25 +736,21 @@ function StepLeash(props: StepLeashProps) {
       <p className="pg-t-lead ob-onboard-lead">
         Pick a starting point for every pigeonhole. You can loosen or tighten each one later.
       </p>
-      <div className="ob-leash">
-        {props.holes.map((hole) => (
-          <div className="ob-leash-row" key={hole.id}>
-            <div className="ob-leash-copy">
-              <b>{hole.name}</b>
-              <span className="pg-t-meta">Starting autonomy</span>
-            </div>
-            <Segmented
-              label={`Autonomy for ${hole.name}`}
-              options={LEASH_LEVELS.map((level) => level.label)}
-              selected={LEASH_LEVELS.findIndex((level) => level.value === hole.autonomy)}
-              onSelect={(index) => {
-                const level = LEASH_LEVELS[index];
-                if (level) props.onSetAutonomy(hole.id, level.value);
-              }}
-            />
-          </div>
+      <fieldset className="ob-choices">
+        <legend className="pg-visually-hidden">Starting autonomy</legend>
+        {LEASH_LEVELS.map((level) => (
+          <button
+            key={level.value}
+            type="button"
+            className="pg-choice"
+            aria-pressed={props.chosen === level.value}
+            onClick={() => props.onChoose(level.value)}
+          >
+            <b>{level.label}</b>
+            <span>{level.note}</span>
+          </button>
         ))}
-      </div>
+      </fieldset>
       <div className="ob-step-actions">
         <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onBack}>
           Back
