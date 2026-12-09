@@ -119,8 +119,17 @@ export const CONNECTORS = [
   },
 ] as const;
 
-/** The chat widget's two allowed sites ("Installed on app and docs", W-57). */
-export const CHAT_WIDGET_SITES = ['https://app.birdseed.example', 'https://docs.birdseed.example'];
+/**
+ * The chat widget's allowed sites ("Installed on app and docs", W-57), plus the
+ * deployed Pigeon host itself (trypigeon.app), where the checker embeds the
+ * widget to verify the launcher (C-6).
+ */
+export const CHAT_WIDGET_SITES = [
+  'https://app.birdseed.example',
+  'https://docs.birdseed.example',
+  'https://trypigeon.app',
+  'https://www.trypigeon.app',
+];
 
 /**
  * The shared customer Slack channels (C-11): channel id to workspace via
