@@ -170,20 +170,25 @@ export async function ensureWorkspaceForUser(
 
   const name = workspaceNameForEmail(user.email);
   const slug = await firstFreeSlug(db, slugifyWorkspaceName(name));
-  const organization = await insertOrganization(db, { name, slug });
-  await insertOwnerMember(db, { organizationId: organization.id, userId: user.id });
-  await insertPigeonholes(
-    db,
-    organization.id,
-    BUILTIN_PIGEONHOLES.map((hole, index) => ({
-      name: hole.name,
-      nameKey: hole.key,
-      description: hole.description,
-      color: hole.color,
-      autonomy: hole.defaultAutonomy,
-      sortOrder: index,
-    })),
-  );
+  // W-5: org, owner membership and the eight pigeonholes commit together —
+  // a half-created workspace would sign nobody in and break every count.
+  const organization = await db.transaction(async (tx) => {
+    const created = await insertOrganization(tx, { name, slug });
+    await insertOwnerMember(tx, { organizationId: created.id, userId: user.id });
+    await insertPigeonholes(
+      tx,
+      created.id,
+      BUILTIN_PIGEONHOLES.map((hole, index) => ({
+        name: hole.name,
+        nameKey: hole.key,
+        description: hole.description,
+        color: hole.color,
+        autonomy: hole.defaultAutonomy,
+        sortOrder: index,
+      })),
+    );
+    return created;
+  });
 
   // The sign-up alert (OD-3) fires only on creation, strictly after the
   // workspace rows are committed: a Slack delay never delays workspace

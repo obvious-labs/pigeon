@@ -89,6 +89,22 @@ function at(iso: string): Date {
   return new Date(iso);
 }
 
+/**
+ * The demo's one live-clock-dependent time: queue membership reads
+ * `snoozedUntil` against now (W-17), so a fixed date goes stale the moment
+ * the wall clock passes it — the W-12 count reads 62 on every fresh seed
+ * after that (found 2026-12-09 09:20 UTC). Keep the demo's semantics
+ * ("snoozed until 9 AM UTC") and roll the pinned date forward whole days
+ * until it is again in the future; every other seeded time stays fixed.
+ */
+function snoozeAt(iso: string, now: Date): Date {
+  const target = at(iso);
+  while (target <= now) {
+    target.setUTCDate(target.getUTCDate() + 1);
+  }
+  return target;
+}
+
 /** A timestamp on the demo day, at whole hours and minutes UTC. */
 function onDay(day: string, hours: number, minutes = 0): Date {
   return new Date(
@@ -443,7 +459,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       at: arrival,
       status,
       conf: spec.conf ?? null,
-      snoozedUntil: spec.snoozedUntil ? at(spec.snoozedUntil) : null,
+      snoozedUntil: spec.snoozedUntil ? snoozeAt(spec.snoozedUntil, new Date()) : null,
       lastMessageAt,
       handoffReason: spec.handoff?.reason ?? null,
     });

@@ -225,29 +225,32 @@ export async function dispatchDraft(
     return 'failed';
   }
 
-  // The provider accepted: the send-once lock closes here.
-  await markDraftSent(db, { draftId: claimed.id });
-
-  await addMessage(db, {
-    id: crypto.randomUUID(),
-    organizationId: input.organizationId,
-    conversationId: claimed.conversationId,
-    direction: 'outgoing',
-    channel,
-    body: claimed.body,
-    sentByType: claimed.senderType,
-    sentByUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
-    approvedByUserId: claimed.senderType === 'ami' ? claimed.approvedById : null,
-    externalThreadId: externalThreadId ?? null,
-    externalChannelId: route.externalChannelId,
-    createdAt: now,
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: claimed.conversationId,
-    action: 'sent',
-    actorType: claimed.senderType,
-    actorUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
+  // The provider accepted: the send-once lock closes here. The sent stamp,
+  // the thread message and the log line commit together — a send that
+  // crashed between them would show sent with no reply in the thread.
+  await db.transaction(async (tx) => {
+    await markDraftSent(tx, { draftId: claimed.id });
+    await addMessage(tx, {
+      id: crypto.randomUUID(),
+      organizationId: input.organizationId,
+      conversationId: claimed.conversationId,
+      direction: 'outgoing',
+      channel,
+      body: claimed.body,
+      sentByType: claimed.senderType,
+      sentByUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
+      approvedByUserId: claimed.senderType === 'ami' ? claimed.approvedById : null,
+      externalThreadId: externalThreadId ?? null,
+      externalChannelId: route.externalChannelId,
+      createdAt: now,
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: claimed.conversationId,
+      action: 'sent',
+      actorType: claimed.senderType,
+      actorUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
+    });
   });
 
   // The refund runs after the reply is out (W-24), only on the person's
@@ -340,12 +343,16 @@ export async function takeOverDraft(
   if (!draft) {
     return 'not_found';
   }
-  const taken = await setDraftAside(db, {
-    organizationId: input.organizationId,
-    draftId: input.draftId,
-  });
-  if (taken) {
-    await recordActivity(db, {
+  // The take-over and its log line commit together or not at all.
+  return db.transaction(async (tx) => {
+    const taken = await setDraftAside(tx, {
+      organizationId: input.organizationId,
+      draftId: input.draftId,
+    });
+    if (!taken) {
+      return 'not_found' as const;
+    }
+    await recordActivity(tx, {
       organizationId: input.organizationId,
       conversationId: draft.conversationId,
       action: 'handed_off',
@@ -353,8 +360,8 @@ export async function takeOverDraft(
       actorUserId: input.takenById,
       detail: 'Took over from Ami.',
     });
-  }
-  return taken ? 'taken' : 'not_found';
+    return 'taken' as const;
+  });
 }
 
 export type EditOutcome = 'edited' | 'not_found';
@@ -368,23 +375,26 @@ export async function editDraftBody(
   if (!draft) {
     return 'not_found';
   }
-  const edited = await editDraftRow(db, {
-    organizationId: input.organizationId,
-    draftId: input.draftId,
-    body: input.body,
-    editedById: input.editedById,
+  // The edit and its log line commit together or not at all.
+  return db.transaction(async (tx) => {
+    const edited = await editDraftRow(tx, {
+      organizationId: input.organizationId,
+      draftId: input.draftId,
+      body: input.body,
+      editedById: input.editedById,
+    });
+    if (!edited) {
+      return 'not_found' as const;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: edited.conversationId,
+      action: 'edited',
+      actorType: 'user',
+      actorUserId: input.editedById,
+    });
+    return 'edited' as const;
   });
-  if (!edited) {
-    return 'not_found';
-  }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: edited.conversationId,
-    action: 'edited',
-    actorType: 'user',
-    actorUserId: input.editedById,
-  });
-  return 'edited';
 }
 
 /**
@@ -410,30 +420,35 @@ export async function sendComposerReply(
   if (!conversationRow) {
     return undefined;
   }
-  const draft = await createAmiDraft(db, {
-    organizationId: input.organizationId,
-    conversationId: input.conversationId,
-    body: input.body,
-    senderType: 'user',
+  // The composer's three writes — the draft, its approval and the log line —
+  // commit together or not at all (W-27): a half-applied reply would set
+  // aside the old draft with nothing pending to send.
+  return db.transaction(async (tx) => {
+    const draft = await createAmiDraft(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversationId,
+      body: input.body,
+      senderType: 'user',
+    });
+    // The same pending-send mechanism as an approved Ami draft (W-27): the
+    // composer reply holds through the undo window, then dispatches.
+    await approveDraft(tx, {
+      organizationId: input.organizationId,
+      draftId: draft.id,
+      approvedById: input.senderId,
+      refundApproved: false,
+      undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversationId,
+      action: 'drafted',
+      actorType: 'user',
+      actorUserId: input.senderId,
+      detail: 'Wrote the reply.',
+    });
+    return { draftId: draft.id };
   });
-  // The same pending-send mechanism as an approved Ami draft (W-27): the
-  // composer reply holds through the undo window, then dispatches.
-  await approveDraft(db, {
-    organizationId: input.organizationId,
-    draftId: draft.id,
-    approvedById: input.senderId,
-    refundApproved: false,
-    undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
-  });
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: input.conversationId,
-    action: 'drafted',
-    actorType: 'user',
-    actorUserId: input.senderId,
-    detail: 'Wrote the reply.',
-  });
-  return { draftId: draft.id };
 }
 
 export type RetryOutcome = 'pending' | 'not_found' | 'cant_be_done';

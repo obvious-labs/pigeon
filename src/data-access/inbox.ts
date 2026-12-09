@@ -172,30 +172,37 @@ export async function createLoopIn(
     actorUserId: string;
   },
 ): Promise<'created' | 'already'> {
-  const inserted = await db
-    .insert(conversationLoopIn)
-    .values({
-      id: randomUUID(),
+  // The loop-in row and its log line land together or not at all.
+  const inserted = await db.transaction(async (tx) => {
+    const rows = await tx
+      .insert(conversationLoopIn)
+      .values({
+        id: randomUUID(),
+        organizationId: input.organizationId,
+        conversationId: input.conversationId,
+        loopedInUserId: input.loopedInUserId,
+        loopedInById: input.actorUserId,
+        suggestedByAmi: false,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (rows.length === 0) {
+      return undefined;
+    }
+    await recordActivity(tx, {
       organizationId: input.organizationId,
       conversationId: input.conversationId,
-      loopedInUserId: input.loopedInUserId,
-      loopedInById: input.actorUserId,
-      suggestedByAmi: false,
-    })
-    .onConflictDoNothing()
-    .returning();
-  if (inserted.length === 0) {
+      action: 'looped_in',
+      // W-42: actorType is the kind of actor ('ami' or 'user'), never the
+      // actor's id — the id rides actorUserId, where the log's join reads it.
+      actorType: 'user',
+      actorUserId: input.actorUserId,
+    });
+    return rows[0];
+  });
+  if (!inserted) {
     return 'already';
   }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: input.conversationId,
-    action: 'looped_in',
-    // W-42: actorType is the kind of actor ('ami' or 'user'), never the
-    // actor's id — the id rides actorUserId, where the log's join reads it.
-    actorType: 'user',
-    actorUserId: input.actorUserId,
-  });
   return 'created';
 }
 
@@ -246,28 +253,32 @@ export async function moveConversation(
   if (!target) {
     return undefined;
   }
-  const rows = await db
-    .update(conversation)
-    .set({ pigeonholeId: input.pigeonholeId })
-    .where(
-      and(
-        eq(conversation.organizationId, input.organizationId),
-        eq(conversation.id, input.conversationId),
-      ),
-    )
-    .returning();
-  const moved = rows[0];
-  if (!moved) {
-    return undefined;
-  }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: moved.id,
-    action: 'moved',
-    actorType: 'user',
-    actorUserId: input.movedById,
+  // Update and log move together (W-42): one transaction, so a half-applied
+  // move can never leave a conversation moved with no log line.
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ pigeonholeId: input.pigeonholeId })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const moved = rows[0];
+    if (!moved) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: moved.id,
+      action: 'moved',
+      actorType: 'user',
+      actorUserId: input.movedById,
+    });
+    return moved;
   });
-  return moved;
 }
 
 /** A pigeonhole by its case- and spacing-insensitive key (W-47, W-13). */
@@ -474,28 +485,30 @@ export async function snoozeConversation(
   db: AnyDb,
   input: { organizationId: string; conversationId: string; until: Date; snoozedById: string },
 ): Promise<typeof conversation.$inferSelect | undefined> {
-  const rows = await db
-    .update(conversation)
-    .set({ snoozedUntil: input.until })
-    .where(
-      and(
-        eq(conversation.organizationId, input.organizationId),
-        eq(conversation.id, input.conversationId),
-      ),
-    )
-    .returning();
-  const snoozed = rows[0];
-  if (!snoozed) {
-    return undefined;
-  }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: snoozed.id,
-    action: 'snoozed',
-    actorType: 'user',
-    actorUserId: input.snoozedById,
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ snoozedUntil: input.until })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const snoozed = rows[0];
+    if (!snoozed) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: snoozed.id,
+      action: 'snoozed',
+      actorType: 'user',
+      actorUserId: input.snoozedById,
+    });
+    return snoozed;
   });
-  return snoozed;
 }
 
 /** Mark done (W-17); the Done filter can reopen it. */
@@ -503,57 +516,62 @@ export async function markConversationDone(
   db: AnyDb,
   input: { organizationId: string; conversationId: string; doneById: string },
 ): Promise<typeof conversation.$inferSelect | undefined> {
-  const rows = await db
-    .update(conversation)
-    .set({ status: 'done', doneAt: new Date() })
-    .where(
-      and(
-        eq(conversation.organizationId, input.organizationId),
-        eq(conversation.id, input.conversationId),
-      ),
-    )
-    .returning();
-  const done = rows[0];
-  if (!done) {
-    return undefined;
-  }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: done.id,
-    action: 'done',
-    actorType: 'user',
-    actorUserId: input.doneById,
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ status: 'done', doneAt: new Date() })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const done = rows[0];
+    if (!done) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: done.id,
+      action: 'done',
+      actorType: 'user',
+      actorUserId: input.doneById,
+    });
+    return done;
   });
-  return done;
 }
 
 export async function reopenConversation(
   db: AnyDb,
   input: { organizationId: string; conversationId: string; reopenedById: string },
 ): Promise<typeof conversation.$inferSelect | undefined> {
-  const rows = await db
-    .update(conversation)
-    .set({ status: 'needs_you', doneAt: null, snoozedUntil: null })
-    .where(
-      and(
-        eq(conversation.organizationId, input.organizationId),
-        eq(conversation.id, input.conversationId),
-      ),
-    )
-    .returning();
-  const reopened = rows[0];
-  if (!reopened) {
-    return undefined;
-  }
-  // W-42: every action a person takes on a conversation gets one line.
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: reopened.id,
-    action: 'reopened',
-    actorType: 'user',
-    actorUserId: input.reopenedById,
+  // W-42: every action a person takes on a conversation gets one line —
+  // with the reopen, in one transaction.
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ status: 'needs_you', doneAt: null, snoozedUntil: null })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const reopened = rows[0];
+    if (!reopened) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: reopened.id,
+      action: 'reopened',
+      actorType: 'user',
+      actorUserId: input.reopenedById,
+    });
+    return reopened;
   });
-  return reopened;
 }
 
 /** Assign a conversation to a person (W-16); the header chip names them. */
@@ -579,29 +597,32 @@ export async function assignConversation(
   if (!membership[0]) {
     return undefined;
   }
-  const rows = await db
-    .update(conversation)
-    .set({ assignedToId: input.assignedToId })
-    .where(
-      and(
-        eq(conversation.organizationId, input.organizationId),
-        eq(conversation.id, input.conversationId),
-      ),
-    )
-    .returning();
-  const assigned = rows[0];
-  if (!assigned) {
-    return undefined;
-  }
-  // W-42: every action a person takes on a conversation gets one line.
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: assigned.id,
-    action: 'assigned',
-    actorType: 'user',
-    actorUserId: input.assignedById,
+  // W-42: every action a person takes on a conversation gets one line —
+  // with the assignment, in one transaction.
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ assignedToId: input.assignedToId })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const assigned = rows[0];
+    if (!assigned) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: assigned.id,
+      action: 'assigned',
+      actorType: 'user',
+      actorUserId: input.assignedById,
+    });
+    return assigned;
   });
-  return assigned;
 }
 
 /**
@@ -622,34 +643,39 @@ export async function createAmiDraft(
     senderType?: 'ami' | 'user';
   },
 ): Promise<typeof amiDraft.$inferSelect> {
-  await db
-    .update(amiDraft)
-    .set({ status: 'set_aside' })
-    .where(
-      and(
-        // The conversation id comes from the client (W-27's composer), so the
-        // set-aside sweep may only touch drafts this workspace owns.
-        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
-        eq(amiDraft.conversationId, input.conversationId),
-        or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
-      ),
-    );
-  const rows = await db
-    .insert(amiDraft)
-    .values({
-      id: input.id ?? randomUUID(),
-      conversationId: input.conversationId,
-      body: input.body,
-      refundAmountCents: input.refundAmountCents,
-      refundChargeId: input.refundChargeId,
-      senderType: input.senderType ?? 'ami',
-      status: 'draft',
-    })
-    .returning();
-  const inserted = rows[0];
-  if (!inserted) {
-    throw new Error('draft insert returned no row');
-  }
+  // The set-aside sweep and the new draft commit together: exactly one
+  // active draft (W-27) survives even if the insert fails.
+  const inserted = await db.transaction(async (tx) => {
+    await tx
+      .update(amiDraft)
+      .set({ status: 'set_aside' })
+      .where(
+        and(
+          // The conversation id comes from the client (W-27's composer), so the
+          // set-aside sweep may only touch drafts this workspace owns.
+          inArray(amiDraft.conversationId, conversationsInOrganization(tx, input.organizationId)),
+          eq(amiDraft.conversationId, input.conversationId),
+          or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
+        ),
+      );
+    const rows = await tx
+      .insert(amiDraft)
+      .values({
+        id: input.id ?? randomUUID(),
+        conversationId: input.conversationId,
+        body: input.body,
+        refundAmountCents: input.refundAmountCents,
+        refundChargeId: input.refundChargeId,
+        senderType: input.senderType ?? 'ami',
+        status: 'draft',
+      })
+      .returning();
+    const row = rows[0];
+    if (!row) {
+      throw new Error('draft insert returned no row');
+    }
+    return row;
+  });
   return inserted;
 }
 
@@ -669,36 +695,39 @@ export async function approveDraft(
     undoDeadline: Date;
   },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
-  const rows = await db
-    .update(amiDraft)
-    .set({
-      status: 'pending_send',
-      undoDeadline: input.undoDeadline,
-      approvedById: input.approvedById,
-      refundApproved: input.refundApproved,
-    })
-    .where(
-      and(
-        eq(amiDraft.id, input.draftId),
-        eq(amiDraft.status, 'draft'),
-        // The draft table carries no organization column; scope through the
-        // conversation's workspace so a foreign draft id does nothing.
-        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
-      ),
-    )
-    .returning();
-  const approved = rows[0];
-  if (!approved) {
-    return undefined;
-  }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: approved.conversationId,
-    action: 'approved',
-    actorType: 'user',
-    actorUserId: input.approvedById,
+  // The approval and its log line commit together or not at all.
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(amiDraft)
+      .set({
+        status: 'pending_send',
+        undoDeadline: input.undoDeadline,
+        approvedById: input.approvedById,
+        refundApproved: input.refundApproved,
+      })
+      .where(
+        and(
+          eq(amiDraft.id, input.draftId),
+          eq(amiDraft.status, 'draft'),
+          // The draft table carries no organization column; scope through the
+          // conversation's workspace so a foreign draft id does nothing.
+          inArray(amiDraft.conversationId, conversationsInOrganization(tx, input.organizationId)),
+        ),
+      )
+      .returning();
+    const approved = rows[0];
+    if (!approved) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: approved.conversationId,
+      action: 'approved',
+      actorType: 'user',
+      actorUserId: input.approvedById,
+    });
+    return approved;
   });
-  return approved;
 }
 
 /**
@@ -726,29 +755,32 @@ export async function undoDraftSend(
   if (!draft || !draft.undoDeadline || draft.undoDeadline <= new Date()) {
     return undefined;
   }
-  const rows = await db
-    .update(amiDraft)
-    .set({ status: 'draft', undoDeadline: null, approvedById: null, refundApproved: false })
-    .where(
-      and(
-        eq(amiDraft.id, input.draftId),
-        eq(amiDraft.status, 'pending_send'),
-        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
-      ),
-    )
-    .returning();
-  const undone = rows[0];
-  if (!undone) {
-    return undefined;
-  }
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: undone.conversationId,
-    action: 'undone',
-    actorType: 'user',
-    actorUserId: input.undoneById,
+  // The undo and its log line commit together or not at all.
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(amiDraft)
+      .set({ status: 'draft', undoDeadline: null, approvedById: null, refundApproved: false })
+      .where(
+        and(
+          eq(amiDraft.id, input.draftId),
+          eq(amiDraft.status, 'pending_send'),
+          inArray(amiDraft.conversationId, conversationsInOrganization(tx, input.organizationId)),
+        ),
+      )
+      .returning();
+    const undone = rows[0];
+    if (!undone) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: undone.conversationId,
+      action: 'undone',
+      actorType: 'user',
+      actorUserId: input.undoneById,
+    });
+    return undone;
   });
-  return undone;
 }
 
 /**
