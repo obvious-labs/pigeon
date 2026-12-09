@@ -13,6 +13,7 @@ import {
   sendFlockUpdate,
   setReturnFlight,
 } from './service';
+import { fingerprintFromText } from './fingerprint';
 import {
   createFlock,
   getReturnFlight,
@@ -543,16 +544,72 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     });
     const at = await clusterHunches(t.db, { organizationId: orgId });
     expect(at.raised).toBe(true);
+    expect(at.fingerprints).toHaveLength(1);
     const open = await listOpenHunches(t.db, orgId);
-    const raised = open.find((candidate) => candidate.fingerprint === at.fingerprint);
+    const raised = open.find((candidate) => candidate.fingerprint === at.fingerprints[0]);
     expect(raised).toBeTruthy();
     expect(raised!.customerCount).toBe(3);
+  });
+
+  it('raises a second distinct fingerprint while a hunch is already live (K-3)', async () => {
+    // A dedicated organization: this file's other tests share the default
+    // org, and their conversations would pollute the group counts here.
+    const org = await t.db.insert(organization).values(buildOrganization()).returning();
+    const myOrgId = org[0]!.id;
+    const hole = await t.db
+      .insert(pigeonhole)
+      .values(buildPigeonhole({ organizationId: myOrgId }))
+      .returning();
+    const myHoleId = hole[0]!.id;
+
+    const crashFingerprint = fingerprintFromText('the mobile app crashes on launch');
+    const codesFingerprint = fingerprintFromText('two factor codes never arrive');
+
+    // The first problem's group reaches the threshold and raises its own
+    // hunch: the "seeded" hunch a later intake must not hide behind.
+    for (const name of ['Hana Ito', 'Marco Diaz', 'Selin Aksoy']) {
+      await seedConversation(t, {
+        organizationId: myOrgId,
+        pigeonholeId: myHoleId,
+        customerName: name,
+        customerEmail: `crash-${++seedCounter}@walkthrough.example`,
+        channel: 'gmail',
+        body: 'the mobile app crashes on launch',
+      });
+    }
+    const first = await clusterHunches(t.db, { organizationId: myOrgId });
+    expect(first.raised).toBe(true);
+    expect(first.fingerprints).toEqual([crashFingerprint]);
+
+    // A second distinct problem from three other customers: its group is
+    // examined too, and its own hunch is raised alongside the first.
+    for (const name of ['Nell Abara', 'Viktor Reyes', 'Tomas Brandt']) {
+      await seedConversation(t, {
+        organizationId: myOrgId,
+        pigeonholeId: myHoleId,
+        customerName: name,
+        customerEmail: `codes-${++seedCounter}@walkthrough.example`,
+        channel: 'gmail',
+        body: 'two factor codes never arrive',
+      });
+    }
+    const second = await clusterHunches(t.db, { organizationId: myOrgId });
+    expect(second.raised).toBe(true);
+    expect(second.fingerprints).toContain(codesFingerprint);
+
+    // Both groups are upserted: the seeded hunch keeps its sample and the
+    // new one exists with its own three customers.
+    const open = await listOpenHunches(t.db, myOrgId);
+    const byFingerprint = new Map(open.map((hunch) => [hunch.fingerprint, hunch]));
+    expect(byFingerprint.get(crashFingerprint)?.customerCount).toBe(3);
+    expect(byFingerprint.get(codesFingerprint)?.customerCount).toBe(3);
   });
 
   it('retries only the missed notes, once each (K-11)', async () => {
     const email = createEmailDouble();
     const connectors: FlockDeliveryConnectors = { email }; // no Slack connector
     const github = createGithubDouble();
+
     const flock = await createFlock(t.db, {
       organizationId: orgId,
       title: 'Search returns stale results',
