@@ -133,7 +133,10 @@ describe('POST /api/integrations/slack/events', () => {
       }),
     );
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ action: 'ignored', reason: 'subtype_message_changed' });
+    await expect(response.json()).resolves.toEqual({
+      action: 'ignored',
+      reason: 'subtype_message_changed',
+    });
   });
 
   it('answers unrecognized payloads with an ignored outcome, not an error', async () => {
