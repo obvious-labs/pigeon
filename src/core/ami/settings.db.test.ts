@@ -7,7 +7,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import {
+  GoesToNotMemberError,
   PigeonholeNameTakenError,
+  ReservedAutonomyError,
   RuleEmptyError,
   RuleNotOneSentenceError,
   RuleTooLongError,
@@ -19,8 +21,8 @@ import {
   renameWorkspace,
   setPigeonholeAutonomy,
 } from './settings';
-import { activityLog, houseRule, organization, pigeonhole, user } from '@/db/schema';
-import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
+import { activityLog, houseRule, member, organization, pigeonhole, user } from '@/db/schema';
+import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
@@ -51,6 +53,12 @@ describe('Ami settings domain actions (PGlite)', () => {
 
     const [wren] = await db.insert(user).values(buildUser()).returning();
     userId = must(wren, 'user').id;
+
+    // A-18's validation reads members; the harness's user is one of them.
+    await db
+      .insert(member)
+      .values(buildMember({ organizationId: orgId, userId: userId }))
+      .returning();
 
     const [hole] = await db
       .insert(pigeonhole)
@@ -107,6 +115,58 @@ describe('Ami settings domain actions (PGlite)', () => {
     ).rejects.toThrow(/Unknown autonomy level/);
   });
 
+  it('setPigeonholeAutonomy refuses a reserved hole in the chip’s own words (A-11, W-48)', async () => {
+    // Shooed and Needs a human are never drafted or sent to; a real level
+    // (Send) must be refused, not written — the audit finding.
+    const [shooed] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Shooed',
+          nameKey: 'shooed',
+          autonomy: 'no_reply',
+          sortOrder: 1,
+        }),
+      )
+      .returning();
+    const shooedId = must(shooed, 'shooed hole').id;
+
+    await expect(
+      setPigeonholeAutonomy(db, {
+        organizationId: orgId,
+        pigeonholeId: shooedId,
+        pigeonholeName: 'Shooed',
+        level: 'send',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(ReservedAutonomyError);
+    await expect(
+      setPigeonholeAutonomy(db, {
+        organizationId: orgId,
+        pigeonholeId: shooedId,
+        pigeonholeName: 'Shooed',
+        level: 'send',
+        userId,
+      }),
+    ).rejects.toThrow(/^Shooed is No reply\. Ami never drafts or sends there/);
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, shooedId));
+    expect(must(row, 'shooed hole').autonomy).toBe('no_reply');
+    expect(await activityRows()).toHaveLength(0);
+  });
+
+  it('setPigeonholeAutonomy refuses a stale pigeonhole id', async () => {
+    await expect(
+      setPigeonholeAutonomy(db, {
+        organizationId: orgId,
+        pigeonholeId: 'ph-gone',
+        pigeonholeName: 'Ghost',
+        level: 'send',
+        userId,
+      }),
+    ).rejects.toThrow(/Unknown pigeonhole/);
+  });
+
   it('addPigeonhole creates the hole last, at Draft only, and logs it (W-47)', async () => {
     const created = await addPigeonhole(db, {
       organizationId: orgId,
@@ -131,6 +191,80 @@ describe('Ami settings domain actions (PGlite)', () => {
   it('addPigeonhole refuses a name that differs only in case or spacing (W-47)', async () => {
     await expect(
       addPigeonhole(db, {
+  it('editPigeonhole refuses to give a reserved hole a real level (A-11)', async () => {
+    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
+
+    // The audit finding: a forged or stale request could hand Send to a
+    // hole Ami must never reply from. The edit dialog never offers it.
+    await expect(
+      editPigeonhole(db, {
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        name: 'Billing',
+        description: 'Money questions',
+        goesTo: null,
+        autonomy: 'send',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(ReservedAutonomyError);
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'hole').autonomy).toBe('never');
+  });
+
+  it('editPigeonhole never rewrites the nameKey, even on a rename (A-2)', async () => {
+    // Renaming alone must not move the queue URL: /inbox/billing must keep
+    // resolving after the row's name changes.
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Money things',
+      description: 'Money questions',
+      goesTo: null,
+      autonomy: 'ask_first',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'hole').name).toBe('Money things');
+    expect(must(row, 'hole').nameKey).toBe('billing');
+  });
+
+  it('editPigeonhole refuses a destination outside the workspace (A-18)', async () => {
+    // A member of another workspace, or a bare id, is refused — not stored.
+    const [outsider] = await db.insert(user).values(buildUser()).returning();
+    const outsiderId = must(outsider, 'outsider user').id;
+
+    await expect(
+      editPigeonhole(db, {
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        name: 'Billing',
+        description: 'Money questions',
+        goesTo: outsiderId,
+        autonomy: 'ask_first',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(GoesToNotMemberError);
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'hole').ownerId).toBeNull();
+  });
+
+  it('addPigeonhole refuses a destination outside the workspace (A-18)', async () => {
+    const [outsider] = await db.insert(user).values(buildUser()).returning();
+    const outsiderId = must(outsider, 'outsider user').id;
+
+    await expect(
+      addPigeonhole(db, {
+        organizationId: orgId,
+        name: 'Partnerships',
+        description: 'Deals and partners',
+        goesTo: outsiderId,
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(GoesToNotMemberError);
+    expect(await db.select().from(pigeonhole)).toHaveLength(1);
+  });
+
         organizationId: orgId,
         name: '  BILLING  ',
         description: '',

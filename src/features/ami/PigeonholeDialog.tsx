@@ -34,6 +34,7 @@ export function PigeonholeDialog({
   addPigeonhole,
   editPigeonhole,
   onClose,
+  onSaved,
 }: {
   hole: PigeonholeRowView | null;
   members: Array<{ id: string; name: string }>;
@@ -41,13 +42,16 @@ export function PigeonholeDialog({
   addPigeonhole: PigeonholeSettingsScreenProps['addPigeonhole'];
   editPigeonhole: PigeonholeSettingsScreenProps['editPigeonhole'];
   onClose: () => void;
+  /** CK-9: the owner draws the save confirmation; the dialog unmounts on close. */
+  onSaved: (holeName: string) => void;
 }) {
   const router = useRouter();
   const isNew = hole === null;
   const [name, setName] = useState(hole?.name ?? '');
   const [description, setDescription] = useState(hole?.description ?? '');
   // The prototype preselects the first member (Wren); a hole keeps its own
-  // destination, and an unassigned hole starts on the special "Nobody".
+  // destination, and an unassigned hole starts on the special Unassigned
+  // destination (CK-9: one word for the empty assignee, here and in the row).
   const [goesTo, setGoesTo] = useState<string>(
     hole ? (hole.goesToValue ?? 'nobody') : (members[0]?.id ?? 'ami'),
   );
@@ -65,7 +69,7 @@ export function PigeonholeDialog({
     if (member) return `${member.name} is assigned each new conversation here.`;
     if (goesTo === 'ami') return 'Ami handles each new conversation here.';
     if (goesTo === 'everyone') return 'Every new conversation here is for the whole team.';
-    if (goesTo === 'nobody') return 'Nobody is assigned new conversations here.';
+    if (goesTo === 'nobody') return 'No one is assigned new conversations here.';
     return null;
   })();
 
@@ -85,6 +89,7 @@ export function PigeonholeDialog({
         setError(result.error);
         return;
       }
+      onSaved(name);
       onClose();
       router.refresh();
     } finally {
