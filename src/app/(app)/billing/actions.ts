@@ -26,9 +26,21 @@ import {
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { getOrganization, findMemberByEmail } from '@/data-access/team';
+import { updateSubscription } from '@/data-access/billing';
 import { organizationIdForMemberUser } from '@/data-access/feedback';
 
 type CardEvent = 'card_added' | 'card_changed';
+
+/**
+ * The card the emulated in-process checkout "comes back" with (W-70):
+ * Pigeon stores only brand and last four, and the double's hosted page has
+ * no real card to return — the BUILD-NOTES test card stands in for one.
+ */
+const EMULATED_CHECKOUT_CARD = {
+  stripePaymentMethodId: 'pm_double_visa',
+  brand: 'Visa',
+  last4: '4242',
+} as const;
 
 function eventFor(variant: 'trial' | 'change' | 'restart'): CardEvent {
   return variant === 'change' ? 'card_changed' : 'card_added';
@@ -48,7 +60,8 @@ async function requireOwnerBilling() {
 /** "Try Flock free for 14 days" (W-69). */
 export async function startTrialAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
-  await startTrial(db, organizationId);
+  const { billing } = await defaultBillingConnector();
+  await startTrial(db, billing, organizationId);
   revalidatePath('/billing');
 }
 
@@ -57,9 +70,7 @@ export async function startTrialAction(): Promise<void> {
  * the hosted checkout, which on the emulated double completes in-process
  * and returns to /billing with a one-shot banner.
  */
-export async function startCheckoutAction(
-  variant: 'trial' | 'change' | 'restart',
-): Promise<void> {
+export async function startCheckoutAction(variant: 'trial' | 'change' | 'restart'): Promise<void> {
   const { db, organizationId, workspaceName, owner } = await requireOwnerBilling();
   const env = getEnv();
   const context: CheckoutContext = {
@@ -68,13 +79,16 @@ export async function startCheckoutAction(
     workspaceName,
     returnUrl: `${env.appUrl}/billing`,
   };
-  const { billing, mode } = await defaultBillingConnector(db, organizationId);
+  const { billing, mode } = await defaultBillingConnector();
   const checkout = await startCheckout(db, billing, organizationId, context);
   if (mode === 'emulated') {
-    await completeCardCheckout(db, {
-      organizationId,
-      sessionId: checkout.sessionId,
-      event: eventFor(variant),
+    await completeCardCheckout(db, billing, organizationId, EMULATED_CHECKOUT_CARD);
+    // The Stripe subscription sync — the adapter package's job in production —
+    // is what stamps the paid period on the row; without it a cancellation
+    // runs to "now" and cannot be undone (W-75). The emulated walk mirrors
+    // the sync the double's own checkout describes: a first payment 30 days out.
+    await updateSubscription(db, organizationId, {
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     revalidatePath('/billing');
     redirect(`/billing?event=${eventFor(variant)}`);
@@ -85,13 +99,15 @@ export async function startCheckoutAction(
 /** "Cancel Flock" (W-75): Flock runs to the day already paid for. */
 export async function cancelFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
-  await cancelFlock(db, organizationId);
+  const { billing } = await defaultBillingConnector();
+  await cancelFlock(db, billing, organizationId);
   revalidatePath('/billing');
 }
 
 /** "Keep Flock" (W-75): lift the cancellation before the period ends. */
 export async function resumeFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
-  await resumeFlock(db, organizationId);
+  const { billing } = await defaultBillingConnector();
+  await resumeFlock(db, billing, organizationId);
   revalidatePath('/billing');
 }

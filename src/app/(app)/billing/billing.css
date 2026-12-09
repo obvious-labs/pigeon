@@ -45,6 +45,8 @@
 }
 
 .bl-plan {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
 }
 
@@ -69,6 +71,12 @@
 
 .bl-stats .pg-stat {
   background: var(--surface-alt);
+}
+
+.pg-stats {
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  display: flex;
 }
 
 .bl-facts {
@@ -164,6 +172,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.bl-seats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .bl-seats h2,
 .bl-seats p {
   margin: 0;
@@ -182,6 +196,8 @@
 }
 
 .bl-plans {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
