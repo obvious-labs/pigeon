@@ -48,6 +48,10 @@ function githubFetch(options: {
   userInstallations: number[];
   /** When false, GitHub rejects the user code the callback presents. */
   exchangeOk?: boolean;
+  /** When false, /user/installations answers with an HTTP error. */
+  installationsOk?: boolean;
+  /** When false, the installation-token mint answers with an HTTP error. */
+  mintOk?: boolean;
 }): typeof fetch {
   return (async (url: RequestInfo | URL) => {
     // The exchange lives on github.com's web-application-flow endpoint; the
@@ -64,11 +68,17 @@ function githubFetch(options: {
     }
     const path = String(url).replace('https://api.github.com', '');
     if (path === '/user/installations') {
+      if (options.installationsOk === false) {
+        return Response.json({ message: 'boom' }, { status: 500 });
+      }
       return Response.json({
         installations: options.userInstallations.map((id) => ({ id })),
       });
     }
     if (path === `/app/installations/${INSTALLATION_ID}/access_tokens`) {
+      if (options.mintOk === false) {
+        return Response.json({ message: 'boom' }, { status: 403 });
+      }
       return Response.json({ token: 'installation-token', expires_at: '2026-12-09T00:00:00Z' });
     }
     return Response.json({ message: 'unexpected call' }, { status: 404 });
@@ -129,6 +139,7 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     });
     expect(proofless).toEqual({
       ok: false,
+      code: 'missing_proof',
       reason: 'GitHub did not complete the connection proof. Start the connection again.',
     });
     const unauthorized = await completeGithubConnect(db.db, GITHUB_ENV, {
@@ -144,6 +155,7 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     });
     expect(unauthorized).toEqual({
       ok: false,
+      code: 'missing_proof',
       reason: 'GitHub did not complete the connection proof. Start the connection again.',
     });
     expect(await connectorRow(db, organizationId)).toBeNull();
@@ -168,6 +180,7 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     });
     expect(result).toEqual({
       ok: false,
+      code: 'state_workspace_mismatch',
       reason: 'That connection was started in a different workspace. Try again.',
     });
     expect(await connectorRow(db, organizationId)).toBeNull();
@@ -194,8 +207,118 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     });
     expect(result).toEqual({
       ok: false,
+      code: 'installation_not_listed',
       reason:
         'GitHub did not authorize your account for that installation. Install the app yourself, or ask its administrator to connect this workspace.',
+    });
+    expect(await connectorRow(db, organizationId)).toBeNull();
+  });
+
+  it('names the user-code exchange as the failed step when GitHub rejects the code', async () => {
+    // Run 4's undecidable question, now decidable: an exchange refusal gets
+    // its own code, distinct from the installation check's and the mint's.
+    const state = startGithubConnect(
+      { betterAuthSecret: SECRET, githubAppSlug: 'pigeon-app' },
+      organizationId,
+      'nonce-1',
+    );
+    const result = await completeGithubConnect(db.db, GITHUB_ENV, {
+      organizationId,
+      installationId: INSTALLATION_ID,
+      connectedById: userId,
+      state:
+        state.mode === 'redirect'
+          ? (new URL(state.url).searchParams.get('state') ?? undefined)
+          : undefined,
+      code: 'the-code',
+      fetchImpl: githubFetch({ userInstallations: [], exchangeOk: false }),
+    });
+    expect(result).toEqual({
+      ok: false,
+      code: 'user_code_exchange_failed',
+      reason: 'GitHub refused the user authorization: The code is not valid.',
+    });
+    expect(await connectorRow(db, organizationId)).toBeNull();
+  });
+
+  it('names the installation check as the failed step when GitHub errors on it', async () => {
+    const state = startGithubConnect(
+      { betterAuthSecret: SECRET, githubAppSlug: 'pigeon-app' },
+      organizationId,
+      'nonce-1',
+    );
+    const result = await completeGithubConnect(db.db, GITHUB_ENV, {
+      organizationId,
+      installationId: INSTALLATION_ID,
+      connectedById: userId,
+      state:
+        state.mode === 'redirect'
+          ? (new URL(state.url).searchParams.get('state') ?? undefined)
+          : undefined,
+      code: 'the-code',
+      fetchImpl: githubFetch({ userInstallations: [], installationsOk: false }),
+    });
+    expect(result).toEqual({
+      ok: false,
+      code: 'installation_check_failed',
+      reason: 'GitHub refused the installation check (HTTP 500).',
+    });
+    expect(await connectorRow(db, organizationId)).toBeNull();
+  });
+
+  it('names the token mint as the failed step when GitHub refuses it', async () => {
+    // The other half of run 4's question: an exchange that works and an
+    // installation that lists, with only the mint failing, is no longer
+    // mistaken for the ownership check.
+    const state = startGithubConnect(
+      { betterAuthSecret: SECRET, githubAppSlug: 'pigeon-app' },
+      organizationId,
+      'nonce-1',
+    );
+    const result = await completeGithubConnect(db.db, GITHUB_ENV, {
+      organizationId,
+      installationId: INSTALLATION_ID,
+      connectedById: userId,
+      state:
+        state.mode === 'redirect'
+          ? (new URL(state.url).searchParams.get('state') ?? undefined)
+          : undefined,
+      code: 'the-code',
+      fetchImpl: githubFetch({ userInstallations: [Number(INSTALLATION_ID)], mintOk: false }),
+    });
+    expect(result).toEqual({
+      ok: false,
+      code: 'installation_token_mint_failed',
+      reason: 'GitHub refused the installation token (HTTP 403).',
+    });
+    expect(await connectorRow(db, organizationId)).toBeNull();
+  });
+
+  it('names an expired state instead of failing it as a forgery', async () => {
+    // The install trip can outlast the state's ten minutes (run 4's trip
+    // included GitHub device verification); the code must say expired, not
+    // malformed, so the run log reads the truth.
+    const state = startGithubConnect(
+      { betterAuthSecret: SECRET, githubAppSlug: 'pigeon-app' },
+      organizationId,
+      'nonce-1',
+    );
+    const result = await completeGithubConnect(db.db, GITHUB_ENV, {
+      organizationId,
+      installationId: INSTALLATION_ID,
+      connectedById: userId,
+      state:
+        state.mode === 'redirect'
+          ? (new URL(state.url).searchParams.get('state') ?? undefined)
+          : undefined,
+      code: 'the-code',
+      now: Date.now() + 11 * 60 * 1000,
+      fetchImpl: githubFetch({ userInstallations: [] }),
+    });
+    expect(result).toEqual({
+      ok: false,
+      code: 'state_expired',
+      reason: 'OAuth state expired; start the connection again.',
     });
     expect(await connectorRow(db, organizationId)).toBeNull();
   });

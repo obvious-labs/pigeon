@@ -36,7 +36,8 @@ import {
   exchangeGithubUserCode,
   userCanAccessGithubInstallation,
 } from '@/integrations/github/oauth';
-import { buildSignedState, verifySignedState } from '@/integrations/signed-state';
+import { DeadlineError } from '@/integrations/deadline';
+import { SignedStateError, buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import {
   NOTION_NOT_AVAILABLE_COPY,
   parseSiteList,
@@ -52,7 +53,11 @@ function newWidgetKey(): string {
   return randomUUID().replaceAll('-', '');
 }
 
-type ConnectFailure = { ok: false; reason: string };
+type ConnectFailure = {
+  ok: false;
+  reason: string;
+  /** Stable, non-secret failure code (the github flow logs and redirects with it). */ code?: string;
+};
 
 /**
  * W-59: when a checker has armed a connector fault through the dev fault
@@ -425,6 +430,12 @@ export function startGithubConnect(
  * minting a token succeeds for every installation of Pigeon's app, so it
  * proves nothing about the requester), then mint a token and record the
  * connection.
+ *
+ * Every refusal carries a stable, non-secret `code` alongside the user
+ * sentence. Run 4 (2026-12-09) could not tell which post-exchange step
+ * failed in production — the callback degraded every path to the same
+ * generic banner and logged nothing — so the codes exist to name the
+ * failing step in the next run's logs and callback URL.
  */
 export async function completeGithubConnect(
   db: AnyDb,
@@ -448,7 +459,11 @@ export async function completeGithubConnect(
   },
 ): Promise<{ ok: true } | ConnectFailure> {
   if (!env.betterAuthSecret || !env.githubAppId || !env.githubPrivateKey) {
-    return { ok: false, reason: 'GitHub is not configured for this deployment yet.' };
+    return {
+      ok: false,
+      code: 'not_configured_app',
+      reason: 'GitHub is not configured for this deployment yet.',
+    };
   }
   if (!input.state || !input.code) {
     // With the app's "Request user authorization (OAuth) during installation"
@@ -456,6 +471,7 @@ export async function completeGithubConnect(
     // trip never authorized this user — refuse, never connect.
     return {
       ok: false,
+      code: 'missing_proof',
       reason: 'GitHub did not complete the connection proof. Start the connection again.',
     };
   }
@@ -464,16 +480,46 @@ export async function completeGithubConnect(
     if (state.organizationId !== input.organizationId) {
       return {
         ok: false,
+        code: 'state_workspace_mismatch',
         reason: 'That connection was started in a different workspace. Try again.',
       };
     }
-    if (!env.githubAppClientId || !env.githubAppClientSecret) {
-      return { ok: false, reason: 'GitHub is not configured for this deployment yet.' };
+  } catch (error) {
+    // The state helpers throw SignedStateErrors with sentences meant for
+    // the user (forged, malformed, expired); say them and store nothing.
+    if (error instanceof SignedStateError) {
+      return { ok: false, code: error.code, reason: error.message };
     }
-    const { userToken } = await exchangeGithubUserCode(
+    throw error;
+  }
+  if (!env.githubAppClientId || !env.githubAppClientSecret) {
+    return {
+      ok: false,
+      code: 'not_configured_oauth_client',
+      reason: 'GitHub is not configured for this deployment yet.',
+    };
+  }
+  let userToken: string;
+  try {
+    ({ userToken } = await exchangeGithubUserCode(
       { clientId: env.githubAppClientId, clientSecret: env.githubAppClientSecret },
       { code: input.code, fetchImpl: input.fetchImpl },
-    );
+    ));
+  } catch (error) {
+    if (error instanceof DeadlineError) {
+      return {
+        ok: false,
+        code: 'user_code_exchange_timeout',
+        reason: error.message,
+      };
+    }
+    return {
+      ok: false,
+      code: 'user_code_exchange_failed',
+      reason: error instanceof Error ? error.message : 'GitHub refused the user authorization.',
+    };
+  }
+  try {
     const ownsInstallation = await userCanAccessGithubInstallation({
       userToken,
       installationId: input.installationId,
@@ -482,18 +528,37 @@ export async function completeGithubConnect(
     if (!ownsInstallation) {
       return {
         ok: false,
+        code: 'installation_not_listed',
         reason:
           'GitHub did not authorize your account for that installation. Install the app yourself, or ask its administrator to connect this workspace.',
       };
     }
+  } catch (error) {
+    if (error instanceof DeadlineError) {
+      return { ok: false, code: 'installation_check_timeout', reason: error.message };
+    }
+    return {
+      ok: false,
+      code: 'installation_check_failed',
+      reason: error instanceof Error ? error.message : 'GitHub refused the installation check.',
+    };
+  }
+  try {
     await guardConnectorFault(db, input.organizationId, 'github');
     await mintInstallationToken(
       { appId: env.githubAppId, privateKey: env.githubPrivateKey },
       { installationId: input.installationId, fetchImpl: input.fetchImpl },
     );
   } catch (error) {
+    if (error instanceof AdapterFaultError) {
+      return { ok: false, code: 'fault_armed', reason: error.message };
+    }
+    if (error instanceof DeadlineError) {
+      return { ok: false, code: 'installation_token_mint_timeout', reason: error.message };
+    }
     return {
       ok: false,
+      code: 'installation_token_mint_failed',
       reason: error instanceof Error ? error.message : 'GitHub refused the connection.',
     };
   }

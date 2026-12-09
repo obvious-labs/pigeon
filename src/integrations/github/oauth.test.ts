@@ -61,6 +61,7 @@ describe('userCanAccessGithubInstallation', () => {
       userCanAccessGithubInstallation({
         userToken: 'user-token',
         installationId: '99999',
+        attempts: 1,
         fetchImpl,
       }),
     ).resolves.toBe(false);
@@ -75,5 +76,43 @@ describe('userCanAccessGithubInstallation', () => {
         fetchImpl,
       }),
     ).rejects.toThrow('GitHub refused the installation check (HTTP 401).');
+  });
+
+  it('retries a not-listed answer while a fresh installation propagates', async () => {
+    // The run-4 production signature: the check ran ~1s after the install
+    // and saw nothing, while the same installation listed fine minutes
+    // later. A listing that fills in between attempts connects instead of
+    // failing the trip for good.
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return Response.json(calls < 3 ? { installations: [] } : { installations: [{ id: 12345 }] });
+    }) as unknown as typeof fetch;
+    await expect(
+      userCanAccessGithubInstallation({
+        userToken: 'user-token',
+        installationId: '12345',
+        retryDelayMs: 0,
+        fetchImpl,
+      }),
+    ).resolves.toBe(true);
+    expect(calls).toBe(3);
+  });
+
+  it('answers false after the retries, not on the first miss', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return Response.json({ installations: [] });
+    }) as unknown as typeof fetch;
+    await expect(
+      userCanAccessGithubInstallation({
+        userToken: 'user-token',
+        installationId: '12345',
+        retryDelayMs: 0,
+        fetchImpl,
+      }),
+    ).resolves.toBe(false);
+    expect(calls).toBe(3);
   });
 });

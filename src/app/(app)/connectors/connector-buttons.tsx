@@ -84,16 +84,20 @@ import {
  */
 void revokeConnectorAction;
 
-/** Navigates to the provider when the action returns a URL. */
+/** Navigates to the provider when the action returns a URL. A refusal draws
+ * on the connector card, under the open connect dialog's scrim — the caller's
+ * `onError` closes that dialog so the honest error is actually readable
+ * (W-56: a misconfigured deployment must not look like a silent no-op). */
 function useConnectAction() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const connect = (action: () => Promise<ActionResult<ConnectPayload>>) => {
+  const connect = (action: () => Promise<ActionResult<ConnectPayload>>, onError?: () => void) => {
     startTransition(async () => {
       setError(null);
       const result = await action();
       if (!result.ok) {
         setError(result.error);
+        onError?.();
         return;
       }
       if (result.url) window.location.assign(result.url);
@@ -167,7 +171,7 @@ export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appU
       {open?.which === 'connect' && card.kind === 'github' ? (
         <GithubDialog
           onClose={() => setOpen(null)}
-          onContinue={() => connect(connectGithubAction)}
+          onContinue={() => connect(connectGithubAction, () => setOpen(null))}
         />
       ) : null}
     </div>

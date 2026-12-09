@@ -11,6 +11,24 @@ import { createHmac, randomUUID } from 'node:crypto';
 
 import { safeEqual } from './signatures';
 
+/** Why a state failed verification — the connect flows' reason codes. */
+export type SignedStateErrorCode = 'state_malformed' | 'state_signature_mismatch' | 'state_expired';
+
+/**
+ * A state that failed verification. Typed (not just a sentence) so the
+ * callback routes can log one stable reason code per failure path; the
+ * message stays the user-facing sentence the flows already show.
+ */
+export class SignedStateError extends Error {
+  readonly code: SignedStateErrorCode;
+
+  constructor(code: SignedStateErrorCode, message: string) {
+    super(message);
+    this.name = 'SignedStateError';
+    this.code = code;
+  }
+}
+
 export function buildSignedState(
   organizationId: string,
   secret: string,
@@ -45,17 +63,17 @@ export function verifySignedState(
 ): VerifiedSignedState {
   const parts = state.split('.');
   if (parts.length !== 4 && parts.length !== 5) {
-    throw new Error('Malformed OAuth state.');
+    throw new SignedStateError('state_malformed', 'Malformed OAuth state.');
   }
   const [nonce, organizationId, issuedAt, claim, signature] =
     parts.length === 5 ? parts : [parts[0], parts[1], parts[2], undefined, parts[3]];
   if (!nonce || !organizationId || !issuedAt || !signature) {
-    throw new Error('Malformed OAuth state.');
+    throw new SignedStateError('state_malformed', 'Malformed OAuth state.');
   }
   // A claim must be a single base64url segment: no dots (it would shift the
   // split) and no foreign characters a signer never emitted.
   if (claim !== undefined && !/^[A-Za-z0-9_-]+$/.test(claim)) {
-    throw new Error('Malformed OAuth state.');
+    throw new SignedStateError('state_malformed', 'Malformed OAuth state.');
   }
   const expected = signPayload(
     claim
@@ -66,11 +84,11 @@ export function verifySignedState(
   // A different length is itself a mismatch; safeEqual gates the safe
   // compare on it so every forgery gets the same sentence.
   if (!safeEqual(expected, signature)) {
-    throw new Error('OAuth state signature mismatch.');
+    throw new SignedStateError('state_signature_mismatch', 'OAuth state signature mismatch.');
   }
   const ageMs = now - parseInt(issuedAt, 36);
   if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > 10 * 60 * 1000) {
-    throw new Error('OAuth state expired; start the connection again.');
+    throw new SignedStateError('state_expired', 'OAuth state expired; start the connection again.');
   }
   return { nonce, organizationId, claim };
 }
