@@ -181,7 +181,11 @@ export async function answerConversation(
 
     if (amiSendsAlone(autonomy)) {
       // W-28: at Send, Ami sends alone — no person taps anything first.
-      await markDraftSendAlone(db, { draftId: draft.id, now });
+      await markDraftSendAlone(db, {
+        organizationId: input.organizationId,
+        draftId: draft.id,
+        now,
+      });
       await createAmiDecision(db, {
         draftId: draft.id,
         autonomy,

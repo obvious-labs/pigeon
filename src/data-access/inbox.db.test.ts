@@ -17,9 +17,11 @@ import {
   setDraftAside,
   editDraft,
   retryDraftForSend,
+  markDraftSendAlone,
   getLatestDraft,
   listFactsForDraft,
   undoDraftSend,
+  assignConversation,
 } from './inbox';
 import { findConversationRows } from './queue';
 import {
@@ -221,6 +223,85 @@ describe('inbox data access (seeded PGlite)', () => {
         movedById: userId,
       });
       expect(moved).toBeUndefined();
+    });
+
+    it('refuses to move a conversation into another workspace\u2019s pigeonhole', async () => {
+      const row = await seedConversation();
+      const moved = await moveConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        pigeonholeId: otherHoleId,
+        movedById: userId,
+      });
+      expect(moved).toBeUndefined();
+      const rereads = await db.select().from(conversation).where(eq(conversation.id, row.id));
+      expect(must(rereads[0], 'conversation').pigeonholeId).toBe(holeId);
+      // Nothing was moved, so nothing was logged.
+      expect(await listActivity(db, orgId, row.id)).toEqual([]);
+    });
+  });
+
+  describe('assign (W-16)', () => {
+    it('assigns to a member of the workspace and records who assigned it', async () => {
+      const row = await seedConversation();
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: orgId, userId, role: 'member' }));
+      const assigned = await assignConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        assignedToId: userId,
+        assignedById: userId,
+      });
+      expect(assigned?.assignedToId).toBe(userId);
+      const log = await listActivity(db, orgId, row.id);
+      expect(log.some((e) => e.action === 'assigned' && e.actorUserId === userId)).toBe(true);
+    });
+
+    it('returns undefined when the assignee is not a member of the workspace', async () => {
+      const row = await seedConversation();
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: otherOrgId, userId: otherUserId, role: 'member' }));
+      const assigned = await assignConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        assignedToId: otherUserId,
+        assignedById: userId,
+      });
+      expect(assigned).toBeUndefined();
+      const rereads = await db.select().from(conversation).where(eq(conversation.id, row.id));
+      expect(must(rereads[0], 'conversation').assignedToId).toBeNull();
+    });
+
+    it('returns undefined for another workspace\u2019s conversation', async () => {
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: orgId, userId, role: 'member' }));
+      const other = must(
+        (
+          await db
+            .insert(conversation)
+            .values(
+              buildConversation({
+                organizationId: otherOrgId,
+                pigeonholeId: otherHoleId,
+                customerId: otherCustomerId,
+              }),
+            )
+            .returning()
+        )[0],
+        'conversation',
+      );
+      const assigned = await assignConversation(db, {
+        organizationId: orgId,
+        conversationId: other.id,
+        assignedToId: userId,
+        assignedById: userId,
+      });
+      expect(assigned).toBeUndefined();
+      const rereads = await db.select().from(conversation).where(eq(conversation.id, other.id));
+      expect(must(rereads[0], 'conversation').assignedToId).toBeNull();
     });
   });
 
@@ -473,6 +554,33 @@ describe('inbox data access (seeded PGlite)', () => {
       expect(retried).toBeUndefined();
       const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
       expect(must(rereads[0], 'draft').status).toBe('failed');
+    });
+
+    it('markDraftSendAlone does nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      const marked = await markDraftSendAlone(db, {
+        organizationId: orgId,
+        draftId: 'foreign-1',
+        now: new Date(),
+      });
+      expect(marked).toBeUndefined();
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').status).toBe('draft');
+
+      // The owner's workspace still marks it send-alone.
+      const ownerMarked = await markDraftSendAlone(db, {
+        organizationId: otherOrgId,
+        draftId: 'foreign-1',
+        now: new Date(),
+      });
+      expect(ownerMarked?.status).toBe('pending_send');
     });
 
     it('getActiveDraft and getLatestDraft read nothing from another workspace\u2019s conversation', async () => {
