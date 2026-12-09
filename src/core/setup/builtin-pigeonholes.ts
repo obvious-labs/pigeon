@@ -14,6 +14,17 @@ export interface BuiltinPigeonhole {
   defaultAutonomy: 'draft_only' | 'ask_first' | 'send' | 'never' | 'no_reply';
 }
 
+/**
+ * The nameKey a built-in row carries. Readers address the built-ins by
+ * hyphenated key (the visitor handoff's 'needs-a-human', Ami settings'
+ * 'how-to'); the workspace seed writes the same shape, so setup creation
+ * must too — an underscore key here made the widget handoff 503 in every
+ * sign-up workspace (T7, 2026-12-09).
+ */
+export function builtinPigeonholeNameKey(key: string): string {
+  return key.replace(/_/g, '-');
+}
+
 export const BUILTIN_PIGEONHOLES: BuiltinPigeonhole[] = [
   {
     key: 'bug',
