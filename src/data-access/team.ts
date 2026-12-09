@@ -121,6 +121,23 @@ export async function getOrganization(
   return rows[0];
 }
 
+/**
+ * The person's own membership row, found by userId — the role checks read
+ * the session's identity, never an email spelling from a form or profile.
+ */
+export async function findMemberByUser(
+  db: AnyDb,
+  organizationId: string,
+  userId: string,
+): Promise<typeof member.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1);
+  return rows[0];
+}
+
 /** The workspace's membership row for this person, or undefined. */
 export async function findMemberByEmail(
   db: AnyDb,
