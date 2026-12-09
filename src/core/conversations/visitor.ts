@@ -35,6 +35,7 @@ import { listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
+import { normalizeSiteOrigin } from '@/core/connectors/copy';
 import { ChatReplyEmail } from '@/emails/customer';
 import { renderEmail } from '@/emails/render';
 import { createAmiModel } from '@/integrations/ami';
@@ -125,12 +126,17 @@ export async function authorizeVisitorSite(
   if (!connectorRow || connectorRow.state !== 'connected') {
     return { ok: false, reason: NOT_SET_UP_COPY };
   }
-  const origin = input.origin?.replace(/\/$/, '');
-  if (!origin) {
+  // The allow-list rows hold what saveWidgetSites stored — bare hosts
+  // ("app.example.com"), the Connectors page's normalization, with the
+  // scheme, path and port stripped. Compare the request's origin through
+  // that same normalization; comparing full origins against bare hosts
+  // matched nothing the UI saved and refused every visitor (T9 walk).
+  const requestedSite = normalizeSiteOrigin(input.origin ?? '');
+  if (!requestedSite) {
     return { ok: false, reason: NOT_SET_UP_COPY };
   }
   const allowed = await listAllowedWidgetSites(db, connectorRow.id);
-  if (!allowed.some((site) => site.replace(/\/$/, '') === origin)) {
+  if (!allowed.some((site) => normalizeSiteOrigin(site) === requestedSite)) {
     return { ok: false, reason: NOT_SET_UP_COPY };
   }
   return { ok: true, organizationId: connectorRow.organizationId };

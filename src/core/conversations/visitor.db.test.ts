@@ -19,6 +19,7 @@ import {
   sendVisitorMessage,
   NOT_SET_UP_COPY,
 } from './visitor';
+import { saveWidgetSites } from '@/core/connectors/connect';
 import { addMessage, moveConversationState } from '@/data-access/inbox';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createEmailDouble } from '@/test-support/email-double';
@@ -140,6 +141,45 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       origin: 'https://docs.birdseed.example',
     });
     expect(allowed).toEqual({ ok: true, organizationId: orgId });
+  });
+
+  it('accepts a site the way the Connectors page saves it: bare host, full-origin request (C-10)', async () => {
+    // saveWidgetSites normalizes each line with normalizeSiteOrigin, which
+    // strips the scheme, path and port and stores a bare host. The visitor's
+    // request carries the full origin from the Referer. This is the T9 walk
+    // refusal: an exact origin saved in the UI still refused every visitor.
+    await saveWidgetSites(db, { organizationId: orgId, text: 'docs.birdseed.example' });
+    const saved = await authorizeVisitorSite(db, {
+      widgetKey,
+      origin: 'https://docs.birdseed.example',
+    });
+    expect(saved).toEqual({ ok: true, organizationId: orgId });
+
+    // The same origin with a trailing slash or different case still matches.
+    const withSlash = await authorizeVisitorSite(db, {
+      widgetKey,
+      origin: 'https://docs.birdseed.example/',
+    });
+    expect(withSlash).toEqual({ ok: true, organizationId: orgId });
+
+    const refused = await authorizeVisitorSite(db, { widgetKey, origin: 'https://evil.example' });
+    expect(refused).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+  });
+
+  it('applies an allowed-site edit to the next visitor with no stale cache (T12)', async () => {
+    await saveWidgetSites(db, { organizationId: orgId, text: 'fresh.birdseed.example' });
+    const added = await authorizeVisitorSite(db, {
+      widgetKey,
+      origin: 'https://fresh.birdseed.example',
+    });
+    expect(added).toEqual({ ok: true, organizationId: orgId });
+
+    await saveWidgetSites(db, { organizationId: orgId, text: 'docs.birdseed.example' });
+    const removed = await authorizeVisitorSite(db, {
+      widgetKey,
+      origin: 'https://fresh.birdseed.example',
+    });
+    expect(removed).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
   });
 
   it('files the first message in the sorted hole and answers at once at Send (C-6, C-7)', async () => {
