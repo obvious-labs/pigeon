@@ -14,6 +14,7 @@ import { resolveAdapterMode } from '@/integrations/modes';
 import { AdapterNotImplementedError, CredentialModeError } from '@/integrations/errors';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import type { SlackConnector } from '@/integrations/slack/types';
+import { ensureFreshGmailToken } from '../connectors/gmail-token';
 
 import type { AmiSendConnectors } from './send';
 
@@ -90,8 +91,12 @@ export async function amiLiveConnectorsForOrganization(
     getConnector(db, { organizationId, kind: 'gmail' }),
     getConnector(db, { organizationId, kind: 'slack' }),
   ]);
+  // 2026-12-09: the stored Gmail access token is about an hour of consent;
+  // an expired one is refreshed through the row's refresh token here, so a
+  // day-old connection still sends.
+  const gmailAccessToken = await ensureFreshGmailToken(db, gmailConnection);
   return amiLiveConnectors({
-    gmailAccessToken: gmailConnection?.accessToken ?? undefined,
+    gmailAccessToken,
     slackBotToken: slackConnection?.accessToken ?? undefined,
   });
 }

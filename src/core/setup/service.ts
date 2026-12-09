@@ -20,6 +20,7 @@ import {
   type AdapterMode,
 } from '@/integrations/modes';
 import { getEnv, type Env } from '@/env';
+import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import type { AnyDb } from '@/data-access/types';
 import {
   firstFreeSlug,
@@ -417,6 +418,9 @@ export async function completeGmailConsent(
       externalAccount: token.grantedEmail,
       accessToken: token.accessToken,
       refreshToken: token.refreshToken,
+      // The refresh token dies of old age only if nobody tracks the access
+      // token's hour (2026-12-09): store when this one stops working.
+      accessTokenExpiresAt: new Date((input.now ?? Date.now()) + token.expiresIn * 1000),
     });
     // Step 1 keeps the user for the past-mail choice; its Continue advances.
     return { ok: true, redirectTo: '/onboarding?connected=1' };
@@ -471,8 +475,12 @@ export async function runSetupRead(
     return { error: MISSING_CONSENT_TOKEN_ERROR };
   }
   try {
+    // 2026-12-09: an expired consent token is refreshed through the row's
+    // refresh token before the read, inside the same try — a refused
+    // refresh surfaces here as the connection error it is.
+    const accessToken = await ensureFreshGmailToken(db, gmail);
     const connector = createGmailConnector(mode, input.gmailEmulated, {
-      accessToken: gmail.accessToken ?? undefined,
+      accessToken,
     });
     const holes = await listPigeonholes(db, input.organizationId);
     const ami = createAmiModel(mode, input.amiEmulated, {

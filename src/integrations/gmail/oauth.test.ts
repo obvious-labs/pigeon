@@ -5,6 +5,7 @@ import {
   buildGmailState,
   exchangeGmailCode,
   gmailOAuthConfigFromEnv,
+  refreshGmailAccessToken,
   verifyGmailState,
 } from './oauth';
 
@@ -139,6 +140,22 @@ describe('the code-for-token exchange', () => {
     expect(result.accessToken).toBe('at-1');
     expect(result.refreshToken).toBe('rt-1');
     expect(result.grantedEmail).toBe('support@acme.example');
+    // The hour the access token lives is what the connector schedules its
+    // refresh around (2026-12-09) — Google reports it, so surface it.
+    expect(result.expiresIn).toBe(3600);
+  });
+
+  it('defaults the hour when Google answers without expires_in', async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ access_token: 'at-1', refresh_token: 'rt-1' }), {
+        status: 200,
+      })) as typeof fetch;
+    const result = await exchangeGmailCode(
+      CONFIG,
+      { code: 'abc', appUrl: 'https://app.trypigeon.test' },
+      fetchImpl,
+    );
+    expect(result.expiresIn).toBe(3600);
   });
 
   it('reports no granted account when Google answers without an id_token', async () => {
@@ -159,6 +176,39 @@ describe('the code-for-token exchange', () => {
     await expect(
       exchangeGmailCode(CONFIG, { code: 'abc', appUrl: 'https://app.trypigeon.test' }, fetchImpl),
     ).rejects.toThrow();
+  });
+});
+
+describe('the refresh-token grant (2026-12-09)', () => {
+  it('trades the stored refresh token for a fresh access token', async () => {
+    let capturedBody: URLSearchParams | undefined;
+    const fetchImpl = (async (_url, init) => {
+      capturedBody = new URLSearchParams((init as RequestInit).body as string);
+      return new Response(JSON.stringify({ access_token: 'at-2', expires_in: 3599 }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+    const result = await refreshGmailAccessToken(CONFIG, 'rt-1', fetchImpl);
+    expect(result).toEqual({ accessToken: 'at-2', expiresIn: 3599 });
+    // The grant Google expects: the long-lived credential, not a code.
+    expect(capturedBody?.get('grant_type')).toBe('refresh_token');
+    expect(capturedBody?.get('refresh_token')).toBe('rt-1');
+    expect(capturedBody?.get('client_id')).toBe('client-id');
+    expect(capturedBody?.get('client_secret')).toBe('client-secret');
+  });
+
+  it('defaults the hour when the refresh answer omits expires_in', async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ access_token: 'at-2' }), { status: 200 })) as typeof fetch;
+    const result = await refreshGmailAccessToken(CONFIG, 'rt-1', fetchImpl);
+    expect(result.expiresIn).toBe(3600);
+  });
+
+  it('says the refresh failed with Google’s status — a dead credential is reported, not retried silently', async () => {
+    const fetchImpl = (async () => new Response('revoked', { status: 400 })) as typeof fetch;
+    await expect(refreshGmailAccessToken(CONFIG, 'rt-1', fetchImpl)).rejects.toThrow(
+      'Google token refresh failed (400).',
+    );
   });
 });
 
