@@ -6,7 +6,12 @@
  * applyBillingEvent; this module owns the meaning of each event.
  */
 import type { AnyDb } from '@/data-access/types';
-import { hasWebhookEvent, recordInvoice, recordWebhookEvent, updateSubscription } from '@/data-access/billing';
+import {
+  hasWebhookEvent,
+  recordInvoice,
+  recordWebhookEvent,
+  updateSubscription,
+} from '@/data-access/billing';
 import { getEnv } from '@/env';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import type { BillingAdapter, BillingEventType } from '@/integrations/billing/types';

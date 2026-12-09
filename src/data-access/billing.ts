@@ -8,7 +8,15 @@ import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { startOfUtcMonth } from '@/core/shared/dates';
-import { invoice, member, organization, paymentCard, subscription, user, webhookEvent } from '@/db/schema';
+import {
+  invoice,
+  member,
+  organization,
+  paymentCard,
+  subscription,
+  user,
+  webhookEvent,
+} from '@/db/schema';
 import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
@@ -27,11 +35,7 @@ export async function recordWebhookEvent(
   db: AnyDb,
   event: Omit<WebhookEventRow, 'receivedAt'>,
 ): Promise<boolean> {
-  const rows = await db
-    .insert(webhookEvent)
-    .values(event)
-    .onConflictDoNothing()
-    .returning();
+  const rows = await db.insert(webhookEvent).values(event).onConflictDoNothing().returning();
   return rows.length > 0;
 }
 
