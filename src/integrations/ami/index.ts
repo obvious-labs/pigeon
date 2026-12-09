@@ -20,10 +20,14 @@ export function createAmiModel(
 ): AmiModel {
   if (mode === 'emulated') {
     if (emulated) return emulated;
-    // The double echoes the pigeonhole id it is configured with; give it a
-    // real one when the caller has a hole list, so setup tallies resolve.
-    const first = options?.pigeonholes?.[0]?.id;
-    return createAmiDouble(first ? { sorting: { pigeonholeId: first, confidence: 95 } } : {});
+    // The double classifies the message text against the workspace's hole
+    // names and descriptions — the same inputs the real model sorts from —
+    // instead of echoing one fixed hole (C-1, T12: pinned to pigeonholes[0],
+    // the seed's Bug, it sorted every emulated arrival into Bug 5/5). A hole
+    // list is also required so the double never answers an unknown id.
+    return createAmiDouble(
+      options?.pigeonholes?.length ? { pigeonholes: options.pigeonholes } : {},
+    );
   }
   if (!options?.apiKey || !options.model) {
     // A missing credential must fail loudly, not silently fall back to the double.
