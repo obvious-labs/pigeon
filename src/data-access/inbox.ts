@@ -613,6 +613,32 @@ export async function getLatestDraft(
   return rows[0];
 }
 
+/**
+ * The conversation's newest draft, whatever its state (W-23). Scoped through
+ * the conversation's organization, because the draft table itself has no
+ * organization column — unlike the unscoped getLatestDraft, which only the
+ * Ami worker may call after resolving the conversation itself.
+ */
+export async function getLatestDraftForConversation(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<typeof amiDraft.$inferSelect | undefined> {
+  const rows = await db
+    .select({ draft: amiDraft })
+    .from(amiDraft)
+    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        eq(amiDraft.conversationId, conversationId),
+      ),
+    )
+    .orderBy(desc(amiDraft.createdAt), desc(amiDraft.id))
+    .limit(1);
+  return rows[0]?.draft;
+}
+
 /** The facts Ami checked for a draft (W-22). */
 export async function listFactsForDraft(
   db: AnyDb,
