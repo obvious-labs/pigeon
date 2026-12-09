@@ -23,6 +23,7 @@ import {
   findSlackThreadForConversation,
   getSlackChannel,
   healCustomerIdentity,
+  mergeCustomer,
   touchConversation,
 } from '@/data-access/slack-intake';
 import type { ChannelMessage, SlackConnector } from '@/integrations/slack/types';
@@ -170,6 +171,13 @@ async function resolveCustomerId(
  * Heals a stored customer when an event now carries what intake once
  * missed: a real name for a row stored under a raw user id, or an email
  * for a row stored without one. Nothing else changes.
+ *
+ * When the event's email already belongs to another row of the workspace
+ * (pre-fix residue: the resolved identity was created on a fresh thread
+ * while this legacy row kept the history), the two rows are one person:
+ * the legacy row merges into the identity that owns the email. And a heal
+ * is a repair, never a gate — any failure degrades to the pre-fix display
+ * (raw user id) with a logged warning instead of failing intake.
  */
 async function healStoredCustomer(
   db: AnyDb,
@@ -187,10 +195,32 @@ async function healStoredCustomer(
       ? event.author
       : undefined;
   const missingEmail = authorEmail && !customerRow.email ? authorEmail : undefined;
-  await healCustomerIdentity(db, organizationId, customerId, {
-    name: betterName,
-    email: missingEmail,
-  });
+  if (!betterName && !missingEmail) {
+    return;
+  }
+  try {
+    if (missingEmail) {
+      const owner = await findCustomerByEmail(db, organizationId, missingEmail);
+      if (owner && owner.id !== customerId) {
+        await mergeCustomer(db, organizationId, customerId, owner.id);
+        // The survivor may itself be a raw-id row that an email-only
+        // event created earlier; give it the event's real name too.
+        if (betterName && isRawSlackUserId(owner.name)) {
+          await healCustomerIdentity(db, organizationId, owner.id, { name: betterName });
+        }
+        return;
+      }
+    }
+    await healCustomerIdentity(db, organizationId, customerId, {
+      name: betterName,
+      email: missingEmail,
+    });
+  } catch (error) {
+    console.error(
+      `customer identity heal failed for customer ${customerId}; keeping the stored identity.`,
+      error,
+    );
+  }
 }
 
 export type SlackIntakeResult =

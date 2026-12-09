@@ -9,13 +9,20 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
 import { getConversationDetail } from './detail';
 import { listMessages } from '@/data-access/inbox';
-import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import {
+  buildConversation,
+  buildCustomer,
+  buildMessage,
+  buildOrganization,
+  buildPigeonhole,
+} from '@/testing/factories';
 import { createSlackDouble } from '@/test-support/slack-double';
 import { testDb } from '@/testing/testDb';
 import {
   conversation,
   connector,
   customer,
+  message,
   organization,
   pigeonhole,
   slackChannel,
@@ -278,6 +285,78 @@ describe('slack intake (PGlite, Slack connector double)', () => {
       },
     });
     expect(await db.select().from(customer)).toHaveLength(1);
+  });
+
+  it('merges a legacy raw-id residue row into the resolved identity instead of colliding', async () => {
+    // Pre-fix residue: the legacy row stored under the bare user id already
+    // owns a thread, while a later fresh intake created the resolved
+    // identity (same workspace, same profile email).
+    await db.insert(customer).values(
+      buildCustomer({
+        id: 'cus-legacy-raw',
+        organizationId: orgId,
+        name: 'U-nellabara',
+        email: null,
+      }),
+    );
+    await db.insert(customer).values(
+      buildCustomer({
+        id: 'cus-resolved',
+        organizationId: orgId,
+        name: 'Nell Abara',
+        email: 'nell@fieldnote.test',
+      }),
+    );
+    await db.insert(conversation).values(
+      buildConversation({
+        id: 'conv-legacy',
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        customerId: 'cus-legacy-raw',
+        subject: 'How do I invite a teammate to our workspace?',
+      }),
+    );
+    await db.insert(message).values(
+      buildMessage({
+        organizationId: orgId,
+        conversationId: 'conv-legacy',
+        channel: 'slack',
+        direction: 'incoming',
+        body: 'How do I invite a teammate to our workspace?',
+        externalThreadId: '1728732000.000100',
+        externalChannelId: 'C-fieldnote-studio',
+        createdAt: new Date(1728732000000),
+      }),
+    );
+
+    // A later event carries the profile the legacy row lacks. Its email
+    // already belongs to the resolved identity: intake must merge the two
+    // rows into one customer, not collide with customer_org_email_unique.
+    const outcome = await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'Also: does it work on mobile?',
+        ts: '1728732100.000100',
+        thread_ts: '1728732000.000100',
+        user: 'U-nellabara',
+        user_profile: { real_name: 'Nell Abara', email: 'nell@fieldnote.test' },
+      },
+    });
+    expect(outcome).toMatchObject({ action: 'received' });
+
+    // One customer remains: the resolved identity, healed.
+    const customers = await db.select().from(customer);
+    expect(customers.map((row) => row.id)).toEqual(['cus-resolved']);
+    expect(customers[0]).toMatchObject({ name: 'Nell Abara', email: 'nell@fieldnote.test' });
+
+    // The legacy row's conversation history survives, now on the survivor.
+    const msgs = await listMessages(db, orgId, 'conv-legacy');
+    expect(msgs.map((m) => m.body)).toEqual([
+      'How do I invite a teammate to our workspace?',
+      'Also: does it work on mobile?',
+    ]);
   });
 
   describe('thread-reply routing', () => {

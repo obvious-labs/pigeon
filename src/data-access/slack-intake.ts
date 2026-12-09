@@ -132,6 +132,29 @@ export async function healCustomerIdentity(
     .where(and(eq(customer.organizationId, organizationId), eq(customer.id, customerId)));
 }
 
+/**
+ * Two customer rows that are one person (pre-fix residue): the legacy
+ * row's conversations move to the surviving row and the legacy row is
+ * removed. Message history rides its conversation, so it is preserved;
+ * the shared-channel map holds no customer reference and needs no change.
+ */
+export async function mergeCustomer(
+  db: AnyDb,
+  organizationId: string,
+  sourceId: string,
+  targetId: string,
+): Promise<void> {
+  await db
+    .update(conversation)
+    .set({ customerId: targetId })
+    .where(
+      and(eq(conversation.organizationId, organizationId), eq(conversation.customerId, sourceId)),
+    );
+  await db
+    .delete(customer)
+    .where(and(eq(customer.organizationId, organizationId), eq(customer.id, sourceId)));
+}
+
 export async function createCustomer(
   db: AnyDb,
   input: { organizationId: string; name: string; email?: string; company?: string | null },
