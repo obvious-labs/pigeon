@@ -56,6 +56,32 @@
   margin: 0;
 }
 
+
+/* An open sheet is modal (the MenuPopover adds .pg-sheet-lock to <html>
+   while a sheet menu is open): the page behind must not scroll. The sheet
+   keeps its own internal scroll (overflow-y above). Scoped to the phone
+   widths; on desktop the sheet variant never opens. */
+@media (max-width: 799px) {
+  html.pg-sheet-lock,
+  html.pg-sheet-lock body {
+    overscroll-behavior: none;
+    overflow: hidden;
+  }
+}
+
+/* The drag affordance on bottom sheets (answer.html #bottom-menu-phone):
+   a short pill centered over the head. Decorative only. */
+.pg-sheet-grab {
+  top: var(--space-2);
+  width: var(--space-8);
+  height: var(--space-1);
+  margin-left: calc(-1 * var(--space-4));
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  position: absolute;
+  left: 50%;
+}
+
 .pg-sheet-close {
   width: var(--control-height);
   height: var(--control-height);
@@ -87,4 +113,54 @@
   font-size: 16px; /* 16px touch target text; no token at this size */
   font-weight: var(--weight-medium);
   text-decoration: none;
+}
+
+.pg-phone-sheet .pg-menu-item[aria-current='page'] {
+  color: var(--ground);
+  font-weight: var(--weight-semibold);
+}
+
+/* The Menu sheet's section runs (answer.html #bottom-menu-phone): an
+   uppercase mono label above each run; a hairline between runs. */
+.pg-sheet-label {
+  padding: var(--space-4) var(--space-3) var(--space-1h);
+  font: var(--weight-medium) 11px var(--font-mono); /* 11px has no token */
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-meta);
+  margin: 0;
+  display: block;
+}
+
+.pg-phone-sheet .pg-sheet-label ~ .pg-sheet-label {
+  margin-top: var(--space-2);
+  border-top: var(--border);
+}
+
+/* The item count at the row's right edge (the Menu sheet's Feedback 0). */
+.pg-phone-menu-count {
+  font: var(--weight-medium) 12px var(--font-mono);
+  margin-left: auto;
+}
+
+.pg-phone-sheet .pg-phone-menu-count {
+  color: var(--text-meta);
+}
+
+.pg-phone-sheet .pg-menu-item[aria-current='page'] .pg-phone-menu-count {
+  color: var(--ground);
+}
+
+/* The person block inside the Menu sheet, drawn light on the sheet
+   (the sidebar's dark-surface pg-me colors do not carry over). */
+.pg-phone-sheet .pg-me {
+  margin: var(--space-1) 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.pg-phone-sheet .pg-me small {
+  color: var(--text-meta);
 }

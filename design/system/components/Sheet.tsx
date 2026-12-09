@@ -12,12 +12,15 @@ export interface SheetProps {
   position?: SheetPosition;
   /** Draws the close button; the page dim belongs to DialogScrim. */
   onClose?: () => void;
+  /** The drag affordance the prototypes draw on bottom sheets
+   * (answer.html #bottom-menu-phone); decorative, never interactive. */
+  grab?: boolean;
   /** The choices; pass MenuItem components here. */
   children: ReactNode;
 }
 
 /** A phone sheet rising from an edge, as answer.html#inbox-snooze-phone draws it. */
-export function Sheet({ title, position = 'bottom', onClose, children }: SheetProps) {
+export function Sheet({ title, position = 'bottom', onClose, grab, children }: SheetProps) {
   const titleId = useId();
   return (
     <div
@@ -27,6 +30,9 @@ export function Sheet({ title, position = 'bottom', onClose, children }: SheetPr
       className={`pg-phone-sheet pg-phone-sheet--${position}`}
     >
       <div className="pg-sheet-head">
+        {grab && position === 'bottom' ? (
+          <span className="pg-sheet-grab" aria-hidden="true" />
+        ) : null}
         <h2 id={titleId} className="pg-sheet-title">
           {title}
         </h2>
