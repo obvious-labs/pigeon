@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ChipTone } from '@design/components/Chip';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
@@ -12,6 +13,8 @@ import {
 import { NewNoteDialog } from '@/features/feedback/NewNoteDialog';
 import { FeedbackRefresher } from '@/features/feedback/FeedbackRefresher';
 import { formatWhen } from '@/core/feedback/when';
+
+export const metadata: Metadata = { title: 'Feedback' };
 
 /**
  * The Feedback page (track 10, W-81): the team's notes to the people who

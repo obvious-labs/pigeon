@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
@@ -28,6 +29,8 @@ import {
   resumeFlockAction,
 } from './actions';
 import './billing.css';
+
+export const metadata: Metadata = { title: 'Billing' };
 
 /**
  * The Billing page (T9): every prototype state (design/prototypes/

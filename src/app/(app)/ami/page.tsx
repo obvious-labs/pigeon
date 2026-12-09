@@ -28,7 +28,7 @@ import {
   setAutonomyAction,
 } from './actions';
 
-export const metadata: Metadata = { title: 'Ami · Pigeon' };
+export const metadata: Metadata = { title: 'Ami' };
 
 /**
  * The Ami screen (T6, W-41..W-44): today's numbers, the activity log,

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import './onboarding.css';
 
 import { redirect } from 'next/navigation';
@@ -13,6 +14,8 @@ import {
 import { replayEntryStep } from './wizard-view';
 import { getDb } from '@/db';
 import { SetupWizard } from './setup-wizard';
+
+export const metadata: Metadata = { title: 'Set up Pigeon' };
 
 /**
  * /onboarding — the four-step setup from the first-run prototype (W-6..W-9),

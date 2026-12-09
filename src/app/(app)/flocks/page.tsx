@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { Card } from '@design/components/Card';
@@ -23,6 +24,8 @@ import {
   listReturnFlightNotes,
 } from '@/core/flocks/data';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
+
+export const metadata: Metadata = { title: 'Flocks' };
 import {
   arrivalCounts,
   flockCardMeta,
