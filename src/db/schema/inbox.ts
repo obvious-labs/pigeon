@@ -8,6 +8,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -15,6 +16,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { organization, user } from './auth';
+
+/** One connected-account fact the customer panel draws (W-16): "Stripe customer / 2 charges this month". */
+export interface CustomerConnectedAccount {
+  label: string;
+  value: string;
+}
 
 /**
  * A customer is someone outside the workspace who writes in: Nell at
@@ -35,6 +42,13 @@ export const customer = pgTable(
     seats: integer('seats'),
     customerSince: timestamp('customer_since', { withTimezone: true }),
     renewsOn: timestamp('renews_on', { withTimezone: true }),
+    /** The last rating this customer gave a reply: "Great"; null when none yet. */
+    lastRating: text('last_rating'),
+    /** The connected-account facts the details panel draws (W-16), empty when none. */
+    connectedAccounts: jsonb('connected_accounts')
+      .$type<CustomerConnectedAccount[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

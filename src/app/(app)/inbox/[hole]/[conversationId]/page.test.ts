@@ -80,6 +80,8 @@ vi.mock('@/core/conversations/queue', () => ({
 
 vi.mock('@/features/inbox/view', () => ({
   customerFactRows: () => [],
+  toConnectedView: () => [],
+  toEarlierView: () => [],
   assigneeChipOf: (name: string | null) => (name ? `Assigned to ${name.split(' ')[0]}` : null),
   firstNameOf: (name: string) => name.split(' ')[0] ?? name,
   toDraftCardView: () => null,

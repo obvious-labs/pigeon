@@ -16,7 +16,7 @@ const clock = formatter({ hour: 'numeric', minute: '2-digit', hour12: true });
 const monthDay = formatter({ month: 'short', day: 'numeric' });
 const monthDayYear = formatter({ month: 'short', day: 'numeric', year: 'numeric' });
 const weekday = formatter({ weekday: 'long' });
-const monthYear = formatter({ month: 'long', year: 'numeric' });
+const monthYear = formatter({ month: 'short', year: 'numeric' });
 
 /** UTC calendar date, as y-m-d, for same-day comparisons. */
 function utcDateKey(at: Date): string {
@@ -49,9 +49,14 @@ export function formatMessageTime(at: Date): string {
   return clock.format(at);
 }
 
-/** The customer-facts date (W-16): "March 2025". */
+/** The customer-facts date (W-16): "Mar 2025". */
 export function formatCustomerSince(at: Date): string {
   return monthYear.format(at);
+}
+
+/** A short month-day, as the details panel words it: "Oct 12". */
+export function formatMonthDay(at: Date): string {
+  return monthDay.format(at);
 }
 
 /**

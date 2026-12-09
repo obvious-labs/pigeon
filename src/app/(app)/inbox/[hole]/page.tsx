@@ -21,13 +21,8 @@ import { resolveWorkspaceId } from '@/core/workspace';
 import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversations';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import type { PlanId } from '@/core/billing/plans';
-import { listConversationSubjects, listOpenHunches } from '@/data-access/flocks';
 import { getDb } from '@/db';
 import { EmptyState } from '../../../../../design/system/components/EmptyState';
-import { dismissHunchAction } from '@/app/(app)/flocks/dismiss-hunch-action';
-import { makeFlockFromHunchAction } from '@/app/(app)/flocks/make-flock-action';
-import { HunchBanner } from '@/features/flocks/HunchBanner';
-import { hunchBannerLine } from '@/features/flocks/view';
 import { QueueScreen } from '@/features/inbox/QueueScreen';
 import { toQueueRowView } from '@/features/inbox/view';
 import type { QueueRowView } from '@/features/inbox/view';
@@ -90,8 +85,8 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
 
   // The over-limit notice (W-67): messages keep arriving, but Ami stops
   // sorting and drafting past Fledgling's limit. It rides the main inbox
-  // only, like the hunch banner — a workspace-wide state, so a filtered
-  // queue does not announce it where the rows can hide.
+  // only — a workspace-wide state, so a filtered queue does not announce
+  // it where the rows can hide.
   const meter = conversationMeter({
     plan: subscription.plan as PlanId,
     conversationsUsed: subscription.conversationsUsed,
@@ -106,25 +101,9 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
     toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now),
   );
 
-  // Ami's hunch banner rides the main inbox only (K-2): a hunch is
-  // workspace-wide, so a single pigeonhole's filtered queue would show a
-  // banner about problems its filter hides. The flocks page mounts the
-  // same banners; the actions are the flocks route's own server actions.
-  const openHunches = isAll ? await listOpenHunches(db, organizationId) : [];
-  const banners = await Promise.all(
-    openHunches.map(async (hunch) => {
-      const subjects = await listConversationSubjects(
-        db,
-        organizationId,
-        hunch.sampleConversationIds ?? [],
-      );
-      return {
-        hunchId: hunch.id,
-        sampleSize: hunch.sampleSize,
-        line: hunchBannerLine(hunch.sampleSize, subjects[0] ?? 'the same problem'),
-      };
-    }),
-  );
+  // Hunch banners live on the Flocks screen only (the prototype's
+  // flock.html draws them below the title; answer.html's inbox draws
+  // none) — the inbox list renders the queue rows alone.
 
   const filters = FILTERS.map((choice) => ({
     key: choice.key,
@@ -151,16 +130,6 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   return (
     <div className="pg-inbox" data-open="list">
       <div className="pg-inbox-list">
-        {banners.map((banner) => (
-          <HunchBanner
-            key={banner.hunchId}
-            hunchId={banner.hunchId}
-            sampleSize={banner.sampleSize}
-            line={banner.line}
-            makeFlock={makeFlockFromHunchAction}
-            dismissHunch={dismissHunchAction}
-          />
-        ))}
         <QueueScreen
           title={isAll ? 'Inbox' : holeView.name}
           count={filter === 'done' ? `${count} done` : `${count} open`}

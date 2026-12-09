@@ -26,6 +26,9 @@ import type { ThreadMessageView } from './view';
 // card styles come along here — before inbox.css, so the .pg-plain-notice
 // rules win the cascade as they do in the prototype's answer.css.
 import '../../../design/system/components/card.css';
+// The details panel's Earlier rows link with .pg-link (answer.html); the
+// panel renders plain anchors, so the link styles come along here.
+import '../../../design/system/components/link.css';
 import './inbox.css';
 
 /** A notice card under the thread (the prototype's pg-plain-notice). */
@@ -67,7 +70,18 @@ interface ConversationScreenData {
 interface ConversationDetailsData {
   name: string;
   email: string | null;
+  /** The company line between the name and the email (answer.html). */
+  company: string | null;
   facts: { label: string; value: string }[];
+  /** The panel's Connected rows; null when none to show. */
+  connected: { rows: { label: string; value: string }[] } | null;
+  /** The panel's Earlier rows: linked conversations with their lines. */
+  earlier: {
+    conversationHref: string;
+    subject: string;
+    flock: { href: string; words: string } | null;
+    answeredBy: string | null;
+  }[];
   /** The "Who's on it" rows (W-38); null when Ami never stepped back. */
   whosOnIt: { label: string; rows: { name: string; role: string }[] } | null;
 }
@@ -181,6 +195,7 @@ export function ConversationScreen({
             </Avatar>
             <span className="conv-person-words">
               <b>{details.name}</b>
+              {details.company ? <span>{details.company}</span> : null}
               {details.email ? <span className="conv-person-email">{details.email}</span> : null}
             </span>
           </div>
@@ -193,6 +208,36 @@ export function ConversationScreen({
             ))}
           </dl>
         </div>
+        {details.connected ? (
+          <section className="conv-details-group" aria-label="Connected" data-testid="connected">
+            <span className="pg-t-label">Connected</span>
+            {details.connected.rows.map((row) => (
+              <div key={row.label} className="conv-connected-row">
+                <span>{row.label}</span>
+                <span>{row.value}</span>
+              </div>
+            ))}
+          </section>
+        ) : null}
+        {details.earlier.length > 0 ? (
+          <section className="conv-details-group" aria-label="Earlier" data-testid="earlier">
+            <span className="pg-t-label">Earlier</span>
+            {details.earlier.map((row) => (
+              <div key={row.conversationHref} className="pg-earlier-row">
+                <a className="pg-link" href={row.conversationHref}>
+                  {row.subject}
+                </a>
+                {row.flock ? (
+                  <a className="pg-link" href={row.flock.href}>
+                    {row.flock.words}
+                  </a>
+                ) : row.answeredBy ? (
+                  <span>{row.answeredBy}</span>
+                ) : null}
+              </div>
+            ))}
+          </section>
+        ) : null}
         {details.whosOnIt ? (
           <div className="conv-details-group" data-testid="whos-on-it">
             <b>{details.whosOnIt.label}</b>

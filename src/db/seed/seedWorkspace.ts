@@ -303,6 +303,10 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     company: string | null;
     plan: string | null;
     seats: number | null;
+    /** The newest rating word (answer.html's "Last rating" row). */
+    lastRating: string | null;
+    /** The customer panel's Connected rows (answer.html). */
+    connectedAccounts: { label: string; value: string }[];
     customerSince: Date | null;
     renewsOn: Date | null;
     createdAt: Date;
@@ -316,6 +320,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     email?: string;
     plan?: string;
     seats?: number;
+    rating?: string;
+    connected?: { label: string; value: string }[];
     since?: string;
     renews?: string;
     firstAt: Date;
@@ -333,6 +339,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       company: spec.company ?? null,
       plan: spec.plan ?? null,
       seats: spec.seats ?? null,
+      lastRating: spec.rating ?? null,
+      connectedAccounts: spec.connected ?? [],
       customerSince: spec.since ? at(spec.since) : null,
       renewsOn: spec.renews ? at(spec.renews) : null,
       createdAt: spec.since ? at(spec.since) : spec.firstAt,
@@ -414,6 +422,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       email: spec.email,
       plan: spec.plan,
       seats: spec.seats,
+      rating: spec.rating,
+      connected: spec.connected,
       since: spec.since,
       renews: spec.renews,
       firstAt: arrival,
@@ -561,19 +571,26 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     }
   }
 
-  // Nell's draft facts (W-22): what Ami checked before writing a word.
+  // Nell's draft facts (W-22): what Ami checked before writing a word,
+  // worded as the prototype's evidence card writes them (answer.html).
   factRows.push(
     {
       id: 'fact-nell-duplicate',
       draftId: 'draft-cnv-nell-duplicate-charge',
       source: 'stripe',
-      text: 'Stripe shows two charges of $58.00 on November 3, the second an automatic retry after the first succeeded.',
+      text: 'Two charges of $58.00 on Nov 3. The second is a retry of a payment that had already succeeded.',
     },
     {
       id: 'fact-nell-refund-policy',
       draftId: 'draft-cnv-nell-duplicate-charge',
       source: 'notion',
-      text: 'Refund policy: duplicate charges are refunded in full, no approval needed under $200.',
+      text: 'Refund policy page: duplicate charges are refunded in full, no approval needed under $200.',
+    },
+    {
+      id: 'fact-nell-history',
+      draftId: 'draft-cnv-nell-duplicate-charge',
+      source: 'gmail',
+      text: 'No earlier billing problems. Customer since March 2025.',
     },
   );
 

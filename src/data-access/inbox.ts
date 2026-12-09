@@ -17,6 +17,8 @@ import {
   conversation,
   conversationLoopIn,
   customer,
+  flock,
+  flockMember,
   handoff,
   member,
   message,
@@ -316,6 +318,133 @@ export async function countCustomerConversations(
       and(eq(conversation.organizationId, organizationId), eq(conversation.customerId, customerId)),
     );
   return rows.length;
+}
+
+/**
+ * The customer panel's "Earlier" rows (W-16, answer.html): the customer's
+ * other conversations, newest first, at most the two the prototype draws,
+ * each with the flock it joined (the panel links it) and who answered last.
+ */
+export interface CustomerEarlierConversation {
+  id: string;
+  subject: string;
+  lastMessageAt: Date;
+  /** The flock the conversation belongs to, with its size and start. */
+  flock: { id: string; memberCount: number; startedAt: Date } | null;
+  /** Who sent the last outgoing message: 'ami', 'user', or null (no reply yet). */
+  answeredBy: 'ami' | 'user' | null;
+  /** The answering person's name, when answeredBy is 'user'. */
+  answeredByName: string | null;
+  answeredAt: Date | null;
+}
+
+export async function listCustomerEarlierConversations(
+  db: AnyDb,
+  organizationId: string,
+  customerId: string,
+  excludeConversationId: string,
+): Promise<CustomerEarlierConversation[]> {
+  const rows = await db
+    .select({
+      id: conversation.id,
+      subject: conversation.subject,
+      lastMessageAt: conversation.lastMessageAt,
+    })
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        eq(conversation.customerId, customerId),
+        // The open conversation is the one being read, never an Earlier row.
+        sql`${conversation.id} <> ${excludeConversationId}`,
+      ),
+    )
+    .orderBy(desc(conversation.lastMessageAt))
+    .limit(2);
+  if (rows.length === 0) {
+    return [];
+  }
+  const ids = rows.map((row) => row.id);
+
+  // Flock memberships with each flock's size; the panel links "In a flock
+  // of 9, Sep 30" (answer.html), the count of conversations and the
+  // flock's own start date.
+  const memberships = await db
+    .select({
+      conversationId: flockMember.conversationId,
+      flockId: flock.id,
+      startedAt: flock.createdAt,
+    })
+    .from(flockMember)
+    .innerJoin(flock, eq(flockMember.flockId, flock.id))
+    .where(
+      and(eq(flockMember.organizationId, organizationId), inArray(flockMember.conversationId, ids)),
+    );
+  const flockIds = [...new Set(memberships.map((m) => m.flockId))];
+  const counts = await db
+    .select({ flockId: flockMember.flockId, total: sql<number>`count(*)` })
+    .from(flockMember)
+    .where(
+      and(eq(flockMember.organizationId, organizationId), inArray(flockMember.flockId, flockIds)),
+    )
+    .groupBy(flockMember.flockId);
+  const countOf = new Map(counts.map((c) => [c.flockId, Number(c.total)]));
+
+  // The answering actor: the newest outgoing message per conversation,
+  // read in one pass over each conversation's replies.
+  const replies = await db
+    .select({
+      conversationId: message.conversationId,
+      sentByType: message.sentByType,
+      sentByUserId: message.sentByUserId,
+      createdAt: message.createdAt,
+    })
+    .from(message)
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        eq(message.direction, 'outgoing'),
+        inArray(message.conversationId, ids),
+      ),
+    )
+    .orderBy(message.createdAt);
+  const lastReply = new Map<string, (typeof replies)[number]>();
+  for (const reply of replies) {
+    lastReply.set(reply.conversationId, reply);
+  }
+  const replierNames = new Map<string, string>();
+  const replierIds = [...new Set([...lastReply.values()].map((r) => r.sentByUserId ?? ''))].filter(
+    Boolean,
+  );
+  if (replierIds.length > 0) {
+    const names = await db
+      .select({ id: user.id, name: user.name })
+      .from(user)
+      .where(inArray(user.id, replierIds));
+    for (const row of names) {
+      replierNames.set(row.id, row.name);
+    }
+  }
+
+  return rows.map((row) => {
+    const membership = memberships.find((m) => m.conversationId === row.id);
+    const reply = lastReply.get(row.id);
+    return {
+      id: row.id,
+      subject: row.subject,
+      lastMessageAt: row.lastMessageAt,
+      flock: membership
+        ? {
+            id: membership.flockId,
+            memberCount: countOf.get(membership.flockId) ?? 1,
+            startedAt: membership.startedAt,
+          }
+        : null,
+      answeredBy: reply ? (reply.sentByType === 'user' ? 'user' : 'ami') : null,
+      answeredByName: reply?.sentByUserId ? (replierNames.get(reply.sentByUserId) ?? null) : null,
+      answeredAt: reply?.createdAt ?? null,
+    };
+  });
 }
 
 /** Snooze (W-17): the conversation leaves its queue until the time passes. */
