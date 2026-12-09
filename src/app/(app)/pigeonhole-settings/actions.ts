@@ -7,9 +7,10 @@
  * errors cross as plain result objects the dialogs draw (Q-5's words).
  */
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
-import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import { actionFail, actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   addPigeonhole,
   editPigeonhole,
@@ -35,18 +36,33 @@ async function writableContext() {
   return context;
 }
 
+/** The settings forms' value domains, parsed at the edge (OD10-10). */
+const HoleNameInput = z.string().min(1).max(80);
+const HoleDescriptionInput = z.string().max(2_000);
+const HoleGoesToInput = z.string().min(1).nullable();
+const WorkspaceNameInput = z.string().min(1).max(80);
+const SandboxTextInput = z.string().min(1).max(10_000);
+
 export async function addPigeonholeAction(input: {
   name: string;
   description: string;
   goesTo: string | null;
 }): Promise<ActionResult<null>> {
+  const parsed = z
+    .object({
+      name: HoleNameInput,
+      description: HoleDescriptionInput,
+      goesTo: HoleGoesToInput,
+    })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   try {
     await addPigeonhole(db, {
       organizationId,
-      name: input.name,
-      description: input.description,
-      goesTo: input.goesTo,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      goesTo: parsed.data.goesTo,
       userId: userId,
     });
   } catch (error) {
@@ -68,15 +84,25 @@ export async function editPigeonholeAction(input: {
   goesTo: string | null;
   autonomy: string;
 }): Promise<ActionResult<null>> {
+  const parsed = z
+    .object({
+      pigeonholeId: z.string().min(1),
+      name: HoleNameInput,
+      description: HoleDescriptionInput,
+      goesTo: HoleGoesToInput,
+      autonomy: z.string().min(1),
+    })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   try {
     await editPigeonhole(db, {
       organizationId,
-      pigeonholeId: input.pigeonholeId,
-      name: input.name,
-      description: input.description,
-      goesTo: input.goesTo,
-      autonomy: input.autonomy,
+      pigeonholeId: parsed.data.pigeonholeId,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      goesTo: parsed.data.goesTo,
+      autonomy: parsed.data.autonomy,
       userId: userId,
     });
   } catch (error) {
@@ -92,6 +118,7 @@ export async function editPigeonholeAction(input: {
 }
 
 export async function renameWorkspaceAction(name: string): Promise<ActionResult<null>> {
+  if (!WorkspaceNameInput.safeParse(name).success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   try {
     await renameWorkspace(db, { organizationId, name, userId: userId });
@@ -141,6 +168,11 @@ export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>
 export async function trySortingAction(
   text: string,
 ): Promise<{ holeName: string; why: string; next: string }> {
+  // Zod first (OD10-10): the sandbox writes nothing, but the model call
+  // still costs a round trip — an empty or oversized text is refused here.
+  if (!SandboxTextInput.safeParse(text).success) {
+    throw new Error('Type a message for Ami to sort, then try again.');
+  }
   const { db, organizationId } = await requireWorkspaceContext();
   const [model, holes] = await Promise.all([
     defaultAmiModel(db, organizationId),
