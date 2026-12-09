@@ -244,7 +244,7 @@ Dated one-liners for departures from the skill's defaults; full records in
 - 2026-12-08 — Node pinned at 24.x LTS (Active LTS as of 2026-12; 22.x is in maintenance).
 - 2026-12-08 — `scripts/vercel/config.ts` renders to committed `vercel.json` via `pnpm vercel:sync` (Vercel reads the JSON manifest, and now also parses a root `vercel.ts` natively, so the TS source must not sit at the root); the doctor checks both halves.
 - 2026-12-08 — Storybook, `dev:up`/`dev:down`/`dev:sweep`, auth wiring and the integrations harness are deliberately not in the scaffold; they arrive with the packages that need them (design system, F4/T2). This keeps F1 to the package its brief lists.
-- 2026-12-08 — `pnpm check` runs its six parts sequentially (no run-all dependency); it stays under 2 minutes by a wide margin.
+- 2026-12-08 — `pnpm check` runs its six parts sequentially (no run-all dependency); on the pinned Node 24 it takes about 4 minutes wall clock (corrected 2026-12-09 by the P13 measurement; CI runs the parts in parallel).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
