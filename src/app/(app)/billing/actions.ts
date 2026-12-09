@@ -74,6 +74,11 @@ async function requireOwnerBilling() {
 }
 
 /** "Try Flock free for 14 days" (W-69). */
+/**
+ * ActionResult exemption (OD10-10, written down): every billing outcome is
+ * a whole-page redirect — the page re-derives its state from the row — so
+ * there is no envelope for a client to draw.
+ */
 export async function startTrialAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
   await startTrial(db, organizationId);
@@ -140,6 +145,10 @@ export async function startCheckoutAction(variant: string): Promise<void> {
 }
 
 /** "Cancel Flock" (W-75): Flock runs to the day already paid for. */
+/**
+ * ActionResult exemption (OD10-10, written down): a failure redirects to
+ * the error banner, a success re-renders the page — no envelope to draw.
+ */
 export async function cancelFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
   try {
@@ -153,6 +162,10 @@ export async function cancelFlockAction(): Promise<void> {
 }
 
 /** "Keep Flock" (W-75): lift the cancellation before the period ends. */
+/**
+ * ActionResult exemption (OD10-10, written down): a failure redirects to
+ * the error banner, a success re-renders the page — no envelope to draw.
+ */
 export async function resumeFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
   try {
