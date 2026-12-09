@@ -5,6 +5,7 @@
  * injected so tests run offline.
  */
 import { AdapterNotImplementedError } from '../errors';
+import { fetchWithDeadline } from '../deadline';
 import type { AdapterMode } from '../modes';
 import type {
   AmiModel,
@@ -26,6 +27,14 @@ export interface GatewayAmiOptions {
 }
 
 const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+
+/**
+ * The gateway call deadline (the /onboarding 504, T7, 2026-12-08): a hung
+ * model call used to hold the caller open until the function was killed.
+ * Every gateway request now races this budget; a timed-out call rejects
+ * like any other failure.
+ */
+const GATEWAY_TIMEOUT_MS = 10_000;
 
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string } }[];
@@ -89,14 +98,20 @@ async function complete(
   messages: { role: string; content: string }[],
 ): Promise<string> {
   const doFetch = options.fetchImpl ?? fetch;
-  const response = await doFetch(GATEWAY_CHAT_URL, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${options.apiKey}`,
-      'content-type': 'application/json',
+  const response = await fetchWithDeadline(
+    doFetch,
+    GATEWAY_CHAT_URL,
+    {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${options.apiKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ model: options.model, messages }),
     },
-    body: JSON.stringify({ model: options.model, messages }),
-  });
+    GATEWAY_TIMEOUT_MS,
+    () => new Error(`The AI gateway did not answer within ${GATEWAY_TIMEOUT_MS / 1000}s.`),
+  );
   if (!response.ok) {
     throw new Error(`The AI gateway request failed (${response.status}).`);
   }

@@ -5,6 +5,7 @@
  * existing thread. fetch is injected so tests run offline.
  */
 import type { IncomingEmail, GmailConnector, SendReplyResult } from './types';
+import { fetchWithDeadline } from '../deadline';
 
 export interface GmailApiOptions {
   accessToken: string;
@@ -12,6 +13,14 @@ export interface GmailApiOptions {
 }
 
 const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
+
+/**
+ * The Gmail request deadline (the /onboarding 504, T7, 2026-12-08): a Gmail
+ * call that never settles used to hold /onboarding's render open until the
+ * function was killed at maxDuration. Every Gmail request now races this
+ * budget; a timed-out call rejects like any other failure.
+ */
+const GMAIL_TIMEOUT_MS = 10_000;
 
 interface GmailMessageListResponse {
   messages?: { id: string; threadId: string }[];
@@ -34,11 +43,14 @@ export async function fetchGmailInbox(
   max = 50,
 ): Promise<IncomingEmail[]> {
   const doFetch = options.fetchImpl ?? fetch;
-  const listResponse = await doFetch(
+  const listResponse = await fetchWithDeadline(
+    doFetch,
     `${GMAIL_API_BASE}/messages?maxResults=${max}&labelIds=INBOX`,
     {
       headers: authHeaders(options.accessToken),
     },
+    GMAIL_TIMEOUT_MS,
+    () => new Error(`Gmail list did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
   );
   if (!listResponse.ok) {
     throw new Error(`Gmail list failed (${listResponse.status}).`);
@@ -56,11 +68,14 @@ async function fetchGmailMessage(
   id: string,
   doFetch: typeof fetch,
 ): Promise<IncomingEmail | null> {
-  const response = await doFetch(
+  const response = await fetchWithDeadline(
+    doFetch,
     `${GMAIL_API_BASE}/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
     {
       headers: authHeaders(options.accessToken),
     },
+    GMAIL_TIMEOUT_MS,
+    () => new Error(`Gmail message ${id} did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
   );
   if (!response.ok) {
     throw new Error(`Gmail message ${id} failed (${response.status}).`);
@@ -103,11 +118,17 @@ export async function sendGmailReply(
     '',
     request.text,
   ].join('\r\n');
-  const response = await doFetch(`${GMAIL_API_BASE}/messages/send`, {
-    method: 'POST',
-    headers: { ...authHeaders(options.accessToken), 'content-type': 'application/json' },
-    body: JSON.stringify({ raw: base64Url(raw), threadId: request.threadId }),
-  });
+  const response = await fetchWithDeadline(
+    doFetch,
+    `${GMAIL_API_BASE}/messages/send`,
+    {
+      method: 'POST',
+      headers: { ...authHeaders(options.accessToken), 'content-type': 'application/json' },
+      body: JSON.stringify({ raw: base64Url(raw), threadId: request.threadId }),
+    },
+    GMAIL_TIMEOUT_MS,
+    () => new Error(`Gmail send did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
+  );
   if (!response.ok) {
     return { ok: false, reason: `Gmail send failed (${response.status}).` };
   }

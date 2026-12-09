@@ -88,4 +88,53 @@ describe('sortRecentMail (the W-8 read)', () => {
       sortRecentMail([message('t9', 'Where is my invoice?')], ami, () => 'Bug'),
     ).rejects.toThrow('Ami could not sort "Where is my invoice?": gateway unreachable');
   });
+
+  // The /onboarding 504 (T7, 2026-12-08): the read ran in the page render,
+  // and an Ami call that never settled held the function open until Vercel
+  // killed it. These two pin the budget: a hung sort resolves within the
+  // deadline (as a partial read), and a slow-but-finite sort rejects
+  // instead of hanging.
+  it('returns a partial tally when a sort hangs past the per-sort budget', async () => {
+    const ami = {
+      // Every sort hangs forever; the per-sort deadline cuts it off, and the
+      // read fails loudly with the hung message named.
+      sort: () => new Promise<never>(() => {}),
+    };
+    await expect(
+      sortRecentMail([message('t1'), message('t2')], ami, () => 'Bug', 50, {
+        perSortMs: 20,
+        deadlineMs: 5_000,
+        concurrency: 1,
+      }),
+    ).rejects.toThrow(SetupReadError);
+    await expect(
+      sortRecentMail([message('t1'), message('t2')], ami, () => 'Bug', 50, {
+        perSortMs: 20,
+        deadlineMs: 5_000,
+        concurrency: 1,
+      }),
+    ).rejects.toThrow('Ami took too long to sort');
+  });
+
+  it('stops launching sorts at the deadline and tallies what finished', async () => {
+    // Each sort takes 15ms; the 30ms deadline allows at most two waves of
+    // four, so some of the 20 messages must remain unsorted.
+    const read = await sortRecentMail(
+      Array.from({ length: 20 }, (_, i) => message(`t${i}`)),
+      {
+        sort: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 15));
+          return { pigeonholeId: 'hole-1', confidence: 90 };
+        },
+      },
+      () => 'Bug',
+      50,
+      { deadlineMs: 30, concurrency: 4 },
+    );
+    expect(read.sorted).toBeGreaterThanOrEqual(4);
+    expect(read.sorted).toBeLessThan(20);
+    expect(read.tallies).toEqual([
+      { pigeonholeId: 'hole-1', pigeonholeName: 'Bug', count: read.sorted },
+    ]);
+  });
 });

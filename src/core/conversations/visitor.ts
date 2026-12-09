@@ -31,6 +31,7 @@ import {
   setCustomerEmail,
   upsertVisitorCustomer,
 } from '@/data-access/inbox';
+import { listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 import { ChatReplyEmail } from '@/emails/customer';
@@ -51,9 +52,23 @@ const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
 const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
 
-/** The Ami model a route uses when no test supplies one (billing's pattern). */
-function defaultAmiModel(): AmiModel {
-  return createAmiModel(resolveAdapterMode(getEnv()));
+/** The Ami model a route uses when no test supplies one (billing's pattern).
+ * The real model needs the gateway credentials and the workspace's
+ * pigeonholes to sort against — the bare `createAmiModel(mode)` call here
+ * threw the missing-key error on every widget send in production even with
+ * the variables set (T7, 2026-12-08). */
+async function defaultAmiModel(db: AnyDb, organizationId: string): Promise<AmiModel> {
+  const env = getEnv();
+  const holes = await listPigeonholes(db, organizationId);
+  return createAmiModel(resolveAdapterMode(env), undefined, {
+    apiKey: env.aiGatewayApiKey,
+    model: env.aiGatewayModel,
+    pigeonholes: holes.map((hole) => ({
+      id: hole.id,
+      name: hole.name,
+      description: hole.description,
+    })),
+  });
 }
 
 /** The email connector a route uses when no test supplies one. */
@@ -159,15 +174,16 @@ function firstLine(text: string): string {
  */
 export async function sendVisitorMessage(
   db: AnyDb,
-  ami: AmiModel = defaultAmiModel(),
+  ami: AmiModel | undefined,
   input: { organizationId: string; visitorToken: string; text: string },
 ): Promise<VisitorChatState> {
+  const model = ami ?? (await defaultAmiModel(db, input.organizationId));
   const existing = await getConversationByVisitorToken(
     db,
     input.organizationId,
     input.visitorToken,
   );
-  const conversationRow = existing ?? (await startVisitorConversation(db, ami, input));
+  const conversationRow = existing ?? (await startVisitorConversation(db, model, input));
 
   await addMessage(db, {
     id: randomUUID(),
@@ -182,7 +198,7 @@ export async function sendVisitorMessage(
   if (!hole) {
     throw new Error(`conversation ${conversationRow.id} names a missing pigeonhole`);
   }
-  await replyWithinLeash(db, ami, {
+  await replyWithinLeash(db, model, {
     organizationId: input.organizationId,
     conversationId: conversationRow.id,
     text: input.text,
