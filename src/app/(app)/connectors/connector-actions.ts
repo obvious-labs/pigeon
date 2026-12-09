@@ -7,6 +7,7 @@
  * the integrations layer, never here.
  */
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
@@ -23,7 +24,7 @@ import {
   startNotionConnect,
   startSlackConnect,
 } from '@/core/connectors/connect';
-import { isConnectorKind } from '@/core/connectors/copy';
+import { CONNECTOR_KINDS } from '@/core/shared/enums';
 import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
 import { getEnv } from '@/env';
@@ -96,6 +97,11 @@ export async function connectStripeAction(
 ): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await writableContext();
   const key = String(formData.get('key') ?? '');
+  // Zod first (OD10-10): a pasted key is a non-empty string before the
+  // service's own verification runs.
+  if (!z.string().min(1).max(200).safeParse(key).success) {
+    return actionFail('Paste the Stripe secret key, then try again.');
+  }
   const result = await connectStripe(db, getEnv(), {
     organizationId,
     key,
@@ -143,7 +149,8 @@ export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPay
 export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
   const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
-  if (!isConnectorKind(kind)) return actionFail('Unknown connector.');
+  // Zod, not a bare predicate (OD10-10): the same closed set, parsed.
+  if (!z.enum(CONNECTOR_KINDS).safeParse(kind).success) return actionFail('Unknown connector.');
   await disconnectConnector(db, { organizationId, kind });
   revalidatePath('/connectors');
   return actionOk(null);
@@ -156,6 +163,9 @@ export async function saveWidgetSitesAction(
 ): Promise<ActionResult<{ notice?: string }>> {
   const { db, organizationId } = await writableContext();
   const text = String(formData.get('sites') ?? '');
+  if (!z.string().max(10_000).safeParse(text).success) {
+    return actionFail('That site list is too long.');
+  }
   const result = await saveWidgetSites(db, { organizationId, text });
   revalidatePath('/connectors');
   if (!result.ok) return actionFail(result.message);
@@ -169,6 +179,9 @@ export async function saveStarterPromptsAction(
 ): Promise<ActionResult<{ notice?: string }>> {
   const { db, organizationId } = await writableContext();
   const text = String(formData.get('prompts') ?? '');
+  if (!z.string().max(10_000).safeParse(text).success) {
+    return actionFail('That prompt list is too long.');
+  }
   const result = await saveStarterPrompts(db, { organizationId, text });
   revalidatePath('/connectors');
   if (!result.ok) return actionFail(result.message);
@@ -190,7 +203,8 @@ export async function revokeConnectorAction(
 ): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
-  if (!isConnectorKind(kind)) return actionFail('Unknown connector.');
+  // Zod, not a bare predicate (OD10-10): the same closed set, parsed.
+  if (!z.enum(CONNECTOR_KINDS).safeParse(kind).success) return actionFail('Unknown connector.');
   await markConnectorNeedsAttention(db, { organizationId, kind });
   revalidatePath('/connectors');
   return actionOk({});
