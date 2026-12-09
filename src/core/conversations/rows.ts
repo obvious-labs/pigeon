@@ -5,6 +5,7 @@
  * snooze (the seed spec states this derivation).
  */
 import type { QueueRowRaw } from '@/data-access/queue';
+import { AMI_COPY } from '@/core/ami/copy';
 
 /** The status chips of W-15, as the prototypes render them. */
 export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | 'Sent by Wren';
@@ -44,6 +45,8 @@ export interface ConversationRow {
   /** The thread's first message, trimmed for the snippet. */
   messageStart: string;
   chip: StatusChip;
+  /** Why Ami stepped back, chip-worded (W-34); null on ordinary rows. */
+  reasonChip: string | null;
   /** Set while snoozed; the row shows "Snoozed until ..." (W-17). */
   snoozedUntil: Date | null;
 }
@@ -59,6 +62,18 @@ function toSenderKind(sender: string | null): 'ami' | 'user' | null {
   return null;
 }
 
+/**
+ * The handoff reason's chip words (W-34): Contract question, Upset twice,
+ * Legal and security. An unknown reason value words no chip — never a
+ * guessed one.
+ */
+function handoffReasonChip(reason: string | null): string | null {
+  if (reason === null) {
+    return null;
+  }
+  return AMI_COPY.handoffReasonChip[reason] ?? null;
+}
+
 /** Maps a joined data-access row onto the display shape. */
 export function toConversationRow(raw: QueueRowRaw): ConversationRow {
   return {
@@ -72,6 +87,7 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
       hasActiveDraft: raw.hasActiveDraft,
       lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
     }),
+    reasonChip: handoffReasonChip(raw.conversation.handoffReason),
     snoozedUntil: raw.conversation.snoozedUntil,
   };
 }

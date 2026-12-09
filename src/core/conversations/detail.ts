@@ -15,6 +15,7 @@ import {
   getUserById,
   getLatestDraftForConversation,
   listFactsForDraft,
+  listLoopInsForConversation,
   listMessages,
 } from '@/data-access/inbox';
 
@@ -72,6 +73,22 @@ export interface CustomerSummary {
   conversationCount: number;
 }
 
+/**
+ * Ami's handoff note (W-35, W-36, W-38): why it stepped back, what it
+ * knows, and who it suggests. The loop-ins are the recorded acts of
+ * looping a teammate in — nobody is emailed.
+ */
+interface HandoffDetail {
+  /** The handoff's reason value ('contract_question', ...); chips words it. */
+  reason: string | null;
+  theRule: string;
+  theFacts: string;
+  worthKnowing: string | null;
+  /** Ami's suggested teammate, for the "Loop in ..." act and the details row. */
+  suggestedTeammate: { id: string; name: string } | null;
+  loopIns: { id: string; loopedInName: string; actorName: string | null; at: Date }[];
+}
+
 export interface ConversationDetail {
   id: string;
   subject: string;
@@ -94,6 +111,8 @@ export interface ConversationDetail {
   snoozedUntil: Date | null;
   /** When Ami's holding reply went out; null when none was sent (W-34). */
   holdingReplySentAt: Date | null;
+  /** Ami's handoff note; null when Ami never stepped back (W-36). */
+  handoff: HandoffDetail | null;
   messages: ThreadMessage[];
   /** The conversation's newest draft, any state, or null when none (W-23). */
   draft: DraftDetail | null;
@@ -121,15 +140,17 @@ export async function getConversationDetail(
     throw new Error(`conversation ${conversationId} names a missing customer`);
   }
 
-  const [assignee, messageRows, conversationCount, draftRow, handoffRow] = await Promise.all([
-    conversationRow.assignedToId
-      ? getUserById(db, conversationRow.assignedToId)
-      : Promise.resolve(undefined),
-    listMessages(db, organizationId, conversationId),
-    countCustomerConversations(db, organizationId, conversationRow.customerId),
-    getLatestDraftForConversation(db, organizationId, conversationId),
-    getHandoffForConversation(db, organizationId, conversationId),
-  ]);
+  const [assignee, messageRows, conversationCount, draftRow, handoffRow, loopInRows] =
+    await Promise.all([
+      conversationRow.assignedToId
+        ? getUserById(db, conversationRow.assignedToId)
+        : Promise.resolve(undefined),
+      listMessages(db, organizationId, conversationId),
+      countCustomerConversations(db, organizationId, conversationRow.customerId),
+      getLatestDraftForConversation(db, organizationId, conversationId),
+      getHandoffForConversation(db, organizationId, conversationId),
+      listLoopInsForConversation(db, organizationId, conversationId),
+    ]);
 
   // The facts ride on the draft: no draft, no evidence card (W-22).
   const facts = draftRow ? await listFactsForDraft(db, draftRow.id) : [];
@@ -137,6 +158,11 @@ export async function getConversationDetail(
   // The holding reply lives on the handoff note (W-34, C-4), not the
   // conversation row: when Ami stepped back it stamped the moment there.
   const holdingReplySentAt = handoffRow?.holdingReplySentAt ?? null;
+
+  // The suggested teammate's name rides the handoff row (W-38).
+  const suggestedTeammateRow = handoffRow?.suggestedUserId
+    ? ((await getUserById(db, handoffRow.suggestedUserId)) ?? undefined)
+    : undefined;
 
   const messages: ThreadMessage[] = [];
   for (const row of messageRows) {
@@ -189,6 +215,23 @@ export async function getConversationDetail(
     assignedTo: assignee ?? null,
     snoozedUntil: conversationRow.snoozedUntil,
     holdingReplySentAt: holdingReplySentAt,
+    handoff: handoffRow
+      ? {
+          reason: conversationRow.handoffReason,
+          theRule: handoffRow.theRule,
+          theFacts: handoffRow.theFacts,
+          worthKnowing: handoffRow.worthKnowing,
+          suggestedTeammate: suggestedTeammateRow
+            ? { id: suggestedTeammateRow.id, name: suggestedTeammateRow.name }
+            : null,
+          loopIns: loopInRows.map((loopIn) => ({
+            id: loopIn.id,
+            loopedInName: loopIn.loopedInName,
+            actorName: loopIn.actorName,
+            at: loopIn.at,
+          })),
+        }
+      : null,
     messages,
     draft: draftRow
       ? {

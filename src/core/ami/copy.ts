@@ -17,6 +17,8 @@ export const AMI_COPY = {
     `Also refund $${amountUsd.toFixed(2)} in Stripe when this sends`,
 
   sentBanner: 'Sent, and the refund is on its way',
+  /** The send-without-refund banner: the refund words would be a guess (W-39). */
+  sentReplyBanner: 'Sent',
   undoLabel: (seconds: number): string => `Undo (${seconds})`,
 
   refundDoneTitle: (amountUsd: number): string => `Refunded $${amountUsd.toFixed(2)} in Stripe`,
@@ -32,7 +34,12 @@ export const AMI_COPY = {
   composerNote: (senderFirstName: string): string => `Sends from ${senderFirstName}, not from Ami.`,
 
   notSentTitle: 'The reply was not sent',
-  notSentWords: 'Gmail did not accept it. Try again.',
+  /**
+   * The failure words carry the connector's real reason when it gave one
+   * (W-39); the generic words are only the fallback.
+   */
+  notSentWords: (reason: string | null): string =>
+    reason ? `${reason} Try again.` : 'Gmail did not accept it. Try again.',
 
   cantBeDoneTitle: "That can't be done now",
   cantBeDoneWords: 'Refresh to see where this stands.',
@@ -47,6 +54,8 @@ export const AMI_COPY = {
   askStartingPointAction: 'Ask Ami for a starting point',
 
   pausedNote: 'Ami is paused. Write this one yourself.',
+  /** The sidebar status line while the open hole pauses Ami (built-generic words). */
+  sidebarPausedNote: (holeName: string): string => `Paused in ${holeName}.`,
 
   /** The "who" of an outgoing Ami message in the thread (W-24). */
   amiReplyAuthor: 'Ami at Bird Seed',
@@ -54,6 +63,39 @@ export const AMI_COPY = {
 
   /** The undo window: seconds an approved reply waits before it goes out (W-24). */
   undoWindowSeconds: 10,
+
+  // --- The handoff states (W-34..W-38), drawn in handoff.html -------------
+
+  /** The queue row's reason chip, from the handoff's reason value (W-34). */
+  handoffReasonChip: {
+    contract_question: 'Contract question',
+    upset_twice: 'Upset twice',
+    legal_and_security: 'Legal and security',
+  } as Record<string, string>,
+
+  handoffNoteTitle: 'Why Ami stepped back',
+  handoffNoteFor: (firstName: string): string => `Handoff note for ${firstName}`,
+  handoffRuleLabel: 'The rule',
+  handoffFactsLabel: 'The facts',
+  handoffWorthLabel: 'Worth knowing',
+
+  whosOnItLabel: "Who's on it",
+  /** The details row for the suggested teammate, before anyone loops them in. */
+  suggestedByAmiRole: 'suggested by Ami',
+  /** The details row once a person looped them in — nobody is emailed (W-38). */
+  loopedInByRole: (actorFirstName: string): string => `looped in by ${actorFirstName}`,
+  ownerRole: 'owner',
+
+  loopInAction: (firstName: string): string => `Loop in ${firstName}`,
+  loopedInLine: (firstName: string): string => `${firstName} is looped in. Nobody was emailed.`,
+  loopInLogLine: (time: string, actorFirstName: string, firstName: string): string =>
+    `${time}. ${actorFirstName} looped in ${firstName}. Nobody was emailed.`,
+
+  /** The header chip once a human's reply went out (handoff.html, sent-by-wren). */
+  sentByChip: (firstName: string): string => `Sent by ${firstName}`,
+  /** The reply bar's status after a human's reply went out (handoff.html). */
+  sentByLine: (firstName: string, time: string, holeName: string): string =>
+    `Sent by ${firstName} at ${time}. It stays in ${holeName} until you press Done.`,
 } as const;
 
 /** The evidence card's source label for a fact's connector source (W-22). */
