@@ -1,13 +1,15 @@
 /**
  * The dev-only fault switch route (decision 0010's checker mechanisms,
  * K-11's forceable failure): arms or clears the shared email fault, the
- * shared connector fault (W-59), and the billing decline (W-74's forced
- * decline), so a checker can force a delivery failure, an adapter
- * revocation, or a declined payment on a disposable venue and then walk
- * the state it produces in the UI. The body picks the fault: `target:
- * "billing"` declines the next payment attempt, a `connector` name
- * faults that connector's connect flow, and anything else (the
- * default) scripts the email provider.
+ * shared connector fault (W-59), the billing decline (W-74's forced
+ * decline), and the shared AI-model fault (W-33/W-37's model down), so a
+ * checker can force a delivery failure, an adapter revocation, a declined
+ * payment, or a down model on a disposable venue and then walk the state
+ * it produces in the UI. The body picks the fault: `target:
+ * "billing"` declines the next payment attempt, `target: "ami"` fails
+ * every gated Ami model call, a `connector` name faults that connector's
+ * connect flow, and anything else (the default) scripts the email
+ * provider.
  *
  * The gate lives in `sharedFaultDecision`, exported so its refusal is
  * unit-provable. It never exists on a deployed environment, so there
@@ -19,6 +21,7 @@ import {
   connectorFaultState,
   resetConnectorFault,
 } from '@/test-support/connector-faults';
+import { amiFaultState, armAmiFault, resetAmiFault } from '@/test-support/ami-faults';
 import {
   armBillingDecline,
   armSharedFault,
@@ -42,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
     resetSharedFault();
     resetConnectorFault();
     resetBillingDecline();
+    resetAmiFault();
     return Response.json({ armed: false });
   }
   const kind = body?.kind;
@@ -55,7 +59,9 @@ export async function POST(request: Request): Promise<Response> {
   // (W-59: the adapter revokes or fails mid-flow and the card turns to
   // Needs-attention); with target "billing" it declines the billing
   // double's next payment attempt (W-74: a checkout's first payment or a
-  // retry fails once); without either it fails the next gated email send.
+  // retry fails once); with target "ami" it fails every gated Ami model
+  // call (W-33/W-37: the model is down — the double's own failure mode,
+  // decision 0005); without either it fails the next gated email send.
   if (body?.connector) {
     armConnectorFault(body.connector, kind as (typeof KINDS)[number], body?.message);
     return Response.json({ armed: true, fault: connectorFaultState() });
@@ -63,6 +69,10 @@ export async function POST(request: Request): Promise<Response> {
   if (body?.target === 'billing') {
     armBillingDecline();
     return Response.json({ armed: true, fault: { kind, target: 'billing' } });
+  }
+  if (body?.target === 'ami') {
+    armAmiFault(kind as (typeof KINDS)[number], body?.message);
+    return Response.json({ armed: true, fault: { kind, target: 'ami' } });
   }
   armSharedFault(kind as (typeof KINDS)[number], body?.message);
   return Response.json({ armed: true, fault: sharedFaultState() });
@@ -73,7 +83,8 @@ export async function GET(): Promise<Response> {
     return new Response('Not found', { status: 404 });
   }
   return Response.json({
-    armed: sharedFaultState() ?? connectorFaultState() ?? false,
+    armed: sharedFaultState() ?? connectorFaultState() ?? amiFaultState() ?? false,
     billingDeclineArmed: billingDeclineArmedState(),
+    amiFaultArmed: amiFaultState() ?? false,
   });
 }

@@ -25,7 +25,8 @@ on every deployed environment):
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `{"connector":"stripe","kind":"revoked"}` | The next Stripe connect flow fails with the fault and marks the card Needs-attention (W-59) |
 | `{"kind":"down"}`                         | The next gated email send fails (K-11)                                                      |
-| `{"reset":true}`                          | Clears both                                                                                 |
+| `{"target":"ami","kind":"down"}`          | Every gated Ami model call fails — the model is down (W-33, W-37)                           |
+| `{"reset":true}`                          | Clears all three                                                                            |
 
 The checker's W-59 walk (arm the fault, disconnect the card, reconnect into the
 fault) lives in `docs/BUILD-NOTES.md` → "Checker recipe: W-59". The armed state
@@ -44,7 +45,10 @@ and a fault armed through the route would never reach the connect flows.
    returns only the facts you configured for that provider.
 3. `setSorting` / `setDraftText` change the script mid-test; confidences must be
    whole numbers from 0 to 100.
-4. Failure mode: `ami.switches.failWith('down')` — the model is down (W-33, W-37).
+4. Failure mode: `ami.switches.failWith('down')` — the model is down (W-33, W-37). Across
+   requests (a checker walk), arm the shared fault instead: `POST /api/dev/fault
+{"target":"ami","kind":"down"}` — see the route table above and the W-37 recipe in
+   docs/BUILD-NOTES.md.
 
 ### Gmail — `createGmailDouble()` (`gmail-double.ts`)
 
