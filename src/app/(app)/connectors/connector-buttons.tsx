@@ -187,6 +187,7 @@ function ManageDialog({
     <Dialog
       title={`${MANAGE_LABEL} ${CONNECTOR_NAMES[card.kind]}`}
       alert={false}
+      onClose={onClose}
       actions={
         <>
           <Button tone="quiet" onClick={onClose}>
@@ -402,7 +403,7 @@ function SitesForm({ card }: { card: ConnectorCardVm }) {
       <p className="ob-connector-note">{WIDGET_SITES_LEAD}</p>
       <Field
         label={WIDGET_SITES_LABEL}
-        id="ob-widget-sites"
+        id="ob-widget-sites-input"
         state={state?.error ? 'error' : 'default'}
         error={state?.error}
       >
@@ -430,7 +431,7 @@ function PromptsForm({ card }: { card: ConnectorCardVm }) {
       <p className="ob-connector-note">{WIDGET_PROMPTS_LEAD}</p>
       <Field
         label={WIDGET_PROMPTS_LABEL}
-        id="ob-widget-prompts"
+        id="ob-widget-prompts-input"
         state={state?.error ? 'error' : 'default'}
         error={state?.error}
       >
