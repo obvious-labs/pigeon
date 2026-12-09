@@ -12,17 +12,17 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 
 ## Commands
 
-| Command                               | What it does / guarantees                                                                                                                                                           |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check`                          | typecheck + lint + format check + knip + `db:check` + all tests. Runs in ~20 s, no network, no secrets. Green means the layers hold, the schema matches migrations, and tests pass. |
-| `pnpm test` / `test:unit` / `test:db` | Vitest. `unit` is pure logic; `db` runs on one in-process PGlite per file.                                                                                                          |
-| `pnpm build`                          | `next build` for every route. Needs no secrets (see `src/env.ts`).                                                                                                                  |
-| `pnpm db:generate`                    | drizzle-kit generates a SQL migration from `src/db/schema/`. Read the SQL before committing it.                                                                                     |
-| `pnpm db:migrate`                     | Applies migrations. Runs inside every Vercel deploy before the build (see `scripts/vercel/config.ts`).                                                                              |
-| `pnpm db:check`                       | Fails when schema and committed migrations disagree.                                                                                                                                |
-| `pnpm vercel:sync`                    | Renders `scripts/vercel/config.ts` → committed `vercel.json`.                                                                                                                       |
-| `pnpm vercel:doctor`                  | Read-only drift check: manifest vs `scripts/vercel/config.ts`, live Vercel project vs `scripts/vercel/expected-settings.ts`. Needs `VERCEL_TOKEN` for the live half.                |
-| `pnpm dev`                            | Plain `next dev` with no database; only the placeholder page renders. A full `dev:up` (private Postgres, emulators) arrives with the first package that needs one.                  |
+| Command                               | What it does / guarantees                                                                                                                                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                          | typecheck + lint + format check + knip + `db:check` + all tests. About 4 minutes on the pinned Node 24 (CI runs the parts in parallel), no network, no secrets. Green means the layers hold, the schema matches migrations, and tests pass. |
+| `pnpm test` / `test:unit` / `test:db` | Vitest. `unit` is pure logic; `db` runs on one in-process PGlite per file.                                                                                                                                                                  |
+| `pnpm build`                          | `next build` for every route. Needs no secrets (see `src/env.ts`).                                                                                                                                                                          |
+| `pnpm db:generate`                    | drizzle-kit generates a SQL migration from `src/db/schema/`. Read the SQL before committing it.                                                                                                                                             |
+| `pnpm db:migrate`                     | Applies migrations. Runs inside every Vercel deploy before the build (see `scripts/vercel/config.ts`).                                                                                                                                      |
+| `pnpm db:check`                       | Fails when schema and committed migrations disagree.                                                                                                                                                                                        |
+| `pnpm vercel:sync`                    | Renders `scripts/vercel/config.ts` → committed `vercel.json`.                                                                                                                                                                               |
+| `pnpm vercel:doctor`                  | Read-only drift check: manifest vs `scripts/vercel/config.ts`, live Vercel project vs `scripts/vercel/expected-settings.ts`. Needs `VERCEL_TOKEN` for the live half.                                                                        |
+| `pnpm dev`                            | Plain `next dev` with no database; only the placeholder page renders. A full `dev:up` (private Postgres, emulators) arrives with the first package that needs one.                                                                          |
 
 ## Principles
 
@@ -39,25 +39,30 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 
 ## Where things go
 
-| You are writing                                                         | It goes in                     |
-| ----------------------------------------------------------------------- | ------------------------------ |
-| Routes, pages, server actions, webhook handlers (thin edges)            | `src/app/`                     |
-| Feature components bound to data                                        | `src/features/<domain>/`       |
-| The domain: services, policies, Zod schemas, queries                    | `src/core/<domain>/`           |
-| Layer-neutral pure helpers (import only each other)                     | `src/core/shared/`             |
-| Background jobs and workflow steps (thin, each calls one core function) | `src/workflows/`               |
-| Drizzle schema, migrations, client, seed                                | `src/db/`                      |
-| Better Auth instance, session helpers (later package)                   | `src/auth/`                    |
-| Provider adapters — the only place a provider SDK may be imported       | `src/integrations/<provider>/` |
-| Emulated adapters — the scripted doubles emulated mode runs             | `src/emulated/`                |
-| Design-system components, presentational only                           | `src/ui/`                      |
-| The design system itself, presentational only (import via `@design/*`)  | `design/system/`               |
-| Test harness: PGlite db, factories                                      | `src/testing/`                 |
-| Environment access — **the only file that reads `process.env`**         | `src/env.ts`                   |
+| You are writing                                                                                | It goes in                     |
+| ---------------------------------------------------------------------------------------------- | ------------------------------ |
+| Routes, pages, server actions, cron and webhook handlers (thin edges)                          | `src/app/`                     |
+| Feature components bound to data                                                               | `src/features/<domain>/`       |
+| The domain: services, policies, Zod schemas, and the per-area data facades (`data.ts`)         | `src/core/<domain>/`           |
+| Queries — Drizzle over `@/db/schema`; every function takes `organizationId` and filters on it  | `src/data-access/`             |
+| Layer-neutral pure helpers (import only each other)                                            | `src/core/shared/`             |
+| Drizzle schema, migrations, client, seed                                                       | `src/db/`                      |
+| Better Auth instance, session and workspace helpers (`requireWorkspaceContext`, `requireRole`) | `src/auth/`                    |
+| Outbound email — templates and the renderer                                                    | `src/emails/`                  |
+| Provider adapters — the only place a provider SDK may be imported                              | `src/integrations/<provider>/` |
+| Emulated adapters — the scripted doubles emulated mode runs                                    | `src/emulated/`                |
+| Design-system components, presentational only                                                  | `src/ui/`                      |
+| The design system itself, presentational only (import via `@design/*`)                         | `design/system/`               |
+| Test harness: PGlite db, factories                                                             | `src/testing/`                 |
+| Environment access — **the only file that reads `process.env`**                                | `src/env.ts`                   |
 
 Import aliases: `@/` for `src/`, `@design/*` for `design/system/` (never a deep
-relative path). Dependency direction: `app/features/workflows → core → db`,
-with `core` also calling `integrations`. `ui` imports none of them — except the
+relative path). Dependency direction: `app/features → core → data-access → db`,
+with `core` also calling `integrations`. Edges reach the data layer only through
+the per-area core facades (`src/core/<area>/data.ts`) — never by importing
+`@/data-access/*` directly; API route handlers are the one edge that opens the
+database handle themselves (`getDb()`), and cron routes have no session at all.
+`ui` imports none of the layers — except the
 pure helpers in `@/core/shared`. `design/system` imports no app code at all,
 and `core` imports no `@/emulated/*` adapter — mode dispatch lives in each
 integration's `index.ts`. The lint rules
@@ -67,30 +72,57 @@ is in the wrong folder — do not disable the rule inline.
 
 ## Patterns
 
-**A domain service (core).** Receives a database handle and the acting user as
-arguments; imports tables from `@/db/schema` and nothing else from `db`:
+**A query (data-access).** The only place Drizzle tables are imported. Every
+function takes a database handle (`AnyDb` — PGlite in tests and postgres-js in
+production satisfy it) plus `organizationId`, and filters on it:
 
 ```ts
-// src/core/conversations/service.ts
-import { eq } from 'drizzle-orm';
-import { conversations } from '@/db/schema/conversations';
+// src/data-access/conversations.ts
+import { conversation } from '@/db/schema';
+import { requireScopedRow } from './scoping';
 
-export async function listConversations(db: PigeonDb, organizationId: string) {
-  return db.select().from(conversations).where(eq(conversations.organizationId, organizationId));
+export async function getConversation(db: AnyDb, organizationId: string, id: string) {
+  return requireScopedRow(db, conversation, 'Conversation', organizationId, id);
 }
 ```
 
 Every query that returns tenant data takes `organizationId` as a required
 parameter and filters on it — scope by construction, never by remembering.
+Compose the shared fragments in `scoping.ts` (`scopedById`, `inQueue`, the
+draft→conversation and member↔user joins) instead of inlining a private copy.
 
-**An edge (app).** Who → what → one core call → shaped out:
+**A domain service (core).** Receives the database handle and asks data-access
+for rows; it never builds a query itself:
+
+```ts
+// src/core/conversations/detail.ts
+import { getConversation, listMessages } from '@/data-access/inbox';
+
+export async function getConversationDetail(db: AnyDb, organizationId: string, id: string) {
+  const row = await getConversation(db, organizationId, id);
+  const messages = await listMessages(db, organizationId, id);
+  // the domain's words and derivations live here, not in the query
+}
+```
+
+**An edge (app).** Who → what → one core call → shaped out. Pages and server
+components read data through the per-area core facade (`src/core/<area>/data.ts`);
+API routes are the one edge that may open the handle with `getDb()`:
 
 ```ts
 // src/app/api/conversations/route.ts
 const input = ListConversations.parse(await req.json()); // 2. what
-const rows = await listConversations(getDb(), session.user.organizationId); // 3. core
+const rows = await listConversations(getDb(), session.user.organizationId); // 3. core facade
 return Response.json(rows); // 4. out
 ```
+
+**A mutating server action.** Parses its input with Zod and returns the one
+envelope, `ActionResult<T>` from `@/core/shared/action-result` (`actionOk` /
+`actionFail`). It resolves the workspace with `requireWorkspaceContext()` from
+`src/auth/workspace.ts` — the `{ db, organizationId, userId, member }` preamble,
+never a hand-rolled session → db → workspace lookup. Routes that need a JSON 401
+use `requireWorkspaceContextForApi()`; role and seat gates are `requireRole()`
+and `requireWritableSeat()` in the same module.
 
 **A unit test** sits beside the code (`service.ts`, `service.test.ts`).
 **A seeded test** ends in `.db.test.ts`, calls `testDb()` from `@/testing`, and
@@ -106,9 +138,11 @@ See `src/integrations/README.md` when it exists; the first provider task sets it
 **A webhook.** Parse, verify the signature, apply in one transaction with the
 event record. Verify on the preview, not in CI.
 
-**A background job.** The scheduled route checks its secret and calls one core
-function; everything is idempotent (at-least-once delivery). Recipes for manual
-triggers land with the F6 package.
+**A cron job.** A route under `src/app/api/cron/` passes the request through
+`cronGuard` (`src/app/api/cron/authorize.ts` — timing-safe bearer comparison,
+503 when the secret is unset) and calls one core function; everything is
+idempotent (at-least-once delivery). Schedules are declared in
+`scripts/vercel/config.ts` and rendered into `vercel.json` by `pnpm vercel:sync`.
 
 **A flag.** Declared once in code with an owner and default off, evaluated on
 the server. None are live.
@@ -116,7 +150,7 @@ the server. None are live.
 ## Testing rules
 
 - Tiers: `unit` (`*.test.ts`, no I/O) and seeded `db` (`*.db.test.ts`, PGlite, migrations applied). CI runs both, offline, via `pnpm check`.
-- CI never calls a real model or a real provider; the scripted AI double and emulated connectors arrive with the F4 package.
+- CI never calls a real model or a real provider; the scripted AI double and the emulated connectors in `src/emulated/` serve them.
 - Boundary rules are tested by `src/testing/boundaries.test.ts` — extend it when you add a zone.
 - Manual end-to-end verification happens on the deployed preview with the
   agent-browser skill, per decision 0010 (widths 1280/390 px, axe tags
@@ -162,6 +196,25 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/core/shared/text.ts` — `capitalize`; the shared email validator: `isValidSupportAddress`, `signInAddressError`, `SUPPORT_ADDRESS_ERROR`.
 - `src/core/shared/dates.ts` — UTC calendar primitives: `utcDateKey`, `shiftUtcDays`, `sameUtcDay`.
 - `src/core/shared/time.ts` — `DAY_MS`: one day in milliseconds, no magic numbers.
+- `src/core/shared/enums.ts` — the value domains as `as const` tuples (`PLAN_IDS`, `CONNECTOR_KINDS`, the status sets); schema columns `$type` over them and every consumer derives from the tuple.
+- `src/core/shared/action-result.ts` — `ActionResult<T>` via `actionOk`/`actionFail`: the one envelope every mutating server action returns.
+- `src/data-access/scoping.ts` — `scopedById(table, organizationId, id)` + `requireScopedRow` (`RowNotFoundError`): the org-scoped one-row lookup; `inQueue`, `draftConversationJoin`, `memberUserJoin`: the shared queue predicate and joins.
+- `src/data-access/workspace.ts` — `getWorkspaceIdForUser`, `getOrganization`, `getOrganizationOwner`: the one organization lookup.
+- `src/auth/session.ts` — `requireAuthSession()` (redirects when signed out), `readAuthSession()` (null), `hasSessionHeaders()`: cookie-presence check.
+- `src/auth/workspace.ts` — `requireWorkspaceContext()` → `{ db, organizationId, userId, member }`; `requireWorkspaceContextForApi()` (the 401 variant); `requireRole()`; `requireWritableSeat()`.
+- `src/app/api/cron/authorize.ts` — `cronGuard(request)`: timing-safe bearer comparison, fail-closed (503 when unset).
+- `src/app/api/widget/shared.ts` — `authorizeWidgetKey` and the shared Zod `parseWidgetBody`: the widget routes' one gate and body parser.
+- `src/integrations/deadline.ts` — `raceDeadline`, `fetchWithDeadline`: every external await races a deadline.
+- `src/integrations/modes.ts` — `resolveAdapterMode`, `assertNotEmulatedOnDeployed`: mode dispatch and the deployed-environment guard.
+- `src/integrations/credentials.ts` / `errors.ts` / `faults.ts` — `assertCredentialsForMode`; `AdapterNotImplementedError`, `CredentialModeError`; `AdapterFaultError`.
+- `src/integrations/signed-state.ts` — `buildSignedState` / `verifySignedState`: the signed, expiring OAuth state the connector callbacks round-trip.
+- `src/emails/render.ts` — `renderEmail(template)`: a JSX template to its sendable form.
+- `src/core/conversations/format.ts` — UTC message and row time formatters (`formatMessageTime`, `formatRowTime`, `formatMonthDay`, `formatSnoozedUntil`), `displayCustomerName`, `channelLabel`.
+- `src/core/feedback/when.ts` — `formatWhen`: the feedback page's relative times.
+- `src/core/setup/naming.ts` — `workspaceNameForEmail` (the W-5 naming rule), `isPersonalEmailDomain`, `slugifyWorkspaceName`.
+- `src/core/billing/dates.ts` — `nextMonthlyPeriodEnd`: the UTC calendar-month billing period.
+- `src/testing/factories.ts` — `buildUser`, `buildOrganization`, `buildConversation`, …: the row factories tests and the seed share.
+- `src/emulated/fault-gate.ts` — `createFaultGate(provider)`: the checker's fault switches.
 
 ## Installed companion skills (2026-12-08)
 
