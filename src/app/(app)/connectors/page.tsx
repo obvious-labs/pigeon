@@ -124,22 +124,24 @@ export default async function ConnectorsPage({
         </section>
       ))}
 
-      <section className="connectors-nest">
-        <h2 className="connectors-group-title">{NEST_TITLE}</h2>
-        <p className="connectors-group-blurb">{NEST_BLURB}</p>
-        <div className="connectors-nest-list">
+      {/* The prototype draws the whole nest as one wash card (connect.html
+          .cn-nest): head, then a four-item grid of name/vote rows. */}
+      <section className="connectors-nest pg-card pg-card--wash">
+        <div className="connectors-nest-head">
+          <h2 className="connectors-group-title">{NEST_TITLE}</h2>
+          <p className="connectors-nest-sub">{NEST_BLURB}</p>
+        </div>
+        <div className="connectors-nest-grid">
           {NEST_ITEMS.map((item) => (
-            <div key={item.name} className="connector-nest-card">
-              <Card>
-                <div className="connector-card-top">
-                  <h3 className="connector-tile-name">{item.name}</h3>
-                  <Chip tone="neutral">{`${item.votes} votes`}</Chip>
-                </div>
-                <p className="connector-card-description">{item.description}</p>
-                <button className="pg-btn pg-btn--secondary pg-btn--sm" type="button">
-                  {NEST_VOTE_LABEL}
-                </button>
-              </Card>
+            <div key={item.name} className="connectors-nest-item">
+              <div className="connectors-nest-item-head">
+                <span className="connectors-nest-name">{item.name}</span>
+                <span className="connectors-nest-votes">{`${item.votes} votes`}</span>
+              </div>
+              <p className="connectors-nest-why">{item.description}</p>
+              <button aria-pressed={false} className="pg-btn pg-btn--secondary" type="button">
+                {NEST_VOTE_LABEL}
+              </button>
             </div>
           ))}
         </div>
