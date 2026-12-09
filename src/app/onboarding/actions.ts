@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { requireAuthSession } from '@/auth/session';
+import { requireRole, requireWorkspaceContext } from '@/auth/workspace';
 import { actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   ensureWorkspaceForUser,
@@ -78,13 +79,20 @@ export async function savePastMailChoiceAction(
 
 /**
  * Step 4's last click (W-9): the chosen starting autonomy applies to every
- * pigeonhole, then the leash comes off and setup is finished. The level
- * rides with the release because the prototype's step 4 is one choice for
- * the whole workspace, not one per hole.
+ * pigeonhole still on its seed default, then the leash comes off and setup
+ * is finished. The level rides with the release because the prototype's
+ * step 4 is one choice for the whole workspace, not one per hole.
+ *
+ * The one privileged onboarding action (OD-9 S-2): a release rewrites every
+ * pigeonhole's leash, so only the workspace's owner may call it — the same
+ * requireRole gate every other edge uses (W-76). The remaining actions stay
+ * owner-agnostic: moving through the steps and connecting Gmail are setup
+ * work any signed-in member of the workspace may do.
  */
 export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<ActionResult<null>> {
-  const { db, organizationId } = await workspace();
-  await releaseAmi(db, organizationId, { startingAutonomy });
+  const context = await requireWorkspaceContext();
+  await requireRole(context, 'owner');
+  await releaseAmi(context.db, context.organizationId, { startingAutonomy });
   revalidatePath('/onboarding');
   // Whole-page navigation with the release flag: a replay's wizard must show
   // the "All set" screen after this click, and ?released=1 is what tells it

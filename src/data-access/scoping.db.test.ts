@@ -10,6 +10,7 @@ import {
   scopedById,
 } from './scoping';
 import { getOrganization, getWorkspaceIdForUser } from './workspace';
+import { listOrganizationsForUser } from './setup';
 import {
   buildAmiDraft,
   buildConversation,
@@ -242,7 +243,7 @@ describe('data-access scoping fragments (seeded PGlite)', () => {
   });
 
   describe('getWorkspaceIdForUser (W-76: one resolver rule)', () => {
-    it('picks the oldest organization when a person holds two memberships', async () => {
+    it('lands a person whose oldest membership is elsewhere in the workspace they were invited to (OD-9 S-4)', async () => {
       const orgs = await db
         .insert(organization)
         .values([
@@ -252,14 +253,60 @@ describe('data-access scoping fragments (seeded PGlite)', () => {
         .returning();
       const joinedOrgId = must(orgs[0], 'organization').id;
       const autoOrgId = must(orgs[1], 'organization').id;
-      await db
-        .insert(member)
-        .values([
-          buildMember({ organizationId: joinedOrgId, userId, role: 'member' }),
-          buildMember({ organizationId: autoOrgId, userId, role: 'owner' }),
-        ]);
-      // The resolver's rule is oldest organization first (W-76).
+      await db.insert(member).values([
+        // Their own auto-created workspace: the older membership.
+        buildMember({
+          organizationId: autoOrgId,
+          userId,
+          role: 'owner',
+          createdAt: new Date('2026-12-01'),
+        }),
+        // The invitation they accepted later — the newest membership wins
+        // (decision 0020), even though the joined organization itself is the
+        // older one. The superseded oldest-organization-first rule landed
+        // every invitee back in their first workspace (S-4).
+        buildMember({
+          organizationId: joinedOrgId,
+          userId,
+          role: 'member',
+          createdAt: new Date('2026-12-08'),
+        }),
+      ]);
       expect(await getWorkspaceIdForUser(db, userId)).toBe(joinedOrgId);
+    });
+
+    it('agrees with listOrganizationsForUser on which workspace is primary', async () => {
+      // Two memberships minted in the same instant (one insert statement):
+      // the shared newestMembershipFirst fragment tie-breaks on the member
+      // id, so both resolvers — and therefore every screen — pick the same
+      // workspace, whatever it is (W-76's one-rule, decision 0020).
+      const orgs = await db
+        .insert(organization)
+        .values([
+          buildOrganization({ name: 'First Workspace' }),
+          buildOrganization({ name: 'Second Workspace' }),
+        ])
+        .returning();
+      const sameInstant = new Date('2026-12-08T12:00:00Z');
+      await db.insert(member).values([
+        buildMember({
+          organizationId: must(orgs[0], 'organization').id,
+          userId,
+          role: 'owner',
+          createdAt: sameInstant,
+        }),
+        buildMember({
+          organizationId: must(orgs[1], 'organization').id,
+          userId,
+          role: 'member',
+          createdAt: sameInstant,
+        }),
+      ]);
+      const resolved = await getWorkspaceIdForUser(db, userId);
+      const list = await listOrganizationsForUser(db, userId);
+      expect(resolved).toBe(must(list[0], 'organization').id);
+      // And the pick is stable across calls.
+      expect(await getWorkspaceIdForUser(db, userId)).toBe(resolved);
     });
 
     it('returns undefined for a person with no membership', async () => {

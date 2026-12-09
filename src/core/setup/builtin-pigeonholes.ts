@@ -83,3 +83,19 @@ export const BUILTIN_PIGEONHOLES: BuiltinPigeonhole[] = [
     defaultAutonomy: 'no_reply',
   },
 ];
+
+/**
+ * The autonomy a hole ships with (OD-9 S-2): a built-in's seed level, Draft
+ * only for any hole added later (W-47 starts additions there). A hole still
+ * sitting on this level was never individually tuned, so a release — first
+ * or replayed — may set it; anything else is a decision made in Pigeonholes
+ * settings and survives.
+ */
+export function seedAutonomyFor(nameKey: string): string {
+  // The stored nameKey is the hyphenated form (the T7 convention), so the
+  // lookup maps the built-in's underscore key to the row's shape first.
+  return (
+    BUILTIN_PIGEONHOLES.find((hole) => builtinPigeonholeNameKey(hole.key) === nameKey)
+      ?.defaultAutonomy ?? 'draft_only'
+  );
+}

@@ -8,6 +8,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import type { AnyDb } from './types';
+import { newestMembershipFirst } from './scoping';
 import { connector, member, organization, pigeonhole, verification } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
 
@@ -61,7 +62,12 @@ export async function insertOwnerMember(
   });
 }
 
-/** The organizations a user belongs to, oldest first — the first is theirs. */
+/**
+ * The organizations a user belongs to, newest membership first (OD-9 S-4,
+ * decision 0020) — the first is theirs, the same rule getWorkspaceIdForUser
+ * applies, so ensure's "existing" workspace and the shell's resolution can
+ * never disagree.
+ */
 export async function listOrganizationsForUser(
   db: AnyDb,
   userId: string,
@@ -71,7 +77,7 @@ export async function listOrganizationsForUser(
     .from(member)
     .innerJoin(organization, eq(member.organizationId, organization.id))
     .where(eq(member.userId, userId))
-    .orderBy(asc(organization.createdAt));
+    .orderBy(...newestMembershipFirst());
   return rows.map((row) => row.organization);
 }
 
@@ -150,18 +156,6 @@ export async function updatePigeonholeAutonomy(
         eq(pigeonhole.id, input.pigeonholeId),
       ),
     );
-}
-
-/** Sets every pigeonhole's autonomy at once — step 4's one starting choice
- *  for the whole workspace (first-run.html onboarding-autonomy). */
-export async function updatePigeonholeAutonomyForAll(
-  db: AnyDb,
-  input: { organizationId: string; autonomy: string },
-): Promise<void> {
-  await db
-    .update(pigeonhole)
-    .set({ autonomy: input.autonomy })
-    .where(eq(pigeonhole.organizationId, input.organizationId));
 }
 
 export type ConnectorRow = typeof connector.$inferSelect;
