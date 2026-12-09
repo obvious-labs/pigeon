@@ -256,3 +256,82 @@
     width: auto;
   }
 }
+
+/* Answer work under the thread (T4): cut from the prototype's answer.css. */
+
+.pg-answer-area { gap: var(--space-3); flex-direction: column; display: flex; }
+
+/* The evidence card of what Ami checked (W-22). */
+.pg-card--evidence { background: var(--ground); border: var(--border-evidence); }
+.pg-checked { gap: var(--space-2); flex-direction: column; font-size: 14px; display: flex; }
+.pg-checked > div { gap: var(--space-2h); align-items: baseline; display: flex; }
+.pg-checked b { flex: 0 0 64px; }
+.pg-checked-title {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin: 0;
+}
+
+/* The sent/undo banner (W-24) and the refund notice that follows it. */
+.pg-sent {
+  background: var(--green-panel);
+  border-radius: var(--radius-md);
+  padding: var(--space-4h);
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--green-panel-text);
+  flex-wrap: wrap;
+  display: flex;
+}
+.pg-sent b { color: var(--green-text); }
+.pg-sent .pg-btn--secondary { border-color: var(--green-text); color: var(--green-text); }
+.pg-sent-actions { gap: var(--space-2); display: flex; }
+.pg-sent-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--green-panel-text);
+  flex: 1 1 100%;
+  order: 3;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Refusal and conflict notices (W-31, W-30). */
+.pg-notice {
+  background: var(--orange-tint);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-3h);
+  font-size: 14px;
+  margin: 0;
+}
+
+/* The taken-over line (W-27) and the edit field (W-26). */
+.pg-taken-over { color: var(--text-secondary); margin: 0; font-size: 13px; }
+.pg-draft-edit {
+  width: 100%;
+  min-height: 160px;
+  padding: var(--space-3);
+  border: 1px solid var(--text-meta);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font: 400 15px/1.6 var(--font-body);
+  resize: vertical;
+}
+
+/* The reply bar and its composer (W-27, W-28). */
+.pg-reply-bar { gap: var(--space-2); flex-direction: column; display: flex; }
+.pg-reply-bar .pg-btn, .pg-composer .pg-btn { min-height: 44px; }
+.pg-answer-area .pg-select {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-field);
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 15px var(--font-body);
+}

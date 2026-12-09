@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConversationDetail } from '@/core/conversations/detail';
 import type { ConversationRow } from '@/core/conversations/rows';
 
-import { toQueueRowView, toThreadMessageViews } from './view';
+import { toDraftCardView, toEvidenceView, toLowConfidenceView, toQueueRowView, toThreadMessageViews } from './view';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
 
@@ -78,5 +78,216 @@ describe('toThreadMessageViews holding reply (#inbox-done-reopen)', () => {
     expect(views[0]?.context).toBe('sent a holding reply');
     expect(views[0]?.time).toBe('9:06 AM');
     expect(views[1]?.context).toBeUndefined();
+  });
+});
+
+/** A detail the answer-state mappers can read, with one field overridden per case. */
+function answerDetail(overrides: Partial<ConversationDetail>): ConversationDetail {
+  return {
+    id: 'cnv-9',
+    subject: 'I was charged twice this month',
+    status: 'open',
+    pigeonhole: {
+      id: 'hole-billing',
+      name: 'Billing',
+      color: 'blue',
+      autonomy: 'ask_first',
+      confidenceThreshold: 60,
+    },
+    sortAlternativeName: null,
+    sortConfidence: 98,
+    assignedTo: null,
+    snoozedUntil: null,
+    holdingReplySentAt: null,
+    messages: [],
+    draft: null,
+    facts: [],
+    customer: {
+      id: 'cus-1',
+      name: 'Nell Abara',
+      email: 'nell@example.com',
+      company: null,
+      plan: null,
+      joinedAt: null,
+      refunds: null,
+    },
+    ...overrides,
+  } as unknown as ConversationDetail;
+}
+
+describe('toDraftCardView across the answer states', () => {
+  it('maps a waiting draft to the ready card with its refund offer (#inbox-draft)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-1',
+          body: 'Sorry about the double charge.',
+          status: 'draft',
+          senderType: 'ami',
+          refundAmountCents: 5800,
+          refundChargeId: 'ch_1',
+          refundApproved: false,
+          undoDeadline: null,
+          failureMessage: null,
+          approvedBy: null,
+        },
+        facts: [{ source: 'stripe', text: 'Two $29 charges on November 3rd.' }],
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('ready');
+    expect(view).toMatchObject({
+      draftId: 'dft-1',
+      setting: 'Billing is set to Ask first',
+      body: 'Sorry about the double charge.',
+      refundOffer: 'Also refund $58.00 in Stripe when this sends',
+      approveChecked: false,
+    });
+  });
+
+  it('maps a pending send to the sent/undo banner with the seconds left (W-24)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-2',
+          body: 'The refund is on its way.',
+          status: 'pending_send',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: true,
+          undoDeadline: new Date(Date.now() + 8 * 1000),
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view).toMatchObject({ kind: 'sending', draftId: 'dft-2', undoSeconds: 8 });
+  });
+
+  it('maps a sent draft to the refund-done notice (#inbox-sent)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-3',
+          body: 'Sent.',
+          status: 'sent',
+          senderType: 'ami',
+          refundAmountCents: 5800,
+          refundApproved: true,
+          undoDeadline: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('sent');
+    expect(view).toMatchObject({
+      refundNotice: {
+        title: 'Refunded $58.00 in Stripe',
+        words: "It should reach Nell's card in 3 to 5 business days.",
+      },
+    });
+  });
+
+  it('maps a failed send to the failed card (#inbox-not-sent)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-4',
+          body: 'The reply Gmail refused.',
+          status: 'failed',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: false,
+          undoDeadline: null,
+          failureMessage: 'Gmail did not accept it',
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('failed');
+    expect(view).toMatchObject({ draftId: 'dft-4' });
+  });
+
+  it('maps a set-aside draft to the taken-over card with the composer (#inbox-take-over)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-5',
+          body: 'Set aside.',
+          status: 'set_aside',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: false,
+          undoDeadline: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('taken');
+    expect(view).toMatchObject({
+      line: "You took this one. Ami's draft is set aside.",
+      composer: {
+        label: 'Your reply to Nell',
+        note: 'Sends from Wren, not from Ami.',
+      },
+    });
+  });
+
+  it('shows no draft card for a hole Ami may not act in (W-28)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        pigeonhole: {
+          id: 'hole-legal',
+          name: 'Legal',
+          color: 'gray',
+          autonomy: 'never',
+          confidenceThreshold: 60,
+        },
+        draft: {
+          id: 'dft-6',
+          body: 'A draft a paused hole should not show.',
+          status: 'draft',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: false,
+          undoDeadline: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view).toBeNull();
+  });
+});
+
+describe('toEvidenceView (W-22)', () => {
+  it('labels the sources and stays empty without facts', () => {
+    expect(toEvidenceView([])).toBeNull();
+    expect(
+      toEvidenceView([
+        { source: 'stripe', text: 'Two $29 charges.' },
+        { source: 'notion', text: 'The refund policy.' },
+      ]),
+    ).toEqual({
+      title: 'What Ami checked',
+      rows: [
+        { source: 'Stripe', text: 'Two $29 charges.' },
+        { source: 'Notion', text: 'The refund policy.' },
+      ],
+    });
+  });
+});
+
+describe('toLowConfidenceView (W-25)', () => {
+  it('speaks only under the hole confidence floor', () => {
+    const under = toLowConfidenceView(
+      answerDetail({
+        sortConfidence: 52,
+        sortAlternativeName: 'How-to',
+      }),
+    );
+    expect(under?.words).toBe(
+      "It could be How-to or Billing, so Ami didn't draft a reply. Move it if Billing is wrong.",
+    );
+    expect(toLowConfidenceView(answerDetail({ sortConfidence: 98 }))).toBeNull();
+    expect(toLowConfidenceView(answerDetail({ sortConfidence: null }))).toBeNull();
   });
 });

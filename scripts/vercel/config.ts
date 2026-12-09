@@ -45,5 +45,8 @@ export const vercelConfig: VercelConfig = {
     { path: '/api/cron/billing-trial-reminders', schedule: '0 12 * * *' },
     { path: '/api/cron/billing-retry-expiry', schedule: '0 6 * * *' },
     { path: '/api/cron/flock-landings', schedule: '*/5 * * * *' },
+    // The pending-send dispatch (W-24): every minute, so an approved reply
+    // waits at most one tick past its 10-second undo window.
+    { path: '/api/cron/ami-dispatch', schedule: '* * * * *' },
   ],
 };
