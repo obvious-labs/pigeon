@@ -15,28 +15,34 @@ function fetchJson(body: unknown, status = 200): typeof fetch {
 }
 
 describe('exchangeGithubUserCode', () => {
-  it('exchanges the code for a user token with Basic auth over the client credentials', async () => {
-    let seen: { url: string; authorization: string | undefined; code: unknown } | undefined;
+  it('exchanges the code at the OAuth token endpoint with the credentials in the body', async () => {
+    let seen: { url: string; init: RequestInit | undefined } | undefined;
     const fetchImpl = (async (url: RequestInfo | URL, init?: RequestInit) => {
-      seen = {
-        url: String(url),
-        authorization: new Headers(init?.headers).get('authorization') ?? undefined,
-        code: JSON.parse(String(init?.body)),
-      };
+      seen = { url: String(url), init };
       return Response.json({ access_token: 'user-token' });
     }) as typeof fetch;
     const result = await exchangeGithubUserCode(CONFIG, { code: 'the-code', fetchImpl });
     expect(result).toEqual({ userToken: 'user-token' });
-    expect(seen?.url).toBe('https://api.github.com/applications/client-id/token');
-    expect(seen?.authorization).toBe(
-      `Basic ${Buffer.from('client-id:client-secret').toString('base64')}`,
-    );
+    // Regression: api.github.com/applications/{client_id}/token checks or
+    // resets an existing token and 422s on a user code — the exchange
+    // belongs to github.com/login/oauth/access_token.
+    expect(seen?.url).toBe('https://github.com/login/oauth/access_token');
+    expect(JSON.parse(String(seen?.init?.body))).toEqual({
+      client_id: 'client-id',
+      client_secret: 'client-secret',
+      code: 'the-code',
+    });
+    expect(new Headers(seen?.init?.headers).get('accept')).toBe('application/json');
   });
 
-  it('refuses a code GitHub rejects', async () => {
-    const fetchImpl = fetchJson({ error_description: 'bad_verification_code' }, 422);
+  it('refuses a code GitHub rejects with the web-flow error shape', async () => {
+    // login/oauth/access_token reports failure inside a 200 response.
+    const fetchImpl = fetchJson(
+      { error: 'bad_verification_code', error_description: 'The code is not valid.' },
+      200,
+    );
     await expect(exchangeGithubUserCode(CONFIG, { code: 'stale', fetchImpl })).rejects.toThrow(
-      'GitHub refused the user authorization: bad_verification_code',
+      'GitHub refused the user authorization: The code is not valid.',
     );
   });
 });

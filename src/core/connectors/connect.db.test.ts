@@ -50,13 +50,19 @@ function githubFetch(options: {
   exchangeOk?: boolean;
 }): typeof fetch {
   return (async (url: RequestInfo | URL) => {
-    const path = String(url).replace('https://api.github.com', '');
-    if (path === '/applications/client-id/token') {
+    // The exchange lives on github.com's web-application-flow endpoint; the
+    // api.github.com routes are the installation-token mint and the
+    // /user/installations ownership check.
+    if (String(url) === 'https://github.com/login/oauth/access_token') {
       if (options.exchangeOk === false) {
-        return Response.json({ error_description: 'bad_verification_code' }, { status: 422 });
+        return Response.json({
+          error: 'bad_verification_code',
+          error_description: 'The code is not valid.',
+        });
       }
       return Response.json({ access_token: 'user-token' });
     }
+    const path = String(url).replace('https://api.github.com', '');
     if (path === '/user/installations') {
       return Response.json({
         installations: options.userInstallations.map((id) => ({ id })),
