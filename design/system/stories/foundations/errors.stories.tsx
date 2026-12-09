@@ -3,8 +3,8 @@ import { Notice } from '../../components/Notice';
 import { Button } from '../../components/Button';
 import { Toast } from '../../components/Toast';
 import { PageBanner } from '../../patterns/inbox/page-banner/PageBanner';
-import '../../../tokens.css';
-import '../../../fonts.css';
+import '../../tokens.css';
+import '../../fonts.css';
 
 const meta = {
   title: 'Foundations/Errors',
