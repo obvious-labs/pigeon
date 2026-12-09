@@ -24,7 +24,7 @@ import { ensureWorkspaceForUser } from '@/auth/workspace';
 // P4 (OD10-12) moves AUTONOMY_LEVELS into core/shared/enums.ts; until then
 // the one existing export lives in the Ami settings module.
 import { AUTONOMY_LEVELS } from '@/core/ami/settings';
-import { signInAddressError } from '@/core/shared/text';
+import { signInAddressError, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
@@ -64,7 +64,9 @@ export async function startConsentAction(supportAddress: string): Promise<Action
   // own words (W-7) before anything opens — the same sentence the service
   // refuses, so the field error is identical whichever side caught it.
   if (!SupportAddressInput.safeParse(supportAddress).success) {
-    return { ok: false, error: signInAddressError(supportAddress) };
+    // The criteria's own words (W-7) — the same sentence the service
+    // refuses, so the field error is identical whichever side caught it.
+    return { ok: false, error: signInAddressError(supportAddress) ?? SUPPORT_ADDRESS_ERROR };
   }
   const { db, organizationId } = await workspace();
   const result = await startGmailConsent(db, {
