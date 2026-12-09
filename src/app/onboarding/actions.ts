@@ -6,6 +6,7 @@ import { requireAuthSession } from '@/auth/session';
 import { actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   ensureWorkspaceForUser,
+  fetchRecentMailPreview,
   goToSetupStep,
   releaseAmi,
   runSetupRead,
@@ -13,6 +14,7 @@ import {
   startGmailConsent,
   type AutonomyLevel,
   type PastMailChoice,
+  type RecentMailPreviewRow,
   type SetupReadResult,
   type SortRead,
 } from '@/core/setup/service';
@@ -100,6 +102,24 @@ export async function goToStepAction(step: number): Promise<ActionResult<null>> 
   // itself stays (page.tsx): an error LANDING still pins step 1; clicking
   // any navigation is the person saying they have read it.
   return actionOk(null, { url: '/onboarding' });
+}
+
+/**
+ * Step 1's past-mail preview (the hardcoded-samples defect, 2026-12-09):
+ * the connected branch asks for the mailbox's real recent messages here,
+ * on demand instead of in the render (the same shape as step 2's read —
+ * the /onboarding 504, T7, 2026-12-08). Nothing is persisted and no Ami
+ * sort runs. Every failure is a sentence, never an HTTP 500.
+ */
+export async function fetchRecentMailPreviewAction(): Promise<
+  { ok: true; messages: RecentMailPreviewRow[] } | { ok: false; error: string }
+> {
+  const { db, organizationId } = await workspace();
+  const result = await fetchRecentMailPreview(db, { env: getEnv(), organizationId });
+  if ('error' in result) {
+    return { ok: false, error: result.error };
+  }
+  return { ok: true, messages: result.messages };
 }
 
 /**
