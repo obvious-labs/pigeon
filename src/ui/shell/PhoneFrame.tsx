@@ -13,6 +13,152 @@ import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 
+export interface PagesSheetProps {
+  /** Live workspace counts (W-13); without it the demo numbers show. */
+  counts?: ShellSidebarCounts;
+  /** Resumes Ami from the paused status line (W-43). */
+  onResumeAmi?: () => Promise<void>;
+  onClose: () => void;
+}
+
+/**
+ * The Pages sheet, over the top bar: the same views, pigeonholes and words
+ * as the desktop sidebar, in the same order. Exported so the drawer
+ * structure guard test can pin its menu roles without opening the sheet.
+ */
+export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-state="open"
+      className="sheet sheet--top"
+      aria-label="Pages"
+    >
+      <div className="sheet-head">
+        <h2 className="sheet-title">Pages</h2>
+        <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <nav aria-label="Views">
+        <span className="sheet-label" aria-hidden="true">
+          Views
+        </span>
+        {/* Every menuitem needs a menu parent (axe aria-required-parent,
+            critical): the container role wraps each item run. */}
+        <div role="menu">
+          {NAV_VIEWS.map((view) => {
+            // Live counts on every view (W-63); demo numbers are the
+            // previews-only fallback.
+            const live = counts ? liveView(view.name, counts)?.count : null;
+            return (
+              <MenuItem key={view.href} href={view.href}>
+                <span>{view.name}</span>
+                <span className="phone-menu-count">{live ?? view.count}</span>
+              </MenuItem>
+            );
+          })}
+        </div>
+      </nav>
+      <nav aria-label="Pigeonholes">
+        <span className="sheet-label" aria-hidden="true">
+          Pigeonholes
+        </span>
+        {/* The workspace's own holes, even when it has none yet (W-63). */}
+        <div role="menu">
+          {(counts
+            ? counts.holes
+            : PIGEONHOLES.map((hole) => ({
+                id: hole.slug,
+                name: hole.name,
+                slug: hole.slug,
+                open: hole.openCount,
+              }))
+          ).map((hole) => (
+            <MenuItem key={hole.id} href={`/inbox/${hole.slug}`}>
+              <Marker kind={markerForSlug(hole.slug)} />
+              {hole.name}
+              <span className="phone-menu-count">{hole.open}</span>
+            </MenuItem>
+          ))}
+          <MenuItem href="/pigeonhole-settings">Edit pigeonholes</MenuItem>
+        </div>
+      </nav>
+      {/* A paused workspace shows the paused status with its resume
+          action here too, so the phone sees "Ami is paused" on every
+          screen (W-43). */}
+      {counts?.amiPaused ? (
+        <AmiStatus
+          state="paused"
+          detail="Messages are still sorted, and nothing is drafted or sent."
+          resumeLabel={onResumeAmi ? 'Resume Ami' : undefined}
+          onResume={onResumeAmi}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export interface MenuSheetProps {
+  /** The signed-in session person; without it the demo person shows. */
+  person: ShellPerson;
+  /** Destroys the session (supplied by the app layer). */
+  onSignOut: () => Promise<void>;
+  /** Opens the rename dialog; absent in previews without the action. */
+  onRename?: () => void;
+  onClose: () => void;
+}
+
+/**
+ * The Menu sheet, over the bottom dock: the account items. Exported for
+ * the same guard test as PagesSheet.
+ */
+export function MenuSheet({ person, onSignOut, onRename, onClose }: MenuSheetProps) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-state="open"
+      className="sheet sheet--bottom"
+      aria-label="Menu"
+    >
+      <div className="sheet-head">
+        <span className="sheet-grab" aria-hidden="true" />
+        <h2 className="sheet-title">Menu</h2>
+        <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <h3 className="sheet-label">Workspace</h3>
+      <div role="menu">
+        <MenuItem href="/feedback">
+          <span>Feedback</span>
+          <span className="phone-menu-count">0</span>
+        </MenuItem>
+        <MenuItem href="/team">Team</MenuItem>
+        <MenuItem href="/billing">Billing</MenuItem>
+        <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
+      </div>
+      <h3 className="sheet-label">Account</h3>
+      <div className="pg-me">
+        <Avatar fill={person.avatarFill} ink={person.avatarInk}>
+          {person.initials}
+        </Avatar>
+        <span className="pg-me-words">
+          <b>{person.name}</b>
+          <small>{person.subtitle}</small>
+          <small className="pg-menu-sublabel">{person.workspace}</small>
+        </span>
+      </div>
+      <div role="menu">
+        <MenuItem onClick={onRename ?? onClose}>Rename workspace</MenuItem>
+        <MenuItem onClick={onSignOut}>Sign out</MenuItem>
+      </div>
+    </div>
+  );
+}
+
 type Sheet = 'pages' | 'menu' | 'find' | null;
 
 function CloseIcon() {
@@ -196,119 +342,23 @@ export function PhoneFrame({
       {sheet ? <div className="scrim" data-state="open" onClick={close} /> : null}
 
       {sheet === 'pages' ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          data-state="open"
-          className="sheet sheet--top"
-          aria-label="Pages"
-        >
-          <div className="sheet-head">
-            <h2 className="sheet-title">Pages</h2>
-            <button type="button" className="sheet-close" aria-label="Close" onClick={close}>
-              <CloseIcon />
-            </button>
-          </div>
-          <nav aria-label="Views">
-            <span className="sheet-label" aria-hidden="true">
-              Views
-            </span>
-            {NAV_VIEWS.map((view) => {
-              // Live counts on every view (W-63); demo numbers are the
-              // previews-only fallback.
-              const live = counts ? liveView(view.name, counts)?.count : null;
-              return (
-                <MenuItem key={view.href} href={view.href}>
-                  <span>{view.name}</span>
-                  <span className="phone-menu-count">{live ?? view.count}</span>
-                </MenuItem>
-              );
-            })}
-          </nav>
-          <nav aria-label="Pigeonholes">
-            <span className="sheet-label" aria-hidden="true">
-              Pigeonholes
-            </span>
-            {/* The workspace's own holes, even when it has none yet (W-63). */}
-            {(counts
-              ? counts.holes
-              : PIGEONHOLES.map((hole) => ({
-                  id: hole.slug,
-                  name: hole.name,
-                  slug: hole.slug,
-                  open: hole.openCount,
-                }))
-            ).map((hole) => (
-              <MenuItem key={hole.id} href={`/inbox/${hole.slug}`}>
-                <Marker kind={markerForSlug(hole.slug)} />
-                {hole.name}
-                <span className="phone-menu-count">{hole.open}</span>
-              </MenuItem>
-            ))}
-            <MenuItem href="/pigeonhole-settings">Edit pigeonholes</MenuItem>
-          </nav>
-          {/* A paused workspace shows the paused status with its resume
-              action here too, so the phone sees "Ami is paused" on every
-              screen (W-43). */}
-          {counts?.amiPaused ? (
-            <AmiStatus
-              state="paused"
-              detail="Messages are still sorted, and nothing is drafted or sent."
-              resumeLabel={onResumeAmi ? 'Resume Ami' : undefined}
-              onResume={onResumeAmi}
-            />
-          ) : null}
-        </div>
+        <PagesSheet counts={counts} onResumeAmi={onResumeAmi} onClose={close} />
       ) : null}
 
       {sheet === 'menu' ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          data-state="open"
-          className="sheet sheet--bottom"
-          aria-label="Menu"
-        >
-          <div className="sheet-head">
-            <span className="sheet-grab" aria-hidden="true" />
-            <h2 className="sheet-title">Menu</h2>
-            <button type="button" className="sheet-close" aria-label="Close" onClick={close}>
-              <CloseIcon />
-            </button>
-          </div>
-          <h3 className="sheet-label">Workspace</h3>
-          <MenuItem href="/feedback">
-            <span>Feedback</span>
-            <span className="phone-menu-count">0</span>
-          </MenuItem>
-          <MenuItem href="/team">Team</MenuItem>
-          <MenuItem href="/billing">Billing</MenuItem>
-          <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
-          <h3 className="sheet-label">Account</h3>
-          <div className="pg-me">
-            <Avatar fill={me.avatarFill} ink={me.avatarInk}>
-              {me.initials}
-            </Avatar>
-            <span className="pg-me-words">
-              <b>{me.name}</b>
-              <small>{me.subtitle}</small>
-              <small className="pg-menu-sublabel">{me.workspace}</small>
-            </span>
-          </div>
-          <MenuItem
-            onClick={
-              onRenameWorkspace
-                ? () => {
-                    close();
-                    setRenaming(true);
-                  }
-                : close
-            }
-          >
-            Rename workspace
-          </MenuItem>
-          <MenuItem onClick={onSignOut}>Sign out</MenuItem>
-        </div>
+        <MenuSheet
+          person={me}
+          onSignOut={onSignOut}
+          onRename={
+            onRenameWorkspace
+              ? () => {
+                  close();
+                  setRenaming(true);
+                }
+              : undefined
+          }
+          onClose={close}
+        />
       ) : null}
 
       {renaming && onRenameWorkspace ? (
