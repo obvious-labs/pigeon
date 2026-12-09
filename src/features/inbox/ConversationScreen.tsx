@@ -1,18 +1,20 @@
-'use client';
-
 /**
  * The conversation screen (W-16, W-17): the queue column beside the open
  * thread and the customer details. W-16 asks for the thread, the customer
  * facts and the sort note; snooze, done and move come from
  * ConversationTools. Ami's answer work (draft, evidence, approve, undo,
  * take-over, failure, low-confidence, pause) renders under the thread
- * from AnswerArea (T4).
+ * from AnswerArea (T4). The screen is a server component (OD10-09): its
+ * interactive acts — the tools, the answer work, Reopen — are the client
+ * leaves it composes.
  */
 import { Avatar } from '@design/components/Avatar';
 import { Chip } from '@design/components/Chip';
+import { Link } from '@design/components/Link';
+import { SlotLink } from '@design/components/slot-link';
 import { AMI_COPY } from '@/core/ami/copy';
 import { ThreadMessage } from '@design/patterns/inbox/thread-message/ThreadMessage';
-import { reopenConversationAction } from './actions';
+import { ReopenButton } from './ReopenButton';
 import type { QueueScreenProps } from './QueueScreen';
 import type { ConversationToolsProps } from './ConversationTools';
 import type { AnswerAreaProps } from './AnswerArea';
@@ -174,15 +176,7 @@ export function ConversationScreen({
             <b>{conversation.doneNotice.title}</b>
             <span>{conversation.doneNotice.words}</span>
             <div>
-              <button
-                type="button"
-                className="pg-btn pg-btn--secondary pg-btn--sm"
-                onClick={() =>
-                  void reopenConversationAction({ conversationId: tools.conversationId })
-                }
-              >
-                Reopen
-              </button>
+              <ReopenButton conversationId={tools.conversationId} />
             </div>
           </div>
         ) : null}
@@ -224,13 +218,9 @@ export function ConversationScreen({
             <span className="pg-t-label">Earlier</span>
             {details.earlier.map((row) => (
               <div key={row.conversationHref} className="pg-earlier-row">
-                <a className="pg-link" href={row.conversationHref}>
-                  {row.subject}
-                </a>
+                <Link href={row.conversationHref}>{row.subject}</Link>
                 {row.flock ? (
-                  <a className="pg-link" href={row.flock.href}>
-                    {row.flock.words}
-                  </a>
+                  <Link href={row.flock.href}>{row.flock.words}</Link>
                 ) : row.answeredBy ? (
                   <span>{row.answeredBy}</span>
                 ) : null}

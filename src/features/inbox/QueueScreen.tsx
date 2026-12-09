@@ -1,18 +1,16 @@
-'use client';
-
 /**
  * The queue column: title and count, the five show filters (URL-backed,
- * so a filter survives a reload), the rows, Show more. Composes the
- * design-system Filter, Marker, Chip, ConversationRow and EmptyState with
- * the same .pg-queue markup the ConversationList pattern draws (the
- * pattern's own pills are not clickable, and W-14 needs working filters).
+ * so a filter survives a reload), the rows, Show more. A server component
+ * (OD10-09): the filters are links to the filter's URL — aria-current
+ * marks the pressed one, no client state — and so is Show more. Composes
+ * the design-system Marker, Chip, ConversationRow and EmptyState with the
+ * same .pg-queue markup the ConversationList pattern draws (the pattern's
+ * own pills are not clickable, and W-14 needs working filters).
  */
-import { useRouter } from 'next/navigation';
-
 import { Chip } from '@design/components/Chip';
 import { ConversationRow } from '@design/patterns/inbox/conversation-row/ConversationRow';
 import { EmptyState } from '@design/components/EmptyState';
-import { Filter } from '@design/components/Filter';
+import { SlotLink } from '@design/components/slot-link';
 import { Marker } from '@design/components/Marker';
 import '@design/patterns/inbox/conversation-list/conversation-list.css';
 import type { QueueRowView } from './view';
@@ -78,7 +76,6 @@ export function QueueScreen({
   empty,
   showMoreHref,
 }: QueueScreenProps) {
-  const router = useRouter();
   return (
     <section className="pg-queue" aria-label="Conversations">
       <header className="pg-queue-head">
@@ -126,6 +123,8 @@ export function QueueScreen({
             <ConversationRow
               key={row.id}
               href={row.href}
+              name={row.name}
+          f={row.href}
               name={row.name}
               marker={<Marker kind={row.markerKind} />}
               time={row.time}
