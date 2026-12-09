@@ -141,3 +141,30 @@ export async function recordInvoice(
   if (!existing[0]) throw new Error(`Invoice ${data.stripeInvoiceId} vanished after upsert`);
   return { invoice: existing[0], created: false };
 }
+
+/**
+ * Settles a recorded invoice: open → paid, on the day the retried payment
+ * landed (W-74). recordInvoice never rewrites a row — its idempotency is
+ * what makes a webhook replay safe — so the recovery leg settles the same
+ * row here, once: the update only matches a row that is not already paid.
+ * Returns whether this call flipped it.
+ */
+export async function settleInvoice(
+  db: AnyDb,
+  organizationId: string,
+  stripeInvoiceId: string,
+  paidAt: Date,
+): Promise<boolean> {
+  const rows = await db
+    .update(invoice)
+    .set({ status: 'paid', paidAt })
+    .where(
+      and(
+        eq(invoice.organizationId, organizationId),
+        eq(invoice.stripeInvoiceId, stripeInvoiceId),
+        sql`${invoice.status} <> 'paid'`,
+      ),
+    )
+    .returning();
+  return rows.length > 0;
+}

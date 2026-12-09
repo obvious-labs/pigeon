@@ -19,6 +19,7 @@ import {
   getSubscription,
   putCard,
   recordInvoice,
+  settleInvoice,
   updateSubscription,
   type SubscriptionRow,
 } from '@/data-access/billing';
@@ -319,8 +320,21 @@ export async function retryPaymentAfterCardUpdate(
       periodStart: new Date(result.invoice.periodStart),
       paidAt: result.invoice.paidAt ? new Date(result.invoice.paidAt) : null,
     });
+    // When the decline already recorded this invoice open (W-74), the
+    // insert above did nothing — settle the same row so the "Didn't go
+    // through" invoice resolves. The receipt rides the open → paid
+    // transition exactly as it rides a create, once per invoice either
+    // way.
+    const settled =
+      created ||
+      (await settleInvoice(
+        db,
+        organizationId,
+        result.invoice.stripeInvoiceId,
+        result.invoice.paidAt ? new Date(result.invoice.paidAt) : new Date(),
+      ));
     await updateSubscription(db, organizationId, { paymentRetryUntil: null });
-    if (notify && created) {
+    if (notify && settled) {
       await sendOwnerReceipt(db, notify.email ?? defaultEmailConnector(), organizationId, {
         amountCents: result.invoice.amountCents,
         periodStart: new Date(result.invoice.periodStart),

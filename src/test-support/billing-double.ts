@@ -65,6 +65,26 @@ function formatDate(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
+/**
+ * The process-shared double the app edges use (actions, page return,
+ * webhook): Stripe keeps a workspace's subscription and invoices across
+ * requests, and so does the emulation. A per-call double forgot the very
+ * subscription the declined checkout had set, so the W-74 retry found no
+ * state and silently paid nothing (T9, W-74). Shared on `globalThis` —
+ * Next.js bundles each server entry separately, so module-scoped state
+ * would not cross the bundle boundary (the same split shared-faults
+ * documents). Tests build their own instance with createBillingDouble()
+ * for isolation; the state is keyed per organization, so a shared
+ * instance cannot leak one workspace into another.
+ */
+const SHARED_KEY = '__pigeon_billingDouble';
+
+export function sharedBillingDouble(): BillingDouble {
+  const host = globalThis as typeof globalThis & { [SHARED_KEY]?: BillingDouble };
+  host[SHARED_KEY] ??= createBillingDouble();
+  return host[SHARED_KEY];
+}
+
 export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDouble {
   const orgs = new Map<string, OrgState>();
   const sessions: CheckoutSession[] = [];
@@ -183,11 +203,21 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
       const paid = !takeDecline();
       paymentAttempts.push({ paid, at: new Date().toISOString() });
       if (!state.subscription) return { paid: false, invoice: null };
-      const invoice = issueInvoice(state, state.subscription.seats, paid);
       if (paid) {
         state.subscription = { ...state.subscription, status: 'active' };
       }
-      return { paid, invoice };
+      // A retry pays the workspace's open invoice — the one the decline
+      // issued — exactly as Stripe's own retry does (W-74); only when no
+      // open invoice exists does the attempt open (and pay) a fresh one.
+      const open = state.invoices.find((invoice) => invoice.status !== 'paid');
+      if (open) {
+        if (paid) {
+          open.status = 'paid';
+          open.paidAt = new Date().toISOString();
+        }
+        return { paid, invoice: { ...open } };
+      }
+      return { paid, invoice: issueInvoice(state, state.subscription.seats, paid) };
     },
 
     async getSubscription(organizationId): Promise<AdapterSubscription | null> {
