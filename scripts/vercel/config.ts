@@ -48,5 +48,10 @@ export const vercelConfig: VercelConfig = {
     // The pending-send dispatch (W-24): every minute, so an approved reply
     // waits at most one tick past its 10-second undo window.
     { path: '/api/cron/ami-dispatch', schedule: '* * * * *' },
+    // The model-down catch-up (W-33): every minute, so conversations that
+    // arrived while the model was down are sorted (and drafted per
+    // autonomy) within a minute of the model coming back — no person
+    // needs to touch them first.
+    { path: '/api/cron/ami-catch-up', schedule: '* * * * *' },
   ],
 };
