@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { signOutAction } from '../(app)/sign-out-action';
 import { Button } from '../../../design/system/components/Button';
@@ -18,7 +18,7 @@ import {
 } from './actions';
 import type { AutonomyLevel, PastMailChoice, SortRead } from '@/core/setup/service';
 import { SETUP_STEPS } from '@/core/setup/service';
-import { isDoneScreen } from './wizard-view';
+import { isDoneScreen, leashSentence } from './wizard-view';
 
 /**
  * The setup wizard, the first-run prototype's four steps word for word
@@ -99,10 +99,6 @@ function markerKind(nameKey: string) {
   return nameKey.replace(/_/g, '-') as Parameters<typeof Marker>[0]['kind'];
 }
 
-function levelLabel(level: AutonomyLevel): string {
-  return LEASH_LEVELS.find((l) => l.value === level)?.label ?? level;
-}
-
 export function SetupWizard(props: SetupWizardProps) {
   const [address, setAddress] = useState(props.supportAddress);
   const [addressError, setAddressError] = useState<string | undefined>();
@@ -110,26 +106,52 @@ export function SetupWizard(props: SetupWizardProps) {
   const [pastChoice, setPastChoice] = useState<PastMailChoice>(
     props.pastMailChoice ?? 'from_now_on',
   );
+  // Step 4's clicked levels, held locally so the row shows the click at once
+  // (the Segmented control is uncontrolled) and the values survive the server
+  // props lagging behind a queued save.
+  const [leashLevels, setLeashLevels] = useState<Record<string, AutonomyLevel>>({});
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingDepth = useRef(0);
 
   async function run(action: () => Promise<ActionResult>) {
-    if (pending) return;
+    // Actions queue instead of being dropped: the old `if (pending) return;`
+    // guard silently discarded every click while one was in flight, so the
+    // leash step's rapid toggles never reached the database while the
+    // Segmented control (uncontrolled) showed them as chosen — and the
+    // release screen then contradicted what the person had picked. A queue
+    // preserves the click order and releases `pending` only when drained.
     setPending(true);
-    const result = await action();
-    setPending(false);
-    if (!result.ok) {
-      setAddressError(result.error);
-      return;
-    }
-    if ('url' in result && result.url) {
-      // Both consent flavors navigate whole-page: emulated mode to the local
-      // callback, real mode to Google. The callback lands back here.
-      window.location.href = result.url;
-    }
+    pendingDepth.current += 1;
+    queueRef.current = queueRef.current
+      .then(async () => {
+        const result = await action();
+        if (!result.ok) {
+          setAddressError(result.error);
+          return;
+        }
+        if ('url' in result && result.url) {
+          // Both consent flavors navigate whole-page: emulated mode to the local
+          // callback, real mode to Google. The callback lands back here.
+          window.location.href = result.url;
+        }
+      })
+      .catch((error: unknown) => {
+        // A thrown action (network drop, bug) must not kill the queue or
+        // vanish: surface it the same way a refused result is.
+        setAddressError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        pendingDepth.current -= 1;
+        if (pendingDepth.current === 0) setPending(false);
+      });
+    await queueRef.current;
   }
 
   const goTo = (step: number) => run(() => goToStepAction(step));
-  const setAutonomyFor = (holeId: string, level: AutonomyLevel) =>
+  const setAutonomyFor = (holeId: string, level: AutonomyLevel) => {
+    setLeashLevels((current) => ({ ...current, [holeId]: level }));
     run(() => setAutonomyAction(holeId, level));
+  };
 
   const rail = (
     <aside className="ob-onboard-side">
@@ -277,10 +299,7 @@ export function SetupWizard(props: SetupWizardProps) {
                   ? '1 connector live, more whenever you want them'
                   : 'Connect your inbox whenever you like'}
               </li>
-              <li>
-                Every pigeonhole starts on &ldquo;
-                {levelLabel(props.pigeonholes[0]?.autonomy ?? 'draft_only')}&rdquo;
-              </li>
+              <li>{leashSentence(props.pigeonholes.map((hole) => hole.autonomy))}</li>
             </ul>
             <div className="ob-done-actions">
               <Button size="lg" onClick={() => (window.location.href = '/inbox/all')}>
@@ -342,7 +361,10 @@ export function SetupWizard(props: SetupWizardProps) {
           )}
           {props.step === 4 && (
             <StepLeash
-              holes={props.pigeonholes}
+              holes={props.pigeonholes.map((hole) => ({
+                ...hole,
+                autonomy: leashLevels[hole.id] ?? hole.autonomy,
+              }))}
               pending={pending}
               onBack={() => run(() => goToStepAction(3))}
               onRelease={() => run(releaseAction)}
