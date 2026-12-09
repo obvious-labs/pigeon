@@ -15,7 +15,9 @@ import type { AnyDb } from './types';
  * The workspace whose support address received the mail (C-1). Lookup by
  * the exact address, lower-cased — mail servers treat the domain as
  * case-insensitive and the sender never controls capitalization. No row,
- * no fallback: an unmapped address lands nowhere.
+ * no fallback: an unmapped address lands nowhere. The LIMIT 1 is honest
+ * because the lower-cased unique index on support_address (migration 0014)
+ * lets at most one workspace hold an address.
  */
 export async function getOrganizationBySupportAddress(
   db: AnyDb,

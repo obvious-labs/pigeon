@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 
 import {
   completeGmailConsent,
@@ -13,16 +14,19 @@ import {
 } from './service';
 import { SUPPORT_ADDRESS_ERROR } from './validation';
 import { MISSING_CONSENT_TOKEN_ERROR, NO_MAILBOX_ERROR } from './service';
-import { buildGmailState } from '@/integrations/gmail/oauth';
+import { buildGmailState, verifyGmailState } from '@/integrations/gmail/oauth';
 import {
   getConnector,
+  insertOrganization,
   listOrganizationsForUser,
   listPigeonholes,
   upsertConnector,
 } from '@/data-access/setup';
+import { getOrganizationBySupportAddress } from '@/data-access/email-intake';
 import { buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
+import { organization } from '@/db/schema';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createGmailDouble } from '@/test-support/gmail-double';
 import { createSignupAlertDouble } from '@/test-support/signup-alert-double';
@@ -34,7 +38,11 @@ import { createSignupAlertDouble } from '@/test-support/signup-alert-double';
  * and release (W-9), and the setup-incomplete check behind W-10's redirect.
  */
 
-const EMULATED_ENV = { appEnv: 'ci' as const, appUrl: 'https://app.trypigeon.test' };
+const EMULATED_ENV = {
+  appEnv: 'ci' as const,
+  appUrl: 'https://app.trypigeon.test',
+  betterAuthSecret: 'test-secret',
+};
 const REAL_ENV = {
   appEnv: 'production' as const,
   appUrl: 'https://app.trypigeon.test',
@@ -141,6 +149,21 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
   });
 
+  /**
+   * Runs the emulated start (which writes nothing) and returns the signed
+   * state the local callback URL carries — the same one the browser would
+   * present to the callback route.
+   */
+  async function emulatedStateFor(organizationId: string, address: string): Promise<string> {
+    const started = await startGmailConsent(db, {
+      env: EMULATED_ENV,
+      organizationId,
+      supportAddress: address,
+    });
+    if (!started.ok) throw new Error(started.error);
+    return new URL(started.url, EMULATED_ENV.appUrl).searchParams.get('state')!;
+  }
+
   describe('step 1: the consent round-trip (W-7)', () => {
     it('refuses a malformed address with the criteria copy before anything opens', async () => {
       const organization = await ensureWorkspaceForUser(db, {
@@ -160,7 +183,15 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(after?.gmail).toBeUndefined();
     });
 
-    it('persists the address and hands back the local callback in emulated mode', async () => {
+    /**
+     * Audit finding 4 (2026-12-09): startGmailConsent once persisted the
+     * support address before Google proved anything. startConsentAction is
+     * callable at any time — including after setup — by any signed-in
+     * member, so the write let an abandoned consent silently re-point a
+     * connected workspace's inbound mail. Start now persists nothing; the
+     * typed address rides the signed state to the callback.
+     */
+    it('writes nothing on start; the typed address rides the signed callback state', async () => {
       const organization = await ensureWorkspaceForUser(db, {
         id: userId,
         email: 'ops@acme.example',
@@ -171,12 +202,24 @@ describe('setup service over PGlite with the scripted doubles', () => {
         supportAddress: '  support@acme.example ',
       });
       expect(result).toMatchObject({ ok: true });
-      expect(
-        result.ok && result.url.startsWith('/api/connectors/gmail/callback?state=emulated'),
-      ).toBe(true);
+      expect(result.ok && result.url.startsWith('/api/connectors/gmail/callback?state=')).toBe(
+        true,
+      );
 
+      // The row is untouched — this is the acceptance proof for start.
       const after = await getSetupState(db, organization.id);
-      expect(after?.organization.supportAddress).toBe('support@acme.example');
+      expect(after?.organization.supportAddress).toBeNull();
+      expect(after?.gmail).toBeUndefined();
+
+      // The signed state is the only carrier of the typed address.
+      const state = verifyGmailState(
+        new URL(result.ok ? result.url : '', EMULATED_ENV.appUrl).searchParams.get('state') ?? '',
+        EMULATED_ENV.betterAuthSecret,
+      );
+      expect(state).toMatchObject({
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+      });
     });
 
     it('records the connection with read-and-send scopes and stays on step 1', async () => {
@@ -188,7 +231,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
-        state: 'emulated',
+        state: await emulatedStateFor(organization.id, 'support@acme.example'),
       });
       expect(result.ok).toBe(true);
 
@@ -196,8 +239,10 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(gmail?.state).toBe('connected');
       expect(gmail?.scopes).toBe('read,send');
 
+      // Emulated completion is a real completion: the signed state's typed
+      // address is the first and only write of the support address.
       const after = await getSetupState(db, organization.id);
-      // The past-mail choice's Continue advances; consent only connects.
+      expect(after?.organization.supportAddress).toBe('support@acme.example');
       expect(after?.organization.setupStep).toBe(1);
       expect(after?.gmail?.state).toBe('connected');
     });
@@ -238,11 +283,6 @@ describe('setup service over PGlite with the scripted doubles', () => {
         id: userId,
         email: 'ops@acme.example',
       });
-      await startGmailConsent(db, {
-        env: EMULATED_ENV,
-        organizationId: organization.id,
-        supportAddress: 'support@acme.example',
-      });
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
         googleTokenFetch({
           access_token: 'at-1',
@@ -256,13 +296,23 @@ describe('setup service over PGlite with the scripted doubles', () => {
           code: 'real-code',
           // A well-formed state: the refusal must come from the account
           // check, not the state check.
-          state: buildGmailState(organization.id, REAL_ENV.betterAuthSecret, 'nonce-1'),
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-1',
+          ),
         });
         expect(result.ok).toBe(false);
         expect(result.error).toContain('ops@workspace.example');
         expect(result.error).toContain('support@acme.example');
         const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
         expect(stored).toBeUndefined();
+        // The state check proves the workspace, never the account — so the
+        // refusal must also leave the support address row unwritten (audit
+        // finding 4): nothing at all is stored on a mismatch.
+        const after = await getSetupState(db, organization.id);
+        expect(after?.organization.supportAddress).toBeNull();
       } finally {
         fetchSpy.mockRestore();
       }
@@ -273,11 +323,6 @@ describe('setup service over PGlite with the scripted doubles', () => {
         id: userId,
         email: 'ops@acme.example',
       });
-      await startGmailConsent(db, {
-        env: EMULATED_ENV,
-        organizationId: organization.id,
-        supportAddress: 'support@acme.example',
-      });
       const fetchSpy = vi
         .spyOn(globalThis, 'fetch')
         .mockImplementation(googleTokenFetch({ access_token: 'at-1' }));
@@ -286,12 +331,19 @@ describe('setup service over PGlite with the scripted doubles', () => {
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
-          state: buildGmailState(organization.id, REAL_ENV.betterAuthSecret, 'nonce-1'),
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-1',
+          ),
         });
         expect(result.ok).toBe(false);
         expect(result.error).toContain('support@acme.example');
         const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
         expect(stored).toBeUndefined();
+        const after = await getSetupState(db, organization.id);
+        expect(after?.organization.supportAddress).toBeNull();
       } finally {
         fetchSpy.mockRestore();
       }
@@ -319,7 +371,12 @@ describe('setup service over PGlite with the scripted doubles', () => {
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
-          state: buildGmailState(organization.id, REAL_ENV.betterAuthSecret, 'nonce-1'),
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-1',
+          ),
         });
         expect(result.ok).toBe(true);
         const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
@@ -329,9 +386,89 @@ describe('setup service over PGlite with the scripted doubles', () => {
         // The discarded refresh token (2026-12-09): the access token dies in
         // about an hour, so the long-lived credential must be stored too.
         expect(stored?.refreshToken).toBe('rt-1');
+        // Audit finding 4: the matched consent is the first and only write of
+        // the support address, stored lower-cased.
+        const after = await getSetupState(db, organization.id);
+        expect(after?.organization.supportAddress).toBe('support@acme.example');
       } finally {
         fetchSpy.mockRestore();
       }
+    });
+
+    /**
+     * Audit finding 4's backstop: even if two workspaces reach for the same
+     * proven address, the lower-cased unique index refuses the second claim.
+     * The winner in pre-existing data is whoever completed consent (with a
+     * connected connector); a second completion gets a sentence, not a stack.
+     */
+    it('refuses a second workspace claiming an address a connected workspace holds', async () => {
+      const first = await ensureWorkspaceForUser(db, { id: userId, email: 'ops@acme.example' });
+      await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: first.id,
+        code: 'emulated',
+        state: await emulatedStateFor(first.id, 'support@acme.example'),
+      });
+
+      const second = await insertOrganization(db, { name: 'Other', slug: 'other' });
+
+      // The index itself, at the data layer — in both cases the lookup will
+      // lower-case (an attacker cannot dodge it by changing case).
+      await expect(
+        db
+          .update(organization)
+          .set({ supportAddress: 'support@acme.example' })
+          .where(eq(organization.id, second.id)),
+      ).rejects.toThrow();
+      await expect(
+        db
+          .update(organization)
+          .set({ supportAddress: 'SUPPORT@ACME.EXAMPLE' })
+          .where(eq(organization.id, second.id)),
+      ).rejects.toThrow();
+
+      // And through the consent flow: a sentence for step 1, no connector.
+      const result = await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: second.id,
+        code: 'emulated',
+        state: await emulatedStateFor(second.id, 'support@acme.example'),
+      });
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain('already connected to another workspace');
+      const secondConnector = await getConnector(db, {
+        organizationId: second.id,
+        kind: 'gmail',
+      });
+      expect(secondConnector).toBeUndefined();
+
+      // The first (connected) workspace still holds the address.
+      const holder = await getOrganizationBySupportAddress(db, 'support@acme.example');
+      expect(holder?.id).toBe(first.id);
+    });
+
+    /**
+     * Audit finding 4's acceptance (d): inbound routing still resolves the
+     * right workspace, from the single proven write, case-insensitively.
+     */
+    it('routes inbound mail for the proven address to the consenting workspace only', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        code: 'emulated',
+        state: await emulatedStateFor(organization.id, 'Support@ACME.example'),
+      });
+
+      const resolved = await getOrganizationBySupportAddress(db, 'support@ACME.example');
+      expect(resolved?.id).toBe(organization.id);
+
+      // An address nobody consented to lands nowhere.
+      const unmapped = await getOrganizationBySupportAddress(db, 'support@other.example');
+      expect(unmapped).toBeUndefined();
     });
   });
 
@@ -345,7 +482,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
-        state: 'emulated',
+        state: await emulatedStateFor(organization.id, 'support@acme.example'),
       });
 
       const holes = await listPigeonholes(db, organization.id);
