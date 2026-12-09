@@ -7,7 +7,9 @@
  * that needs the state to carry one extra value (Gmail: the typed support
  * address) appends it as a base64url claim; the signature covers it.
  */
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
+
+import { safeEqual } from './signatures';
 
 export function buildSignedState(
   organizationId: string,
@@ -61,12 +63,9 @@ export function verifySignedState(
       : `${nonce}.${organizationId}.${issuedAt}`,
     secret,
   );
-  // timingSafeEqual demands equal buffer lengths; a tampered state usually
-  // has a different length, and a different length is itself a mismatch.
-  // Gate the safe compare on it so every forgery gets the same sentence.
-  const presented = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-  if (presented.length !== expectedBuffer.length || !timingSafeEqual(presented, expectedBuffer)) {
+  // A different length is itself a mismatch; safeEqual gates the safe
+  // compare on it so every forgery gets the same sentence.
+  if (!safeEqual(expected, signature)) {
     throw new Error('OAuth state signature mismatch.');
   }
   const ageMs = now - parseInt(issuedAt, 36);

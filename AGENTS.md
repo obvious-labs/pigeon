@@ -149,6 +149,7 @@ Every shared helper, one line each. Search here before writing a new one.
 
 - `src/testing/testDb.ts` — `testDb()`: migrated PGlite per test file.
 - `src/env.ts` — `getEnv()`: validated env with guards; `parseEnv(raw)` is the pure, testable form.
+- `src/integrations/signatures.ts` — `safeEqual(a, b)`: constant-time equality; `verifyTimestampedHmac({ secret, signedContent, providedSignature, encoding, timestamp, maxAgeSeconds, now? })`: the shared replay-window HMAC verify every webhook and signed state uses.
 
 ## Installed companion skills (2026-12-08)
 

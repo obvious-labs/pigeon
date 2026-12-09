@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createHmac } from 'node:crypto';
 
-import { POST, verifySlackSignature } from './route';
+import { POST } from './route';
 import { getEnv } from '@/env';
+import { verifySlackSignature } from '@/core/intake/slack';
 
 vi.mock('@/db', () => ({ getDb: vi.fn() }));
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
