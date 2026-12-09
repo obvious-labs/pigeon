@@ -113,7 +113,12 @@ export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
   return (
     <div className="ob-connector-actions">
       {card.state === 'connected' ? (
-        <Button tone="secondary" size="sm" disabled={pending} onClick={() => setOpen({ kind: card.kind, which: 'manage' })}>
+        <Button
+          tone="secondary"
+          size="sm"
+          disabled={pending}
+          onClick={() => setOpen({ kind: card.kind, which: 'manage' })}
+        >
           {MANAGE_LABEL}
         </Button>
       ) : (
@@ -135,7 +140,11 @@ export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
       ) : null}
 
       {open?.which === 'manage' ? (
-        <ManageDialog card={card} onClose={() => setOpen(null)} onDisconnect={() => setOpen({ kind: card.kind, which: 'disconnect' })} />
+        <ManageDialog
+          card={card}
+          onClose={() => setOpen(null)}
+          onDisconnect={() => setOpen({ kind: card.kind, which: 'disconnect' })}
+        />
       ) : null}
       {open?.which === 'disconnect' ? (
         <DisconnectDialog card={card} onClose={() => setOpen(null)} />
@@ -144,21 +153,40 @@ export function ConnectorActions({ card }: { card: ConnectorCardVm }) {
         <StripeDialog onClose={() => setOpen(null)} />
       ) : null}
       {open?.which === 'connect' && card.kind === 'github' ? (
-        <GithubDialog onClose={() => setOpen(null)} onContinue={() => connect(connectGithubAction)} />
+        <GithubDialog
+          onClose={() => setOpen(null)}
+          onContinue={() => connect(connectGithubAction)}
+        />
       ) : null}
     </div>
   );
 }
 
 /** W-51: the manage dialog. What Ami reads, what Pigeon does, disconnect. */
-function ManageDialog({ card, onClose, onDisconnect }: { card: ConnectorCardVm; onClose: () => void; onDisconnect: () => void }) {
+function ManageDialog({
+  card,
+  onClose,
+  onDisconnect,
+}: {
+  card: ConnectorCardVm;
+  onClose: () => void;
+  onDisconnect: () => void;
+}) {
   return (
-    <Dialog title={`${MANAGE_LABEL} ${CONNECTOR_NAMES[card.kind]}`} alert={false} actions={
-      <>
-        <Button tone="quiet" onClick={onClose}>{CLOSE_LABEL}</Button>
-        <Button tone="secondary" onClick={onDisconnect}>{DISCONNECT_LABEL}</Button>
-      </>
-    }>
+    <Dialog
+      title={`${MANAGE_LABEL} ${CONNECTOR_NAMES[card.kind]}`}
+      alert={false}
+      actions={
+        <>
+          <Button tone="quiet" onClick={onClose}>
+            {CLOSE_LABEL}
+          </Button>
+          <Button tone="secondary" onClick={onDisconnect}>
+            {DISCONNECT_LABEL}
+          </Button>
+        </>
+      }
+    >
       <div className="ob-connector-dialog-body">
         {card.scopeLine ? <p className="ob-connector-meta">{card.scopeLine}</p> : null}
         {card.connectedMeta ? <p className="ob-connector-meta">{card.connectedMeta}</p> : null}
@@ -175,7 +203,9 @@ function ManageDialog({ card, onClose, onDisconnect }: { card: ConnectorCardVm; 
           ))}
         </ul>
         {(MANAGE_NOTES[card.kind] ?? []).map((line) => (
-          <p key={line} className="ob-connector-note">{line}</p>
+          <p key={line} className="ob-connector-note">
+            {line}
+          </p>
         ))}
         {card.kind === 'chat_widget' ? <WidgetManageBody card={card} /> : null}
       </div>
@@ -195,12 +225,18 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
     });
   };
   return (
-    <Dialog title={disconnectTitle(card.kind)} alert actions={
-      <>
-        <Button tone="quiet" onClick={onClose}>{`Keep ${CONNECTOR_NAMES[card.kind]}`}</Button>
-        <Button tone="secondary" disabled={pending} onClick={disconnect}>{DISCONNECT_LABEL}</Button>
-      </>
-    }>
+    <Dialog
+      title={disconnectTitle(card.kind)}
+      alert
+      actions={
+        <>
+          <Button tone="quiet" onClick={onClose}>{`Keep ${CONNECTOR_NAMES[card.kind]}`}</Button>
+          <Button tone="secondary" disabled={pending} onClick={disconnect}>
+            {DISCONNECT_LABEL}
+          </Button>
+        </>
+      }
+    >
       <div className="ob-connector-dialog-body">
         <p>{disconnectLead(card.kind, null)}</p>
         <p className="ob-connector-section">{DISCONNECT_STOPS_TITLE}</p>
@@ -224,14 +260,25 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
 function StripeDialog({ onClose }: { onClose: () => void }) {
   const [state, formAction, pending] = useActionState(connectStripeAction, undefined);
   return (
-    <Dialog title={STRIPE_DIALOG_TITLE} alert actions={
-      <>
-        <Button tone="quiet" onClick={onClose}>{CANCEL_LABEL}</Button>
-        <button className={buttonClass()} type="submit" form="ob-stripe-connect" disabled={pending}>
-          {STRIPE_DIALOG_TITLE}
-        </button>
-      </>
-    }>
+    <Dialog
+      title={STRIPE_DIALOG_TITLE}
+      alert
+      actions={
+        <>
+          <Button tone="quiet" onClick={onClose}>
+            {CANCEL_LABEL}
+          </Button>
+          <button
+            className={buttonClass()}
+            type="submit"
+            form="ob-stripe-connect"
+            disabled={pending}
+          >
+            {STRIPE_DIALOG_TITLE}
+          </button>
+        </>
+      }
+    >
       <div className="ob-connector-dialog-body">
         <p className="ob-connector-section">{STRIPE_WILL_ASK_TITLE}</p>
         <ul>
@@ -274,20 +321,20 @@ function StripeDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** W-56: the GitHub permission dialog, then the install page. */
-function GithubDialog({
-  onClose,
-  onContinue,
-}: {
-  onClose: () => void;
-  onContinue: () => void;
-}) {
+function GithubDialog({ onClose, onContinue }: { onClose: () => void; onContinue: () => void }) {
   return (
-    <Dialog title={GITHUB_DIALOG_TITLE} alert actions={
-      <>
-        <Button tone="quiet" onClick={onClose}>{CANCEL_LABEL}</Button>
-        <Button onClick={onContinue}>{GITHUB_CONTINUE_LABEL}</Button>
-      </>
-    }>
+    <Dialog
+      title={GITHUB_DIALOG_TITLE}
+      alert
+      actions={
+        <>
+          <Button tone="quiet" onClick={onClose}>
+            {CANCEL_LABEL}
+          </Button>
+          <Button onClick={onContinue}>{GITHUB_CONTINUE_LABEL}</Button>
+        </>
+      }
+    >
       <div className="ob-connector-dialog-body">
         <p className="ob-connector-section">{GITHUB_WILL_ASK_TITLE}</p>
         <ul>
@@ -302,14 +349,18 @@ function GithubDialog({
 
 /** W-57: the chat widget's manage view: snippet, allowed sites, starter prompts. */
 function WidgetManageBody({ card }: { card: ConnectorCardVm }) {
-  const snippet = card.widgetKey ? buildWidgetSnippet(`${window.location.origin}/widget.js`, card.widgetKey) : '';
+  const snippet = card.widgetKey
+    ? buildWidgetSnippet(`${window.location.origin}/widget.js`, card.widgetKey)
+    : '';
   const [copied, setCopied] = useState(false);
 
   return (
     <div className="ob-widget-manage">
       <p className="ob-connector-section">{WIDGET_SNIPPET_LABEL}</p>
       <p className="ob-connector-note">{WIDGET_SNIPPET_LEAD}</p>
-      <pre className="ob-widget-snippet" data-testid="widget-snippet">{snippet}</pre>
+      <pre className="ob-widget-snippet" data-testid="widget-snippet">
+        {snippet}
+      </pre>
       <div className="ob-widget-copy-row">
         <Button
           tone="secondary"
@@ -337,7 +388,12 @@ function SitesForm({ card }: { card: ConnectorCardVm }) {
     <form action={formAction} className="ob-widget-sites">
       <p className="ob-connector-section">{WIDGET_SITES_TITLE}</p>
       <p className="ob-connector-note">{WIDGET_SITES_LEAD}</p>
-      <Field label={WIDGET_SITES_LABEL} id="ob-widget-sites" state={state?.error ? 'error' : 'default'} error={state?.error}>
+      <Field
+        label={WIDGET_SITES_LABEL}
+        id="ob-widget-sites"
+        state={state?.error ? 'error' : 'default'}
+        error={state?.error}
+      >
         <textarea
           id="ob-widget-sites-input"
           className="pg-input"
@@ -360,7 +416,12 @@ function PromptsForm({ card }: { card: ConnectorCardVm }) {
     <form action={formAction} className="ob-widget-prompts">
       <p className="ob-connector-section">{WIDGET_PROMPTS_TITLE}</p>
       <p className="ob-connector-note">{WIDGET_PROMPTS_LEAD}</p>
-      <Field label={WIDGET_PROMPTS_LABEL} id="ob-widget-prompts" state={state?.error ? 'error' : 'default'} error={state?.error}>
+      <Field
+        label={WIDGET_PROMPTS_LABEL}
+        id="ob-widget-prompts"
+        state={state?.error ? 'error' : 'default'}
+        error={state?.error}
+      >
         <textarea
           id="ob-widget-prompts-input"
           className="pg-input"

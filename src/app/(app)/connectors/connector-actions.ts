@@ -168,6 +168,8 @@ export async function saveStarterPromptsAction(
 /**
  * W-59: the demo's seam for a revoked provider. The Slack intake marks this
  * on auth failures; the checkers' recipe uses this action to reach the state.
+ *
+ * @public — used by the checkers' recipe, not by app code.
  */
 export async function revokeConnectorAction(formData: FormData): Promise<ConnectResult> {
   const { user } = await requireAuthSession();

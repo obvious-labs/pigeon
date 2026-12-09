@@ -52,7 +52,9 @@ describe('the Stripe permission dialog (W-54)', () => {
 
 describe('normalizeSiteOrigin (W-57)', () => {
   it('strips scheme, path, port and case', () => {
-    expect(normalizeSiteOrigin('https://app.birdseed.example/chat?x=1')).toBe('app.birdseed.example');
+    expect(normalizeSiteOrigin('https://app.birdseed.example/chat?x=1')).toBe(
+      'app.birdseed.example',
+    );
     expect(normalizeSiteOrigin('http://Docs.BirdSeed.example:3000')).toBe('docs.birdseed.example');
     expect(normalizeSiteOrigin('docs.birdseed.example')).toBe('docs.birdseed.example');
   });

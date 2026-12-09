@@ -22,7 +22,7 @@ export interface ConnectorCardVm {
   starterPrompts: readonly string[];
 }
 
-export interface ConnectorGroupVm {
+interface ConnectorGroupVm {
   title: string;
   blurb: string;
   cards: readonly ConnectorCardVm[];
@@ -54,7 +54,7 @@ export interface PageDataInput {
 }
 
 /** The date words of "Connected Sep 14, 9:05 AM by Wren." */
-export function formatConnectedAt(date: Date): string {
+function formatConnectedAt(date: Date): string {
   const month = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
   const day = date.toLocaleString('en-US', { day: 'numeric', timeZone: 'UTC' });
   const time = date.toLocaleString('en-US', {
@@ -71,7 +71,7 @@ export function formatConnectedAt(date: Date): string {
  * "support@birdseed.example / read, send", "142 pages / synced just now /
  * read only", "Installed on app and docs / 2 sites".
  */
-export function connectedScopeLine(row: ConnectorRowInput, widgetSiteCount: number): string | null {
+function connectedScopeLine(row: ConnectorRowInput, widgetSiteCount: number): string | null {
   const account = row.externalAccount;
   const scopes = row.scopes;
   if (row.kind === 'chat_widget') {
@@ -83,7 +83,7 @@ export function connectedScopeLine(row: ConnectorRowInput, widgetSiteCount: numb
 }
 
 /** The "Connected … by …." meta line, or null when the row is not connected. */
-export function connectedMetaLine(row: ConnectorRowInput): string | null {
+function connectedMetaLine(row: ConnectorRowInput): string | null {
   if (row.state !== 'connected' || row.createdAt === null) return null;
   const name = row.connectedByName ?? 'a workspace member';
   return `Connected ${formatConnectedAt(row.createdAt)} by ${name}.`;

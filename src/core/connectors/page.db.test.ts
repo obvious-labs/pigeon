@@ -65,7 +65,11 @@ describe('connectors page (W-50..W-59)', () => {
     expect(view.countConnected).toBe(6);
     expect(view.countTotal).toBe(6);
     expect(view.groups).toHaveLength(3);
-    expect(view.groups[0]!.cards.map((card) => card.kind)).toEqual(['gmail', 'slack', 'chat_widget']);
+    expect(view.groups[0]!.cards.map((card) => card.kind)).toEqual([
+      'gmail',
+      'slack',
+      'chat_widget',
+    ]);
     expect(view.groups[1]!.cards.map((card) => card.kind)).toEqual(['stripe', 'notion']);
     expect(view.groups[2]!.cards.map((card) => card.kind)).toEqual(['github']);
     const gmail = view.groups[0]!.cards[0]!;
@@ -89,7 +93,8 @@ describe('connectors page (W-50..W-59)', () => {
       connectedById: userId,
     });
     expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(refused.reason).toBe('That Stripe account is live. Connect a test account.');
+    if (!refused.ok)
+      expect(refused.reason).toBe('That Stripe account is live. Connect a test account.');
     const rows = await db.db.select().from(connector);
     expect(rows.filter((row) => row.organizationId === orgId)).toHaveLength(0);
 
@@ -100,7 +105,9 @@ describe('connectors page (W-50..W-59)', () => {
     });
     expect(ok.ok).toBe(true);
     const stripe = await db.db.select().from(connector);
-    const row = stripe.find((candidate) => candidate.organizationId === orgId && candidate.kind === 'stripe');
+    const row = stripe.find(
+      (candidate) => candidate.organizationId === orgId && candidate.kind === 'stripe',
+    );
     expect(row?.state).toBe('connected');
     expect(row?.connectedById).toBe(userId);
   });
@@ -113,7 +120,9 @@ describe('connectors page (W-50..W-59)', () => {
     });
     expect(result.ok).toBe(true);
     const rows = await db.db.select().from(connector);
-    const row = rows.find((candidate) => candidate.organizationId === org[0]!.id && candidate.kind === 'notion');
+    const row = rows.find(
+      (candidate) => candidate.organizationId === org[0]!.id && candidate.kind === 'notion',
+    );
     expect(row?.state).toBe('connected');
     expect(row?.scopes).toBe('read only');
   });
@@ -121,7 +130,10 @@ describe('connectors page (W-50..W-59)', () => {
   it('connects the chat widget with a snippet key and saves sites and prompts (W-57)', async () => {
     const org = await db.db.insert(organization).values(buildOrganization()).returning();
     const orgId = org[0]!.id;
-    const widgetKey = await connectChatWidget(db.db, { organizationId: orgId, connectedById: userId });
+    const widgetKey = await connectChatWidget(db.db, {
+      organizationId: orgId,
+      connectedById: userId,
+    });
     expect(widgetKey).toMatch(/^[0-9a-f]{32}$/);
 
     const saved = await saveWidgetSites(db.db, {
@@ -158,7 +170,9 @@ describe('connectors page (W-50..W-59)', () => {
 
     await disconnectConnector(db.db, { organizationId: orgId, kind: 'chat_widget' });
     const rows = await db.db.select().from(connector);
-    const row = rows.find((candidate) => candidate.organizationId === orgId && candidate.kind === 'chat_widget');
+    const row = rows.find(
+      (candidate) => candidate.organizationId === orgId && candidate.kind === 'chat_widget',
+    );
     expect(row?.state).toBe('not_connected');
     expect(row?.widgetKey).toBeNull();
     const data = await loadConnectorsPageData(db.db, orgId);

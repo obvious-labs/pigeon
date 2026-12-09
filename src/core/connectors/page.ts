@@ -9,14 +9,16 @@ import { chatWidgetSite, connector, organization, slackChannel, user } from '@/d
 import type { AnyDb } from '@/data-access/types';
 
 import type { PageDataInput, ConnectorRowInput } from './view';
-import type { ConnectorKind } from './copy';
 
 /**
  * The page's data. When a workspace's rows have not been seeded yet, the
  * view still renders all six cards, so the loader fills missing kinds with
  * a not-connected default.
  */
-export async function loadConnectorsPageData(db: AnyDb, organizationId: string): Promise<PageDataInput> {
+export async function loadConnectorsPageData(
+  db: AnyDb,
+  organizationId: string,
+): Promise<PageDataInput> {
   const rows = await db
     .select({
       kind: connector.kind,
@@ -75,12 +77,4 @@ export async function loadSupportAddress(db: AnyDb, organizationId: string): Pro
     .where(eq(organization.id, organizationId))
     .limit(1);
   return org[0]?.supportAddress?.trim() ?? '';
-}
-
-/** The kinds a workspace is missing rows for; the page still shows them. */
-export function missingKinds(rows: readonly ConnectorRowInput[]): readonly ConnectorKind[] {
-  const present = new Set(rows.map((row) => row.kind));
-  return ['gmail', 'slack', 'chat_widget', 'stripe', 'notion', 'github'].filter(
-    (kind) => !present.has(kind),
-  ) as ConnectorKind[];
 }

@@ -36,20 +36,6 @@ export const CONNECTORS_BLURB =
   'Everything Ami can see and touch. Each connector says exactly what it allows, and you can pull any of them at any time.';
 export const CONNECTED_COUNT = 'connected';
 
-/** The three groups, in the prototype's order. */
-export const GROUP_INCOMING = {
-  title: 'Incoming messages',
-  blurb: 'The ways customers reach you.',
-} as const;
-export const GROUP_CONTEXT = {
-  title: 'Context for replies',
-  blurb: 'The facts Ami checks before writing a word.',
-} as const;
-export const GROUP_ISSUES = {
-  title: 'Issue tracking',
-  blurb: 'How a complaint turns into a shipped fix.',
-} as const;
-
 /** Card states beyond the connected default (W-58, W-59). */
 export type ConnectorCardState = 'connected' | 'not_connected' | 'needs_attention' | 'refused';
 
@@ -79,10 +65,6 @@ export function needsAttentionLine(kind: ConnectorKind): string {
   return `Access was revoked in ${where} / nothing is read until you connect again`;
 }
 
-export function connectAgainLabel(kind: ConnectorKind): string {
-  return `Connect ${CONNECTOR_NAMES[kind]} again`;
-}
-
 export const CONNECT_LABEL = (kind: ConnectorKind) => `Connect ${CONNECTOR_NAMES[kind]}`;
 export const MANAGE_LABEL = 'Manage';
 
@@ -94,9 +76,21 @@ export const NEST_TITLE = 'Still in the nest';
 export const NEST_BLURB = 'Not built yet. Vote, and the most wanted one ships next.';
 export const NEST_ITEMS: readonly { name: string; votes: number; description: string }[] = [
   { name: 'Jira', votes: 23, description: 'Link flocks to Jira issues, for teams not on Linear.' },
-  { name: 'PagerDuty', votes: 17, description: 'Page whoever is on call when something lands in Urgent.' },
-  { name: 'HubSpot', votes: 12, description: 'See what an account is worth next to the conversation.' },
-  { name: 'Zendesk import', votes: 9, description: 'Bring your history over and switch in an afternoon.' },
+  {
+    name: 'PagerDuty',
+    votes: 17,
+    description: 'Page whoever is on call when something lands in Urgent.',
+  },
+  {
+    name: 'HubSpot',
+    votes: 12,
+    description: 'See what an account is worth next to the conversation.',
+  },
+  {
+    name: 'Zendesk import',
+    votes: 9,
+    description: 'Bring your history over and switch in an afternoon.',
+  },
 ];
 export const NEST_VOTE_LABEL = 'I want this';
 
@@ -118,7 +112,6 @@ export const COMING_SOON_CARDS: readonly {
   },
 ];
 export const COMING_SOON_LABEL = 'Coming soon';
-export const COMING_SOON_NOTE = 'Coming in a later version.';
 
 /** Manage dialog bodies (W-51): what Ami reads, what Pigeon does. */
 export const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
@@ -137,7 +130,9 @@ export const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
 };
 
 export const MANAGE_DOES: Record<ConnectorKind, readonly string[]> = {
-  gmail: ['Sends replies, holding replies, flock updates and Return flight notes from the support address'],
+  gmail: [
+    'Sends replies, holding replies, flock updates and Return flight notes from the support address',
+  ],
   slack: [
     "Posts replies in the customer's thread",
     'Posts one line in #support for each new conversation, and each Kind words message in #wins',
@@ -206,9 +201,6 @@ export const STRIPE_WILL_ASK: readonly string[] = [
 ];
 export const STRIPE_WILL_NEVER_TITLE = 'Pigeon will never:';
 export const STRIPE_WILL_NEVER: readonly string[] = ['Charge a card or change a plan'];
-export const STRIPE_HOW_TITLE = 'How do you want to connect?';
-export const STRIPE_SEGMENT_PASTE = 'Paste a key';
-export const STRIPE_SEGMENT_OAUTH = 'Connect with Stripe';
 export const STRIPE_STEPS: readonly string[] = [
   'In Stripe, open Developers, then API keys, and start a new key: Create restricted key, or Create secret key when that is the only button.',
   'When Stripe asks you to assign permissions, choose Custom permissions. Not a template, and never Full access.',
@@ -218,7 +210,6 @@ export const STRIPE_STEPS: readonly string[] = [
 export const STRIPE_KEY_HINT =
   'Use a key starting rk_test_, which reads test data only. Pigeon refuses a live key, and a key starting sk_, which can do far more than Pigeon needs.';
 export const STRIPE_KEY_LABEL = 'Restricted key';
-export const STRIPE_CONNECT_LABEL = 'Connect Stripe';
 export const CANCEL_LABEL = 'Cancel';
 
 /** W-56: the GitHub permission dialog. */
@@ -231,32 +222,26 @@ export const GITHUB_WILL_ASK: readonly string[] = [
 export const GITHUB_CONTINUE_LABEL = 'Continue to GitHub';
 
 /** W-57: the chat widget's manage dialog. */
-export const WIDGET_META_TITLE = 'Installed on app and docs';
-export const WIDGET_SNIPPET_LEAD = 'Paste this at the end of every page where the chat should appear.';
+export const WIDGET_SNIPPET_LEAD =
+  'Paste this at the end of every page where the chat should appear.';
 export const WIDGET_SNIPPET_LABEL = 'HTML';
 export const WIDGET_COPY_SNIPPET = 'Copy snippet';
 export const WIDGET_COPIED = 'Copied';
 export const WIDGET_COPIED_NOTICE = 'Snippet copied';
 export const WIDGET_SNIPPET_HINT =
   'To tell Ami who is chatting, add data-name and data-email to this line.';
-export const WIDGET_ICON_TITLE = 'Launcher icon';
-export const WIDGET_ICON_LEAD =
-  'The round button that opens the chat on your site. PNG, JPEG or WebP, under 100 KB.';
-export const WIDGET_ICON_LABEL = 'Upload icon';
 export const WIDGET_SITES_TITLE = 'Allowed sites';
 export const WIDGET_SITES_LEAD =
   'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow {origin} only.';
 export const WIDGET_SITES_LABEL = 'Allowed sites';
 export const WIDGET_SITES_SAVE = 'Save sites';
-export const WIDGET_SAVED_NOTICE = (count: number): string =>
-  count === 1 ? 'Saved. 1 site can show your chat.' : `Saved. ${count} sites can show your chat.`;
 export const WIDGET_PROMPTS_TITLE = 'Starter prompts';
 export const WIDGET_PROMPTS_LEAD =
   'The words your chat offers before anyone writes. One per line, three at most, 80 characters or fewer each. Leave them empty for the defaults.';
 export const WIDGET_PROMPTS_LABEL = 'Starter prompts';
 export const WIDGET_PROMPTS_SAVE = 'Save prompts';
 export const WIDGET_PROMPTS_TOO_MANY = 'Three starter prompts at most.';
-export const WIDGET_PROMPTS_TOO_LONG = 'A starter prompt is at most 80 characters.';
+const WIDGET_PROMPTS_TOO_LONG = 'A starter prompt is at most 80 characters.';
 
 /** The exact line the snippet renders (W-57, C-10). */
 export function buildWidgetSnippet(widgetJsUrl: string, widgetKey: string): string {
@@ -288,9 +273,7 @@ export function parseSiteList(text: string): { sites: string[]; invalid: string[
   return { sites, invalid };
 }
 
-export type StarterPromptsResult =
-  | { ok: true; prompts: string[] }
-  | { ok: false; error: string };
+export type StarterPromptsResult = { ok: true; prompts: string[] } | { ok: false; error: string };
 
 /** The starter prompts' rules: three at most, 80 characters or fewer each. */
 export function parseStarterPrompts(text: string): StarterPromptsResult {
@@ -299,6 +282,7 @@ export function parseStarterPrompts(text: string): StarterPromptsResult {
     .map((line) => line.trim())
     .filter((line) => line !== '');
   if (prompts.length > 3) return { ok: false, error: WIDGET_PROMPTS_TOO_MANY };
-  if (prompts.some((prompt) => prompt.length > 80)) return { ok: false, error: WIDGET_PROMPTS_TOO_LONG };
+  if (prompts.some((prompt) => prompt.length > 80))
+    return { ok: false, error: WIDGET_PROMPTS_TOO_LONG };
   return { ok: true, prompts };
 }

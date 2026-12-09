@@ -16,19 +16,9 @@ import { resolveAdapterMode } from '@/integrations/modes';
 import { createStripeConnector } from '@/integrations/stripe';
 import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
 import { createNotionConnector } from '@/integrations/notion';
-import {
-  buildSlackInstallUrl,
-  exchangeSlackCode,
-} from '@/integrations/slack/real';
-import {
-  buildGithubInstallUrl,
-  mintInstallationToken,
-} from '@/integrations/github/real';
-import {
-  parseSiteList,
-  parseStarterPrompts,
-  type StarterPromptsResult,
-} from './copy';
+import { buildSlackInstallUrl, exchangeSlackCode } from '@/integrations/slack/real';
+import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
+import { parseSiteList, parseStarterPrompts, type StarterPromptsResult } from './copy';
 import type { ConnectorKind } from './copy';
 
 /** The widget's snippet key: 24 hex characters, unguessable in a URL. */
@@ -92,7 +82,10 @@ export async function connectStripe(
   const stripe = createStripeConnector(mode);
   const result = await stripe.connect(input.key.trim());
   if (!result.ok) {
-    return { ok: false, reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason };
+    return {
+      ok: false,
+      reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason,
+    };
   }
   await upsertConnector(db, input.organizationId, 'stripe', {
     state: 'connected',
@@ -184,7 +177,8 @@ export async function completeSlackConnect(
   await upsertConnector(db, input.organizationId, 'slack', {
     state: 'connected',
     scopes: 'read, post',
-    externalAccount: teamName ?? (sharedChannelCount !== null ? `${sharedChannelCount} shared channels` : 'Slack'),
+    externalAccount:
+      teamName ?? (sharedChannelCount !== null ? `${sharedChannelCount} shared channels` : 'Slack'),
     accessToken: botToken,
     connectedById: input.connectedById,
   });
@@ -200,7 +194,12 @@ export async function completeSlackConnect(
       for (const channel of channels) {
         await db
           .insert(slackChannel)
-          .values({ id: randomUUID(), connectorId, organizationId: input.organizationId, ...channel })
+          .values({
+            id: randomUUID(),
+            connectorId,
+            organizationId: input.organizationId,
+            ...channel,
+          })
           .onConflictDoNothing();
       }
     }
@@ -239,7 +238,10 @@ export async function completeGithubConnect(
       { installationId: input.installationId },
     );
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : 'GitHub refused the connection.' };
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : 'GitHub refused the connection.',
+    };
   }
   await upsertConnector(db, input.organizationId, 'github', {
     state: 'connected',
@@ -318,7 +320,9 @@ export async function saveWidgetSites(
   const row = await db
     .select({ id: connector.id })
     .from(connector)
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')))
+    .where(
+      and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')),
+    )
     .limit(1);
   const connectorId = row[0]?.id;
   if (!connectorId) {
@@ -360,7 +364,9 @@ export async function saveStarterPrompts(
   const row = await db
     .select({ id: connector.id })
     .from(connector)
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')))
+    .where(
+      and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')),
+    )
     .limit(1);
   if (!row[0]?.id) {
     return { ok: false, reason: 'no_connector', message: 'Connect the chat widget first.' };
@@ -372,6 +378,8 @@ export async function saveStarterPrompts(
   await db
     .update(connector)
     .set({ starterPrompts: parsed.prompts })
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')));
+    .where(
+      and(eq(connector.organizationId, input.organizationId), eq(connector.kind, 'chat_widget')),
+    );
   return { ok: true, prompts: parsed.prompts };
 }

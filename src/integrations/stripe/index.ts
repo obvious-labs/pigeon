@@ -1,4 +1,3 @@
-import { AdapterNotImplementedError } from '../errors';
 import { type AdapterMode } from '../modes';
 import { createStripeDouble } from '@/test-support/stripe-double';
 import { createStripeRealConnector } from './real';
