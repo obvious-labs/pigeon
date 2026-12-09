@@ -235,10 +235,7 @@ export async function listGmailHistory(
  * Paginated: a 200-message backfill mailbox is the expected scale, and
  * Gmail's default page is far smaller.
  */
-export async function listGmailWindow(
-  options: GmailApiOptions,
-  days: number,
-): Promise<string[]> {
+export async function listGmailWindow(options: GmailApiOptions, days: number): Promise<string[]> {
   const doFetch = options.fetchImpl ?? fetch;
   const messageIds: string[] = [];
   let pageToken: string | undefined;
