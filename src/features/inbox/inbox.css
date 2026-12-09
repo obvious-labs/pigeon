@@ -245,50 +245,6 @@
   flex: 1 1 auto;
 }
 
-/* Find's results panel, from answer.css; the panel hangs off the field. */
-.pg-side-find-wrap {
-  position: relative;
-}
-
-.pg-side-find-panel {
-  top: var(--space-4);
-  left: calc(var(--sidebar-width) + var(--space-2));
-  width: min(420px, calc(100vw - var(--sidebar-width) - 32px));
-  max-height: min(560px, 100dvh - 32px);
-  color: var(--ink);
-  position: fixed;
-  overflow-y: auto;
-}
-
-.pg-side-find-panel .pg-find-empty {
-  padding: var(--space-2) var(--space-3);
-}
-
-.pg-find-result {
-  padding: var(--space-2) var(--space-3);
-  flex-direction: column;
-  align-items: flex-start;
-  text-decoration: none;
-}
-
-.pg-find-detail {
-  color: var(--text-meta);
-  font-weight: 400;
-  align-items: center;
-  gap: var(--space-2);
-  display: inline-flex;
-}
-
-.pg-find-empty {
-  gap: var(--space-1);
-  flex-direction: column;
-  display: flex;
-}
-
-.pg-find-empty span {
-  color: var(--text-meta);
-}
-
 @media (max-width: 799px) {
   .pg-inbox {
     display: block;
@@ -311,12 +267,6 @@
 
   .pg-back {
     display: inline-flex;
-  }
-
-  .pg-side-find-panel {
-    left: var(--space-3);
-    right: var(--space-3);
-    width: auto;
   }
 }
 
