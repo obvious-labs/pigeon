@@ -15,7 +15,25 @@ import type { Env } from '@/env';
  */
 
 /** The armed shared fault, or undefined when sends pass through. */
-let armed: { kind: FaultKind; message?: string } | undefined;
+interface ArmedFault {
+  kind: FaultKind;
+  message?: string;
+}
+
+/**
+ * The armed fault is stored on `globalThis`, not in module scope: Next.js
+ * bundles each server entry separately, so the route handler's copy of this
+ * module and the email send path's copy would otherwise hold two different
+ * `armed` states — the same bundle split that broke the connector fault
+ * (see connector-faults.ts).
+ */
+const STORE_KEY = '__pigeon_sharedFault';
+
+function globalStore(): { armed?: ArmedFault } {
+  const host = globalThis as typeof globalThis & { [STORE_KEY]?: { armed?: ArmedFault } };
+  host[STORE_KEY] ??= {};
+  return host[STORE_KEY];
+}
 
 /** 'allow' only off every deployed environment and only with the flag set. */
 export function sharedFaultDecision(
@@ -26,20 +44,20 @@ export function sharedFaultDecision(
 
 /** Arm the shared fault: every gated send fails with it until reset. */
 export function armSharedFault(kind: FaultKind, message?: string): void {
-  armed = { kind, message };
+  globalStore().armed = { kind, message };
 }
 
 /** Back to healthy sends. */
 export function resetSharedFault(): void {
-  armed = undefined;
+  globalStore().armed = undefined;
 }
 
 /** The armed fault as a plain record for the route's response, or undefined. */
-export function sharedFaultState(): { kind: FaultKind; message?: string } | undefined {
-  return armed;
+export function sharedFaultState(): ArmedFault | undefined {
+  return globalStore().armed;
 }
 
 /** What the email double consults before a scripted send. */
-export function takeSharedFault(): { kind: FaultKind; message?: string } | undefined {
-  return armed;
+export function takeSharedFault(): ArmedFault | undefined {
+  return globalStore().armed;
 }

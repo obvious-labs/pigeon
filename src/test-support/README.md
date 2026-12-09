@@ -15,6 +15,24 @@ Every double shares one fault-gate (`fault-gate.ts`) with four switches:
 | `revoke()`                 | Models a revoked connection (W-59): calls reject with the `revoked` fault |
 | `reset()`                  | Clears every switch                                                       |
 
+## The shared fault switches (the dev fault route)
+
+Besides the per-double switches above, two process-wide faults arm through the
+dev-only route (`src/app/api/dev/fault/route.ts`, sandbox venues only — it 404s
+on every deployed environment):
+
+| Body                                      | Effect                                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `{"connector":"stripe","kind":"revoked"}` | The next Stripe connect flow fails with the fault and marks the card Needs-attention (W-59) |
+| `{"kind":"down"}`                         | The next gated email send fails (K-11)                                                      |
+| `{"reset":true}`                          | Clears both                                                                                 |
+
+The checker's W-59 walk (arm the fault, disconnect the card, reconnect into the
+fault) lives in `docs/BUILD-NOTES.md` → "Checker recipe: W-59". The armed state
+is stored on `globalThis`, not module scope: Next.js bundles each server entry
+separately, so a module-level variable would be a different state per bundle
+and a fault armed through the route would never reach the connect flows.
+
 ## Recipe per double
 
 ### Ami model — `createAmiDouble()` (`ami-double.ts`)

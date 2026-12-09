@@ -309,7 +309,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 - **Root causes as found.** (1) No production code path ever wrote `needs_attention`: `markConnectorNeedsAttention` existed (W-59's db test called it directly) but no connect flow reached it on an adapter failure. (2) `revokeConnectorAction` was defined and exported but referenced by no client module, so Next.js tree-shook it out of the build's server-action manifest (42 registered actions, none of it). (3) The chat-widget Allowed-sites helper carried the literal `{origin}` placeholder where the prototype reads `birdseed.example` (`WIDGET_SITES_LEAD` in `src/core/connectors/copy.ts`). (4) The Coming-soon chips failed WCAG 2.2 AA contrast (3.63:1) because of an invented `opacity: 0.72` rule on `.connector-card--coming` — the prototype draws coming-soon cards undimmed; removing the rule restores the tokens' own ratio (`--text-secondary` #454a55 on `--line-soft` #e6e8e1 ≈ 7.4:1). (5) The widget snippet derived its origin from `window.location.origin` — whatever host the browser was viewing through (a stale tab, a proxy port) would be written into the copied snippet; it now uses the server's `getEnv().appUrl` passed down from the page.
 - **The reachable path.** A checker-armed shared connector fault (`src/test-support/connector-faults.ts`, decision 0010's W-59 row, same pattern as the email shared fault) makes the next connect flow's adapter call fail: the flow marks the connector `needs_attention` (only when a row already exists — the state means "we had access and lost it", so a first-ever connect that faults just reports the error) and returns the error line. The Needs-attention card now renders exactly as the connect prototype draws Stripe's: the orange chip (`pg-chip--orange`, added to the design system's Chip with the prototype's `--orange-tint`/`--ink` tokens), the scope-line slot reading `Access was revoked in Stripe / nothing is read until you connect again`, and a `Connect Stripe again` button. The sidebar count drops to count only connected connectors (already the rule). The seam (`revokeConnectorAction`) is now referenced by the client boundary in `connector-buttons.tsx`, so it registers in the server-action manifest.
-- **Checker recipe: W-59, trigger A (the fault route, production path).** On a disposable venue (never trypigeon.app — see the venue sections above): sign in (test sign-in as a seeded persona), note the Connectors screen shows Stripe `Connected`. Then arm the fault and walk the card:
+- **Checker recipe: W-59, trigger A (the fault route, production path).** On a disposable venue (never trypigeon.app — see the venue sections above): sign in (test sign-in as a seeded persona), note the Connectors screen shows Stripe `Connected`. The card must be disconnected first — a connected card offers only Manage — so walk Manage → Disconnect (which also exercises W-58), then arm the fault and reconnect into it:
 
   ```sh
   curl -s -X POST http://localhost:3101/api/dev/fault \
@@ -317,25 +317,24 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
     -d '{"connector":"stripe","kind":"revoked"}'
   ```
 
-  Reload `/connectors`, click **Connect Stripe** on the Stripe card, submit the dialog with any `rk_test_…` key. The connect fails with the armed fault: the card turns to **Needs attention** with the orange chip, the scope line reads `Access was revoked in Stripe / nothing is read until you connect again`, and the button reads **Connect Stripe again**; the sidebar count drops (5 of 6). `{"connector":"notion"}` arms the same fault for the Notion card via its Connect button (no dialog); `{"reset":true}` clears both shared faults. A fault against a connector with no row only shows the error line and creates no row. The route 404s on every deployed environment (`sharedFaultDecision`), so it exists only on sandbox venues.
-- **Checker recipe: W-59, trigger B (the registered seam).** The checker route works from production builds too: `revokeConnectorAction` is in the server-action manifest of the `/connectors` page. Read its id from the build output:
+  Reload `/connectors`, click **Connect Stripe** on the Stripe card, submit the dialog with any `rk_test_…` key. The connect fails with the armed fault — the dialog shows the error line (`The provider could not be reached just now. Try connecting again.`) and the card turns to **Needs attention** with the orange chip, the scope line `Access was revoked in Stripe / nothing is read until you connect again`, and a `Connect Stripe again` button; the sidebar count drops (5 of 6). `{"connector":"notion"}` arms the same fault for the Notion card via its Connect button (no dialog); `{"reset":true}` clears both shared faults, and a successful reconnect (`Connect … again`) returns the card to Connected. A fault against a connector with no row only shows the error line and creates no row. The route 404s on every deployed environment (`sharedFaultDecision`), so it exists only on sandbox venues.
+- **Why the armed state now crosses bundles (T7 root cause, fixed).** Next.js bundles each server entry separately, so the fault route's copy of `src/test-support/connector-faults.ts` and the actions graph's copy were different module instances: `armed` set by the route was invisible to the connect flow, and every walk failed exactly as the checker reported (armed:true, connect succeeds). Both fault stores now keep their state on `globalThis` — one process, one state — and the cross-instance regression tests in `src/test-support/*.test.ts` load the module into two fresh registries to pin it.
+- **Checker recipe: W-59, trigger B (the registered seam).** The checker route works from production builds too: `revokeConnectorAction` is in the server-action manifest of the `/connectors` page. Read its id from the build's server-reference manifest:
 
   ```sh
-  grep -r "revokeConnectorAction" .next/server/app/\(app\)/connectors/page.js | head -1
-  # the surrounding manifest maps the action id to the name
+  python3 -c "import json;m=json.load(open('.next/server/server-reference-manifest.json'));print(*(i for i,v in m['node'].items() if v.get('exportedName')=='revokeConnectorAction'))"
   ```
 
-  then POST it as a server action with a signed-in session cookie:
+  then POST it as the no-JS form action with a signed-in session cookie — multipart form fields, because the action takes a `FormData`, not JSON:
 
   ```sh
   curl -s -X POST http://localhost:3101/connectors \
-    -H "Next-Action: <action id>" \
-    -H 'content-type: application/json' \
     -b "<session cookie>" \
-    -d '[{"kind":"stripe"}]'
+    -F '$ACTION_ID_<action id>=' \
+    -F 'kind=stripe'
   ```
 
-  Reload `/connectors`: the Stripe card shows the Needs-attention state with its prototype words. This marks the state directly (it exists for the checkers' walk the fault route cannot reach — a state already live in a workspace), and `disconnect` or a successful `Connect … again` recovers the card.
+  The response is the re-rendered page (HTTP 200). Reload `/connectors`: the Stripe card shows the Needs-attention state with its prototype words. (These are the invocations the T7 checker tripped over: a `Next-Action:` POST with a JSON body `-d '[{"kind":"stripe"}]'` reaches the action as a plain object and dies with `formData.get is not a function` (digest 2479322993); a `Next-Action:` multipart POST does mark the state but returns a benign 500 `Connection closed` digest while streaming the return. The `$ACTION_ID` form POST is the one that comes back clean.) This marks the state directly (it exists for the checkers' walk the fault route cannot reach — a state already live in a workspace), and `disconnect` or a successful `Connect … again` recovers the card.
 - **What to re-walk first (T7).** W-59 end-to-end on a venue (both triggers above, then the card's words, chip, and count against the connect prototype at 1280 and 390px); then Q-10 (the Allowed-sites helper reads `birdseed.example`), then the Coming-soon chips' contrast on production and venue, then the widget manage dialog's snippet origin (it must read the venue's own APP_URL, not the browsing port).
 
 ### Learned by the handoff follow-ups fix (W-37, Q-bar contrast, W-40, todo_HCSg4pgf, 2026-12-09)
