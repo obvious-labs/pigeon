@@ -3,7 +3,7 @@
  * `organizationId` and filters on it — scope by construction, never by
  * remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import {
