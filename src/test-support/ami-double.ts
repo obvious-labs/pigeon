@@ -26,6 +26,12 @@ export interface AmiSorting {
 
 export interface AmiDoubleConfig {
   sorting?: AmiSorting;
+  /**
+   * The workspace's pigeonholes, so sort() can classify the message text the
+   * way the real model would — from the hole names and descriptions it was
+   * given. Without them sort() echoes the configured `sorting` verbatim.
+   */
+  pigeonholes?: { id: string; name: string; description: string }[];
   draftText?: string;
   /** Facts the lookup returns, filtered by the requested provider. */
   facts?: CustomerFact[];
@@ -42,6 +48,116 @@ export interface AmiDouble extends AmiModel {
 const DEFAULT_SORTING: AmiSorting = { pigeonholeId: 'how-to', confidence: 95 };
 const DEFAULT_DRAFT_TEXT = 'Here is a starting point for your reply.';
 
+/** The confidence every scripted sort answers with, matched or fallback. */
+const SCRIPTED_CONFIDENCE = 95;
+
+/**
+ * Words that describe no topic. The holes' descriptions are written as
+ * sentences ("Someone wants a thing that does not exist yet."), so their
+ * connective words must not become sort keywords.
+ */
+const STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'any',
+  'anyone',
+  'are',
+  'be',
+  'been',
+  'by',
+  'do',
+  'does',
+  'for',
+  'from',
+  'how',
+  'in',
+  'is',
+  'it',
+  'its',
+  'know',
+  'may',
+  'me',
+  'my',
+  'no',
+  'not',
+  'of',
+  'on',
+  'or',
+  'someone',
+  'that',
+  'the',
+  'their',
+  'them',
+  'they',
+  'thing',
+  'this',
+  'to',
+  'wants',
+  'was',
+  'yet',
+  'you',
+  'your',
+]);
+
+/**
+ * Light suffix strip so the plural and verb forms a customer writes meet
+ * the form the description uses: charge/charges/charged → charg,
+ * invoice/invoices → invoic, refund/refunds/refunded → refund.
+ */
+function stem(word: string): string {
+  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith('es')) return word.slice(0, -2);
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  if (word.length > 4 && word.endsWith('ed')) return word.slice(0, -2);
+  if (word.length > 5 && word.endsWith('ing')) return word.slice(0, -3);
+  if (word.length > 4 && word.endsWith('e')) return word.slice(0, -1);
+  return word;
+}
+
+function tokenize(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9']+/)
+    .filter(Boolean)
+    .map(stem);
+}
+
+/**
+ * The scripted sort (C-1, T12 2026-12-09): match the message's words against
+ * each hole's name and description — the same two things the real model
+ * reads — and answer the hole with the most distinct keyword matches. A tie
+ * goes to the earlier match in the message, then to the hole listed first.
+ * When nothing matches, the first hole stands in (the double must always
+ * answer a real hole id).
+ */
+export function scriptedSort(
+  text: string,
+  pigeonholes: { id: string; name: string; description: string }[],
+): { pigeonholeId: string; confidence: number } {
+  const tokens = tokenize(text);
+  let best: { id: string; matches: number; firstIndex: number } | undefined;
+  for (const hole of pigeonholes) {
+    const keywords = new Set(
+      tokenize(`${hole.name} ${hole.description}`).filter((word) => !STOP_WORDS.has(word)),
+    );
+    const matched = new Set(tokens.filter((token) => keywords.has(token)));
+    if (matched.size === 0) continue;
+    const firstIndex = tokens.findIndex((token) => matched.has(token));
+    if (
+      !best ||
+      matched.size > best.matches ||
+      (matched.size === best.matches && firstIndex < best.firstIndex)
+    ) {
+      best = { id: hole.id, matches: matched.size, firstIndex };
+    }
+  }
+  return {
+    pigeonholeId: best?.id ?? pigeonholes[0]?.id ?? DEFAULT_SORTING.pigeonholeId,
+    confidence: SCRIPTED_CONFIDENCE,
+  };
+}
+
 function assertValidSorting(sorting: AmiSorting): void {
   if (!Number.isInteger(sorting.confidence) || sorting.confidence < 0 || sorting.confidence > 100) {
     throw new Error(`Confidence must be a whole number from 0 to 100, got ${sorting.confidence}.`);
@@ -50,11 +166,14 @@ function assertValidSorting(sorting: AmiSorting): void {
 
 export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   const { gate, switches } = createFaultGate('The AI model');
-  let sorting: AmiSorting = config.sorting ?? DEFAULT_SORTING;
+  // An explicitly configured sorting is the tests' override; without one,
+  // a double given the workspace's holes classifies the message text.
+  let sorting: AmiSorting | undefined = config.sorting;
+  const pigeonholes = config.pigeonholes ?? [];
   let draftText = config.draftText ?? DEFAULT_DRAFT_TEXT;
   const facts: CustomerFact[] = config.facts ?? [];
   let lastHouseRules: string[] | undefined;
-  assertValidSorting(sorting);
+  if (sorting) assertValidSorting(sorting);
 
   // The shared AI fault (armed through the dev fault route with
   // target "ami") rides the same gate as the per-instance switches:
@@ -86,8 +205,7 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
 
     async sort(request: SortRequest): Promise<SortOutcome> {
       await gated();
-      void request;
-      return { ...sorting };
+      return sorting ? { ...sorting } : scriptedSort(request.text, pigeonholes);
     },
 
     async lookup(request: LookupRequest) {

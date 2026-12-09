@@ -1,9 +1,81 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PIGEONHOLES } from '@/db/seed/data';
 import type { LookupProvider } from '@/integrations/ami/types';
 import { AdapterFaultError } from '@/integrations/faults';
-import { createAmiDouble, type AmiSorting } from './ami-double';
+import { createAmiDouble, scriptedSort, type AmiSorting } from './ami-double';
+
+/** The workspace's holes as the seed plants them, in seed order (Bug first). */
+function seedHoles() {
+  return PIGEONHOLES.map((hole) => ({
+    id: `ph-${hole.key}`,
+    name: hole.name,
+    description: hole.description,
+  }));
+}
 
 describe('the Ami model double', () => {
+  it('sorts duplicate-charge wording into Billing like the real model would (C-1, T12)', async () => {
+    // The C-1 re-walk's exact subjects: both must reach Billing, the seed
+    // row's hole, not the first hole in the list (Bug).
+    const ami = createAmiDouble({ pigeonholes: seedHoles() });
+    await expect(
+      ami.sort({ conversationId: 'c1', text: 'Duplicate charge on my November invoice' }),
+    ).resolves.toEqual({ pigeonholeId: 'ph-billing', confidence: 95 });
+    await expect(ami.sort({ conversationId: 'c1', text: 'You charged me twice' })).resolves.toEqual(
+      { pigeonholeId: 'ph-billing', confidence: 95 },
+    );
+  });
+
+  it('classifies from the hole names and descriptions it was given', async () => {
+    const ami = createAmiDouble({ pigeonholes: seedHoles() });
+    await expect(
+      ami.sort({ conversationId: 'c1', text: 'The export button is broken and nothing loads' }),
+    ).resolves.toMatchObject({ pigeonholeId: 'ph-bug' });
+    await expect(
+      ami.sort({ conversationId: 'c1', text: 'Thanks so much, you folks are great' }),
+    ).resolves.toMatchObject({ pigeonholeId: 'ph-kind_words' });
+  });
+
+  it('falls back to the first hole when no description matches', async () => {
+    const ami = createAmiDouble({ pigeonholes: seedHoles() });
+    await expect(ami.sort({ conversationId: 'c1', text: 'hello there' })).resolves.toEqual({
+      pigeonholeId: 'ph-bug',
+      confidence: 95,
+    });
+  });
+
+  it('keeps an explicitly configured sorting ahead of classification', async () => {
+    const ami = createAmiDouble({
+      pigeonholes: seedHoles(),
+      sorting: { pigeonholeId: 'ph-urgent', confidence: 61 },
+    });
+    await expect(
+      ami.sort({ conversationId: 'c1', text: 'Duplicate charge on my November invoice' }),
+    ).resolves.toEqual({ pigeonholeId: 'ph-urgent', confidence: 61 });
+    ami.setSorting({ pigeonholeId: 'ph-billing', confidence: 60 });
+    await expect(ami.sort({ conversationId: 'c1', text: 'hello there' })).resolves.toEqual({
+      pigeonholeId: 'ph-billing',
+      confidence: 60,
+    });
+  });
+
+  it('breaks a keyword-count tie by the earlier match in the message', () => {
+    const holes = [
+      { id: 'late', name: 'Late', description: 'Anyone upset twice waits here.' },
+      { id: 'money', name: 'Money', description: 'Charges, invoices, refunds, plans, and seats.' },
+    ];
+    // Both holes match one word; 'charged' comes before 'twice'.
+    expect(scriptedSort('You charged me twice', holes).pigeonholeId).toBe('money');
+  });
+
+  it('answers the default sorting when given no holes and no override', async () => {
+    const ami = createAmiDouble();
+    await expect(ami.sort({ conversationId: 'c1', text: 'anything' })).resolves.toEqual({
+      pigeonholeId: 'how-to',
+      confidence: 95,
+    });
+  });
+
   it('sorts into a configured pigeonhole with a configurable confidence', async () => {
     const sorting: AmiSorting = { pigeonholeId: 'billing', confidence: 61 };
     const ami = createAmiDouble({ sorting });
