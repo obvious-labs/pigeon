@@ -400,7 +400,7 @@ const HUNCH_LOOKBACK_HOURS = 24;
 export async function clusterHunches(
   db: AnyDb,
   input: { organizationId: string },
-): Promise<{ raised: boolean; fingerprint: string | null }> {
+): Promise<{ raised: boolean; fingerprints: string[] }> {
   const since = new Date(Date.now() - HUNCH_LOOKBACK_HOURS * 3_600_000);
   const rows = await listIncomingMessagesSince(db, input.organizationId, since);
   const groups = new Map<string, { customers: Set<string>; conversationIds: string[] }>();
@@ -420,6 +420,11 @@ export async function clusterHunches(
     }
   }
   const existing = await listHunches(db, input.organizationId);
+  // Every group is examined: an early return here meant that once one
+  // fingerprint had raised a hunch, no later group could ever reach its
+  // own threshold (the seeded hunch upserted and returned on every
+  // intake), so the workspace never learned about a second problem.
+  const raised: string[] = [];
   for (const [fingerprint, group] of groups) {
     if (!isHunchWorthy(group.customers.size)) {
       continue;
@@ -435,9 +440,9 @@ export async function clusterHunches(
       sampleConversationIds: group.conversationIds,
       customerCount: group.customers.size,
     });
-    return { raised: true, fingerprint: hunch.fingerprint };
+    raised.push(hunch.fingerprint);
   }
-  return { raised: false, fingerprint: null };
+  return { raised: raised.length > 0, fingerprints: raised };
 }
 
 /** "Not related" (K-2): the hunch is dismissed and never raised again. */
