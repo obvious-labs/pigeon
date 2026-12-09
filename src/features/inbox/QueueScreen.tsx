@@ -105,7 +105,13 @@ export function QueueScreen({
               time={row.time}
               subject={row.subject}
               snippet={row.snippet}
-              chip={<Chip tone={row.chipTone}>{row.chipLabel}</Chip>}
+              chip={
+                <>
+                  <Chip tone={row.chipTone}>{row.chipLabel}</Chip>
+                  {/* W-34: the handoff rows say why Ami stepped back. */}
+                  {row.reasonChip ? <Chip tone="solid">{row.reasonChip}</Chip> : null}
+                </>
+              }
               current={row.href === activeHref || undefined}
             />
           ))

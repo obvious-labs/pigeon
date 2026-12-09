@@ -22,9 +22,9 @@ import {
 } from '@/core/ami/send';
 import { answerConversation } from '@/core/ami/answer';
 import { amiModel } from '@/core/ami/connectors';
-import { assign, move, markDone, reopen, snooze } from '@/core/conversations/actions';
+import { assign, move, markDone, reopen, snooze, loopInTeammate } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
-import { getPigeonholeById } from '@/data-access/inbox';
+import { getHandoffForConversation, getPigeonholeById } from '@/data-access/inbox';
 import { getDb } from '@/db';
 import { resolveWorkspaceId } from '@/core/workspace';
 
@@ -187,7 +187,12 @@ export async function sendReplyAction(input: {
   return created ? 'ok' : 'not_found';
 }
 
-/** Ask Ami for a starting point (W-25): a draft when the autonomy allows it. */
+/**
+ * Ask Ami for a starting point (W-25): a draft when the autonomy allows it.
+ * W-37: only a real draft counts as success — a skipped call (the hole
+ * pauses Ami) or a model-down call returns a refused outcome, which the
+ * reply bar shows as visible feedback instead of doing nothing.
+ */
 export async function askAmiAction(input: {
   conversationId: string;
 }): Promise<AnswerActionOutcome> {
@@ -197,5 +202,33 @@ export async function askAmiAction(input: {
     conversationId: input.conversationId,
   });
   revalidatePath('/inbox');
-  return result.ok ? 'ok' : 'cant_be_done';
+  if (!result.ok) {
+    return 'cant_be_done';
+  }
+  // 'drafted' and 'sent_alone' both leave a reply behind; 'skipped' and
+  // 'no_draft' leave none, so they cannot read as success.
+  return result.outcome === 'drafted' || result.outcome === 'sent_alone' ? 'ok' : 'cant_be_done';
+}
+
+/**
+ * Loop a teammate in (W-38): records the act on the conversation with the
+ * acting person; nobody is emailed. The teammate is Ami's suggestion from
+ * the handoff note — the server reads it from the row, never the client.
+ */
+export async function loopInTeammateAction(input: {
+  conversationId: string;
+}): Promise<AnswerActionOutcome> {
+  const { db, organizationId, userId } = await actionContext();
+  const handoff = await getHandoffForConversation(db, organizationId, input.conversationId);
+  if (!handoff?.suggestedUserId) {
+    return 'not_found';
+  }
+  const outcome = await loopInTeammate(db, {
+    organizationId,
+    conversationId: input.conversationId,
+    loopedInUserId: handoff.suggestedUserId,
+    actorUserId: userId,
+  });
+  revalidatePath('/inbox');
+  return outcome === 'not_found' ? outcome : 'ok';
 }

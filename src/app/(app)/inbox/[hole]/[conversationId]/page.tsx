@@ -25,10 +25,15 @@ import {
   firstNameOf,
   toDraftCardView,
   toEvidenceView,
+  toHandoffNoteView,
+  toHumanReplyView,
+  toLoopInView,
   toLowConfidenceView,
   toQueueRowView,
   toThreadMessageViews,
+  toWhosOnItView,
 } from '@/features/inbox/view';
+import { AMI_COPY } from '@/core/ami/copy';
 
 /**
  * The conversation page (W-16, W-17): the open thread beside the queue it
@@ -112,6 +117,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
   // draft states, low-confidence and pause. The person's name words the
   // composer's "Sends from ..." note.
   const personName = session.user.name ?? 'You';
+  const humanReply = toHumanReplyView(detail);
   const answer: AnswerAreaProps = {
     conversationId: detail.id,
     evidence: toEvidenceView(detail.facts),
@@ -121,7 +127,22 @@ export default async function ConversationPage({ params }: ConversationPageProps
     moveTargets,
     customerFirstName: firstNameOf(detail.customer.name),
     personFirstName: firstNameOf(personName),
+    holeName: detail.pigeonhole.name,
+    humanReply,
+    loopIn: toLoopInView(detail),
   };
+
+  // The loop-in log lines under the thread (W-38): who looped whom in,
+  // with the hour and the nobody-was-emailed promise.
+  const logLines = (detail.handoff?.loopIns ?? []).map((loopIn) =>
+    AMI_COPY.loopInLogLine(
+      // The detail rows carry the act's moment; the line words it like the
+      // prototype's thread meta.
+      loopIn.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      loopIn.actorName ? firstNameOf(loopIn.actorName) : 'Ami',
+      firstNameOf(loopIn.loopedInName),
+    ),
+  );
 
   return (
     <ConversationScreen
@@ -140,8 +161,11 @@ export default async function ConversationPage({ params }: ConversationPageProps
         sortNote:
           detail.sortConfidence === null ? null : `Sorted by Ami, ${detail.sortConfidence}% sure`,
         assigneeName: assigneeChipOf(detail.assignedTo?.name ?? null),
-        promisedChip: promisedReplyChip(detail.holdingReplySentAt, now),
+        promisedChip: promisedReplyChip(detail.holdingReplySentAt, humanReply !== null),
+        sentByChip: humanReply ? AMI_COPY.sentByChip(humanReply.who) : null,
         messages: toThreadMessageViews(detail),
+        logLines,
+        handoffNote: toHandoffNoteView(detail),
         isDone: detail.status === 'done',
         snoozedNotice: snoozedUntil
           ? snoozedNotice(snoozedUntil, now, detail.pigeonhole.name, detail.customer.name)
@@ -159,6 +183,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
         name: detail.customer.name,
         email: detail.customer.email,
         facts: customerFactRows(detail.customer),
+        whosOnIt: toWhosOnItView(detail),
       }}
     />
   );

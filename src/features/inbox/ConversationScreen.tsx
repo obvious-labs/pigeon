@@ -10,6 +10,7 @@
  */
 import { Avatar } from '../../../design/system/components/Avatar';
 import { Chip } from '../../../design/system/components/Chip';
+import { AMI_COPY } from '@/core/ami/copy';
 import { ThreadMessage } from '../../../design/system/patterns/inbox/thread-message/ThreadMessage';
 import { reopenConversationAction } from './actions';
 import type { QueueScreenProps } from './QueueScreen';
@@ -39,9 +40,21 @@ interface ConversationScreenData {
   sortNote: string | null;
   /** The assignee chip's full words ("Assigned to Wren"), or null. */
   assigneeName: string | null;
-  /** "Promised a reply today", while Ami's holding reply stands. */
+  /** "Promised a reply today", while the holding reply stands (W-35). */
   promisedChip: string | null;
+  /** "Sent by Wren", once a human's reply went out (W-39). */
+  sentByChip: string | null;
   messages: ThreadMessageView[];
+  /** The loop-in log lines under the thread (W-38). */
+  logLines: string[];
+  /** Ami's handoff note under the thread (W-36); null when none. */
+  handoffNote: {
+    eyebrow: string;
+    title: string;
+    rule: string;
+    facts: string;
+    worth: string | null;
+  } | null;
   isDone: boolean;
   /** The answer-work area under the thread (W-22..W-28, W-31). */
   answer: AnswerAreaProps;
@@ -55,6 +68,8 @@ interface ConversationDetailsData {
   name: string;
   email: string | null;
   facts: { label: string; value: string }[];
+  /** The "Who's on it" rows (W-38); null when Ami never stepped back. */
+  whosOnIt: { label: string; rows: { name: string; role: string }[] } | null;
 }
 
 export interface ConversationScreenProps {
@@ -89,6 +104,7 @@ export function ConversationScreen({
               {conversation.sortNote ? <Chip>{conversation.sortNote}</Chip> : null}
               {conversation.assigneeName ? <Chip>{conversation.assigneeName}</Chip> : null}
               {conversation.promisedChip ? <Chip>{conversation.promisedChip}</Chip> : null}
+              {conversation.sentByChip ? <Chip tone="green">{conversation.sentByChip}</Chip> : null}
             </div>
           </div>
           <ConversationTools {...tools} isDone={conversation.isDone} />
@@ -104,7 +120,34 @@ export function ConversationScreen({
               body={message.body}
             />
           ))}
+          {conversation.logLines.map((line) => (
+            <p key={line} className="pg-t-meta" data-testid="log-line">
+              {line}
+            </p>
+          ))}
         </div>
+        {conversation.handoffNote ? (
+          <section className="pg-handoff-note" data-testid="handoff-note">
+            <div className="pg-handoff-note-hd">
+              <h2>{conversation.handoffNote.title}</h2>
+              <span className="pg-t-eyebrow">{conversation.handoffNote.eyebrow}</span>
+            </div>
+            <div>
+              <b>{AMI_COPY.handoffRuleLabel}</b>
+              <p>{conversation.handoffNote.rule}</p>
+            </div>
+            <div>
+              <b>{AMI_COPY.handoffFactsLabel}</b>
+              <p>{conversation.handoffNote.facts}</p>
+            </div>
+            {conversation.handoffNote.worth ? (
+              <div>
+                <b>{AMI_COPY.handoffWorthLabel}</b>
+                <p>{conversation.handoffNote.worth}</p>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
         {conversation.isDone ? null : <AnswerArea {...conversation.answer} />}
         {conversation.snoozedNotice ? (
           <div className="pg-card pg-plain-notice">
@@ -150,6 +193,21 @@ export function ConversationScreen({
             ))}
           </dl>
         </div>
+        {details.whosOnIt ? (
+          <div className="conv-details-group" data-testid="whos-on-it">
+            <b>{details.whosOnIt.label}</b>
+            <ul className="conv-whos-on-it">
+              {details.whosOnIt.rows.map((row) => (
+                <li
+                  key={row.name}
+                  className={row.role === AMI_COPY.suggestedByAmiRole ? 'suggested' : ''}
+                >
+                  <b>{row.name}</b> <span>{row.role}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </aside>
     </div>
   );

@@ -35,6 +35,8 @@ export interface QueueRowView {
   snippet: string;
   chipLabel: string;
   chipTone: ChipTone;
+  /** Why Ami stepped back, chip-worded (W-34); null on ordinary rows. */
+  reasonChip: string | null;
 }
 
 export function toQueueRowView(
@@ -52,10 +54,13 @@ export function toQueueRowView(
   const chipLabel = snoozedUntil
     ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now)}`
     : row.chip;
+  // The handoff rows carry a second, solid chip saying why (W-34); its
+  // words stand in the accessible name where the prototype puts them.
+  const nameChip = row.reasonChip ?? chipLabel;
   return {
     id: row.id,
     href: `/inbox/${hole.nameKey}/${row.id}`,
-    label: `${row.customerName} in ${hole.name}. ${row.subject}. ${chipLabel}. ${time}.`,
+    label: `${row.customerName} in ${hole.name}. ${row.subject}. ${nameChip}. ${time}.`,
     name: row.customerName,
     markerKind: markerForHole(hole.nameKey),
     markerTitle: hole.name,
@@ -64,6 +69,7 @@ export function toQueueRowView(
     snippet: row.messageStart,
     chipLabel,
     chipTone: snoozedUntil ? 'neutral' : chipToneFor(row.chip),
+    reasonChip: row.reasonChip,
   };
 }
 
@@ -104,7 +110,8 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
       };
     }
     return {
-      who: message.sentBy ?? 'Team',
+      // The prototype names the sender by first name in the thread.
+      who: message.sentBy ? firstNameOf(message.sentBy) : 'Team',
       time: `${time} ${via}`,
       body: message.body,
       from: 'team',
@@ -123,6 +130,7 @@ export type DraftCardView =
   /** W-23: Ami's draft waits for approval. */
   | {
       kind: 'ready';
+      heading: string;
       draftId: string;
       setting: string;
       body: string;
@@ -133,17 +141,19 @@ export type DraftCardView =
    * the pause note, and the actions go. */
   | { kind: 'paused'; setting: string }
   /** W-24/W-25: approved, holding the undo window — the banner reads sent. */
-  | { kind: 'sending'; draftId: string; body: string; undoSeconds: number | null }
+  | { kind: 'sending'; draftId: string; body: string; title: string; undoSeconds: number | null }
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
-  | { kind: 'sent'; refundNotice: { title: string; words: string } | null }
+  | { kind: 'sent'; sentBy: 'ami' | 'user'; refundNotice: { title: string; words: string } | null }
   /** W-31: Gmail refused the send; the draft stays with a Try again action. */
   | {
       kind: 'failed';
+      heading: string;
       draftId: string;
       setting: string;
       body: string;
       refundOffer: string | null;
       approveChecked: boolean;
+      notSentWords: string;
     }
   /** W-27: the person took it — Ami's draft is set aside, the composer opens. */
   | { kind: 'taken'; line: string; composer: { label: string; note: string } | null };
@@ -183,6 +193,10 @@ export function toDraftCardView(
       : AMI_COPY.refundCheckLine(draft.refundAmountCents / 100);
   const setting = draftSettingLine(detail.pigeonhole.name, detail.pigeonhole.autonomy);
   const paused = !amiMayDraft(detail.pigeonhole.autonomy);
+  // A composer reply's card is headed by the person's name, Ami's by Ami
+  // (W-39: a failed human reply must not read as Ami's draft).
+  const heading =
+    draft.senderType === 'user' ? `${firstName(personName)}'s reply` : AMI_COPY.draftHeading;
 
   if (draft.status === 'draft' || draft.status === 'failed') {
     // W-28/W-33: a hole at Never Ami or No reply keeps the draft card's
@@ -191,20 +205,32 @@ export function toDraftCardView(
     if (paused && draft.senderType === 'ami') {
       return { kind: 'paused', setting };
     }
-    return {
-      kind: draft.status === 'draft' ? 'ready' : 'failed',
+    const common = {
+      heading,
       draftId: draft.id,
       setting,
       body: draft.body,
       refundOffer,
       approveChecked: draft.refundApproved,
     };
+    // W-39: a failed notice carries the connector's own reason.
+    return draft.status === 'failed'
+      ? { kind: 'failed', ...common, notSentWords: AMI_COPY.notSentWords(draft.failureMessage) }
+      : { kind: 'ready', ...common };
   }
   if (draft.status === 'pending_send' || draft.status === 'sending') {
     const undoSeconds = draft.undoDeadline
       ? Math.max(0, Math.ceil((draft.undoDeadline.getTime() - Date.now()) / 1000))
       : null;
-    return { kind: 'sending', draftId: draft.id, body: draft.body, undoSeconds };
+    // W-39: the banner reflects what is actually going out — the refund
+    // words only when a refund rides this send.
+    return {
+      kind: 'sending',
+      draftId: draft.id,
+      body: draft.body,
+      title: refundOffer ? AMI_COPY.sentBanner : AMI_COPY.sentReplyBanner,
+      undoSeconds,
+    };
   }
   if (draft.status === 'set_aside') {
     return {
@@ -221,8 +247,11 @@ export function toDraftCardView(
     };
   }
   // sent: the thread carries the message; the refund notice stands alone.
+  // W-39: the view says whose send it was — a person's sent reply keeps the
+  // reply bar up so they can write again.
   return {
     kind: 'sent',
+    sentBy: draft.senderType,
     refundNotice:
       draft.refundApproved && draft.refundAmountCents !== null
         ? {
@@ -286,4 +315,107 @@ export function initialsOf(name: string): string {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('');
+}
+
+/** The handoff note (W-36), display-ready; null when Ami never stepped back. */
+export interface HandoffNoteView {
+  eyebrow: string;
+  title: string;
+  rule: string;
+  facts: string;
+  worth: string | null;
+}
+
+export function toHandoffNoteView(detail: ConversationDetail): HandoffNoteView | null {
+  const handoff = detail.handoff;
+  if (!handoff) {
+    return null;
+  }
+  return {
+    eyebrow: AMI_COPY.handoffNoteFor(firstNameOf(detail.customer.name)),
+    title: AMI_COPY.handoffNoteTitle,
+    rule: handoff.theRule,
+    facts: handoff.theFacts,
+    worth: handoff.worthKnowing,
+  };
+}
+
+/** The "Who's on it" rows of the details aside (W-38). */
+export interface WhosOnItView {
+  label: string;
+  rows: { name: string; role: string }[];
+}
+
+/**
+ * The owner first, then either the suggested teammate ("suggested by Ami")
+ * or, once people are looped in, the loop-ins with who looped them (W-38).
+ */
+export function toWhosOnItView(detail: ConversationDetail): WhosOnItView | null {
+  const handoff = detail.handoff;
+  if (!handoff) {
+    return null;
+  }
+  const rows: { name: string; role: string }[] = [];
+  if (detail.assignedTo) {
+    rows.push({ name: firstNameOf(detail.assignedTo.name), role: AMI_COPY.ownerRole });
+  }
+  if (handoff.loopIns.length > 0) {
+    for (const loopIn of handoff.loopIns) {
+      rows.push({
+        name: firstNameOf(loopIn.loopedInName),
+        role: loopIn.actorName
+          ? AMI_COPY.loopedInByRole(firstNameOf(loopIn.actorName))
+          : AMI_COPY.suggestedByAmiRole,
+      });
+    }
+  } else if (handoff.suggestedTeammate) {
+    rows.push({
+      name: firstNameOf(handoff.suggestedTeammate.name),
+      role: AMI_COPY.suggestedByAmiRole,
+    });
+  }
+  return { label: AMI_COPY.whosOnItLabel, rows };
+}
+
+/** The loop-in act's inputs for the reply bar (W-38): who to name, who is in. */
+export interface LoopInView {
+  suggestedFirstName: string | null;
+  /** First names already looped in; non-empty hides the act and shows the line. */
+  loopedFirstNames: string[];
+}
+
+export function toLoopInView(detail: ConversationDetail): LoopInView | null {
+  const handoff = detail.handoff;
+  if (!handoff) {
+    return null;
+  }
+  return {
+    suggestedFirstName: handoff.suggestedTeammate
+      ? firstNameOf(handoff.suggestedTeammate.name)
+      : null,
+    loopedFirstNames: handoff.loopIns.map((loopIn) => firstNameOf(loopIn.loopedInName)),
+  };
+}
+
+/** The human reply that went out (W-39): the "Sent by ..." chip and status line. */
+export interface HumanReplyView {
+  who: string;
+  time: string;
+}
+
+/**
+ * The newest outgoing message a person sent — any message whose sender is
+ * neither Ami nor an incoming ghost — or null while none has (W-39).
+ */
+export function toHumanReplyView(detail: ConversationDetail): HumanReplyView | null {
+  const sent = detail.messages
+    .filter(
+      (message) =>
+        message.direction === 'outgoing' && message.sentBy !== null && message.sentBy !== 'Ami',
+    )
+    .at(-1);
+  if (!sent || !sent.sentBy) {
+    return null;
+  }
+  return { who: firstNameOf(sent.sentBy), time: formatMessageTime(sent.createdAt) };
 }

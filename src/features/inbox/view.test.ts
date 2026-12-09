@@ -25,6 +25,7 @@ const baseRow: ConversationRow = {
   at: new Date('2026-12-07T09:00:00Z'),
   subject: 'Pausing our plan for the summer',
   messageStart: 'We close the studio in July. Can we pause our plan for the month?',
+  reasonChip: null,
   chip: 'Needs you',
   snoozedUntil: null,
 };

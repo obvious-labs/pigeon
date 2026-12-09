@@ -13,11 +13,13 @@ import { AmiDraft } from '../../../design/system/patterns/inbox/ami-draft/AmiDra
 import { Composer } from '../../../design/system/patterns/inbox/composer/Composer';
 import { Button } from '../../../design/system/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
-import type { DraftCardView, EvidenceView } from './view';
+import type { DraftCardView, EvidenceView, LoopInView } from './view';
+import type { HumanReplyView } from './view';
 import {
   approveDraftAction,
   askAmiAction,
   editDraftAction,
+  loopInTeammateAction,
   moveConversationAction,
   retryDraftAction,
   sendReplyAction,
@@ -38,6 +40,12 @@ export interface AnswerAreaProps {
   customerFirstName: string;
   /** The signed-in person's first name, for the composer's note. */
   personFirstName: string;
+  /** The open hole's name, for the sent-by status line (W-39). */
+  holeName: string;
+  /** The human reply that went out, for the chip and status line (W-39). */
+  humanReply: HumanReplyView | null;
+  /** Ami's suggested teammate and the recorded loop-ins (W-38). */
+  loopIn: LoopInView | null;
 }
 
 type Outcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late';
@@ -61,6 +69,9 @@ export function AnswerArea({
   moveTargets,
   customerFirstName,
   personFirstName,
+  holeName,
+  humanReply,
+  loopIn,
 }: AnswerAreaProps) {
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -160,9 +171,25 @@ export function AnswerArea({
     );
   }
 
-  const showReplyBar = !card && !composerOpen && !paused;
+  const humanRepliedCard = card?.kind === 'sent' && card.sentBy === 'user';
+  // W-39: after a person's reply has gone out, the reply bar stays up so
+  // they can write again; the sent-by line under it says where things stand.
+  const showReplyBar = (!card || humanRepliedCard) && !composerOpen && !paused;
   const refundNotice = card?.kind === 'sent' ? card.refundNotice : null;
   const takenCard = card?.kind === 'taken' ? card : null;
+
+  // W-38: the loop-in act — offered while Ami suggested someone and nobody
+  // has been looped in yet; the recorded act is the whole effect.
+  const loopedIn = (loopIn?.loopedFirstNames.length ?? 0) > 0;
+  const loopInButton =
+    loopIn?.suggestedFirstName && !loopedIn ? (
+      <Button
+        tone="secondary"
+        onClick={() => void run(() => loopInTeammateAction({ conversationId }))}
+      >
+        {AMI_COPY.loopInAction(loopIn.suggestedFirstName)}
+      </Button>
+    ) : null;
 
   function sendComposer() {
     return () => {
@@ -253,10 +280,12 @@ export function AnswerArea({
         <div data-testid="draft-card">
           {card.kind === 'failed' ? (
             <p className="pg-notice" role="alert">
-              <b>{AMI_COPY.notSentTitle}</b> {AMI_COPY.notSentWords}
+              {/* W-39: the notice carries the connector's own reason. */}
+              <b>{AMI_COPY.notSentTitle}</b> {card.notSentWords}
             </p>
           ) : null}
           <AmiDraft
+            title={card.heading}
             status={card.setting}
             body={card.body}
             approve={card.refundOffer ?? undefined}
@@ -276,7 +305,9 @@ export function AnswerArea({
 
       {card?.kind === 'sending' ? (
         <div className="pg-sent" data-testid="sent-undo-card">
-          <b>{AMI_COPY.sentBanner}</b>
+          {/* W-39: the banner reflects what is really going out — the refund
+              words only when a refund rides this send. */}
+          <b>{card.title}</b>
           {undoing ? (
             <div className="pg-sent-actions">
               <Button
@@ -321,11 +352,27 @@ export function AnswerArea({
       ) : null}
 
       {paused ? (
-        <div className="pg-sent-actions">
-          <Button tone="secondary" onClick={() => void run(() => askAmiAction({ conversationId }))}>
+        // W-37: the paused reply bar mirrors the prototype — Ask Ami is
+        // visibly disabled (the hole pauses Ami) and the loop-in act sits
+        // beside it. A stale click still lands the conflict notice.
+        <div className="pg-reply-bar" data-testid="reply-bar-paused">
+          <Button tone="secondary" disabled>
             {AMI_COPY.askStartingPointAction}
           </Button>
+          {loopInButton}
         </div>
+      ) : null}
+
+      {loopedIn && loopIn ? (
+        <p className="pg-t-meta" data-testid="looped-in-line">
+          {AMI_COPY.loopedInLine(loopIn.loopedFirstNames[0] ?? '')}
+        </p>
+      ) : null}
+
+      {humanReply && (!card || humanRepliedCard) ? (
+        <p className="pg-t-meta" data-testid="sent-by-line">
+          {AMI_COPY.sentByLine(humanReply.who, humanReply.time, holeName)}
+        </p>
       ) : null}
 
       {!card && composerOpen ? (
@@ -345,6 +392,7 @@ export function AnswerArea({
           <Button tone="secondary" onClick={() => void run(() => askAmiAction({ conversationId }))}>
             {AMI_COPY.askStartingPointAction}
           </Button>
+          {loopInButton}
         </div>
       ) : null}
     </div>
