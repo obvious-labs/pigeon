@@ -231,6 +231,49 @@
   text-align: right;
 }
 
+/* Step 2's waiting state (OD-6): the read is one server call with no real
+   progress signal, so the bar is honestly indeterminate — a violet segment
+   that slides the track, never fills. Track and colors reuse the tallies'
+   .ob-scan-bar tokens; the animation follows the prototype's breathing
+   motion idiom and goes still under prefers-reduced-motion. */
+.ob-readwait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+.ob-read-bar {
+  background: var(--violet-tint);
+  border-radius: var(--radius-bar);
+  height: 14px;
+  position: relative;
+  overflow: hidden;
+}
+.ob-read-bar i {
+  background: var(--violet);
+  border-radius: var(--radius-bar);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  animation: ob-read-slide 1.4s ease-in-out infinite;
+}
+@keyframes ob-read-slide {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-read-bar i {
+    animation: none;
+    left: 30%;
+    opacity: 0.45;
+  }
+}
+
 /* Step 1's past-mail section: heading, sample rows, stacked choices —
    rules copied from the prototype's first-run.html. */
 .pg-visually-hidden {

@@ -63,11 +63,24 @@ export function StepPigeonholes(props: StepPigeonholesProps) {
         Here&rsquo;s how they sort. Rename, merge, or add pigeonholes whenever you like.
       </p>
       {shownRead ? null : props.connected && !readError ? (
-        <p className="pg-t-meta" role="status">
-          {reading
-            ? 'Ami is reading your last messages. This can take half a minute.'
-            : 'Ami is about to read your last messages.'}
-        </p>
+        // The waiting state lives in one role=status wrapper so the copy's
+        // changes are announced while it is on screen; the bar itself is
+        // decorative (the read has no value to announce).
+        <div className="ob-readwait" role="status">
+          <p className="pg-t-meta">
+            {reading
+              ? 'Ami is reading your last messages. This can take half a minute.'
+              : 'Ami is about to read your last messages.'}
+          </p>
+          {reading && (
+            // The read is one server call with no real progress signal, so
+            // the bar is honestly indeterminate: it slides, never fills,
+            // and no percentage is invented (OD-6).
+            <span className="ob-read-bar" aria-hidden="true">
+              <i />
+            </span>
+          )}
+        </div>
       ) : null}
       {readError && !notConnected && (
         <p className="ob-step-error" role="alert">
