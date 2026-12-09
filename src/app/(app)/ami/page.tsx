@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 
-import { requireAuthSession } from '@/auth/session';
-import { resolveWorkspaceId } from '@/core/workspace';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   getAmiDayStats,
   getLatestPauseEntry,
@@ -11,7 +10,6 @@ import {
   listWorkspaceActivity,
 } from '@/data-access/ami';
 import { listConnectors } from '@/data-access/setup';
-import { getDb } from '@/db';
 import { AmiScreen } from '@/features/ami/AmiScreen';
 import {
   activityChip,
@@ -40,9 +38,7 @@ export const metadata: Metadata = { title: 'Ami · Pigeon' };
  * invented constants.
  */
 export default async function AmiPage() {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const now = new Date();
   const [stats, activity, rules, holes, connectors, orgRow, pauseEntry] = await Promise.all([
     getAmiDayStats(db, organizationId, now),

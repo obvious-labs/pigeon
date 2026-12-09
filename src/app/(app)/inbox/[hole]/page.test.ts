@@ -9,11 +9,14 @@ vi.mock('next/navigation', () => ({
     throw new Error('notFound');
   },
 }));
-vi.mock('@/auth/session', () => ({
-  requireAuthSession: async () => ({ user: { id: 'user-1' } }),
+vi.mock('@/auth/workspace', () => ({
+  requireWorkspaceContext: async () => ({
+    db: {},
+    organizationId: 'org-1',
+    userId: 'user-1',
+    member: { role: 'member' },
+  }),
 }));
-vi.mock('@/db', () => ({ getDb: () => ({}) }));
-vi.mock('@/core/workspace', () => ({ resolveWorkspaceId: async () => 'org-1' }));
 vi.mock('@/core/conversations/queue', () => ({
   getInboxSidebar: async () => ({ pigeonholes: [] }),
   listInboxRows: async () => [],

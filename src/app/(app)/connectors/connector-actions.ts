@@ -8,8 +8,7 @@
  */
 import { revalidatePath } from 'next/cache';
 
-import { requireAuthSession } from '@/auth/session';
-import { resolveWorkspaceId } from '@/core/workspace';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   connectChatWidget,
   connectNotion,
@@ -25,7 +24,6 @@ import {
 import { isConnectorKind } from '@/core/connectors/copy';
 import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
-import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
 export interface ConnectResult {
@@ -39,9 +37,7 @@ export interface ConnectResult {
 
 /** W-52: Connect Gmail. Reuses the setup flow's consent start, unchanged. */
 export async function connectGmailAction(): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const env = getEnv();
   const supportAddress = await loadSupportAddress(db, organizationId);
   if (!supportAddress) {
@@ -58,9 +54,7 @@ export async function connectGmailAction(): Promise<ConnectResult> {
 
 /** W-53: Connect Slack. Redirects to the Slack app when configured; the double connects in place. */
 export async function connectSlackAction(): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const env = getEnv();
   const start = startSlackConnect(env, organizationId);
   if (start.mode === 'redirect') return { ok: true, url: start.url };
@@ -69,7 +63,7 @@ export async function connectSlackAction(): Promise<ConnectResult> {
     organizationId,
     state: 'emulated',
     code: 'emulated',
-    connectedById: user.id,
+    connectedById: userId,
     redirectUri: `${env.appUrl}/api/connectors/slack/callback`,
   });
   if (!done.ok) return { ok: false, error: done.reason };
@@ -82,14 +76,12 @@ export async function connectStripeAction(
   _state: unknown,
   formData: FormData,
 ): Promise<{ error?: string }> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const key = String(formData.get('key') ?? '');
   const result = await connectStripe(db, getEnv(), {
     organizationId,
     key,
-    connectedById: user.id,
+    connectedById: userId,
   });
   if (!result.ok) return { error: result.reason };
   revalidatePath('/connectors');
@@ -98,10 +90,8 @@ export async function connectStripeAction(
 
 /** W-55: Connect Notion through its read-only double. */
 export async function connectNotionAction(): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  const result = await connectNotion(db, { organizationId, connectedById: user.id });
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const result = await connectNotion(db, { organizationId, connectedById: userId });
   if (!result.ok) return { ok: false, error: result.reason };
   revalidatePath('/connectors');
   return { ok: true };
@@ -110,9 +100,7 @@ export async function connectNotionAction(): Promise<ConnectResult> {
 /** W-56: Connect GitHub. Sends the workspace to the installed app's install
  * page with a signed, workspace-bound state for the callback to verify. */
 export async function connectGithubAction(): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { organizationId } = await requireWorkspaceContext();
   const start = startGithubConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return { ok: false, error: start.reason };
   return { ok: true, url: start.url };
@@ -120,19 +108,15 @@ export async function connectGithubAction(): Promise<ConnectResult> {
 
 /** W-57: Connect the chat widget, generating its snippet key. */
 export async function connectChatWidgetAction(): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  await connectChatWidget(db, { organizationId, connectedById: user.id });
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  await connectChatWidget(db, { organizationId, connectedById: userId });
   revalidatePath('/connectors');
   return { ok: true };
 }
 
 /** W-58: Disconnect. Every dialog passes the kind; unknown kinds are refused. */
 export async function disconnectAction(formData: FormData): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const kind = String(formData.get('kind') ?? '');
   if (!isConnectorKind(kind)) return { ok: false, error: 'Unknown connector.' };
   await disconnectConnector(db, { organizationId, kind });
@@ -145,9 +129,7 @@ export async function saveWidgetSitesAction(
   _state: unknown,
   formData: FormData,
 ): Promise<{ ok: boolean; notice?: string; error?: string }> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const text = String(formData.get('sites') ?? '');
   const result = await saveWidgetSites(db, { organizationId, text });
   revalidatePath('/connectors');
@@ -160,9 +142,7 @@ export async function saveStarterPromptsAction(
   _state: unknown,
   formData: FormData,
 ): Promise<{ ok: boolean; notice?: string; error?: string }> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const text = String(formData.get('prompts') ?? '');
   const result = await saveStarterPrompts(db, { organizationId, text });
   revalidatePath('/connectors');
@@ -181,9 +161,7 @@ export async function saveStarterPromptsAction(
  * @public — used by the checkers' recipe, not by app code.
  */
 export async function revokeConnectorAction(formData: FormData): Promise<ConnectResult> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const kind = String(formData.get('kind') ?? '');
   if (!isConnectorKind(kind)) return { ok: false, error: 'Unknown connector.' };
   await markConnectorNeedsAttention(db, { organizationId, kind });

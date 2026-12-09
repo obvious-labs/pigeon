@@ -1,9 +1,7 @@
 'use server';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { makeFlockFromHunch } from '@/core/flocks/service';
-import { resolveWorkspaceId } from '@/core/workspace';
-import { getDb } from '@/db';
 
 /**
  * The hunch banner's "Make it a flock" action (K-2): the hunch's sample
@@ -13,12 +11,7 @@ import { getDb } from '@/db';
 export async function makeFlockFromHunchAction(
   hunchId: string,
 ): Promise<{ ok: true; title: string; people: number } | { ok: false }> {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  if (!organizationId) {
-    throw new Error(`No workspace for user ${user.id}`);
-  }
+  const { db, organizationId } = await requireWorkspaceContext();
   const result = await makeFlockFromHunch(db, { organizationId, hunchId });
   if (!result.ok) {
     return { ok: false };

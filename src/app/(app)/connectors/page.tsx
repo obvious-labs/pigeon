@@ -2,8 +2,7 @@ import { ConnectorActions } from './connector-buttons';
 import './connectors.css';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
-import { requireAuthSession } from '@/auth/session';
-import { resolveWorkspaceId } from '@/core/workspace';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import type { ConnectorKind } from '@/core/connectors/copy';
 import {
   CARD_DESCRIPTION,
@@ -23,7 +22,6 @@ import {
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
 import { buildConnectorsView } from '@/core/connectors/view';
-import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
 /** The copy for the callback routes' one-word result flags. */
@@ -36,16 +34,14 @@ const CONNECT_FLAGS: Record<string, string> = {
  * The Connectors page (track 7, W-50..W-59): the connect prototype's
  * /connectors screen. Three groups of cards, two coming-soon cards, and
  * the "Still in the nest" vote list. Every read is scoped to the session
- * person's workspace via resolveWorkspaceId.
+ * person's workspace via requireWorkspaceContext.
  */
 export default async function ConnectorsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
+  const { db, organizationId } = await requireWorkspaceContext();
   const data = await loadConnectorsPageData(db, organizationId);
   const view = buildConnectorsView(data);
   const { connect } = await searchParams;

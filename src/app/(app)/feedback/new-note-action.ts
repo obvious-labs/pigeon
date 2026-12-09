@@ -1,11 +1,9 @@
 'use server';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { EMPTY_NOTE_ERROR } from '@/core/feedback/copy';
 import { createTeamNote, type SendNoteOutcome } from '@/core/feedback/feedback';
 import { deliverTeamNote } from '@/core/feedback/delivery';
-import { organizationIdForMemberUser } from '@/data-access/feedback';
-import { getDb } from '@/db';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 
@@ -19,20 +17,16 @@ import { revalidatePath } from 'next/cache';
  * primitive — so a delivery failure can never break or slow the submission.
  */
 export async function createFeedbackNoteAction(body: string): Promise<SendNoteOutcome> {
-  const { user } = await requireAuthSession();
-  const organizationId = await organizationIdForMemberUser(getDb(), user.id);
-  if (!organizationId) {
-    throw new Error(`No workspace for user ${user.id}`);
-  }
-  const result = await createTeamNote(getDb(), {
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const result = await createTeamNote(db, {
     organizationId,
-    authorId: user.id,
+    authorId: userId,
     body,
   });
   if (!result.ok) {
     return { ok: false, reason: 'empty', message: EMPTY_NOTE_ERROR };
   }
   revalidatePath('/feedback');
-  after(() => deliverTeamNote(getDb(), result.note));
+  after(() => deliverTeamNote(db, result.note));
   return { ok: true };
 }

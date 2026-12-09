@@ -13,9 +13,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 
-import { requireAuthSession } from '@/auth/session';
 import { getEnv } from '@/env';
-import { getDb } from '@/db';
 import {
   cancelFlock,
   resumeFlock,
@@ -25,8 +23,9 @@ import {
   type StartCheckoutOutcome,
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
-import { getOrganization, findMemberByEmail } from '@/data-access/team';
-import { organizationIdForMemberUser } from '@/data-access/feedback';
+import { getOrganization } from '@/data-access/team';
+import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireAuthSession } from '@/auth/session';
 
 /** Where a failed billing mutation sends the owner: a plain-language banner, never a silent 500 (W-70, W-75). */
 const ERROR_TARGETS = {
@@ -49,14 +48,18 @@ const EMULATED_CHECKOUT_CARD = {
 } as const;
 
 async function requireOwnerBilling() {
-  const session = await requireAuthSession();
-  const db = await getDb();
-  const organizationId = await organizationIdForMemberUser(db, session.user.id);
-  if (!organizationId) redirect('/billing');
+  const { db, organizationId, member } = await requireWorkspaceContext();
+  // The billing emails name the owner — the session's name and address,
+  // the two fields the workspace context deliberately does not carry.
+  const { user } = await requireAuthSession();
   const workspace = await getOrganization(db, organizationId);
-  const self = await findMemberByEmail(db, organizationId, session.user.email);
-  if (!workspace || !self || self.role !== 'owner') redirect('/billing');
-  return { db, organizationId, workspaceName: workspace.name, owner: self };
+  if (!workspace || member.role !== 'owner') redirect('/billing');
+  return {
+    db,
+    organizationId,
+    workspaceName: workspace.name,
+    owner: { email: user.email, name: user.name },
+  };
 }
 
 /** "Try Flock free for 14 days" (W-69). */

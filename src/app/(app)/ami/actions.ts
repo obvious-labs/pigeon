@@ -8,7 +8,7 @@
  */
 import { revalidatePath } from 'next/cache';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   addHouseRule,
   pauseAmi,
@@ -19,8 +19,6 @@ import {
   setPigeonholeAutonomy,
 } from '@/core/ami/settings';
 import { listPigeonholesWithOwners } from '@/data-access/ami';
-import { getDb } from '@/db';
-import { resolveWorkspaceId } from '@/core/workspace';
 
 /** The action result the rule form draws: either nothing or one error line. */
 export interface RuleActionResult {
@@ -28,13 +26,11 @@ export interface RuleActionResult {
 }
 
 export async function addHouseRuleAction(text: string): Promise<RuleActionResult> {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   try {
     await addHouseRule(db, {
       organizationId,
-      userId: session.user.id,
+      userId: userId,
       text,
     });
   } catch (error) {
@@ -48,33 +44,25 @@ export async function addHouseRuleAction(text: string): Promise<RuleActionResult
 }
 
 export async function removeHouseRuleAction(ruleId: string): Promise<void> {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
-  await removeHouseRule(db, { organizationId, userId: session.user.id, ruleId });
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  await removeHouseRule(db, { organizationId, userId: userId, ruleId });
   revalidatePath('/ami');
 }
 
 export async function pauseAmiAction(): Promise<void> {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
-  await pauseAmi(db, { organizationId, userId: session.user.id, at: new Date() });
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  await pauseAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
 }
 
 export async function resumeAmiAction(): Promise<void> {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
-  await resumeAmi(db, { organizationId, userId: session.user.id, at: new Date() });
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  await resumeAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
 }
 
 export async function setAutonomyAction(pigeonholeId: string, level: string): Promise<void> {
-  const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   // The log line names the hole; the caller passes its id and the name
   // comes from the workspace's own rows.
   const holes = await listPigeonholesWithOwners(db, organizationId);
@@ -87,7 +75,7 @@ export async function setAutonomyAction(pigeonholeId: string, level: string): Pr
     pigeonholeId,
     pigeonholeName: hole.hole.name,
     level,
-    userId: session.user.id,
+    userId: userId,
   });
   revalidatePath('/ami');
   revalidatePath('/pigeonhole-settings');

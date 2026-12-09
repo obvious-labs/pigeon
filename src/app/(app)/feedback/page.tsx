@@ -2,15 +2,13 @@ import type { ChipTone } from '@design/components/Chip';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { EmptyState } from '@design/components/EmptyState';
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { createFeedbackNoteAction } from './new-note-action';
 import {
   listTeamNotes,
   type FeedbackStatus,
   type FeedbackNoteView,
 } from '@/core/feedback/feedback';
-import { organizationIdForMemberUser } from '@/data-access/feedback';
-import { getDb } from '@/db';
 import { NewNoteDialog } from '@/features/feedback/NewNoteDialog';
 import { FeedbackRefresher } from '@/features/feedback/FeedbackRefresher';
 import { formatWhen } from '@/core/feedback/when';
@@ -45,9 +43,8 @@ function NoteCard({ note, now }: { note: FeedbackNoteView; now: Date }) {
 }
 
 export default async function FeedbackPage() {
-  const { user } = await requireAuthSession();
-  const organizationId = await organizationIdForMemberUser(getDb(), user.id);
-  const notes = organizationId ? await listTeamNotes(getDb(), organizationId) : [];
+  const { db, organizationId } = await requireWorkspaceContext();
+  const notes = await listTeamNotes(db, organizationId);
   const now = new Date();
 
   return (

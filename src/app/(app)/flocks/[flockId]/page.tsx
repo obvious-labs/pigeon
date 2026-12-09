@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { Steps } from '@design/patterns/flocks/steps/Steps';
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   ARRIVALS_LABEL,
   LINKED_ISSUE_HEADING,
@@ -22,7 +22,6 @@ import {
   partialRetryLine,
   showOtherLabel,
 } from '@/core/flocks/copy';
-import { resolveWorkspaceId } from '@/core/workspace';
 import { displayCustomerName } from '@/core/conversations/format';
 import {
   getFlock,
@@ -35,7 +34,6 @@ import {
   listReturnFlightNotes,
   getPigeonholeName,
 } from '@/data-access/flocks';
-import { getDb } from '@/db';
 import { LinkIssueForm } from '@/features/flocks/LinkIssueForm';
 import { RetryMissedNotes } from '@/features/flocks/RetryMissedNotes';
 import { ReturnFlightSwitch } from '@/features/flocks/ReturnFlightSwitch';
@@ -73,12 +71,7 @@ export default async function FlockDetailPage({
   params: Promise<{ flockId: string }>;
 }) {
   const { flockId } = await params;
-  const { user } = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, user.id);
-  if (!organizationId) {
-    notFound();
-  }
+  const { db, organizationId } = await requireWorkspaceContext();
   const flock = await getFlock(db, organizationId, flockId);
   if (!flock) {
     notFound();

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   doneNotice,
   NEEDS_A_HUMAN_QUEUE_SUB,
@@ -12,11 +13,9 @@ import { getConversationDetail } from '@/core/conversations/detail';
 import { listMembersWithUsers } from '@/data-access/team';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
-import { resolveWorkspaceId } from '@/core/workspace';
 import { firstNameOf } from '@/core/shared/names';
 import { amiLiveConnectorsForOrganization } from '@/core/ami/connectors';
 import { flushDueDraftForConversation } from '@/core/ami/send';
-import { getDb } from '@/db';
 import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
 import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {
@@ -54,9 +53,10 @@ const QUEUE_LIMIT = 50;
 
 export default async function ConversationPage({ params }: ConversationPageProps) {
   const { hole: holeParam, conversationId } = await params;
+  const { db, organizationId } = await requireWorkspaceContext();
+  // The composer's "Sends from ..." note words the signed-in person's
+  // name — the one field the workspace context deliberately does not carry.
   const session = await requireAuthSession();
-  const db = getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
 
   // A send whose undo window closed while nobody was watching goes out
   // before the screen reads the draft, so what renders is the true state

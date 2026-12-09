@@ -9,17 +9,13 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { completeGithubConnect } from '@/core/connectors/connect';
-import { resolveWorkspaceId } from '@/core/workspace';
-import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
 export async function GET(request: NextRequest) {
-  const session = await requireAuthSession();
-  const db = getDb();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const env = getEnv();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
   const installationId = request.nextUrl.searchParams.get('installation_id');
   if (!installationId) {
     return NextResponse.redirect(
@@ -29,7 +25,7 @@ export async function GET(request: NextRequest) {
   const result = await completeGithubConnect(db, env, {
     organizationId,
     installationId,
-    connectedById: session.user.id,
+    connectedById: userId,
     state: request.nextUrl.searchParams.get('state') ?? undefined,
     code: request.nextUrl.searchParams.get('code') ?? undefined,
   });

@@ -10,27 +10,24 @@
 import { NextResponse } from 'next/server';
 
 import { requireAuthSession } from '@/auth/session';
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { completeCheckoutFromReturn } from '@/core/billing/service';
-import { getDb } from '@/db';
 import { getEnv } from '@/env';
-import { findMemberByEmail, getOrganization } from '@/data-access/team';
-import { organizationIdForMemberUser } from '@/data-access/feedback';
+import { getOrganization } from '@/data-access/team';
 
 export async function GET(request: Request): Promise<Response> {
-  const session = await requireAuthSession();
-  const db = await getDb();
+  const { db, organizationId, member } = await requireWorkspaceContext();
+  // The receipt names the owner — the session's name and address, the two
+  // fields the workspace context deliberately does not carry.
+  const { user } = await requireAuthSession();
   const url = new URL(request.url);
   const sessionId = url.searchParams.get('session_id');
-  const organizationId = await organizationIdForMemberUser(db, session.user.id);
-  const self = organizationId
-    ? await findMemberByEmail(db, organizationId, session.user.email)
-    : null;
-  const workspace = organizationId ? await getOrganization(db, organizationId) : null;
-  // Only the owner's return reconciles (W-76); a return with no session
-  // to finish is a cancelled checkout. Either way the page draws the
-  // row's true state, and the webhook applies the checkout when it lands.
-  if (!organizationId || !workspace || !self || self.role !== 'owner' || !sessionId) {
+  const workspace = await getOrganization(db, organizationId);
+  // Only the owner's return reconciles (W-76); any other landing is a
+  // cancelled checkout. Either way the page draws the row's true state,
+  // and the webhook applies the checkout when it lands.
+  if (!workspace || member.role !== 'owner' || !sessionId) {
     return NextResponse.redirect(new URL('/billing', url.origin));
   }
   let event: 'card_added' | 'card_changed' | 'payment_fixed' | null = null;
@@ -41,8 +38,8 @@ export async function GET(request: Request): Promise<Response> {
     // webhook applies — whoever lands first, never twice.
     event = await completeCheckoutFromReturn(db, billing, organizationId, sessionId, {
       context: {
-        ownerEmail: self.email,
-        ownerName: self.name,
+        ownerEmail: user.email,
+        ownerName: user.name,
         workspaceName: workspace.name,
         returnUrl: `${getEnv().appUrl}/billing`,
       },
