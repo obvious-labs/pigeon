@@ -32,7 +32,7 @@ export interface AppShellProps {
   /** The signed-in session person (W-76's frame shows who is signed in). */
   person?: ShellPerson;
   /** Resumes Ami from the paused status line and the menus (W-43). */
-  onResumeAmi?: () => Promise<void>;
+  onResumeAmi?: () => Promise<ActionResult<null>>;
   /** Renames the workspace from either menu's dialog (W-49). */
   onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
   children: ReactNode;

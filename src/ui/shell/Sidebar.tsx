@@ -39,7 +39,7 @@ export interface SidebarProps {
   /** The signed-in session person; without it the demo person shows. */
   person?: ShellPerson;
   /** Resumes Ami from the paused status line (W-43). */
-  onResumeAmi?: () => Promise<void>;
+  onResumeAmi?: () => Promise<ActionResult<null>>;
   /** Renames the workspace from the account menu's dialog (W-49). */
   onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
 }

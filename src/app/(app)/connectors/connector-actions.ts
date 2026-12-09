@@ -149,9 +149,11 @@ export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPay
 export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
   const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
-  // Zod, not a bare predicate (OD10-10): the same closed set, parsed.
-  if (!z.enum(CONNECTOR_KINDS).safeParse(kind).success) return actionFail('Unknown connector.');
-  await disconnectConnector(db, { organizationId, kind });
+  // Zod, not a bare predicate (OD10-10): the same closed set, parsed —
+  // and the narrowed kind is what reaches the service.
+  const parsedKind = z.enum(CONNECTOR_KINDS).safeParse(kind);
+  if (!parsedKind.success) return actionFail('Unknown connector.');
+  await disconnectConnector(db, { organizationId, kind: parsedKind.data });
   revalidatePath('/connectors');
   return actionOk(null);
 }
@@ -203,9 +205,11 @@ export async function revokeConnectorAction(
 ): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
-  // Zod, not a bare predicate (OD10-10): the same closed set, parsed.
-  if (!z.enum(CONNECTOR_KINDS).safeParse(kind).success) return actionFail('Unknown connector.');
-  await markConnectorNeedsAttention(db, { organizationId, kind });
+  // Zod, not a bare predicate (OD10-10): the same closed set, parsed —
+  // and the narrowed kind is what reaches the service.
+  const parsedKind = z.enum(CONNECTOR_KINDS).safeParse(kind);
+  if (!parsedKind.success) return actionFail('Unknown connector.');
+  await markConnectorNeedsAttention(db, { organizationId, kind: parsedKind.data });
   revalidatePath('/connectors');
   return actionOk({});
 }

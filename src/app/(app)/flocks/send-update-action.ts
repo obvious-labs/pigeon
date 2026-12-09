@@ -26,6 +26,7 @@ export async function sendFlockUpdateAction(
   // The update's byline is the signed-in person's name — the one field the
   // workspace context deliberately does not carry.
   const { user } = await requireAuthSession();
+  const { db, organizationId, userId } = await requireWorkspaceContext();
   const result = await sendFlockUpdate(db, flockLiveConnectors().delivery, {
     organizationId,
     flockId: parsed.data.flockId,

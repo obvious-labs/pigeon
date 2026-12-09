@@ -36,7 +36,7 @@ export function ShellFrame({
   find?: ReactNode;
   findSheet?: ReactNode;
   person?: ShellPerson;
-  onResumeAmi?: () => Promise<void>;
+  onResumeAmi?: () => Promise<ActionResult<null>>;
   onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
 }) {
   const pathname = usePathname();
