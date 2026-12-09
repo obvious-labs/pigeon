@@ -1,0 +1,284 @@
+/* The Billing page (track 9), cut from design/prototypes/billing.html
+   (bl-* rules) and the design system's pattern reference (pg-banner,
+   pg-meter, pg-t-meta). Raw values live in the design system's tokens;
+   nothing here invents one. */
+
+.bl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--content-max);
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+@media (max-width: 799px) {
+  .bl {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+}
+
+.bl-title {
+  margin: 0;
+}
+
+.bl-band {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.bl-main {
+  display: flex;
+  flex-direction: column;
+  flex: 999 1 380px;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.bl-side {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 300px;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.bl-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.bl-plan-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.bl-plan-name {
+  margin: 0;
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: 28px;
+}
+
+.bl-blurb {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.bl-stats .pg-stat {
+  background: var(--surface-alt);
+}
+
+.pg-stats {
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.bl-facts {
+  display: flex;
+  gap: var(--space-2) var(--space-6);
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.bl-facts div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.bl-facts dt {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.bl-facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.bl-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bl-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bl-usage-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.bl-usage-head span {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.bl-usage .pg-t-meta {
+  margin: 0;
+}
+
+.bl-head {
+  margin: 0;
+  font-size: 16px;
+}
+
+.bl-invoices {
+  padding: var(--space-5) 0 var(--space-2);
+}
+
+.bl-invoices .bl-head,
+.bl-empty {
+  padding: 0 var(--space-5);
+}
+
+.bl-empty {
+  color: var(--text-meta);
+  margin: 0;
+  padding-bottom: var(--space-3);
+  font-size: 13px;
+}
+
+.bl-invoice {
+  border-top: var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 6px 20px;
+}
+
+.bl-invoice-date {
+  flex: 0 0 120px;
+}
+
+.bl-invoice-what {
+  color: var(--text-meta);
+  flex: 999 1 120px;
+  font-size: 13px;
+}
+
+.bl-invoice-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.bl-seats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.bl-seats h2,
+.bl-seats p {
+  margin: 0;
+}
+
+.bl-seats p {
+  color: var(--dark-text-secondary);
+}
+
+.bl-ink-link {
+  color: var(--ground);
+  min-height: var(--control-height);
+  align-items: center;
+  font-weight: 600;
+  display: inline-flex;
+}
+
+.bl-plans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bl-plan-row {
+  border-top: var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--space-3);
+}
+
+.bl-plan-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bl-plan-price {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.bl-plan-desc {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.bl-notice {
+  margin: 0;
+}
+
+.bl-banner {
+  margin: 0;
+}
+
+.bl-dialog-line {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.pg-banner {
+  background: var(--violet-tint);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4h) var(--space-5);
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3h);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.pg-banner > div:first-child {
+  gap: var(--space-1);
+  flex-direction: column;
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+}
+
+.pg-banner-line {
+  color: var(--text-secondary);
+}
+
+.pg-meter {
+  height: var(--space-3h);
+  border-radius: var(--space-1);
+  background: var(--raised);
+  position: relative;
+  overflow: hidden;
+}
+
+.pg-meter > i {
+  background: var(--violet);
+  width: 0;
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.pg-t-meta {
+  color: var(--text-meta);
+  font-size: 13px;
+}
