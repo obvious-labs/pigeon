@@ -431,7 +431,10 @@ export async function handVisitorToPerson(
       conversationId: conversationRow.id,
       pigeonholeId: hole.id,
       status: 'needs_you',
-      handoffReason: 'contract_question',
+      // A visitor tap is not an Ami step-back, so no step-back reason
+      // applies: record null and no reason chip renders (build-owner
+      // decision on todo_iYQYLNRy).
+      handoffReason: null,
     });
   }
   const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;
