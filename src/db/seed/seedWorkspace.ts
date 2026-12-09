@@ -529,8 +529,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
         theRule: spec.handoff.rule,
         theFacts: spec.handoff.facts,
         worthKnowing: spec.handoff.worth ?? null,
-        holdingReplySentAt: spec.handoff.holdingAt ? at(spec.handoff.holdingAt) : null,
-        holdingReplyBody: spec.handoff.holdingBody ?? null,
+        holdingReplySentAt: at(spec.handoff.holdingAt),
+        holdingReplyBody: spec.handoff.holdingBody,
         // W-38: the suggested teammate rides the handoff note ("Marisol,
         // suggested by Ami"); the loop-in act itself stays a person's move,
         // so the seed leaves conversation_loop_in empty.
@@ -545,18 +545,19 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
         actorType: 'ami',
         createdAt: arrival,
       });
-      if (spec.handoff.holdingAt && spec.handoff.holdingBody) {
-        messageRows.push({
-          id: `msg-${spec.id}-holding`,
-          conversationId: spec.id,
-          organizationId: ORGANIZATION_ID,
-          direction: 'outgoing',
-          channel: 'gmail',
-          body: spec.handoff.holdingBody,
-          sentByType: 'ami',
-          createdAt: at(spec.handoff.holdingAt),
-        });
-      }
+      // Every handoff sends the holding reply exactly once (W-40): the
+      // spec's holdingAt and holdingBody are required, so no handoff can
+      // land in Needs a human without one.
+      messageRows.push({
+        id: `msg-${spec.id}-holding`,
+        conversationId: spec.id,
+        organizationId: ORGANIZATION_ID,
+        direction: 'outgoing',
+        channel: 'gmail',
+        body: spec.handoff.holdingBody,
+        sentByType: 'ami',
+        createdAt: at(spec.handoff.holdingAt),
+      });
     }
   }
 

@@ -9,10 +9,16 @@ export interface ReplyComposerProps {
   id: string;
   /** The draft the field starts with. */
   defaultValue?: string;
+  /** A status line above the field, e.g. the paused refusal (handoff.html). */
+  notice?: string;
   /** Who the reply sends as, e.g. "Sends from Wren, not from Ami.". */
   note: string;
   /** The send button's label, e.g. "Send". */
   sendLabel: string;
+  /** The Ask Ami act beside send; disabled while the hole pauses Ami. */
+  ask?: { label: string; disabled?: boolean; onClick?: () => void };
+  cancelLabel?: string;
+  onCancel?: () => void;
   onSend?: () => void;
 }
 
@@ -41,17 +47,43 @@ export type ComposerProps = ReplyComposerProps | UpdateComposerProps;
  */
 export function Composer(props: ComposerProps) {
   if (props.kind === 'reply') {
-    const { label, id, defaultValue, note, sendLabel, onSend } = props;
+    const {
+      label,
+      id,
+      defaultValue,
+      notice,
+      note,
+      sendLabel,
+      ask,
+      cancelLabel,
+      onCancel,
+      onSend,
+    } = props;
     return (
       <div className="pg-composer" data-testid="composer">
         <label htmlFor={id}>
           <b>{label}</b>
         </label>
+        {notice ? (
+          <p className="pg-notice" role="status">
+            {notice}
+          </p>
+        ) : null}
         <textarea id={id} className="pg-grow" rows={6} defaultValue={defaultValue} />
         <div className="pg-composer-actions">
           <span className="pg-composer-note">{note}</span>
           <div className="pg-composer-buttons">
             <Button onClick={onSend}>{sendLabel}</Button>
+            {ask ? (
+              <Button tone="secondary" disabled={ask.disabled} onClick={ask.onClick}>
+                {ask.label}
+              </Button>
+            ) : null}
+            {cancelLabel ? (
+              <Button tone="quiet" onClick={onCancel}>
+                {cancelLabel}
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>

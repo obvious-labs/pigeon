@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { answerConversation, answerUnsortedConversations } from './answer';
-import { createAmiDraft, listFactsForDraft } from '@/data-access/inbox';
+import { createAmiDraft, claimDueDraftForDispatch, listFactsForDraft } from '@/data-access/inbox';
 import {
   approveDraftForSend,
   dispatchDraft,
@@ -567,6 +567,61 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(outgoing?.sentByUserId).toBe(userId);
       expect(outgoing?.approvedByUserId).toBeNull();
       expect(stripe.refunds).toHaveLength(0);
+    });
+
+    it('a dispatch that died mid-flight stops reading Sent and reads failed instead (W-31)', async () => {
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      // The claim took the send, then the process died before the provider
+      // answered: status 'sending', the claim stamped over a minute ago.
+      const reply = await sendComposerReply(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'On it.',
+        senderId: userId,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      const draftId = must(reply, 'composer draft').draftId;
+      expect(
+        await claimDueDraftForDispatch(db, {
+          draftId,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        }),
+      ).toBeDefined();
+
+      // The next sweep rolls the dead claim to the honest failed state:
+      // without this the conversation reads "Sent" forever while nothing
+      // went out and nothing ever will.
+      await dispatchDueDrafts(db, { stripe, gmail }, new Date('2026-12-09T10:01:12.000Z'));
+      const reread = (await db.select().from(amiDraft).where(eq(amiDraft.id, draftId)).limit(1))[0];
+      expect(must(reread, 'draft').status).toBe('failed');
+      expect(must(reread, 'draft').failureMessage).toMatch(/interrupted/);
+      const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+      expect(thread.some((row) => row.sentByType === 'user')).toBe(false);
+
+      // A claim still inside the horizon belongs to a live dispatch; the
+      // sweep leaves it alone rather than fighting the running worker.
+      const liveConv = await seedConversation({ sortConfidence: null, subject: 'Live claim' });
+      await seedIncomingGmailMessage(liveConv.id);
+      const liveReply = await sendComposerReply(db, {
+        organizationId: orgId,
+        conversationId: liveConv.id,
+        body: 'Still going.',
+        senderId: userId,
+        now: new Date('2026-12-09T11:00:00.000Z'),
+      });
+      const liveDraftId = must(liveReply, 'composer draft').draftId;
+      expect(
+        await claimDueDraftForDispatch(db, {
+          draftId: liveDraftId,
+          now: new Date('2026-12-09T11:00:11.000Z'),
+        }),
+      ).toBeDefined();
+      await dispatchDueDrafts(db, { stripe, gmail }, new Date('2026-12-09T11:00:40.000Z'));
+      const liveRead = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, liveDraftId)).limit(1)
+      )[0];
+      expect(must(liveRead, 'draft').status).toBe('sending');
     });
 
     it('a refund without a person or over the cap never runs (W-29)', async () => {

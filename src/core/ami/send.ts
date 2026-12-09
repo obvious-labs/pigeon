@@ -12,6 +12,7 @@ import {
   claimDueDraftForDispatch,
   createAmiDraft,
   editDraft as editDraftRow,
+  failStaleSendingDrafts,
   getConversation,
   getCustomer,
   getDraftById,
@@ -120,6 +121,15 @@ export async function undoDraftWithinWindow(
 }
 
 export type DispatchOutcome = 'sent' | 'failed' | 'not_due' | 'gone' | 'no_route' | 'no_provider';
+
+/**
+ * The words a recovered dead claim carries: the send was cut loose between
+ * claiming and completing, and a crash after the provider answered is
+ * possible, so the honest state is failed-with-a-may-not-have-gone-out and
+ * the person decides on Try again with the thread in view (W-31).
+ */
+const INTERRUPTED_SEND_WORDS =
+  'The send was interrupted before it could finish, so it may not have gone out.';
 
 /**
  * Send one claimed draft through its conversation's channel, exactly once.
@@ -273,6 +283,10 @@ export async function dispatchDueDrafts(
   now?: Date,
 ): Promise<{ sent: number; failed: number }> {
   const at = now ?? new Date();
+  // Dead claims from crashed dispatches go to the honest failed state
+  // before the sweep dispatches anything new, so "Sent" never outlives a
+  // send nothing confirmed (W-31).
+  await failStaleSendingDrafts(db, { now: at, failureMessage: INTERRUPTED_SEND_WORDS });
   const due = await listDuePendingDrafts(db, at);
   let sent = 0;
   let failed = 0;
@@ -299,6 +313,10 @@ export async function flushDueDraftForConversation(
   input: { organizationId: string; conversationId: string; now?: Date },
 ): Promise<void> {
   const at = input.now ?? new Date();
+  // Same recovery as the cron sweep: a person opening the stuck
+  // conversation gets the honest failed card even where the cron has not
+  // run since the crash (W-31).
+  await failStaleSendingDrafts(db, { now: at, failureMessage: INTERRUPTED_SEND_WORDS });
   const due = await listDuePendingDrafts(db, at);
   for (const { draft, conversation: conversationRow } of due) {
     if (draft.conversationId !== input.conversationId) continue;

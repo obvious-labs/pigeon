@@ -91,6 +91,10 @@ export const AMI_COPY = {
   loopInLogLine: (time: string, actorFirstName: string, firstName: string): string =>
     `${time}. ${actorFirstName} looped in ${firstName}. Nobody was emailed.`,
 
+  /** The handoff composer's send and cancel labels (handoff.html). */
+  handoffSendAction: 'Send reply',
+  cancelAction: 'Cancel',
+
   /** The header chip once a human's reply went out (handoff.html, sent-by-wren). */
   sentByChip: (firstName: string): string => `Sent by ${firstName}`,
   /** The reply bar's status after a human's reply went out (handoff.html). */

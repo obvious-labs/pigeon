@@ -3,7 +3,7 @@
  * `organizationId` and filters on it — scope by construction, never by
  * remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
@@ -610,6 +610,34 @@ export async function markDraftSendFailed(
     .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'sending')))
     .returning();
   return rows[0];
+}
+
+/**
+ * How long a claimed send may stay in flight: the providers answer within
+ * 10 seconds and what follows the answer is local writes, so a claim older
+ * than this belongs to a dispatch that died.
+ */
+export const STALE_SEND_CLAIM_MS = 60_000;
+
+/**
+ * Roll dead claims to the failed state. The claim's own contract says a
+ * crashed dispatch rolls its draft to failed rather than sending twice
+ * (W-31); the crash cannot do it itself, so the next sweep does. Without
+ * this the conversation reads "Sent" forever while nothing went out and
+ * nothing will. The person keeps Try again, and the words say the send may
+ * have gone out, because a crash after the provider answered is possible.
+ */
+export async function failStaleSendingDrafts(
+  db: AnyDb,
+  input: { now: Date; failureMessage: string },
+): Promise<number> {
+  const staleBefore = new Date(input.now.getTime() - STALE_SEND_CLAIM_MS);
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'failed', failureMessage: input.failureMessage })
+    .where(and(eq(amiDraft.status, 'sending'), lt(amiDraft.sentAt, staleBefore)))
+    .returning();
+  return rows.length;
 }
 
 /** Ami steps back: the person owns the conversation (W-27). */

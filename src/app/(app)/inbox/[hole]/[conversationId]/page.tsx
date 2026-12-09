@@ -123,6 +123,9 @@ export default async function ConversationPage({ params }: ConversationPageProps
     card: toDraftCardView(detail, personName),
     lowConfidence: toLowConfidenceView(detail),
     paused: detail.pigeonhole.autonomy === 'never' || detail.pigeonhole.autonomy === 'no_reply',
+    // The Needs-a-human states (W-37): the handoff note's presence, not the
+    // pause alone, decides which prototype's states this screen draws.
+    handoff: detail.handoff !== null,
     moveTargets,
     customerFirstName: firstNameOf(detail.customer.name),
     personFirstName: firstNameOf(personName),
