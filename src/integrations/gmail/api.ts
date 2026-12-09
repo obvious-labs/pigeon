@@ -227,6 +227,52 @@ export async function listGmailHistory(
 }
 
 /**
+ * The backfill's window listing (OD-5 P2): message ids added to the mailbox
+ * within the last `days` days, via `users.messages.list` with Gmail's
+ * `newer_than` query — the history API cannot express a time window, and
+ * the backfill runs before any cursor exists to resume from. Oldest-first
+ * is not guaranteed by Gmail, so the caller sorts or dedupes on the ids.
+ * Paginated: a 200-message backfill mailbox is the expected scale, and
+ * Gmail's default page is far smaller.
+ */
+export async function listGmailWindow(options: GmailApiOptions, days: number): Promise<string[]> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const messageIds: string[] = [];
+  let pageToken: string | undefined;
+  // A bounded page count keeps a pathological mailbox from running the
+  // function budget out: 10 pages of 500 is 5 000 messages, far past the
+  // 200-message scale the build owner's workspace holds.
+  for (let page = 0; page < 10; page += 1) {
+    const query = new URLSearchParams({
+      q: `newer_than:${days}d`,
+      maxResults: '500',
+    });
+    if (pageToken) query.set('pageToken', pageToken);
+    const response = await fetchWithDeadline(
+      doFetch,
+      `${GMAIL_API_BASE}/messages?${query.toString()}`,
+      { headers: authHeaders(options.accessToken) },
+      GMAIL_TIMEOUT_MS,
+      () => new Error(`Gmail window list did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
+    );
+    if (!response.ok) {
+      throw new Error(`Gmail window list failed (${response.status}).`);
+    }
+    const page_ = (await response.json()) as GmailMessageListResponse & {
+      nextPageToken?: string;
+    };
+    for (const entry of page_.messages ?? []) {
+      if (!messageIds.includes(entry.id)) {
+        messageIds.push(entry.id);
+      }
+    }
+    pageToken = page_.nextPageToken;
+    if (!pageToken) break;
+  }
+  return messageIds;
+}
+
+/**
  * The mailbox's current history id (`users.getProfile`): what a first sync
  * cycle initializes its cursor to, and what an expired cursor re-initializes
  * to. Not a read of any message — a marker meaning "everything before this

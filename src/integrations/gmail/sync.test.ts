@@ -10,6 +10,7 @@ import {
   getProfileHistoryId,
   GmailHistoryExpiredError,
   listGmailHistory,
+  listGmailWindow,
 } from './api';
 
 function fetchJson(body: unknown, status = 200): typeof fetch {
@@ -52,6 +53,47 @@ describe('listGmailHistory', () => {
     const impl = fetchJson({ error: { code: 500 } }, 500);
     await expect(listGmailHistory({ accessToken: 'tok', fetchImpl: impl }, '5')).rejects.toThrow(
       'Gmail history failed (500).',
+    );
+  });
+});
+
+describe('listGmailWindow', () => {
+  /** A fetch stub that answers each page URL from a map. */
+  function fetchPages(pages: Record<string, unknown>): typeof fetch {
+    return (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = pages[url.includes('pageToken=') ? (url.split('pageToken=')[1] ?? '') : 'first'];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+  }
+
+  it('queries the chosen newer_than window and returns the ids', async () => {
+    let requested = '';
+    const impl = (async (input: RequestInfo | URL) => {
+      requested = String(input);
+      return new Response(JSON.stringify({ messages: [{ id: 'a' }, { id: 'b' }] }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+    const result = await listGmailWindow({ accessToken: 'tok', fetchImpl: impl }, 7);
+    expect(result).toEqual(['a', 'b']);
+    expect(requested).toContain('q=newer_than%3A7d');
+    expect(requested).toContain('maxResults=500');
+  });
+
+  it('follows page tokens and dedupes an id listed on two pages', async () => {
+    const impl = fetchPages({
+      first: { messages: [{ id: 'a' }, { id: 'b' }], nextPageToken: 'PAGE2' },
+      PAGE2: { messages: [{ id: 'b' }, { id: 'c' }] },
+    });
+    const result = await listGmailWindow({ accessToken: 'tok', fetchImpl: impl }, 30);
+    expect(result).toEqual(['a', 'b', 'c']);
+  });
+
+  it('throws an ordinary error on a non-2xx', async () => {
+    const impl = fetchJson({ error: { code: 500 } }, 500);
+    await expect(listGmailWindow({ accessToken: 'tok', fetchImpl: impl }, 7)).rejects.toThrow(
+      'Gmail window list failed (500).',
     );
   });
 });
