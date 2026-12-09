@@ -19,6 +19,11 @@ import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
 import { createNotionConnector } from '@/integrations/notion';
 import { buildSlackInstallUrl, exchangeSlackCode } from '@/integrations/slack/real';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
+import {
+  exchangeGithubUserCode,
+  userCanAccessGithubInstallation,
+} from '@/integrations/github/oauth';
+import { buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import { parseSiteList, parseStarterPrompts, type StarterPromptsResult } from './copy';
 import type { ConnectorKind } from './copy';
 
@@ -264,34 +269,100 @@ export async function completeSlackConnect(
 
 /**
  * W-56: the GitHub connect start. The app's slug is required — without it
- * there is nothing to send the workspace to.
+ * there is nothing to send the workspace to. The state is signed and bound
+ * to the workspace (the Gmail flow's anti-forgery scheme); the callback
+ * verifies it, though the signed state alone never proves installation
+ * ownership — that proof is the user-authorization check in the finish.
  */
 export function startGithubConnect(
-  env: Pick<Env, 'githubAppSlug'>,
+  env: Pick<Env, 'betterAuthSecret' | 'githubAppSlug'>,
+  organizationId: string,
+  nonce?: string,
 ): { mode: 'redirect'; url: string } | { mode: 'unconfigured'; reason: string } {
-  if (!env.githubAppSlug) {
+  if (!env.githubAppSlug || !env.betterAuthSecret) {
     return { mode: 'unconfigured', reason: 'GitHub is not configured for this deployment yet.' };
   }
   return {
     mode: 'redirect',
-    url: buildGithubInstallUrl(env.githubAppSlug, 'connectors'),
+    url: buildGithubInstallUrl(
+      env.githubAppSlug,
+      buildSignedState(organizationId, env.betterAuthSecret, nonce),
+    ),
   };
 }
 
-/** The callback's finish (W-56): mint a token to prove the install, then record it. */
+/**
+ * The callback's finish (W-56), after the red team audit's finding 3
+ * (2026-12-09): verify the signed state, prove the signed-in user can access
+ * the installation through a user-authorization code (the real gate —
+ * minting a token succeeds for every installation of Pigeon's app, so it
+ * proves nothing about the requester), then mint a token and record the
+ * connection.
+ */
 export async function completeGithubConnect(
   db: AnyDb,
-  env: Pick<Env, 'appEnv' | 'githubAppId' | 'githubPrivateKey'>,
-  input: { organizationId: string; installationId: string; connectedById: string },
+  env: Pick<
+    Env,
+    | 'betterAuthSecret'
+    | 'githubAppId'
+    | 'githubPrivateKey'
+    | 'githubAppClientId'
+    | 'githubAppClientSecret'
+  >,
+  input: {
+    organizationId: string;
+    installationId: string;
+    connectedById: string;
+    state: string | undefined;
+    code: string | undefined;
+    /** For tests: a fixed clock and an offline transport. */
+    now?: number;
+    fetchImpl?: typeof fetch;
+  },
 ): Promise<{ ok: true } | ConnectFailure> {
-  if (!env.githubAppId || !env.githubPrivateKey) {
+  if (!env.betterAuthSecret || !env.githubAppId || !env.githubPrivateKey) {
     return { ok: false, reason: 'GitHub is not configured for this deployment yet.' };
   }
+  if (!input.state || !input.code) {
+    // With the app's "Request user authorization (OAuth) during installation"
+    // setting on, GitHub always returns the code; its absence means the
+    // trip never authorized this user — refuse, never connect.
+    return {
+      ok: false,
+      reason: 'GitHub did not complete the connection proof. Start the connection again.',
+    };
+  }
   try {
+    const state = verifySignedState(input.state, env.betterAuthSecret, input.now);
+    if (state.organizationId !== input.organizationId) {
+      return {
+        ok: false,
+        reason: 'That connection was started in a different workspace. Try again.',
+      };
+    }
+    if (!env.githubAppClientId || !env.githubAppClientSecret) {
+      return { ok: false, reason: 'GitHub is not configured for this deployment yet.' };
+    }
+    const { userToken } = await exchangeGithubUserCode(
+      { clientId: env.githubAppClientId, clientSecret: env.githubAppClientSecret },
+      { code: input.code, fetchImpl: input.fetchImpl },
+    );
+    const ownsInstallation = await userCanAccessGithubInstallation({
+      userToken,
+      installationId: input.installationId,
+      fetchImpl: input.fetchImpl,
+    });
+    if (!ownsInstallation) {
+      return {
+        ok: false,
+        reason:
+          'GitHub did not authorize your account for that installation. Install the app yourself, or ask its administrator to connect this workspace.',
+      };
+    }
     await guardConnectorFault(db, input.organizationId, 'github');
     await mintInstallationToken(
       { appId: env.githubAppId, privateKey: env.githubPrivateKey },
-      { installationId: input.installationId },
+      { installationId: input.installationId, fetchImpl: input.fetchImpl },
     );
   } catch (error) {
     return {
