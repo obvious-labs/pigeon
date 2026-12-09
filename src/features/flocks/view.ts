@@ -140,7 +140,9 @@ export function returnFlightView(input: {
   log: { when: Date; detail: string }[];
   preview: { subject: string; body: string } | null;
 }): ReturnFlightView {
-  const landed = input.outcome === 'flock_landed';
+  // K-11: the flight's persisted outcome names the partial case directly,
+  // so a delivery failure is visible even though the flock did land.
+  const landed = input.outcome === 'flock_landed' || input.outcome === 'partial';
   if (landed && input.failed > 0) {
     return {
       armed: true,
@@ -211,4 +213,34 @@ export function landedLine(input: {
 /** The hunch banner's second line (K-2). */
 export function hunchBannerLine(sampleSize: number, subject: string): string {
   return `"${subject}" from ${sampleSize} different teams.`;
+}
+
+/**
+ * The detail header's teams chip (K-4): the distinct companies behind the
+ * flock's members, as the prototype's "29 teams" chip counts them.
+ */
+export function teamsChipLabel(companies: (string | null)[]): string {
+  const distinct = new Set(companies.filter((company) => company !== null && company !== ''));
+  const count = distinct.size;
+  return count === 1 ? '1 team' : `${count} teams`;
+}
+
+/**
+ * One "Said to the flock so far" entry (K-12), the prototype's words:
+ * the quoted update text, then who sent it and how many it reached —
+ * "Sent to all 41 by Wren just now." for a fresh update, the weekday
+ * when it is older.
+ */
+export function flockUpdateLine(input: {
+  body: string;
+  sentByName: string;
+  toldCount: number;
+  createdAt: Date;
+  now: Date;
+}): string {
+  const when =
+    input.now.getTime() - input.createdAt.getTime() < 3_600_000
+      ? 'just now'
+      : `on ${DAY_NAMES[input.createdAt.getDay()]!}`;
+  return `“${input.body}” Sent to all ${input.toldCount} by ${input.sentByName} ${when}.`;
 }

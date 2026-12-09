@@ -58,6 +58,8 @@ export function returnFlightLandedSilentWords(issueNumber: number): string {
 export function partialRetryLine(name: string, reason: string): string {
   return `${name}: ${reason}`;
 }
+/** The partial card's retry affordance (K-11). */
+export const RETRY_MISSED_NOTES_LABEL = 'Send once to the people who were not told:';
 
 /** The linked issue card (K-4, K-6). */
 export const LINK_AN_ISSUE_LABEL = 'Link an issue';

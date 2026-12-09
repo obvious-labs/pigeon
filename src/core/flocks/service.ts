@@ -5,6 +5,8 @@
  * a merged PR lands the flock and one personal note per person goes out
  * on the channel they used, nobody twice.
  */
+import { randomUUID } from 'node:crypto';
+
 import {
   addFlockMember,
   createFlock,
@@ -19,10 +21,16 @@ import {
   getReturnFlight,
   linkFlockIssue,
   listFlockMembers,
+  listHunches,
+  listIncomingMessagesSince,
+  listUndeliveredReturnFlightNotes,
   markFlockLanded,
+  recordFlockUpdate,
   recordReturnFlightEvent,
   recordReturnFlightNote,
+  recordReturnFlightNoteRetry,
   setReturnFlightArmed,
+  setReturnFlightOutcome,
   updateFlockIssueStatus,
   upsertHunch,
   attachHunchToFlock,
@@ -30,6 +38,7 @@ import {
   listConversationSubjects,
 } from '@/data-access/flocks';
 import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
+import { addMessage } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
 import { flockLiveConnectors } from './connectors';
@@ -218,7 +227,101 @@ export async function landFlock(
       reason: delivery.reason,
     });
   }
+  // The flight's own row records the outcome (K-11): the partial card and
+  // the retry affordance read it from here, not from the notes alone.
+  await setReturnFlightOutcome(db, {
+    organizationId: input.organizationId,
+    returnFlightId: flight.id,
+    outcome: failed > 0 ? 'partial' : 'flock_landed',
+    failedCount: failed,
+  });
   return { ok: true, told, failed, notes };
+}
+
+/**
+ * The write-once-to-the-missed affordance (K-11): the same personal note
+ * goes out only to the people whose note was not delivered, and the
+ * ledger row each person already has is updated in place. People already
+ * told are never sent a second note; a second retry with nobody left
+ * sends nothing.
+ */
+export async function retryMissedReturnFlightNotes(
+  db: AnyDb,
+  connectors: FlockDeliveryConnectors,
+  input: { organizationId: string; flockId: string },
+): Promise<{ ok: true; sent: number; failed: number } | { ok: false; reason: 'not_found' }> {
+  const currentFlock = await getFlock(db, input.organizationId, input.flockId);
+  if (!currentFlock) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const flight = await getReturnFlight(db, input.organizationId, input.flockId);
+  if (!flight) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const missed = await listUndeliveredReturnFlightNotes(db, input.organizationId, flight.id);
+  if (missed.length === 0) {
+    return { ok: true, sent: 0, failed: 0 };
+  }
+  const members = await listFlockMembers(db, input.organizationId, input.flockId);
+  const memberByConversation = new Map(members.map((member) => [member.conversationId, member]));
+  let sent = 0;
+  let failed = 0;
+  for (const note of missed) {
+    const member = memberByConversation.get(note.conversationId);
+    if (!member) {
+      continue;
+    }
+    const firstName = member.customerName.split(' ')[0] ?? member.customerName;
+    const personal = personalNote({
+      firstName,
+      flockTitle: currentFlock.title,
+      firstMessage: member.firstMessageBody ?? member.subject,
+    });
+    const slackThreadId =
+      member.channel === 'slack'
+        ? ((await findSlackThreadIdForConversation(
+            db,
+            input.organizationId,
+            member.conversationId,
+          )) ?? null)
+        : null;
+    const delivery = await deliverNote(connectors, {
+      channel: member.channel,
+      customerEmail: member.customerEmail,
+      slackThreadId,
+      subject: personal.subject,
+      body: personal.body,
+    });
+    if (delivery.delivered) {
+      sent += 1;
+    } else {
+      failed += 1;
+    }
+    await recordReturnFlightNoteRetry(db, {
+      organizationId: input.organizationId,
+      returnFlightId: flight.id,
+      conversationId: member.conversationId,
+      channel: member.channel ?? 'gmail',
+      delivered: delivery.delivered,
+      failureReason: delivery.reason,
+    });
+  }
+  await setReturnFlightOutcome(db, {
+    organizationId: input.organizationId,
+    returnFlightId: flight.id,
+    outcome: failed > 0 ? 'partial' : 'flock_landed',
+    failedCount: failed,
+  });
+  await recordReturnFlightEvent(db, {
+    organizationId: input.organizationId,
+    returnFlightId: flight.id,
+    event: 'landed',
+    detail:
+      failed > 0
+        ? `The missed notes were tried again. ${failed} still could not be delivered.`
+        : `The missed notes went out. All ${sent + failed} people were told.`,
+  });
+  return { ok: true, sent, failed };
 }
 
 /**
@@ -284,6 +387,59 @@ export async function raiseHunch(
   return { raised: true, fingerprint, hunchId: hunch.id };
 }
 
+/** How long after a message arrives Ami may still count it in a sample (K-3). */
+const HUNCH_LOOKBACK_HOURS = 24;
+
+/**
+ * The clustering step behind K-3, called from every intake seam after a
+ * message is stored: the workspace's incoming messages of the last day
+ * are grouped by fingerprint, each group counts distinct customers, and
+ * a group at the threshold raises (or refreshes) one hunch. A dismissed
+ * fingerprint never raises again. A failure here never fails the intake.
+ */
+export async function clusterHunches(
+  db: AnyDb,
+  input: { organizationId: string },
+): Promise<{ raised: boolean; fingerprint: string | null }> {
+  const since = new Date(Date.now() - HUNCH_LOOKBACK_HOURS * 3_600_000);
+  const rows = await listIncomingMessagesSince(db, input.organizationId, since);
+  const groups = new Map<string, { customers: Set<string>; conversationIds: string[] }>();
+  for (const row of rows) {
+    const fingerprint = fingerprintFromText(row.body);
+    if (!fingerprint) {
+      continue;
+    }
+    let group = groups.get(fingerprint);
+    if (!group) {
+      group = { customers: new Set(), conversationIds: [] };
+      groups.set(fingerprint, group);
+    }
+    group.customers.add(row.customerId);
+    if (!group.conversationIds.includes(row.conversationId)) {
+      group.conversationIds.push(row.conversationId);
+    }
+  }
+  const existing = await listHunches(db, input.organizationId);
+  for (const [fingerprint, group] of groups) {
+    if (!isHunchWorthy(group.customers.size)) {
+      continue;
+    }
+    // A dismissed fingerprint is never raised again (K-2's tombstone).
+    if (existing.some((hunch) => hunch.fingerprint === fingerprint && hunch.dismissedAt)) {
+      continue;
+    }
+    const hunch = await upsertHunch(db, {
+      organizationId: input.organizationId,
+      fingerprint,
+      sampleSize: group.customers.size,
+      sampleConversationIds: group.conversationIds,
+      customerCount: group.customers.size,
+    });
+    return { raised: true, fingerprint: hunch.fingerprint };
+  }
+  return { raised: false, fingerprint: null };
+}
+
 /** "Not related" (K-2): the hunch is dismissed and never raised again. */
 export async function dismissHunchForever(
   db: AnyDb,
@@ -319,9 +475,12 @@ export async function makeFlockFromHunch(
   const subjects = await listConversationSubjects(db, input.organizationId, conversationIds);
   // The sample's first subject is the problem's name (K-2's banner line).
   const title = subjects[0] ?? 'A problem Ami spotted';
+  // The hunch's fingerprint rides on the flock (K-5): later messages that
+  // match it auto-join, once per person.
   const created = await createFlock(db, {
     organizationId: input.organizationId,
     title,
+    fingerprint: hunch.fingerprint,
   });
   for (const conversationId of conversationIds) {
     await addFlockMember(db, {
@@ -408,7 +567,10 @@ export async function setReturnFlight(
 /**
  * The flock-wide update (K-12): one message, sent once per person, from
  * the sender's name, on the channel they wrote on and in their own
- * thread. The per-person dedupe is the note table's unique index.
+ * thread. A delivered update is also written into the customer's own
+ * conversation as an outgoing message, so the thread they see carries
+ * it; a failed delivery writes no message row. The per-person dedupe is
+ * the note table's unique index.
  */
 export async function sendFlockUpdate(
   db: AnyDb,
@@ -434,7 +596,9 @@ export async function sendFlockUpdate(
   let failed = 0;
   for (const member of members) {
     const firstName = member.customerName.split(' ')[0] ?? member.customerName;
-    const body = `Hi ${firstName}, ${input.senderName} wrote: ${input.body}`;
+    // The prototype's preview body: "Hi Nell, the fix for Safari exports
+    // is in review now." The sender is named in the subject, not the body.
+    const body = `Hi ${firstName}, ${input.body}`;
     const slackThreadId =
       member.channel === 'slack'
         ? ((await findSlackThreadIdForConversation(
@@ -452,6 +616,19 @@ export async function sendFlockUpdate(
     });
     if (delivery.delivered) {
       sent += 1;
+      // The update lands in the customer's own thread (K-12): the same
+      // words the connector delivered, attributed to the sender. A person
+      // whose note failed sees nothing they never got.
+      await addMessage(db, {
+        id: randomUUID(),
+        conversationId: member.conversationId,
+        organizationId: input.organizationId,
+        direction: 'outgoing',
+        channel: member.channel ?? 'gmail',
+        body,
+        sentByType: 'user',
+        sentByUserId: input.senderId,
+      });
     } else {
       failed += 1;
     }
@@ -464,6 +641,17 @@ export async function sendFlockUpdate(
       failureReason: delivery.reason,
     });
   }
+  // The card quotes the words and names the sender (K-12): the update is
+  // kept on the flight, beside the per-person ledger.
+  await recordFlockUpdate(db, {
+    organizationId: input.organizationId,
+    flockId: input.flockId,
+    body: input.body,
+    sentById: input.senderId,
+    sentByName: input.senderName,
+    toldCount: sent,
+    failedCount: failed,
+  });
   await recordReturnFlightEvent(db, {
     organizationId: input.organizationId,
     returnFlightId: flight.id,

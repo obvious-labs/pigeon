@@ -26,22 +26,27 @@ import {
   getFlockIssue,
   getReturnFlight,
   listFlockMembers,
+  listFlockUpdates,
   listFlocks,
   listReturnFlightEvents,
   listReturnFlightNotes,
 } from '@/data-access/flocks';
 import { getDb } from '@/db';
 import { LinkIssueForm } from '@/features/flocks/LinkIssueForm';
+import { RetryMissedNotes } from '@/features/flocks/RetryMissedNotes';
 import { ReturnFlightSwitch } from '@/features/flocks/ReturnFlightSwitch';
 import { UpdateComposer } from '@/features/flocks/UpdateComposer';
 import {
   arrivalCounts,
+  flockUpdateLine,
   issueChipTone,
   issueProgressSteps,
   memberVia,
   returnFlightView,
+  teamsChipLabel,
 } from '@/features/flocks/view';
 import { linkIssueAction } from '../link-issue-action';
+import { retryMissedNotesAction } from '../retry-missed-notes-action';
 import { sendFlockUpdateAction } from '../send-update-action';
 import { setReturnFlightAction } from '../set-return-flight-action';
 
@@ -81,9 +86,10 @@ export default async function FlockDetailPage({
     getFlockIssue(db, organizationId, flockId),
     getReturnFlight(db, organizationId, flockId),
   ]);
-  const [events, notes, others] = await Promise.all([
+  const [events, notes, updates, others] = await Promise.all([
     flight ? listReturnFlightEvents(db, organizationId, flight.id) : Promise.resolve([]),
     flight ? listReturnFlightNotes(db, organizationId, flight.id) : Promise.resolve([]),
+    listFlockUpdates(db, organizationId, flockId),
     listFlocks(db, organizationId),
   ]);
 
@@ -145,6 +151,7 @@ export default async function FlockDetailPage({
             <Chip tone="neutral">
               Started {new Date(flock.createdAt).toLocaleDateString('en-US', { weekday: 'long' })}
             </Chip>
+            <Chip tone="neutral">{teamsChipLabel(members.map((member) => member.company))}</Chip>
             <Chip tone="neutral">
               {members.length} {members.length === 1 ? 'person' : 'people'}
             </Chip>
@@ -262,6 +269,13 @@ export default async function FlockDetailPage({
                 ))}
               </ul>
             ) : null}
+            {flightView.missed && flightView.missed.length > 0 ? (
+              <RetryMissedNotes
+                flockId={flockId}
+                missedCount={flightView.missed.length}
+                retry={retryMissedNotesAction}
+              />
+            ) : null}
             {flightView.log && flightView.log.length > 0 ? (
               <div>
                 <p className="pg-t-label">{RETURN_FLIGHT_LOG_LABEL}</p>
@@ -278,14 +292,19 @@ export default async function FlockDetailPage({
           </section>
           <Card>
             <h2 className="pg-t-heading">{SAID_SO_FAR_HEADING}</h2>
-            {notes.length === 0 ? (
+            {updates.length === 0 ? (
               <p className="fl-body">{SAID_SO_FAR_EMPTY}</p>
             ) : (
               <ul className="fl-updates">
-                {notes.map((note) => (
-                  <li key={note.id} className="fl-body">
-                    {note.delivered ? 'Delivered' : 'Not delivered'} on{' '}
-                    {new Date(note.createdAt).toLocaleDateString('en-US', { weekday: 'long' })}.
+                {updates.map((update) => (
+                  <li key={update.id} className="fl-body">
+                    {flockUpdateLine({
+                      body: update.body,
+                      sentByName: update.sentByName,
+                      toldCount: update.toldCount,
+                      createdAt: update.createdAt,
+                      now,
+                    })}
                   </li>
                 ))}
               </ul>

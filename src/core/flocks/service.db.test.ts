@@ -3,11 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   autoJoinFlock,
   checkFlockLandings,
+  clusterHunches,
   dismissHunchForever,
   landFlock,
   linkIssue,
   makeFlockFromHunch,
   raiseHunch,
+  retryMissedReturnFlightNotes,
+  sendFlockUpdate,
   setReturnFlight,
 } from './service';
 import {
@@ -16,8 +19,11 @@ import {
   listFlockMembers,
   listOpenHunches,
   listReturnFlightEvents,
+  listReturnFlightNotes,
+  listUndeliveredReturnFlightNotes,
   updateFlockIssueStatus,
 } from '@/data-access/flocks';
+import { listMessages } from '@/data-access/inbox';
 import { createEmailDouble } from '@/test-support/email-double';
 import { createGithubDouble } from '@/test-support/github-double';
 import { createSlackDouble } from '@/test-support/slack-double';
@@ -506,5 +512,192 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(flockMembers).toHaveLength(1);
       expect(flockMembers[0]!.customerName).toBe('Ada Lin');
     }
+  });
+
+  it('raises a hunch from the intake clustering step at three customers (K-3)', async () => {
+    // Two different customers below the threshold raise nothing.
+    for (const name of ['Hana Ito', 'Marco Diaz']) {
+      await seedConversation(t, {
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        customerName: name,
+        customerEmail: `${name.split(' ')[0]!.toLowerCase()}+${++seedCounter}@walkthrough.example`,
+        channel: 'gmail',
+        body: 'the mobile app crashes on launch',
+      });
+    }
+    const below = await clusterHunches(t.db, { organizationId: orgId });
+    expect(below.raised).toBe(false);
+
+    // A third different customer with the same problem raises the hunch.
+    // The words are identical to the first two: clustering groups by
+    // fingerprint, and three distinct customers at one fingerprint is
+    // the threshold.
+    await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Selin Aksoy',
+      customerEmail: `selin+${++seedCounter}@walkthrough.example`,
+      channel: 'gmail',
+      body: 'the mobile app crashes on launch',
+    });
+    const at = await clusterHunches(t.db, { organizationId: orgId });
+    expect(at.raised).toBe(true);
+    const open = await listOpenHunches(t.db, orgId);
+    const raised = open.find((candidate) => candidate.fingerprint === at.fingerprint);
+    expect(raised).toBeTruthy();
+    expect(raised!.customerCount).toBe(3);
+  });
+
+  it('retries only the missed notes, once each (K-11)', async () => {
+    const email = createEmailDouble();
+    const connectors: FlockDeliveryConnectors = { email }; // no Slack connector
+    const github = createGithubDouble();
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Search returns stale results',
+      fingerprint: 'search returns stale results',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'birdseed/app',
+      issueNumber: 212,
+      linkedById: userId,
+    });
+    const nell = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Nell Abara',
+      customerEmail: `nell+${++seedCounter}@fieldnote.example`,
+      channel: 'gmail',
+      body: 'search returns stale results',
+    });
+    const viktor = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Viktor Reyes',
+      customerEmail: null,
+      channel: 'slack',
+      body: 'search returns stale results',
+      externalThreadId: 'T1.thread3',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: nell,
+      messageText: 'search returns stale results',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: viktor,
+      messageText: 'search returns stale results',
+    });
+
+    const landed = await landFlock(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+    });
+    expect(landed.ok).toBe(true);
+    if (!landed.ok) return;
+    expect(landed.told).toBe(1);
+    expect(landed.failed).toBe(1);
+
+    // The flight's outcome row records the partial case (K-11).
+    const flight = await getReturnFlight(t.db, orgId, flock.id);
+    expect(flight?.outcome).toBe('partial');
+    expect(flight?.failedCount).toBe(1);
+    const missed = await listUndeliveredReturnFlightNotes(t.db, orgId, flight!.id);
+    expect(missed).toHaveLength(1);
+
+    // The workspace connects Slack, then the retry sends once more, only
+    // to the person who was missed.
+    const slack = createSlackDouble();
+    const retryConnectors: FlockDeliveryConnectors = { email, slack };
+    const retry = await retryMissedReturnFlightNotes(t.db, retryConnectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+    });
+    expect(retry.ok).toBe(true);
+    if (retry.ok) {
+      expect(retry.sent).toBe(1);
+      expect(retry.failed).toBe(0);
+    }
+    // Nell (already told) gets no second email: the retry went to Viktor
+    // on Slack, so the email outbox is unchanged.
+    expect(email.outbox).toHaveLength(1);
+    // Viktor's missed note went out on his Slack thread.
+    expect(slack.outbox).toHaveLength(1);
+    expect(slack.outbox[0]!.threadId).toBe('T1.thread3');
+    const notes = await listReturnFlightNotes(t.db, orgId, flight!.id);
+    expect(notes.filter((note) => note.delivered)).toHaveLength(2);
+
+    // A second retry with nobody left sends nothing.
+    const again = await retryMissedReturnFlightNotes(t.db, retryConnectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+    });
+    expect(again.ok).toBe(true);
+    if (again.ok) {
+      expect(again.sent).toBe(0);
+    }
+    expect(email.outbox).toHaveLength(1);
+    expect(slack.outbox).toHaveLength(1);
+  });
+
+  it('writes the flock update into each customer thread and the card history (K-12)', async () => {
+    const email = createEmailDouble();
+    const connectors: FlockDeliveryConnectors = { email };
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Dark mode, please',
+      fingerprint: 'dark mode please',
+    });
+    const nell = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Nell Abara',
+      customerEmail: `nell+${++seedCounter}@fieldnote.example`,
+      channel: 'gmail',
+      body: 'dark mode please',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: nell,
+      messageText: 'dark mode please',
+    });
+
+    const sent = await sendFlockUpdate(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+      senderId: userId,
+      senderName: 'Wren',
+      body: 'The fix is live for everyone now.',
+    });
+    expect(sent.ok).toBe(true);
+
+    // The update appears in the customer's own thread, the prototype's
+    // words: "Hi Nell, <the update text>." with the sender named on the
+    // card, not in the body.
+    const thread = await listMessages(t.db, orgId, nell);
+    const update = thread.find(
+      (row) => row.direction === 'outgoing' && row.body.includes('The fix is live'),
+    );
+    expect(update).toBeTruthy();
+    expect(update!.body).toBe('Hi Nell, The fix is live for everyone now.');
+
+    // A second send reaches the person once per update, and the card
+    // history keeps both updates with sender and reach.
+    const second = await sendFlockUpdate(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+      senderId: userId,
+      senderName: 'Wren',
+      body: 'Dark mode ships next week.',
+    });
+    expect(second.ok).toBe(true);
+    const threadAfter = await listMessages(t.db, orgId, nell);
+    expect(
+      threadAfter.filter((row) => row.direction === 'outgoing' && row.body.startsWith('Hi Nell,')),
+    ).toHaveLength(2);
   });
 });

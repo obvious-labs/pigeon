@@ -3,7 +3,7 @@
  * function takes `organizationId` and filters on it — scope by
  * construction, never by remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -16,6 +16,8 @@ import {
   flockReturnFlight,
   flockReturnFlightEvent,
   flockReturnFlightNote,
+  flockUpdate,
+  message,
   pigeonhole,
 } from '@/db/schema';
 import type { AnyDb } from './types';
@@ -486,6 +488,8 @@ export async function upsertHunch(
     fingerprint: string;
     sampleSize: number;
     sampleConversationIds?: string[];
+    /** Distinct customers behind the sample (K-3 counts people, not messages). */
+    customerCount?: number;
   },
 ): Promise<typeof flockHunch.$inferSelect> {
   const rows = await db
@@ -496,10 +500,15 @@ export async function upsertHunch(
       fingerprint: input.fingerprint,
       sampleSize: input.sampleSize,
       sampleConversationIds: input.sampleConversationIds,
+      customerCount: input.customerCount ?? 0,
     })
     .onConflictDoUpdate({
       target: [flockHunch.organizationId, flockHunch.fingerprint],
-      set: { sampleSize: input.sampleSize, sampleConversationIds: input.sampleConversationIds },
+      set: {
+        sampleSize: input.sampleSize,
+        sampleConversationIds: input.sampleConversationIds,
+        customerCount: input.customerCount ?? 0,
+      },
     })
     .returning();
   const row = rows[0];
@@ -623,6 +632,17 @@ export async function recordReturnFlightNote(
       delivered: input.delivered,
       failureReason: input.failureReason,
     })
+    // The ledger is one row per person per flight (K-9's once-per-person
+    // rule): a second update or a retry updates the row in place instead
+    // of violating the unique index.
+    .onConflictDoUpdate({
+      target: [flockReturnFlightNote.returnFlightId, flockReturnFlightNote.conversationId],
+      set: {
+        delivered: input.delivered,
+        failureReason: input.failureReason ?? null,
+        createdAt: new Date(),
+      },
+    })
     .returning();
   const inserted = rows[0];
   if (!inserted) {
@@ -643,4 +663,176 @@ export async function getPigeonholeName(
     .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.id, pigeonholeId)))
     .limit(1);
   return rows[0]?.name;
+}
+
+/** Every hunch of the workspace, dismissed ones included (K-3's never-again check). */
+export async function listHunches(
+  db: AnyDb,
+  organizationId: string,
+): Promise<(typeof flockHunch.$inferSelect)[]> {
+  return db
+    .select()
+    .from(flockHunch)
+    .where(eq(flockHunch.organizationId, organizationId))
+    .orderBy(desc(flockHunch.createdAt));
+}
+
+/** The workspace's incoming messages since a moment, one row each (K-3). */
+export interface IncomingMessageRow {
+  conversationId: string;
+  customerId: string;
+  body: string;
+  createdAt: Date;
+}
+
+export async function listIncomingMessagesSince(
+  db: AnyDb,
+  organizationId: string,
+  since: Date,
+): Promise<IncomingMessageRow[]> {
+  return db
+    .select({
+      conversationId: message.conversationId,
+      customerId: conversation.customerId,
+      body: message.body,
+      createdAt: message.createdAt,
+    })
+    .from(message)
+    .innerJoin(conversation, eq(conversation.id, message.conversationId))
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        eq(message.direction, 'incoming'),
+        gte(message.createdAt, since),
+      ),
+    )
+    .orderBy(message.createdAt);
+}
+
+/** Write the flight's landing outcome (K-11): how many notes failed. */
+export async function setReturnFlightOutcome(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    returnFlightId: string;
+    outcome: string;
+    failedCount: number;
+  },
+): Promise<void> {
+  await db
+    .update(flockReturnFlight)
+    .set({ outcome: input.outcome, failedCount: input.failedCount })
+    .where(
+      and(
+        eq(flockReturnFlight.organizationId, input.organizationId),
+        eq(flockReturnFlight.id, input.returnFlightId),
+      ),
+    );
+}
+
+/** The notes of one Return flight that were not delivered (K-11's retry list). */
+export async function listUndeliveredReturnFlightNotes(
+  db: AnyDb,
+  organizationId: string,
+  returnFlightId: string,
+): Promise<(typeof flockReturnFlightNote.$inferSelect)[]> {
+  return db
+    .select()
+    .from(flockReturnFlightNote)
+    .where(
+      and(
+        eq(flockReturnFlightNote.organizationId, organizationId),
+        eq(flockReturnFlightNote.returnFlightId, returnFlightId),
+        eq(flockReturnFlightNote.delivered, false),
+      ),
+    );
+}
+
+/**
+ * Record a retry of one person's note (K-11): the per-person ledger stays
+ * one row per person — the unique index turns the retry into an update of
+ * the delivered state, so nobody is ever counted twice.
+ */
+export async function recordReturnFlightNoteRetry(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    returnFlightId: string;
+    conversationId: string;
+    channel: string;
+    delivered: boolean;
+    failureReason?: string;
+  },
+): Promise<typeof flockReturnFlightNote.$inferSelect> {
+  const rows = await db
+    .insert(flockReturnFlightNote)
+    .values({
+      id: randomUUID(),
+      returnFlightId: input.returnFlightId,
+      conversationId: input.conversationId,
+      organizationId: input.organizationId,
+      channel: input.channel,
+      delivered: input.delivered,
+      failureReason: input.failureReason,
+    })
+    .onConflictDoUpdate({
+      target: [flockReturnFlightNote.returnFlightId, flockReturnFlightNote.conversationId],
+      set: {
+        delivered: input.delivered,
+        failureReason: input.failureReason ?? null,
+        createdAt: new Date(),
+      },
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error('Return flight note retry returned no row');
+  }
+  return row;
+}
+
+/** One flock-wide update (K-12): the words, who sent them, how many went out. */
+export async function recordFlockUpdate(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    flockId: string;
+    body: string;
+    sentById: string | null;
+    sentByName: string;
+    toldCount: number;
+    failedCount: number;
+  },
+): Promise<typeof flockUpdate.$inferSelect> {
+  const rows = await db
+    .insert(flockUpdate)
+    .values({
+      id: randomUUID(),
+      flockId: input.flockId,
+      organizationId: input.organizationId,
+      body: input.body,
+      sentById: input.sentById,
+      sentByName: input.sentByName,
+      toldCount: input.toldCount,
+      failedCount: input.failedCount,
+    })
+    .returning();
+  const inserted = rows[0];
+  if (!inserted) {
+    throw new Error('Flock update insert returned no row');
+  }
+  return inserted;
+}
+
+/** A flock's updates, oldest first (K-12's "Said to the flock so far"). */
+export async function listFlockUpdates(
+  db: AnyDb,
+  organizationId: string,
+  flockId: string,
+): Promise<(typeof flockUpdate.$inferSelect)[]> {
+  return db
+    .select()
+    .from(flockUpdate)
+    .where(and(eq(flockUpdate.organizationId, organizationId), eq(flockUpdate.flockId, flockId)))
+    .orderBy(flockUpdate.createdAt);
 }

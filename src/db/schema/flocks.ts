@@ -180,6 +180,12 @@ export const flockHunch = pgTable(
     sampleSize: integer('sample_size').notNull(),
     /** The conversations the hunch's sample came from (K-2's "Make it a flock"). */
     sampleConversationIds: text('sample_conversation_ids').array(),
+    /**
+     * The distinct customers behind the sample (K-3 counts people, not
+     * messages): the number the threshold is judged on, kept beside the
+     * sample so the banner can say "from four different teams".
+     */
+    customerCount: integer('customer_count').notNull().default(0),
     flockId: text('flock_id').references(() => flock.id, { onDelete: 'set null' }),
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -205,4 +211,30 @@ export const houseRule = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('house_rule_org_idx').on(table.organizationId, table.createdAt)],
+);
+
+/**
+ * A flock-wide update (K-12): the words a person sent to every member of the
+ * flock, kept so the detail card can quote the text and say who sent it and
+ * how many people it reached. Append-only; the per-person ledger lives in
+ * flock_return_flight_note.
+ */
+export const flockUpdate = pgTable(
+  'flock_update',
+  {
+    id: text('id').primaryKey(),
+    flockId: text('flock_id')
+      .notNull()
+      .references(() => flock.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    sentById: text('sent_by_id').references(() => user.id, { onDelete: 'set null' }),
+    sentByName: text('sent_by_name').notNull(),
+    toldCount: integer('told_count').notNull().default(0),
+    failedCount: integer('failed_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('flock_update_flock_idx').on(table.flockId, table.createdAt)],
 );

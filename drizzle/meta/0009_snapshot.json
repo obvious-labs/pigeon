@@ -1,6 +1,6 @@
 {
-  "id": "13159bf9-d756-4957-90b8-76aa86beab88",
-  "prevId": "573d1522-3d2c-4ed6-a5f9-60c80b7ca418",
+  "id": "185339c7-0ca2-4061-8c86-eb1f5ed004cd",
+  "prevId": "13159bf9-d756-4957-90b8-76aa86beab88",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1195,18 +1195,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "starter_prompts": {
-          "name": "starter_prompts",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "connected_by_id": {
-          "name": "connected_by_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "last_synced_at": {
           "name": "last_synced_at",
           "type": "timestamp with time zone",
@@ -1256,19 +1244,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connector_connected_by_id_user_id_fk": {
-          "name": "connector_connected_by_id_user_id_fk",
-          "tableFrom": "connector",
-          "tableTo": "user",
-          "columnsFrom": [
-            "connected_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1654,6 +1629,13 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": false
+        },
+        "customer_count": {
+          "name": "customer_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "flock_id": {
           "name": "flock_id",
@@ -2316,6 +2298,138 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.flock_update": {
+      "name": "flock_update",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "flock_id": {
+          "name": "flock_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_by_id": {
+          "name": "sent_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_by_name": {
+          "name": "sent_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "told_count": {
+          "name": "told_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "failed_count": {
+          "name": "failed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "flock_update_flock_idx": {
+          "name": "flock_update_flock_idx",
+          "columns": [
+            {
+              "expression": "flock_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "flock_update_flock_id_flock_id_fk": {
+          "name": "flock_update_flock_id_flock_id_fk",
+          "tableFrom": "flock_update",
+          "tableTo": "flock",
+          "columnsFrom": [
+            "flock_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "flock_update_organization_id_organization_id_fk": {
+          "name": "flock_update_organization_id_organization_id_fk",
+          "tableFrom": "flock_update",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "flock_update_sent_by_id_user_id_fk": {
+          "name": "flock_update_sent_by_id_user_id_fk",
+          "tableFrom": "flock_update",
+          "tableTo": "user",
+          "columnsFrom": [
+            "sent_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
