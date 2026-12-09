@@ -89,18 +89,10 @@
   font-size: 14px;
 }
 
-.connectors-cards,
-.connectors-nest-list {
+.connectors-cards {
   display: grid;
   gap: var(--space-4);
-}
-
-.connectors-cards {
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-}
-
-.connectors-nest-list {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 .connector-card {
@@ -187,12 +179,62 @@
   color: #b3261e;
 }
 
-.connector-nest-card {
+/* The nest box: the prototype draws the whole section as one wash card
+   (connect.html .cn-nest), the vote grid laid out inside it. */
+.connectors-nest {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 16px 18px;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.connectors-nest-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.connectors-nest-sub {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 14px;
+}
+
+.connectors-nest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+.connectors-nest-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.connectors-nest-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.connectors-nest-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* W-50: the vote count in the mono face, as the prototype's pg-mono. */
+.connectors-nest-votes {
+  font-family: var(--font-mono);
+}
+
+.connectors-nest-why {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 /* The dialogs' shared body rules. */
