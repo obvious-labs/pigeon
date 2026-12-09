@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  armBillingDecline,
   armSharedFault,
+  billingDeclineArmedState,
+  resetBillingDecline,
   resetSharedFault,
   sharedFaultDecision,
   sharedFaultState,
+  takeBillingDecline,
 } from './shared-faults';
 
 /**
@@ -66,5 +70,48 @@ describe('the shared fault state', () => {
 
     sendCopy.resetSharedFault();
     expect(routeCopy.sharedFaultState()).toBeUndefined();
+  });
+});
+
+describe('the shared billing decline', () => {
+  beforeEach(() => {
+    resetBillingDecline();
+  });
+
+  it('starts unarmed', () => {
+    expect(billingDeclineArmedState()).toBe(false);
+    expect(takeBillingDecline()).toBe(false);
+  });
+
+  it('is consumed by the first attempt and then rearms cleanly', () => {
+    armBillingDecline();
+    expect(billingDeclineArmedState()).toBe(true);
+    expect(takeBillingDecline()).toBe(true);
+    expect(takeBillingDecline()).toBe(false);
+    expect(billingDeclineArmedState()).toBe(false);
+
+    armBillingDecline();
+    expect(billingDeclineArmedState()).toBe(true);
+  });
+
+  /**
+   * The same bundle split the email fault proves above, for the billing
+   * decline: the fault route's copy arms, the payment path's copy consults.
+   * A module-scope flag fails this — the T9 finding (W-74), where checkout
+   * succeeded with the switch showing armed.
+   */
+  it('shares the armed decline between separately-loaded copies', async () => {
+    const routeCopy = await import('./shared-faults');
+    routeCopy.armBillingDecline();
+
+    vi.resetModules();
+    const paymentCopy = await import('./shared-faults');
+
+    expect(paymentCopy.billingDeclineArmedState()).toBe(true);
+    expect(paymentCopy.takeBillingDecline()).toBe(true);
+    expect(paymentCopy.takeBillingDecline()).toBe(false);
+
+    paymentCopy.resetBillingDecline();
+    expect(routeCopy.billingDeclineArmedState()).toBe(false);
   });
 });
