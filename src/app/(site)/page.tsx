@@ -609,21 +609,18 @@ export default async function HomePage() {
                   <li>Autonomy policies and audit log</li>
                   <li>A named human (Dee)</li>
                 </ul>
-                {openPigeon ? (
-                  <a
-                    className={`${buttonClass('secondary', 'md')} site-pricing-button`}
-                    href="/inbox/all"
-                  >
-                    Open Pigeon
-                  </a>
-                ) : (
-                  <a
-                    className={`${buttonClass('secondary', 'md')} site-pricing-button`}
-                    href="#top"
-                  >
-                    Send us a message
-                  </a>
-                )}
+                {/*
+                  W-64: "Let's talk" opens an email to hello@trypigeon.app with
+                  the subject "Airforce", here and on the Billing screen, the
+                  same anchor signed in or out (billing.html draws it in every
+                  state).
+                */}
+                <a
+                  className={`${buttonClass('secondary', 'md')} site-pricing-button`}
+                  href="mailto:hello@trypigeon.app?subject=Airforce"
+                >
+                  Let&apos;s talk
+                </a>
               </div>
             </div>
           </div>
