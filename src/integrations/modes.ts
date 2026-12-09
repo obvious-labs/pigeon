@@ -26,3 +26,20 @@ export function resolveAdapterMode(env: Pick<Env, 'appEnv'>): AdapterMode {
     }
   }
 }
+
+/**
+ * Decision 0008's guard, the reverse direction: the emulated adapter is the
+ * CI/sandbox double, so a deployed environment (preview or production) must
+ * never serve a mailbox read through it — even if a caller passes `mode`
+ * explicitly, bypassing `resolveAdapterMode`. Guard violations fail loudly
+ * (the src/env.ts contract), never silently as scripted data in a real
+ * render (the demo-mailbox verdict, todo_O780tOC1, 2026-12-09).
+ */
+export function assertNotEmulatedOnDeployed(env: Pick<Env, 'appEnv'>, mode: AdapterMode): void {
+  if (mode === 'emulated' && (env.appEnv === 'preview' || env.appEnv === 'production')) {
+    throw new Error(
+      `The emulated adapter cannot serve a mailbox read while APP_ENV is ${env.appEnv} ` +
+        '(decision 0008): emulated belongs to CI and sandboxes only.',
+    );
+  }
+}
