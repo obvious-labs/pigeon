@@ -171,7 +171,9 @@ export async function getConversationDetail(
     ]);
 
   // The facts ride on the draft: no draft, no evidence card (W-22).
-  const facts = draftRow ? await listFactsForDraft(db, draftRow.id) : [];
+  const facts = draftRow
+    ? await listFactsForDraft(db, { organizationId, draftId: draftRow.id })
+    : [];
 
   // The holding reply lives on the handoff note (W-34, C-4), not the
   // conversation row: when Ami stepped back it stamped the moment there.

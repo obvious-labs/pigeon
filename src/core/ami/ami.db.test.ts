@@ -19,6 +19,7 @@ import {
   undoDraftWithinWindow,
 } from './send';
 import { createAmiDouble } from '@/test-support/ami-double';
+import { listWorkspaceActivity } from '@/data-access/ami';
 import { createGmailDouble } from '@/test-support/gmail-double';
 import { createSlackDouble } from '@/test-support/slack-double';
 import { createStripeDouble } from '@/test-support/stripe-double';
@@ -29,6 +30,7 @@ import {
   buildOrganization,
   buildPigeonhole,
   buildUser,
+  buildActivityLogEntry,
 } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import {
@@ -187,7 +189,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(reread.senderType).toBe('ami');
 
     // W-22: the looked-up fact is stored on the draft, linked to its source.
-    const facts = await listFactsForDraft(db, reread.id);
+    const facts = await listFactsForDraft(db, { organizationId: orgId, draftId: reread.id });
     expect(facts).toHaveLength(1);
     expect(facts[0]).toMatchObject({
       source: 'stripe',
@@ -825,5 +827,165 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(must(failed, 'draft').status).toBe('failed');
       expect(must(failed, 'draft').failureMessage).toContain('Slack');
     });
+  });
+});
+
+describe('the composer reply never crosses workspaces (audit finding 2)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+  let orgId: string;
+  let otherOrgId: string;
+  let holeId: string;
+  let otherHoleId: string;
+  let userId: string;
+  let otherCustomerId: string;
+
+  beforeEach(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+    const users = await db.insert(user).values([buildUser()]).returning();
+    userId = must(users[0], 'user').id;
+    const orgs = await db
+      .insert(organization)
+      .values([buildOrganization(), buildOrganization()])
+      .returning();
+    orgId = must(orgs[0], 'organization').id;
+    otherOrgId = must(orgs[1], 'organization').id;
+    const holes = await db
+      .insert(pigeonhole)
+      .values([
+        buildPigeonhole({ organizationId: orgId, sortOrder: 0 }),
+        buildPigeonhole({ organizationId: otherOrgId, sortOrder: 0 }),
+      ])
+      .returning();
+    holeId = must(holes[0], 'pigeonhole').id;
+    otherHoleId = must(holes[1], 'pigeonhole').id;
+    const otherCustomers = await db
+      .insert(customer)
+      .values([buildCustomer({ organizationId: otherOrgId })])
+      .returning();
+    otherCustomerId = must(otherCustomers[0], 'customer').id;
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  async function seedForeignConversation() {
+    const rows = await db
+      .insert(conversation)
+      .values(
+        buildConversation({
+          organizationId: otherOrgId,
+          pigeonholeId: otherHoleId,
+          customerId: otherCustomerId,
+          subject: 'The victim conversation',
+        }),
+      )
+      .returning();
+    return must(rows[0], 'conversation');
+  }
+
+  async function seedOwnConversation() {
+    const ownCustomers = await db
+      .insert(customer)
+      .values(buildCustomer({ organizationId: orgId, name: 'Wren Dougherty' }))
+      .returning();
+    const rows = await db
+      .insert(conversation)
+      .values(
+        buildConversation({
+          organizationId: orgId,
+          pigeonholeId: holeId,
+          customerId: must(ownCustomers[0], 'customer').id,
+        }),
+      )
+      .returning();
+    return must(rows[0], 'conversation');
+  }
+
+  it('a reply to another workspace’s conversation is refused (W-63)', async () => {
+    // The victim workspace's conversation — the id an attacker must know.
+    const foreign = await seedForeignConversation();
+
+    // The attack: a signed-in user of orgId calls the composer action with
+    // the victim conversation's id and their own text.
+    const reply = await sendComposerReply(db, {
+      organizationId: orgId,
+      conversationId: foreign.id,
+      body: 'Sent from the wrong workspace.',
+      senderId: userId,
+      now: new Date('2026-12-09T10:00:00.000Z'),
+    });
+    expect(reply).toBeUndefined();
+
+    // Nothing was written anywhere: no draft, no activity row, no thread
+    // message — the victim's data was never touched.
+    expect(await db.select().from(amiDraft)).toHaveLength(0);
+    expect(await db.select().from(activityLog)).toHaveLength(0);
+    const foreignThread = await db
+      .select()
+      .from(message)
+      .where(eq(message.conversationId, foreign.id));
+    expect(foreignThread.some((row) => row.direction === 'outgoing')).toBe(false);
+  });
+
+  it('a reply to the caller’s own conversation still drafts and approves (W-27)', async () => {
+    const mine = await seedOwnConversation();
+
+    const reply = await sendComposerReply(db, {
+      organizationId: orgId,
+      conversationId: mine.id,
+      body: 'Handling this one myself.',
+      senderId: userId,
+      now: new Date('2026-12-09T10:00:00.000Z'),
+    });
+    const draftId = must(reply, 'composer draft').draftId;
+    const draftRows = await db.select().from(amiDraft).where(eq(amiDraft.id, draftId));
+    expect(must(draftRows[0], 'draft').status).toBe('pending_send');
+  });
+
+  it('the activity feed does not surface a foreign conversation’s subject, customer or pigeonhole (W-63)', async () => {
+    const foreign = await seedForeignConversation();
+
+    // The read-leak shape from the audit: a row in my workspace's log that
+    // names a foreign conversation id.
+    await db
+      .insert(activityLog)
+      .values(
+        buildActivityLogEntry({
+          organizationId: orgId,
+          conversationId: foreign.id,
+          action: 'drafted',
+        }),
+      )
+      .returning();
+
+    const rows = await listWorkspaceActivity(db, orgId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.subject).toBeNull();
+    expect(rows[0]?.customerName).toBeNull();
+    expect(rows[0]?.pigeonholeName).toBeNull();
+  });
+
+  it('the activity feed still shows its own conversations’ subject, customer and pigeonhole (W-41)', async () => {
+    const mine = await seedOwnConversation();
+    await db
+      .insert(activityLog)
+      .values(
+        buildActivityLogEntry({
+          organizationId: orgId,
+          conversationId: mine.id,
+          action: 'drafted',
+        }),
+      )
+      .returning();
+
+    const rows = await listWorkspaceActivity(db, orgId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.subject).toBe(mine.subject);
+    expect(rows[0]?.customerName).toBe('Wren Dougherty');
+    expect(rows[0]?.pigeonholeName).toBeDefined();
   });
 });

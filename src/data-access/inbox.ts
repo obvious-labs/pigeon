@@ -38,6 +38,19 @@ const inQueue = sql`(${conversation.status} <> 'done') and (
   ${conversation.snoozedUntil} is null or ${conversation.snoozedUntil} <= now()
 )`;
 
+/**
+ * The workspace's conversation ids as a subquery. `ami_draft` carries no
+ * organization column, so every draft read and write scopes through the
+ * conversation it belongs to — scope by construction, never by remembering
+ * (W-63).
+ */
+function conversationsInOrganization(db: AnyDb, organizationId: string) {
+  return db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(eq(conversation.organizationId, organizationId));
+}
+
 export async function listQueue(
   db: AnyDb,
   organizationId: string,
@@ -592,6 +605,9 @@ export async function createAmiDraft(
     .set({ status: 'set_aside' })
     .where(
       and(
+        // The conversation id comes from the client (W-27's composer), so the
+        // set-aside sweep may only touch drafts this workspace owns.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
         eq(amiDraft.conversationId, input.conversationId),
         or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
       ),
@@ -639,7 +655,15 @@ export async function approveDraft(
       approvedById: input.approvedById,
       refundApproved: input.refundApproved,
     })
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'draft')))
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'draft'),
+        // The draft table carries no organization column; scope through the
+        // conversation's workspace so a foreign draft id does nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+      ),
+    )
     .returning();
   const approved = rows[0];
   if (!approved) {
@@ -667,7 +691,14 @@ export async function undoDraftSend(
   const current = await db
     .select()
     .from(amiDraft)
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'pending_send')))
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'pending_send'),
+        // Undo acts on the caller's workspace's drafts only (W-63).
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+      ),
+    )
     .limit(1);
   const draft = current[0];
   if (!draft || !draft.undoDeadline || draft.undoDeadline <= new Date()) {
@@ -676,7 +707,13 @@ export async function undoDraftSend(
   const rows = await db
     .update(amiDraft)
     .set({ status: 'draft', undoDeadline: null, approvedById: null, refundApproved: false })
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'pending_send')))
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'pending_send'),
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+      ),
+    )
     .returning();
   const undone = rows[0];
   if (!undone) {
@@ -770,14 +807,20 @@ export async function failStaleSendingDrafts(
 }
 
 /** Ami steps back: the person owns the conversation (W-27). */
-export async function setDraftAside(db: AnyDb, draftId: string): Promise<boolean> {
+export async function setDraftAside(
+  db: AnyDb,
+  input: { organizationId: string; draftId: string },
+): Promise<boolean> {
   const rows = await db
     .update(amiDraft)
     .set({ status: 'set_aside' })
     .where(
       and(
-        eq(amiDraft.id, draftId),
+        eq(amiDraft.id, input.draftId),
         or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
+        // The draft table carries no organization column; scope through the
+        // conversation's workspace so a foreign draft id does nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
       ),
     )
     .returning();
@@ -796,6 +839,9 @@ export async function editDraft(
       and(
         eq(amiDraft.id, input.draftId),
         or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'failed')),
+        // The draft table carries no organization column; scope through the
+        // conversation's workspace so a foreign draft id does nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
       ),
     )
     .returning();
@@ -808,12 +854,20 @@ export async function editDraft(
  */
 export async function retryDraftForSend(
   db: AnyDb,
-  input: { draftId: string; undoDeadline: Date },
+  input: { organizationId: string; draftId: string; undoDeadline: Date },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
   const rows = await db
     .update(amiDraft)
     .set({ status: 'pending_send', undoDeadline: input.undoDeadline, failureMessage: null })
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'failed')))
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'failed'),
+        // The draft table carries no organization column; scope through the
+        // conversation's workspace so a foreign draft id does nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+      ),
+    )
     .returning();
   return rows[0];
 }
@@ -853,14 +907,17 @@ export async function getDraftById(
 /** The active draft on a conversation, if any (draft or pending_send). */
 export async function getActiveDraft(
   db: AnyDb,
-  conversationId: string,
+  input: { organizationId: string; conversationId: string },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
   const rows = await db
     .select()
     .from(amiDraft)
     .where(
       and(
-        eq(amiDraft.conversationId, conversationId),
+        // The conversation id is client-supplied on the composer path (W-27);
+        // scope through its workspace so a foreign id reads nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+        eq(amiDraft.conversationId, input.conversationId),
         or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
       ),
     )
@@ -875,12 +932,19 @@ export async function getActiveDraft(
  */
 export async function getLatestDraft(
   db: AnyDb,
-  conversationId: string,
+  input: { organizationId: string; conversationId: string },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
   const rows = await db
     .select()
     .from(amiDraft)
-    .where(eq(amiDraft.conversationId, conversationId))
+    .where(
+      and(
+        // The conversation id is client-supplied on the composer path (W-27);
+        // scope through its workspace so a foreign id reads nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+        eq(amiDraft.conversationId, input.conversationId),
+      ),
+    )
     .orderBy(desc(amiDraft.createdAt), desc(amiDraft.id))
     .limit(1);
   return rows[0];
@@ -915,9 +979,15 @@ export async function getLatestDraftForConversation(
 /** The facts Ami checked for a draft (W-22). */
 export async function listFactsForDraft(
   db: AnyDb,
-  draftId: string,
+  input: { organizationId: string; draftId: string },
 ): Promise<Array<typeof amiFact.$inferSelect>> {
-  return db.select().from(amiFact).where(eq(amiFact.draftId, draftId)).orderBy(amiFact.createdAt);
+  // The draft table carries no organization column; scope through the
+  // conversation's workspace so a foreign draft id reads nothing (W-63).
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return [];
+  }
+  return db.select().from(amiFact).where(eq(amiFact.draftId, draft.id)).orderBy(amiFact.createdAt);
 }
 
 /** Record the facts a lookup found, linked to the draft they ground (W-22). */
