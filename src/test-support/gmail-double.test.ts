@@ -15,18 +15,42 @@ describe('the Gmail double', () => {
 
   it('sends a reply in-thread and records it in the outbox', async () => {
     const gmail = createGmailDouble();
-    const result = await gmail.sendReply('thread-dark-mode', 'Working on it now.');
+    const result = await gmail.sendReply({
+      threadId: 'thread-dark-mode',
+      to: 'nell.abara@fieldnote.example',
+      subject: 'Re: I was charged twice this month',
+      text: 'Working on it now.',
+    });
     expect(result).toMatchObject({ ok: true });
     expect(gmail.outbox satisfies readonly SentEmail[]).toHaveLength(1);
     expect(gmail.outbox[0]).toMatchObject({
       threadId: 'thread-dark-mode',
+      to: 'nell.abara@fieldnote.example',
+      subject: 'Re: I was charged twice this month',
       text: 'Working on it now.',
     });
   });
 
+  it('refuses a reply with no recipient (W-39: the request must be complete)', async () => {
+    const gmail = createGmailDouble();
+    const result = await gmail.sendReply({
+      threadId: 'thread-dark-mode',
+      to: '',
+      subject: 'Re: I was charged twice this month',
+      text: 'Hello',
+    });
+    expect(result).toMatchObject({ ok: false });
+    expect(gmail.outbox).toHaveLength(0);
+  });
+
   it('returns a refusal for an unknown thread', async () => {
     const gmail = createGmailDouble();
-    const result = await gmail.sendReply('thread-nope', 'hello');
+    const result = await gmail.sendReply({
+      threadId: 'thread-nope',
+      to: 'nell.abara@fieldnote.example',
+      subject: 'Re: I was charged twice this month',
+      text: 'hello',
+    });
     expect(result).toMatchObject({ ok: false });
     expect(gmail.outbox).toHaveLength(0);
   });
@@ -34,12 +58,26 @@ describe('the Gmail double', () => {
   it('models Gmail refusing a send (W-31: the draft comes back, nothing shows as sent)', async () => {
     const gmail = createGmailDouble();
     gmail.switches.failWith('refused', 'Gmail did not accept it. Try again.');
-    await expect(gmail.sendReply('thread-dark-mode', 'hello')).rejects.toMatchObject({
+    await expect(
+      gmail.sendReply({
+        threadId: 'thread-dark-mode',
+        to: 'nell.abara@fieldnote.example',
+        subject: 'Re: I was charged twice this month',
+        text: 'hello',
+      }),
+    ).rejects.toMatchObject({
       fault: { kind: 'refused', message: 'Gmail did not accept it. Try again.' },
     });
     expect(gmail.outbox).toHaveLength(0);
     gmail.switches.reset();
-    await expect(gmail.sendReply('thread-dark-mode', 'hello')).resolves.toMatchObject({ ok: true });
+    await expect(
+      gmail.sendReply({
+        threadId: 'thread-dark-mode',
+        to: 'nell.abara@fieldnote.example',
+        subject: 'Re: I was charged twice this month',
+        text: 'hello',
+      }),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it('models a revoked connection (W-59)', async () => {

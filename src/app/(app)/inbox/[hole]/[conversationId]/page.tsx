@@ -16,6 +16,7 @@ import { resolveWorkspaceId } from '@/core/workspace';
 import { amiLiveConnectors } from '@/core/ami/connectors';
 import { flushDueDraftForConversation } from '@/core/ami/send';
 import { getDb } from '@/db';
+import { getConnector } from '@/data-access/setup';
 import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
 import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {
@@ -52,8 +53,10 @@ export default async function ConversationPage({ params }: ConversationPageProps
 
   // A send whose undo window closed while nobody was watching goes out
   // before the screen reads the draft, so what renders is the true state
-  // (the cron is the catch-all; this is the person's catch-up).
-  await flushDueDraftForConversation(db, amiLiveConnectors(), {
+  // (the cron is the catch-all; this is the person's catch-up). The Gmail
+  // connection rides the consent token the callback stored (W-39).
+  const gmailConnection = await getConnector(db, { organizationId, kind: 'gmail' });
+  await flushDueDraftForConversation(db, amiLiveConnectors(gmailConnection?.accessToken ?? undefined), {
     organizationId,
     conversationId,
   });

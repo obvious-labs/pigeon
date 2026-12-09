@@ -14,7 +14,19 @@ export interface IncomingEmail {
 
 export type SendReplyResult = { ok: true; sentAt: string } | { ok: false; reason: string };
 
+/**
+ * Everything a reply needs (W-39): the thread to answer in, the recipient
+ * and subject that ride the reply, and the body. The provider gets the
+ * complete request — no caller-side assembly inside the adapter.
+ */
+export interface GmailReplyRequest {
+  threadId: string;
+  to: string;
+  subject: string;
+  text: string;
+}
+
 export interface GmailConnector {
   fetchMessages(): Promise<IncomingEmail[]>;
-  sendReply(threadId: string, text: string): Promise<SendReplyResult>;
+  sendReply(request: GmailReplyRequest): Promise<SendReplyResult>;
 }

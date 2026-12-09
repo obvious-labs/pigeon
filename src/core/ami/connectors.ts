@@ -40,11 +40,23 @@ function optionalConnector<T>(provider: string, build: () => T): T | undefined {
 }
 
 /** The connectors a signed-in edge or cron uses against the live providers. */
-export function amiLiveConnectors(): AmiLiveConnectors {
+export function amiLiveConnectors(gmailAccessToken?: string): AmiLiveConnectors {
   const mode = resolveAdapterMode(getEnv());
+  // W-39: in a real mode the Gmail connector rides the consent token the
+  // callback stored. Without one there is no connection — the send path
+  // reports that honestly instead of this factory throwing (a missing
+  // connection is a send failure, not a crash).
+  const gmail =
+    mode === 'emulated'
+      ? createGmailConnector(mode)
+      : gmailAccessToken
+        ? optionalConnector('gmail', () =>
+            createGmailConnector(mode, undefined, { accessToken: gmailAccessToken }),
+          )
+        : undefined;
   return {
     stripe: optionalConnector('stripe', () => createStripeConnector(mode)),
-    gmail: optionalConnector('gmail', () => createGmailConnector(mode)),
+    gmail,
     slack: optionalConnector('slack', () => createSlackConnector(mode)),
   };
 }

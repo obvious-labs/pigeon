@@ -1,4 +1,4 @@
-import type { GmailConnector, IncomingEmail, SendReplyResult } from '@/integrations/gmail/types';
+import type { GmailConnector, GmailReplyRequest, IncomingEmail, SendReplyResult } from '@/integrations/gmail/types';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
 
 /**
@@ -8,6 +8,8 @@ import { createFaultGate, type FaultSwitches } from './fault-gate';
 
 export interface SentEmail {
   threadId: string;
+  to: string;
+  subject: string;
   text: string;
   sentAt: string;
 }
@@ -55,12 +57,21 @@ export function createGmailDouble(config: GmailDoubleConfig = {}): GmailDouble {
       return inbox.map((email) => ({ ...email }));
     },
 
-    async sendReply(threadId: string, text: string): Promise<SendReplyResult> {
+    async sendReply(request: GmailReplyRequest): Promise<SendReplyResult> {
       await gate();
-      const thread = inbox.find((email) => email.threadId === threadId);
-      if (!thread) return { ok: false, reason: `Gmail has no thread ${threadId}.` };
+      // A real Gmail send needs the recipient; its absence is a caller bug
+      // worth refusing loudly in tests too (W-39).
+      if (!request.to) return { ok: false, reason: 'Gmail send needs a recipient.' };
+      const thread = inbox.find((email) => email.threadId === request.threadId);
+      if (!thread) return { ok: false, reason: `Gmail has no thread ${request.threadId}.` };
       const sentAt = new Date().toISOString();
-      outbox.push({ threadId, text, sentAt });
+      outbox.push({
+        threadId: request.threadId,
+        to: request.to,
+        subject: request.subject,
+        text: request.text,
+        sentAt,
+      });
       return { ok: true, sentAt };
     },
   };
