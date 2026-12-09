@@ -1,0 +1,141 @@
+/* The Pigeonholes settings screen (T6), cut from
+   design/prototypes/tune.html (#pigeonhole-settings) and its pattern
+   reference (design/system/reference/patterns/tune.css). Raw values live in
+   the design system's tokens; nothing here invents one. */
+
+.pigeonhole-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--content-max);
+  padding: 28px clamp(16px, 3vw, 40px) 40px;
+}
+
+.pigeonhole-settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.pigeonhole-settings-head h1 {
+  margin: 0 0 var(--space-1h);
+}
+
+.pigeonhole-settings-lead {
+  margin: 0;
+  max-width: 52ch;
+}
+
+.pigeonhole-settings-columns {
+  display: flex;
+  flex-direction: column;
+}
+
+.pigeonhole-settings-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.pigeonhole-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line-soft);
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pigeonhole-settings-row:first-child {
+  border-top: none;
+}
+
+.pigeonhole-settings-marker {
+  flex: none;
+  display: flex;
+}
+
+.pigeonhole-settings-name-desc {
+  flex: 999 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pigeonhole-settings-name {
+  font-weight: 600;
+}
+
+.pigeonhole-settings-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.pigeonhole-settings-goes {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+}
+
+.pigeonhole-settings-owner {
+  font-weight: 500;
+}
+
+.pigeonhole-settings-chip {
+  flex: none;
+  margin-left: auto;
+}
+
+.pigeonhole-settings-add {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.pigeonhole-settings-add-mark {
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.pigeonhole-settings-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pigeonhole-settings-description-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-top: calc(var(--space-1) * -1);
+}
+
+.pigeonhole-settings-guide {
+  margin: var(--space-1) 0 0;
+}
+
+@media (max-width: 799px) {
+  .pigeonhole-settings-row {
+    align-items: flex-start;
+  }
+
+  .pigeonhole-settings-goes {
+    min-width: 0;
+  }
+
+  .pigeonhole-settings-chip {
+    margin-left: 0;
+  }
+}

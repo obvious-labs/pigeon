@@ -15,6 +15,8 @@ import { ShellFrame } from '@/ui/shell/ShellFrame';
 import { accountPersonFor } from '@/ui/shell/account';
 import { redirect } from 'next/navigation';
 import { signOutAction } from './sign-out-action';
+import { resumeAmiAction } from './ami/actions';
+import { renameWorkspaceAction } from './pigeonhole-settings/actions';
 
 /**
  * The signed-in app shell wraps the app route group only. Public pages live
@@ -81,7 +83,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         connectorsConnected: sidebar.connectorsConnected,
         connectorsTotal: sidebar.connectorsTotal,
         amiAnsweredToday: sidebar.amiAnsweredToday,
+        amiPaused: sidebar.amiPaused,
       }}
+      onResumeAmi={resumeAmiAction}
+      onRenameWorkspace={renameWorkspaceAction}
       find={<FindController variant="panel" />}
       findSheet={<FindController variant="sheet" />}
     >

@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar } from '../../../design/system/components/Avatar';
+import { AmiStatus } from '../../../design/system/components/AmiStatus';
 import { Brand } from '../../../design/system/components/Brand';
 import { Button } from '../../../design/system/components/Button';
 import { MenuItem } from '../../../design/system/components/Menu';
 import { Marker } from '../../../design/system/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
+import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 
@@ -98,13 +100,25 @@ export interface PhoneFrameProps {
   findSheet?: ReactNode;
   /** The signed-in session person; without it the demo person shows. */
   person?: ShellPerson;
+  /** Resumes Ami from the paused status in the Pages sheet (W-43). */
+  onResumeAmi?: () => Promise<void>;
+  /** Renames the workspace from the Menu sheet's dialog (W-49). */
+  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
 }
 
-export function PhoneFrame({ onSignOut, counts, findSheet, person }: PhoneFrameProps) {
+export function PhoneFrame({
+  onSignOut,
+  counts,
+  findSheet,
+  person,
+  onResumeAmi,
+  onRenameWorkspace,
+}: PhoneFrameProps) {
   // The signed-in person; DEMO_PERSON only when no session person was
   // passed (shell previews), the Bird Seed demo workspace's Wren (Q-6).
   const me = person ?? DEMO_PERSON;
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [renaming, setRenaming] = useState(false);
   const previousActive = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -233,6 +247,17 @@ export function PhoneFrame({ onSignOut, counts, findSheet, person }: PhoneFrameP
             ))}
             <MenuItem href="/pigeonhole-settings">Edit pigeonholes</MenuItem>
           </nav>
+          {/* A paused workspace shows the paused status with its resume
+              action here too, so the phone sees "Ami is paused" on every
+              screen (W-43). */}
+          {counts?.amiPaused ? (
+            <AmiStatus
+              state="paused"
+              detail="Messages are still sorted, and nothing is drafted or sent."
+              resumeLabel={onResumeAmi ? 'Resume Ami' : undefined}
+              onResume={onResumeAmi}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -270,9 +295,28 @@ export function PhoneFrame({ onSignOut, counts, findSheet, person }: PhoneFrameP
               <small className="pg-menu-sublabel">{me.workspace}</small>
             </span>
           </div>
-          <MenuItem onClick={close}>Rename workspace</MenuItem>
+          <MenuItem
+            onClick={
+              onRenameWorkspace
+                ? () => {
+                    close();
+                    setRenaming(true);
+                  }
+                : close
+            }
+          >
+            Rename workspace
+          </MenuItem>
           <MenuItem onClick={onSignOut}>Sign out</MenuItem>
         </div>
+      ) : null}
+
+      {renaming && onRenameWorkspace ? (
+        <RenameWorkspaceDialog
+          currentName={me.workspace}
+          rename={onRenameWorkspace}
+          onClose={() => setRenaming(false)}
+        />
       ) : null}
 
       {sheet === 'find' ? (

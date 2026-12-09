@@ -23,6 +23,10 @@ export interface AppShellProps {
   findSheet?: ReactNode;
   /** The signed-in session person (W-76's frame shows who is signed in). */
   person?: ShellPerson;
+  /** Resumes Ami from the paused status line and the menus (W-43). */
+  onResumeAmi?: () => Promise<void>;
+  /** Renames the workspace from either menu's dialog (W-49). */
+  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
   children: ReactNode;
 }
 
@@ -48,6 +52,8 @@ export function AppShell({
   find,
   findSheet,
   person,
+  onResumeAmi,
+  onRenameWorkspace,
   children,
 }: AppShellProps) {
   const view = activeView(pathname);
@@ -65,8 +71,17 @@ export function AppShell({
         counts={sidebar}
         find={find}
         person={person}
+        onResumeAmi={onResumeAmi}
+        onRenameWorkspace={onRenameWorkspace}
       />
-      <PhoneFrame onSignOut={onSignOut} counts={sidebar} findSheet={findSheet} person={person} />
+      <PhoneFrame
+        onSignOut={onSignOut}
+        counts={sidebar}
+        findSheet={findSheet}
+        person={person}
+        onResumeAmi={onResumeAmi}
+        onRenameWorkspace={onRenameWorkspace}
+      />
       <main className="shell-main" id="main" tabIndex={-1}>
         {children}
       </main>

@@ -1,0 +1,222 @@
+/**
+ * The Ami settings domain actions against migrated PGlite (decision 0010):
+ * autonomy changes, pigeonhole create/edit, and the workspace rename
+ * (W-41..W-49). Uses the F2 factories — never the seed (W-12 to W-14).
+ */
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+
+import {
+  PigeonholeNameTakenError,
+  WorkspaceNameEmptyError,
+  addPigeonhole,
+  addHouseRule,
+  editPigeonhole,
+  removeHouseRule,
+  renameWorkspace,
+  setPigeonholeAutonomy,
+} from './settings';
+import { activityLog, houseRule, organization, pigeonhole, user } from '@/db/schema';
+import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
+import { testDb } from '@/testing/testDb';
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new Error(`${what} missing`);
+  }
+  return value;
+}
+
+describe('Ami settings domain actions (PGlite)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+  let orgId: string;
+  let userId: string;
+  let holeId: string;
+
+  beforeEach(async () => {
+    const setup = await testDb();
+    db = setup.db;
+    client = setup.client;
+
+    const [org] = await db.insert(organization).values(buildOrganization()).returning();
+    orgId = must(org, 'organization').id;
+
+    const [wren] = await db.insert(user).values(buildUser()).returning();
+    userId = must(wren, 'user').id;
+
+    const [hole] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Billing',
+          nameKey: 'billing',
+          description: 'Money questions',
+          autonomy: 'draft_only',
+          sortOrder: 0,
+        }),
+      )
+      .returning();
+    holeId = must(hole, 'pigeonhole').id;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  async function activityRows() {
+    return db.select().from(activityLog).where(eq(activityLog.organizationId, orgId));
+  }
+
+  it('setPigeonholeAutonomy updates the level and logs it (W-45)', async () => {
+    await setPigeonholeAutonomy(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      pigeonholeName: 'Billing',
+      level: 'send',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'pigeonhole').autonomy).toBe('send');
+
+    const log = await activityRows();
+    expect(log).toHaveLength(1);
+    expect(log[0]?.detail).toBe('Autonomy for Billing set to Send.');
+    expect(log[0]?.conversationId).toBeNull();
+    expect(log[0]?.actorUserId).toBe(userId);
+  });
+
+  it('setPigeonholeAutonomy refuses an unknown level', async () => {
+    await expect(
+      setPigeonholeAutonomy(db, {
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        pigeonholeName: 'Billing',
+        level: 'yolo',
+        userId,
+      }),
+    ).rejects.toThrow(/Unknown autonomy level/);
+  });
+
+  it('addPigeonhole creates the hole last, at Draft only, and logs it (W-47)', async () => {
+    const created = await addPigeonhole(db, {
+      organizationId: orgId,
+      name: 'Partnerships',
+      description: 'Deals and partners',
+      goesTo: userId,
+      userId,
+    });
+
+    expect(created.name).toBe('Partnerships');
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, created.id));
+    const hole = must(row, 'created pigeonhole');
+    expect(hole.autonomy).toBe('draft_only');
+    expect(hole.ownerId).toBe(userId);
+    expect(hole.goesTo).toBeNull();
+
+    const log = await activityRows();
+    expect(log[0]?.detail).toBe('Pigeonhole Partnerships added. It starts at Draft only.');
+  });
+
+  it('addPigeonhole refuses a name that differs only in case or spacing (W-47)', async () => {
+    await expect(
+      addPigeonhole(db, {
+        organizationId: orgId,
+        name: '  BILLING  ',
+        description: '',
+        goesTo: null,
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(PigeonholeNameTakenError);
+  });
+
+  it('editPigeonhole renames, moves the destination, and logs the sort change (W-45, W-46)', async () => {
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Money',
+      description: 'Refunds and invoices',
+      goesTo: 'ami',
+      autonomy: 'ask_first',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    const hole = must(row, 'edited pigeonhole');
+    expect(hole.name).toBe('Money');
+    expect(hole.nameKey).toBe('money');
+    expect(hole.description).toBe('Refunds and invoices');
+    expect(hole.goesTo).toBe('ami');
+    expect(hole.ownerId).toBeNull();
+    expect(hole.autonomy).toBe('ask_first');
+
+    const log = await activityRows();
+    expect(log[0]?.detail).toBe(
+      'Pigeonhole Money edited. Ami sorts new messages by the new description.',
+    );
+  });
+
+  it('editPigeonhole keeps a reserved autonomy untouched (W-48 Shooed)', async () => {
+    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
+
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Billing',
+      description: 'Money questions',
+      goesTo: null,
+      autonomy: 'never',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'shooed hole').autonomy).toBe('never');
+  });
+
+  it('renameWorkspace renames the organization and logs it (W-49)', async () => {
+    await renameWorkspace(db, {
+      organizationId: orgId,
+      name: 'Bird Seed HQ',
+      userId,
+    });
+
+    const [row] = await db.select().from(organization).where(eq(organization.id, orgId));
+    expect(must(row, 'organization').name).toBe('Bird Seed HQ');
+
+    const log = await activityRows();
+    expect(log[0]?.detail).toBe('Workspace renamed to Bird Seed HQ.');
+  });
+
+  it('renameWorkspace refuses an empty name (W-49)', async () => {
+    await expect(
+      renameWorkspace(db, {
+        organizationId: orgId,
+        name: '   ',
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(WorkspaceNameEmptyError);
+  });
+
+  it('house rules add and remove through the domain layer (W-43, W-44)', async () => {
+    await addHouseRule(db, {
+      organizationId: orgId,
+      text: 'Never promise a refund without asking.',
+      userId,
+    });
+
+    const rules = await db.select().from(houseRule);
+    expect(rules).toHaveLength(1);
+    expect(rules[0]?.text).toBe('Never promise a refund without asking.');
+
+    await removeHouseRule(db, {
+      organizationId: orgId,
+      ruleId: must(rules[0], 'house rule').id,
+      userId,
+    });
+
+    expect(await db.select().from(houseRule)).toHaveLength(0);
+  });
+});

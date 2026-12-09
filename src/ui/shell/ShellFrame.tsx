@@ -12,7 +12,9 @@ import type { ReactNode } from 'react';
  * which marks the current sidebar item and pigeonhole. `onSignOut` arrives
  * from the app layout as a server action; after it resolves the frame does a
  * full navigation to /sign-in so no cached app view survives the session
- * (W-11: the back button must not resurrect the inbox).
+ * (W-11: the back button must not resurrect the inbox). The shell's other
+ * workspace actions — resume Ami (W-43) and rename the workspace (W-49) —
+ * arrive the same way, so both menus work at both widths.
  */
 export function ShellFrame({
   children,
@@ -21,6 +23,8 @@ export function ShellFrame({
   find,
   findSheet,
   person,
+  onResumeAmi,
+  onRenameWorkspace,
 }: {
   children: ReactNode;
   onSignOut: () => Promise<void>;
@@ -28,6 +32,8 @@ export function ShellFrame({
   find?: ReactNode;
   findSheet?: ReactNode;
   person?: ShellPerson;
+  onResumeAmi?: () => Promise<void>;
+  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
 }) {
   const pathname = usePathname();
   const signOutAndLeave = () =>
@@ -43,6 +49,8 @@ export function ShellFrame({
       find={find}
       findSheet={findSheet}
       person={person}
+      onResumeAmi={onResumeAmi}
+      onRenameWorkspace={onRenameWorkspace}
     >
       {children}
     </AppShell>

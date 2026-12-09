@@ -196,6 +196,7 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
       connectorsConnected: 0,
       connectorsTotal: 0,
       amiAnsweredToday: 0,
+      amiPaused: false,
     });
   });
 

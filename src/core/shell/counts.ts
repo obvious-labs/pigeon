@@ -7,6 +7,7 @@
 import { getInboxSidebar } from '@/core/conversations/queue';
 import { amiMayDraft, parseAutonomyLevel } from '@/core/ami/autonomy';
 import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
+import { getOrganizationRow } from '@/data-access/ami';
 import { countFlocksInAir } from '@/data-access/flocks';
 import { countConnectors } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
@@ -24,6 +25,8 @@ export interface ShellCounts {
   connectorsTotal: number;
   /** Replies Ami sent by itself during `now`'s UTC day (the status line). */
   amiAnsweredToday: number;
+  /** Whether "Pause Ami" is on (W-43): every screen shows "Ami is paused". */
+  amiPaused: boolean;
 }
 
 function startOfUtcDay(now: Date): Date {
@@ -39,13 +42,16 @@ export async function getShellCounts(
   organizationId: string,
   now: Date = new Date(),
 ): Promise<ShellCounts> {
-  const [sidebar, flocksInAir, amiDrafts, connectors, amiAnsweredToday] = await Promise.all([
-    getInboxSidebar(db, organizationId),
-    countFlocksInAir(db, organizationId),
-    countActiveAmiDrafts(db, organizationId),
-    countConnectors(db, organizationId),
-    countAmiSentSince(db, organizationId, startOfUtcDay(now)),
-  ]);
+  const [sidebar, flocksInAir, amiDrafts, connectors, amiAnsweredToday, orgRow] = await Promise.all(
+    [
+      getInboxSidebar(db, organizationId),
+      countFlocksInAir(db, organizationId),
+      countActiveAmiDrafts(db, organizationId),
+      countConnectors(db, organizationId),
+      countAmiSentSince(db, organizationId, startOfUtcDay(now)),
+      getOrganizationRow(db, organizationId),
+    ],
+  );
   return {
     inboxOpen: sidebar.inboxOpen,
     holes: sidebar.pigeonholes.map((hole) => ({
@@ -62,5 +68,6 @@ export async function getShellCounts(
     connectorsConnected: connectors.connected,
     connectorsTotal: connectors.total,
     amiAnsweredToday,
+    amiPaused: orgRow?.amiPausedAt != null,
   };
 }

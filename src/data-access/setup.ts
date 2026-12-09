@@ -164,6 +164,15 @@ export async function countConnectors(
   return { connected, total };
 }
 
+/** The workspace's connector rows, in kind order (the Ami screen's card). */
+export async function listConnectors(db: AnyDb, organizationId: string): Promise<ConnectorRow[]> {
+  return db
+    .select()
+    .from(connector)
+    .where(eq(connector.organizationId, organizationId))
+    .orderBy(connector.kind);
+}
+
 /** Upsert by (organization, kind) — the consent callback's write. */
 export async function upsertConnector(
   db: AnyDb,

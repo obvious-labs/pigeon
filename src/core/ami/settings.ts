@@ -1,0 +1,397 @@
+/**
+ * The tune-ami domain (T6, W-41..W-49): pause and resume Ami, house rules,
+ * pigeonhole create and edit, autonomy changes, and the workspace rename.
+ * Every mutation writes its activity-log line here, through the append-only
+ * data-access insert — the log is the one record of who did what (W-42).
+ */
+import { recordActivity } from '@/data-access/ami';
+import {
+  countHouseRules,
+  deleteHouseRule,
+  insertHouseRule,
+  insertPigeonhole,
+  listMemberNames,
+  listPigeonholeNameKeys,
+  nextPigeonholeSortOrder,
+  renameOrganization,
+  setAmiPausedAt,
+  updatePigeonhole,
+} from '@/data-access/ami';
+import type { AnyDb } from '@/data-access/types';
+
+/** The autonomy levels the settings dialogs offer (W-45, W-46). */
+const AUTONOMY_LEVELS = ['draft_only', 'ask_first', 'send'] as const;
+export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
+
+export function isAutonomyLevel(value: string): value is AutonomyLevel {
+  return (AUTONOMY_LEVELS as readonly string[]).includes(value);
+}
+
+/**
+ * The two reserved behaviors the built-in Shooed and Needs-a-human holes
+ * carry (W-48, W-8): Ami never drafts or sends there, so the settings
+ * dialogs do not offer them a level — they render their own chip words.
+ */
+const RESERVED_AUTONOMY = ['never', 'no_reply'] as const;
+type ReservedAutonomy = (typeof RESERVED_AUTONOMY)[number];
+
+function isReservedAutonomy(value: string): value is ReservedAutonomy {
+  return (RESERVED_AUTONOMY as readonly string[]).includes(value);
+}
+
+/** The non-member destinations the "Goes to" select offers (W-45). */
+const GOES_TO_SPECIALS = ['ami', 'everyone', 'nobody', 'page'] as const;
+type GoesToSpecial = (typeof GOES_TO_SPECIALS)[number];
+
+function isGoesToSpecial(value: string): value is GoesToSpecial {
+  return (GOES_TO_SPECIALS as readonly string[]).includes(value);
+}
+
+/** A rule is one sentence of up to 200 characters (W-44); 20 per workspace. */
+export const RULE_MAX_LENGTH = 200;
+const RULE_MAX_COUNT = 20;
+
+/** The words the settings row draws for a hole's destination (W-45). */
+export function goesToLabel(goesTo: string | null, ownerName: string | null): string {
+  if (goesTo === 'ami') return 'Ami';
+  if (goesTo === 'everyone') return 'Everyone';
+  if (goesTo === 'nobody') return 'Nobody';
+  if (goesTo === 'page') return ownerName ? `${ownerName}, by page` : 'By page';
+  return ownerName ?? 'Unassigned';
+}
+
+/** The chip words a hole's autonomy draws (W-45, W-8). */
+export function autonomyLabel(autonomy: string): string {
+  if (autonomy === 'draft_only') return 'Draft only';
+  if (autonomy === 'ask_first') return 'Ask first';
+  if (autonomy === 'send') return 'Send';
+  if (autonomy === 'never') return 'Never Ami';
+  if (autonomy === 'no_reply') return 'No reply';
+  return autonomy;
+}
+
+/** The autonomy guide line under the segmented control, per level. */
+export function autonomyGuide(level: AutonomyLevel): string {
+  if (level === 'draft_only') {
+    return 'Ami writes a draft and waits for a person to send it.';
+  }
+  if (level === 'ask_first') {
+    return 'Ami sends after one tap of approval.';
+  }
+  return 'Ami replies on its own and logs what it did.';
+}
+
+/** The secondary guide line, per level. */
+export function autonomyPickGuide(level: AutonomyLevel): string {
+  if (level === 'draft_only') {
+    return 'Pick it when a wrong reply would cost money or trust.';
+  }
+  if (level === 'ask_first') {
+    return "Pick it while you are still checking Ami's replies here.";
+  }
+  return 'Pick it when the replies need no check.';
+}
+
+/**
+ * The collapsed name key a pigeonhole name compares on (W-47): letters and
+ * digits, lowercased — so "billing", "Billing" and "B ILL ing" collide.
+ * Stored nameKeys carry hyphens ("feature-request"); the collision check
+ * collapses both sides, so any spacing or case of the same words is taken.
+ */
+function pigeonholeNameKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Whether any existing hole's key collides with the candidate's. */
+async function nameKeyTaken(
+  db: AnyDb,
+  organizationId: string,
+  candidateKey: string,
+  exceptId?: string,
+): Promise<boolean> {
+  const keys = await listPigeonholeNameKeys(db, organizationId);
+  return keys.some(
+    (hole) => hole.id !== exceptId && pigeonholeNameKey(hole.nameKey) === candidateKey,
+  );
+}
+
+export class RuleTooLongError extends Error {
+  constructor() {
+    super('That rule is too long. Keep it to one sentence of up to 200 characters.');
+    this.name = 'RuleTooLongError';
+  }
+}
+
+export class RuleLimitReachedError extends Error {
+  constructor() {
+    super(`A workspace can hold at most ${RULE_MAX_COUNT} rules.`);
+    this.name = 'RuleLimitReachedError';
+  }
+}
+
+export class PigeonholeNameTakenError extends Error {
+  constructor() {
+    super('Another pigeonhole has that name. Pick a different one.');
+    this.name = 'PigeonholeNameTakenError';
+  }
+}
+
+export class WorkspaceNameEmptyError extends Error {
+  constructor() {
+    super('The workspace needs a name.');
+    this.name = 'WorkspaceNameEmptyError';
+  }
+}
+
+/** Add a house rule in plain words (W-44), logging the change. */
+export async function addHouseRule(
+  db: AnyDb,
+  input: { organizationId: string; userId: string | null; text: string },
+): Promise<void> {
+  const text = input.text.trim();
+  if (text.length === 0 || text.length > RULE_MAX_LENGTH) {
+    throw new RuleTooLongError();
+  }
+  const count = await countHouseRules(db, input.organizationId);
+  if (count >= RULE_MAX_COUNT) {
+    throw new RuleLimitReachedError();
+  }
+  await insertHouseRule(db, {
+    organizationId: input.organizationId,
+    text,
+    createdById: input.userId,
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: 'House rule added.',
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/** Remove a house rule (W-44), logging the change. */
+export async function removeHouseRule(
+  db: AnyDb,
+  input: { organizationId: string; userId: string | null; ruleId: string },
+): Promise<void> {
+  const removed = await deleteHouseRule(db, input.organizationId, input.ruleId);
+  if (!removed) {
+    return;
+  }
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: 'House rule removed.',
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/**
+ * Pause Ami (W-43): the switch goes off, every screen shows "Ami is
+ * paused", and the log records who paused it. Messages keep being sorted.
+ */
+export async function pauseAmi(
+  db: AnyDb,
+  input: { organizationId: string; userId: string | null; at: Date },
+): Promise<void> {
+  await setAmiPausedAt(db, input.organizationId, input.at);
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: 'Ami paused. Messages are still sorted, and nothing is drafted or sent.',
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/** Resume Ami (W-43), logging the change. */
+export async function resumeAmi(
+  db: AnyDb,
+  input: { organizationId: string; userId: string | null; at: Date },
+): Promise<void> {
+  await setAmiPausedAt(db, input.organizationId, null);
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: 'Ami resumed.',
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/**
+ * Change one pigeonhole's autonomy level (W-46): the change takes effect on
+ * the next message, and the log records it. Reserved behaviors (Shooed's
+ * no-reply, Needs a human's never-Ami) are not levels and cannot be set.
+ */
+export async function setPigeonholeAutonomy(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    pigeonholeId: string;
+    pigeonholeName: string;
+    level: string;
+    userId: string | null;
+  },
+): Promise<void> {
+  if (!isAutonomyLevel(input.level)) {
+    throw new Error(`Unknown autonomy level: ${input.level}`);
+  }
+  await updatePigeonhole(db, input.organizationId, input.pigeonholeId, {
+    autonomy: input.level,
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: `Autonomy for ${input.pigeonholeName} set to ${autonomyLabel(input.level)}.`,
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/**
+ * Edit a pigeonhole's description, destination and level (W-45, W-46).
+ * A description change is how Ami's sorting changes (W-45), so the log
+ * line says so. The name is editable too; a taken name is refused (W-47).
+ */
+export async function editPigeonhole(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    pigeonholeId: string;
+    name: string;
+    description: string;
+    /** A member id, a special destination, or null (the owner handles it). */
+    goesTo: string | null;
+    autonomy: string;
+    userId: string | null;
+  },
+): Promise<void> {
+  const name = input.name.trim();
+  if (name.length === 0) {
+    throw new PigeonholeNameTakenError();
+  }
+  if (!isAutonomyLevel(input.autonomy) && !isReservedAutonomy(input.autonomy)) {
+    throw new Error(`Unknown autonomy level: ${input.autonomy}`);
+  }
+  const nameKey = pigeonholeNameKey(name);
+  if (await nameKeyTaken(db, input.organizationId, nameKey, input.pigeonholeId)) {
+    throw new PigeonholeNameTakenError();
+  }
+  // A member destination owns the hole (goesTo null, ownerId set); a
+  // special destination (Ami, Everyone, Nobody) leaves it ownerless.
+  const goesTo = input.goesTo !== null && isGoesToSpecial(input.goesTo) ? input.goesTo : null;
+  const ownerId = input.goesTo !== null && !isGoesToSpecial(input.goesTo) ? input.goesTo : null;
+  // A reserved behavior (Never Ami, No reply) is not a level the dialog
+  // offers; the edit keeps whatever the hole already had.
+  const autonomy = isReservedAutonomy(input.autonomy) ? undefined : input.autonomy;
+  await updatePigeonhole(db, input.organizationId, input.pigeonholeId, {
+    name,
+    nameKey,
+    description: input.description.trim(),
+    ownerId,
+    goesTo,
+    ...(autonomy === undefined ? {} : { autonomy }),
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: `Pigeonhole ${name} edited. Ami sorts new messages by the new description.`,
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/**
+ * Add a pigeonhole (W-47): it is added last with its own color, gets its
+ * inbox queue by existing, and starts at Draft only. A name that is taken
+ * in any case or spacing is refused.
+ */
+export async function addPigeonhole(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    name: string;
+    description: string;
+    /** A member id, a special destination, or null (the owner handles it). */
+    goesTo: string | null;
+    userId: string | null;
+  },
+): Promise<{ id: string; name: string }> {
+  const name = input.name.trim();
+  if (name.length === 0) {
+    throw new PigeonholeNameTakenError();
+  }
+  const nameKey = pigeonholeNameKey(name);
+  if (await nameKeyTaken(db, input.organizationId, nameKey)) {
+    throw new PigeonholeNameTakenError();
+  }
+  const sortOrder = await nextPigeonholeSortOrder(db, input.organizationId);
+  const goesTo = input.goesTo !== null && isGoesToSpecial(input.goesTo) ? input.goesTo : null;
+  const ownerId = input.goesTo !== null && !isGoesToSpecial(input.goesTo) ? input.goesTo : null;
+  const inserted = await insertPigeonhole(db, {
+    organizationId: input.organizationId,
+    name,
+    nameKey,
+    description: input.description.trim(),
+    ownerId,
+    goesTo,
+    autonomy: 'draft_only',
+    color: 'custom',
+    sortOrder,
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: `Pigeonhole ${name} added. It starts at Draft only.`,
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+  return { id: inserted.id, name: inserted.name };
+}
+
+/**
+ * Rename the workspace (W-49): the new name shows everywhere at once,
+ * because every screen reads the one organization row.
+ */
+export async function renameWorkspace(
+  db: AnyDb,
+  input: { organizationId: string; name: string; userId: string | null },
+): Promise<void> {
+  const name = input.name.trim();
+  if (name.length === 0) {
+    throw new WorkspaceNameEmptyError();
+  }
+  await renameOrganization(db, input.organizationId, name);
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: null,
+    action: 'edited',
+    detail: `Workspace renamed to ${name}.`,
+    actorType: input.userId ? 'user' : 'ami',
+    actorUserId: input.userId,
+  });
+}
+
+/** The destination options one dialog offers: the members, then the specials. */
+export async function listGoesToOptions(
+  db: AnyDb,
+  organizationId: string,
+): Promise<Array<{ value: string; label: string }>> {
+  const members = await listMemberNames(db, organizationId);
+  return [
+    ...members.map((m) => ({ value: m.id, label: m.name })),
+    { value: 'ami', label: 'Ami' },
+    { value: 'everyone', label: 'Everyone' },
+    { value: 'nobody', label: 'Nobody' },
+  ];
+}
