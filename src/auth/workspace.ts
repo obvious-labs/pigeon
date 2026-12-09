@@ -9,10 +9,12 @@ import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
 import { isMemberLockedOut } from '@/core/billing/state-machine';
 import { WorkspaceMissingError, resolveWorkspaceId } from '@/core/workspace';
 import { findMemberByUser, listMembersWithUsers } from '@/data-access/team';
+import { getWorkspaceIdForUser } from '@/data-access/workspace';
 import { getSubscription } from '@/data-access/billing';
 import type { AnyDb } from '@/data-access/types';
 import type { member } from '@/db/schema';
 import { getDb } from '@/db';
+import { ensureWorkspaceForUser } from '@/core/setup/service';
 
 /** The member row of the signed-in person, as the edges and checks read it. */
 type WorkspaceMember = typeof member.$inferSelect;
@@ -52,14 +54,15 @@ export class SeatLockedError extends Error {
  */
 export async function requireWorkspaceContext(): Promise<WorkspaceContext> {
   const session = await requireAuthSession();
-  return workspaceContext(session);
+  return workspaceContext(session, { createOnMiss: true });
 }
 
 /**
  * The same context for API edges whose clients parse JSON only: a signed-out
  * caller gets the 401 response instead of an HTML redirect (W-20's poller).
  * A signed-in person with no workspace is not a 401 — that is a broken
- * account, so the missing-workspace error still throws.
+ * account, so the missing-workspace error still throws (no create-on-miss:
+ * the API edge renders no page, so the S-1 race does not apply).
  */
 export async function requireWorkspaceContextForApi(): Promise<ApiWorkspaceContext> {
   const session = await readAuthSession();
@@ -69,15 +72,33 @@ export async function requireWorkspaceContextForApi(): Promise<ApiWorkspaceConte
       response: Response.json({ error: 'signed_out' }, { status: 401 }),
     };
   }
-  return { ok: true, context: await workspaceContext(session) };
+  return { ok: true, context: await workspaceContext(session, { createOnMiss: false }) };
 }
 
-/** The context behind a session the two entry helpers have already read. */
+/**
+ * The context behind a session the two entry helpers have already read.
+ *
+ * S-1: the app group's layout and its pages render in parallel, so on a
+ * truly first sign-in a page's resolve can read before the layout's
+ * ensureWorkspaceForUser commits — and the missing-workspace throw escaped
+ * to production as an error page on /inbox/all. The page path therefore
+ * creates on miss: a session with no workspace runs the idempotent ensure
+ * (a no-op when the layout won the race, the full creation otherwise) and
+ * resolves again before any failure. The API edge keeps the plain throw —
+ * a signed-in person with no workspace there is a broken account, not a
+ * page render (requireWorkspaceContextForApi's contract, unchanged).
+ */
 async function workspaceContext(
   session: NonNullable<Awaited<ReturnType<typeof readAuthSession>>>,
+  options: { createOnMiss: boolean },
 ): Promise<WorkspaceContext> {
   const db = await getDb();
-  const organizationId = await resolveWorkspaceId(db, session.user.id);
+  const organizationId = await resolveWorkspaceIdOnPagePath(
+    db,
+    session.user.id,
+    session,
+    options.createOnMiss,
+  );
   const member = await findMemberByUser(db, organizationId, session.user.id);
   if (!member) {
     // A session whose user has no member row in its own workspace is a
@@ -85,6 +106,29 @@ async function workspaceContext(
     throw new WorkspaceMissingError(session.user.id);
   }
   return { db, organizationId, userId: session.user.id, member };
+}
+
+/**
+ * The page path's resolve, with the S-1 create-on-miss when asked: when no
+ * workspace is visible yet, run the idempotent ensure (a no-op when the
+ * layout's own ensure won the parallel race, the full creation otherwise)
+ * and resolve again. With createOnMiss false — the API edge — a missing
+ * workspace throws unresolved. The still-missing throw stays loud either
+ * way so a genuinely broken account never renders a silent empty inbox.
+ */
+async function resolveWorkspaceIdOnPagePath(
+  db: AnyDb,
+  userId: string,
+  session: { user: { id: string; email?: string | null | undefined } },
+  createOnMiss: boolean,
+): Promise<string> {
+  const existing = await getWorkspaceIdForUser(db, userId);
+  if (existing) return existing;
+  if (!createOnMiss) {
+    throw new WorkspaceMissingError(userId);
+  }
+  await ensureWorkspaceForUser(db, { id: userId, email: session.user.email ?? '' });
+  return resolveWorkspaceId(db, userId);
 }
 
 /**

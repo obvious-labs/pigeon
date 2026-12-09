@@ -27,14 +27,29 @@ import { resolveAdapterMode } from '@/integrations/modes';
 export const SIGN_IN_LINK_TTL_SECONDS = 15 * 60;
 
 /**
+ * The session lifetimes (S-SESSION, decision 0021), pinned explicitly so a
+ * Better Auth default change can never move them silently: a session lives
+ * 7 days, sliding — each day of use pushes the expiry out (updateAge 24h) —
+ * and the session is always read from the database (no cookieCache, so a
+ * revoked session stops working on the very next request).
+ */
+export const SESSION_LIFETIME_SECONDS = 60 * 60 * 24 * 7;
+export const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24;
+
+/**
  * The product's own domains. Production serves trypigeon.app (the Google
  * redirect and every email link point here), while a Vercel production
  * deployment derives its appUrl from VERCEL_URL — the *.vercel.app domain —
  * so the request origin does not match baseURL and Better Auth refuses the
- * request with "Invalid origin". Trusting the canonical origins explicitly
+ * request with "Invalid origin". Trusting the canonical origin explicitly
  * keeps the deploy valid whichever way appUrl resolves.
+ *
+ * One canonical origin only (S-6, decision 0021): www is redirected to the
+ * apex at the edge (the vercel.json redirects rule rendered from
+ * scripts/vercel/config.ts), so the OAuth state cookie and callback always
+ * share a single host.
  */
-const PRODUCTION_ORIGINS = ['https://trypigeon.app', 'https://www.trypigeon.app'] as const;
+const PRODUCTION_ORIGINS = ['https://trypigeon.app'] as const;
 
 /** Deployed environments trust the canonical origins; local ones need nothing. */
 export function trustedOriginsFor(env: Pick<Env, 'appEnv' | 'appUrl'>): string[] {
@@ -79,6 +94,13 @@ export function createAuth(wiring: AuthWiring): Auth {
     secret: wiring.secret,
     trustedOrigins: wiring.trustedOrigins,
     database: drizzleAdapter(wiring.db, { provider: 'pg', schema }),
+    session: {
+      expiresIn: SESSION_LIFETIME_SECONDS,
+      updateAge: SESSION_UPDATE_AGE_SECONDS,
+      // Sessions are read from the database on every request: no cookie
+      // cache, so sign-out and revocation take effect immediately.
+      cookieCache: { enabled: false },
+    },
     databaseHooks: {
       user: {
         create: {
