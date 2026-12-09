@@ -50,10 +50,27 @@ export function activityChip(
  * them ("Answered \"How do I invite a teammate?\"", "Drafted a refund
  * reply for Nell Abara", "Passed a contract question to a person") —
  * never the lowercase fragments the first build drew (fidelity row 7).
- * The entry's stored detail is the evidence line (activityEvidence), not
- * the headline.
+ * A person's action names who acted (W-42) — "Approved \"...\" by Wren" —
+ * while Ami's own entries already carry its name. The entry's stored
+ * detail is the evidence line (activityEvidence), not the headline.
  */
 export function activityHeadline(row: {
+  entry: ActivityRow['entry'];
+  actorName: string | null;
+  subject: string | null;
+  customerName: string | null;
+  pigeonholeName: string | null;
+  draftRefundCents?: number | null;
+}): string {
+  const headline = headlineFromAction(row);
+  if (row.entry.actorType !== 'ami' && row.actorName) {
+    return `${headline} by ${firstName(row.actorName)}`;
+  }
+  return headline;
+}
+
+/** The verb-first summary for one action, before actor attribution. */
+function headlineFromAction(row: {
   entry: ActivityRow['entry'];
   subject: string | null;
   customerName: string | null;

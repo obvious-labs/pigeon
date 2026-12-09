@@ -121,3 +121,28 @@ export async function amiModel(
     })),
   });
 }
+
+/**
+ * The Ami model for one workspace's answer work (T7's lesson, W-44/W-45):
+ * the real model needs the gateway credentials AND the workspace's
+ * pigeonholes — their names and current descriptions are what a sort
+ * answers with — so a bare `amiModel()` call cannot sort or even start in
+ * production. The visitor path already builds this way; the signed-in
+ * edges use the same shape.
+ */
+export async function amiModelForWorkspace(
+  db: Parameters<typeof getConnector>[0],
+  organizationId: string,
+): Promise<ReturnType<typeof createAmiModel>> {
+  const env = getEnv();
+  const holes = await listPigeonholes(db, organizationId);
+  return createAmiModel(resolveAdapterMode(env), undefined, {
+    apiKey: env.aiGatewayApiKey,
+    model: env.aiGatewayModel,
+    pigeonholes: holes.map((hole) => ({
+      id: hole.id,
+      name: hole.name,
+      description: hole.description,
+    })),
+  });
+}

@@ -248,13 +248,36 @@ export async function getLatestPauseEntry(db: AnyDb, organizationId: string) {
   return rows[0];
 }
 
-/** The workspace's latest activity-log moment, for the shared stats anchor. */
-export async function getLatestActivityAt(db: AnyDb, organizationId: string): Promise<Date | null> {
-  const rows = await db
-    .select({ latest: sql<Date | null>`max(${activityLog.createdAt})` })
-    .from(activityLog)
-    .where(eq(activityLog.organizationId, organizationId));
-  return rows[0]?.latest ? new Date(rows[0].latest) : null;
+/** The workspace's latest moment of real Ami work, for the shared stats anchor. */
+export async function getLatestAmiWorkAt(db: AnyDb, organizationId: string): Promise<Date | null> {
+  // Ami's work is a sort, draft, send or handoff it made itself — not the
+  // workspace's bookkeeping. A rule added or a pause toggled a moment ago
+  // is activity, but it is not work, and letting it set the stats' anchor
+  // dragged the Ami screen to a day with no work: the W-41 zeros.
+  const [amiActivity, drafts, amiMessages, handoffs] = await Promise.all([
+    db
+      .select({ latest: sql<Date | null>`max(${activityLog.createdAt})` })
+      .from(activityLog)
+      .where(and(eq(activityLog.organizationId, organizationId), eq(activityLog.actorType, 'ami'))),
+    db
+      .select({ latest: sql<Date | null>`max(${amiDraft.createdAt})` })
+      .from(amiDraft)
+      .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+      .where(eq(conversation.organizationId, organizationId)),
+    db
+      .select({ latest: sql<Date | null>`max(${message.createdAt})` })
+      .from(message)
+      .where(and(eq(message.organizationId, organizationId), eq(message.sentByType, 'ami'))),
+    db
+      .select({ latest: sql<Date | null>`max(${handoff.createdAt})` })
+      .from(handoff)
+      .where(eq(handoff.organizationId, organizationId)),
+  ]);
+  const candidates = [amiActivity, drafts, amiMessages, handoffs].flatMap((rows) =>
+    rows[0]?.latest ? [new Date(rows[0].latest)] : [],
+  );
+  if (candidates.length === 0) return null;
+  return new Date(Math.max(...candidates.map((at) => at.getTime())));
 }
 
 /**
@@ -267,7 +290,7 @@ export interface AmiDayStats {
   answeredAlone: number;
   drafted: number;
   handedOff: number;
-  /** Median minutes from a conversation's arrival to its first reply; null when none. */
+  /** Mean minutes from a conversation's arrival to its first reply; null when none. */
   firstReplyMinutes: number | null;
 }
 
@@ -276,15 +299,19 @@ function startOfUtcDay(at: Date): Date {
 }
 
 /**
- * The UTC day the Ami stats describe: the workspace's latest activity day
- * when it is seeded earlier than today (the demo), else today. The shell's
- * sidebar count reads the same anchor (core/shell/counts), so the sidebar
- * chip and the page's stats can never disagree (fidelity row 7).
+ * The UTC day the Ami stats describe: the workspace's latest day of real
+ * Ami work when it is earlier than today (the demo), else today. The
+ * anchor reads work — Ami's own activity, drafts, Ami sends, handoffs —
+ * not any activity row: bookkeeping (a rule added, a pause toggled) is
+ * not work, and letting it set the anchor dragged the screen to a day
+ * with no work, the W-41 zeros. The shell's sidebar count reads the same
+ * anchor (core/shell/counts), so the chip and the page never disagree
+ * (fidelity row 7).
  */
-export function amiStatsAnchorDay(latestActivityAt: Date | null, now: Date): Date {
+export function amiStatsAnchorDay(latestWorkAt: Date | null, now: Date): Date {
   const today = startOfUtcDay(now);
-  if (latestActivityAt === null) return today;
-  const latest = startOfUtcDay(latestActivityAt);
+  if (latestWorkAt === null) return today;
+  const latest = startOfUtcDay(latestWorkAt);
   return latest.getTime() > today.getTime() ? today : latest;
 }
 
@@ -293,17 +320,18 @@ export async function getAmiDayStats(
   organizationId: string,
   now: Date = new Date(),
 ): Promise<AmiDayStats> {
-  // The workspace's latest activity sets the day the stats describe: a
-  // live workspace reads today, and a workspace whose last day was seeded
-  // earlier (the demo) reads that day instead of permanent zeros.
-  const latestRows = await db
-    .select({ latest: sql<Date | null>`max(${activityLog.createdAt})` })
-    .from(activityLog)
-    .where(eq(activityLog.organizationId, organizationId));
-  const latest = latestRows[0]?.latest ? new Date(latestRows[0].latest) : null;
+  // The workspace's latest Ami work sets the day the stats describe: a
+  // live workspace reads today, and a workspace whose last day of work
+  // was seeded earlier (the demo) reads that day instead of zeros.
+  const latest = await getLatestAmiWorkAt(db, organizationId);
   const anchorDay = amiStatsAnchorDay(latest, now);
   const nextDay = new Date(anchorDay.getTime() + 24 * 60 * 60 * 1000);
 
+  // The stat semantics are the criterion's story (W-41): "answered alone"
+  // counts the replies Ami sent with no person approving — an approved
+  // send is a person's answer Ami wrote, not an alone one — and
+  // "drafted for a person to approve" counts every draft written that was
+  // not sent alone, waiting or already approved.
   const [answeredRows, draftedRows, handedRows, replyRows] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)::int` })
@@ -312,6 +340,7 @@ export async function getAmiDayStats(
         and(
           eq(message.organizationId, organizationId),
           eq(message.sentByType, 'ami'),
+          sql`${message.approvedByUserId} is null`,
           gte(message.createdAt, anchorDay),
           lt(message.createdAt, nextDay),
         ),
@@ -323,6 +352,11 @@ export async function getAmiDayStats(
       .where(
         and(
           eq(conversation.organizationId, organizationId),
+          eq(amiDraft.senderType, 'ami'),
+          // A draft counts while a person's approval is still part of its
+          // story: waiting, approved-then-sent, failed, set aside. A draft
+          // Ami sent alone never waited for anyone.
+          sql`${amiDraft.status} <> 'sent' or ${amiDraft.approvedById} is not null`,
           gte(amiDraft.createdAt, anchorDay),
           lt(amiDraft.createdAt, nextDay),
         ),
@@ -355,12 +389,13 @@ export async function getAmiDayStats(
       .groupBy(conversation.id, conversation.createdAt),
   ]);
 
+  // The prototype's "typical first reply" is the day's mean, not the
+  // median: the seeded day's 1-minute gaps read as 2 min only as a mean.
   const gaps = replyRows
     .map((row) => (new Date(row.firstReply).getTime() - new Date(row.createdAt).getTime()) / 60000)
-    .filter((minutes) => minutes >= 0)
-    .sort((a, b) => a - b);
-  const medianGap = gaps[Math.floor((gaps.length - 1) / 2)] ?? gaps[0];
-  const firstReplyMinutes = medianGap === undefined ? null : Math.round(medianGap);
+    .filter((minutes) => minutes >= 0);
+  const meanGap = gaps.length === 0 ? null : gaps.reduce((sum, m) => sum + m, 0) / gaps.length;
+  const firstReplyMinutes = meanGap === null ? null : Math.round(meanGap);
 
   return {
     anchorDay,

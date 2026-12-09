@@ -74,11 +74,15 @@ async function draftWithGateway(
   request: DraftRequest,
 ): Promise<DraftOutcome> {
   const facts = request.context.map((fact) => `- (${fact.provider}) ${fact.summary}`).join('\n');
+  // W-44: the workspace's house rules ride every draft request, so a rule
+  // added mid-day binds the very next draft.
+  const rules = (request.houseRules ?? []).map((rule) => `- ${rule}`).join('\n');
   const content = await complete(options, [
     {
       role: 'system',
       content:
         'You draft replies for a customer support team. Ground the reply in the facts provided. ' +
+        (rules ? `Obey these house rules exactly:\n${rules}\n` : '') +
         'Answer with JSON only: {"text": string}.',
     },
     {

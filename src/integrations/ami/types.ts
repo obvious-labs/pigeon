@@ -33,6 +33,11 @@ export interface DraftRequest {
   text: string;
   /** Facts from the connector lookups, so drafts cite real context. */
   context: CustomerFact[];
+  /**
+   * The workspace's house rules in plain words (W-44): Ami obeys them from
+   * the next message on, so every draft request carries the current list.
+   */
+  houseRules?: string[];
 }
 
 export interface DraftOutcome {

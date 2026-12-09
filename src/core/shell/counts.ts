@@ -7,7 +7,7 @@
 import { getInboxSidebar } from '@/core/conversations/queue';
 import { amiMayDraft, parseAutonomyLevel } from '@/core/ami/autonomy';
 import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
-import { amiStatsAnchorDay, getLatestActivityAt, getOrganizationRow } from '@/data-access/ami';
+import { amiStatsAnchorDay, getLatestAmiWorkAt, getOrganizationRow } from '@/data-access/ami';
 import { countFlocksInAir } from '@/data-access/flocks';
 import { countConnectors } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
@@ -38,18 +38,18 @@ export async function getShellCounts(
   organizationId: string,
   now: Date = new Date(),
 ): Promise<ShellCounts> {
-  const [sidebar, flocksInAir, amiDrafts, connectors, latestActivity, orgRow] = await Promise.all([
+  const [sidebar, flocksInAir, amiDrafts, connectors, latestWork, orgRow] = await Promise.all([
     getInboxSidebar(db, organizationId),
     countFlocksInAir(db, organizationId),
     countActiveAmiDrafts(db, organizationId),
     countConnectors(db, organizationId),
-    getLatestActivityAt(db, organizationId),
+    getLatestAmiWorkAt(db, organizationId),
     getOrganizationRow(db, organizationId),
   ]);
   // The sidebar's "answered alone today" counts the same anchored day the
   // Ami page's stats describe — one source of truth, so the chip and the
   // page can never disagree (fidelity row 7).
-  const anchorDay = amiStatsAnchorDay(latestActivity, now);
+  const anchorDay = amiStatsAnchorDay(latestWork, now);
   const amiAnsweredToday = await countAmiSentSince(db, organizationId, anchorDay);
   return {
     inboxOpen: sidebar.inboxOpen,

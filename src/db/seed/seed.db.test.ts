@@ -151,9 +151,11 @@ describe('Bird Seed workspace (Q-6)', () => {
     expect(nell.plan).toBe('studio');
     expect(nell.seats).toBe(2);
 
-    // Three Needs a human conversations, each with a handoff record.
+    // Seven Needs a human conversations carry handoff records: the three
+    // open ones the prototypes draw, plus four the team completed (W-41's
+    // "6 handed" day stat needs the completed ones).
     const handoffs = await harness.db.select().from(handoff);
-    expect(handoffs).toHaveLength(3);
+    expect(handoffs).toHaveLength(7);
     const legal = handoffs.find((h) => h.conversationId === 'cnv-viktor-renewal-terms');
     expect(legal?.theRule).toContain('anything legal or about contracts goes to a human');
 

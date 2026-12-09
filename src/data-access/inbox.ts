@@ -190,7 +190,9 @@ export async function createLoopIn(
     organizationId: input.organizationId,
     conversationId: input.conversationId,
     action: 'looped_in',
-    actorType: input.actorUserId,
+    // W-42: actorType is the kind of actor ('ami' or 'user'), never the
+    // actor's id — the id rides actorUserId, where the log's join reads it.
+    actorType: 'user',
     actorUserId: input.actorUserId,
   });
   return 'created';
@@ -1223,6 +1225,9 @@ export async function countAmiSentSince(
       and(
         eq(message.organizationId, organizationId),
         eq(message.sentByType, 'ami'),
+        // "Answered alone" excludes a person-approved send: that reply is
+        // the person's answer Ami wrote (W-41's stat semantics).
+        sql`${message.approvedByUserId} is null`,
         gte(message.createdAt, since),
       ),
     );
