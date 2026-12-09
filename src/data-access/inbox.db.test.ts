@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  approveAndSendDraft,
+  approveDraft,
   countQueue,
   createAmiDraft,
   getActiveDraft,
@@ -230,7 +230,7 @@ describe('inbox data access (seeded PGlite)', () => {
       expect(must(rereads[0], 'draft').status).toBe('set_aside');
     });
 
-    it('sends once: the second approval gets undefined (W-32)', async () => {
+    it('approves once: the second approval gets undefined (W-32)', async () => {
       const conv = await seedConversation();
       await createAmiDraft(db, {
         id: 'draft-1',
@@ -238,21 +238,25 @@ describe('inbox data access (seeded PGlite)', () => {
         conversationId: conv.id,
         body: 'reply',
       });
-      const first = await approveAndSendDraft(db, {
+      const first = await approveDraft(db, {
         organizationId: orgId,
         draftId: 'draft-1',
         approvedById: userId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
       });
-      expect(first?.status).toBe('sent');
-      const second = await approveAndSendDraft(db, {
+      expect(first?.status).toBe('pending_send');
+      const second = await approveDraft(db, {
         organizationId: orgId,
         draftId: 'draft-1',
         approvedById: otherUserId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
       });
       expect(second).toBeUndefined();
     });
 
-    it('undoes a send inside the window and not after (W-25)', async () => {
+    it('undoes an approval inside the window and not after (W-25)', async () => {
       const conv = await seedConversation();
       await createAmiDraft(db, {
         id: 'draft-1',
@@ -260,14 +264,12 @@ describe('inbox data access (seeded PGlite)', () => {
         conversationId: conv.id,
         body: 'reply',
       });
-      await db
-        .update(amiDraft)
-        .set({ undoDeadline: new Date(Date.now() + 10_000) })
-        .where(eq(amiDraft.id, 'draft-1'));
-      await approveAndSendDraft(db, {
+      await approveDraft(db, {
         organizationId: orgId,
         draftId: 'draft-1',
         approvedById: userId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
       });
       const undone = await undoDraftSend(db, {
         organizationId: orgId,
@@ -275,13 +277,14 @@ describe('inbox data access (seeded PGlite)', () => {
         undoneById: userId,
       });
       expect(undone?.status).toBe('draft');
-      expect(undone?.sentAt).toBeNull();
 
       // Past the deadline the undo is refused.
-      await approveAndSendDraft(db, {
+      await approveDraft(db, {
         organizationId: orgId,
         draftId: 'draft-1',
         approvedById: userId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
       });
       await db
         .update(amiDraft)
@@ -295,7 +298,7 @@ describe('inbox data access (seeded PGlite)', () => {
       expect(late).toBeUndefined();
     });
 
-    it('logs approved and sent lines for the record (W-42)', async () => {
+    it('logs the approval line for the record (W-42)', async () => {
       const conv = await seedConversation();
       await createAmiDraft(db, {
         id: 'draft-1',
@@ -303,13 +306,15 @@ describe('inbox data access (seeded PGlite)', () => {
         conversationId: conv.id,
         body: 'reply',
       });
-      await approveAndSendDraft(db, {
+      await approveDraft(db, {
         organizationId: orgId,
         draftId: 'draft-1',
         approvedById: userId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
       });
       const log = await listActivity(db, orgId, conv.id);
-      expect(log.map((e) => e.action).sort()).toEqual(['approved', 'sent']);
+      expect(log.map((e) => e.action)).toEqual(['approved']);
     });
   });
 

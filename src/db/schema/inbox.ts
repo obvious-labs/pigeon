@@ -106,6 +106,14 @@ export const conversation = pgTable(
      * thread without an account.
      */
     visitorToken: text('visitor_token'),
+    /**
+     * Ami's second-choice pigeonhole at sort time (#inbox-low-confidence):
+     * the other hole the low-confidence notice names ("It could be How-to
+     * or Feature request"). Null when Ami named no alternative.
+     */
+    sortAlternativeId: text('sort_alternative_id').references(() => pigeonhole.id, {
+      onDelete: 'set null',
+    }),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -136,6 +144,10 @@ export const message = pgTable(
     body: text('body').notNull(),
     sentByType: text('sent_by_type'),
     sentByUserId: text('sent_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** The person who approved an Ami reply ("approved by Wren", W-24). */
+    approvedByUserId: text('approved_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     externalThreadId: text('external_thread_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -166,6 +178,23 @@ export const amiDraft = pgTable(
     status: text('status').notNull().default('draft'),
     failureMessage: text('failure_message'),
     editedById: text('edited_by_id').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Whose reply this pending record carries (W-27): 'ami' for Ami's own
+     * drafts and 'user' for a person's composer reply waiting out its undo
+     * window. One pending-send mechanism serves both.
+     */
+    senderType: text('sender_type').notNull().default('ami'),
+    /**
+     * The person who approved the send ("approved by Wren", W-24). Null
+     * while the draft waits: a draft approved by nobody never sends (W-29).
+     */
+    approvedById: text('approved_by_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    /** The person ticked the refund line at approval (W-23, W-29). */
+    refundApproved: boolean('refund_approved').notNull().default(false),
+    /** The Stripe charge the refund reverses, when the draft offers one (W-22). */
+    refundChargeId: text('refund_charge_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     sentAt: timestamp('sent_at', { withTimezone: true }),
   },

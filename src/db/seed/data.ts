@@ -171,6 +171,9 @@ export interface ConversationSpec {
   conf?: number;
   draft?: { body: string; refundCents?: number };
   reply?: { by: 'ami' | 'wren'; at: string; body: string };
+  /** The Gmail thread id an emulated send replies through; the Gmail
+   * double only accepts threads in its scripted inbox. */
+  externalThreadId?: string;
   snoozedUntil?: string;
   handoff?: {
     reason: 'contract_question' | 'upset_twice' | 'legal_and_security';
@@ -211,6 +214,10 @@ export const CONVERSATIONS: ConversationSpec[] = [
     body: 'Hi, I just looked at our card statement and Bird Seed charged us twice on November 3rd. Same amount both times. Can you check and refund one of them? Thanks!',
     at: '2026-12-08T10:31:00Z',
     conf: 98,
+    // Ties the demo draft's send to the Gmail double's scripted inbox, so
+    // approving it on emulated main shows the sent state instead of the
+    // double's no-thread refusal.
+    externalThreadId: 'thread-dark-mode',
     draft: {
       body: "Hi Nell, you're right, and I'm sorry about that. A payment retry on November 3rd charged your card a second time even though the first had gone through. I've refunded the duplicate $58.00, and it should reach your card in 3 to 5 business days. Nothing else on your account has changed.",
       refundCents: 5800,

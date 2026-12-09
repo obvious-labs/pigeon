@@ -4,14 +4,17 @@
  * and the customer's details.
  */
 import type { AnyDb } from '@/data-access/types';
+import type { AutonomyLevel } from '@/core/ami/autonomy';
+import { parseAutonomyLevel } from '@/core/ami/autonomy';
 import {
   countCustomerConversations,
-  getActiveDraft,
   getConversation,
   getCustomer,
   getHandoffForConversation,
   getPigeonholeById,
   getUserById,
+  getLatestDraftForConversation,
+  listFactsForDraft,
   listMessages,
 } from '@/data-access/inbox';
 
@@ -24,9 +27,37 @@ export interface ThreadMessage {
   body: string;
   /** 'Ami', the sender's name, or null for an incoming message. */
   sentBy: string | null;
+  /** The person who approved an Ami send, for the "approved by ..." context (W-24). */
+  approvedBy: string | null;
   createdAt: Date;
   /** True for the conversation's own holding reply (#inbox-done-reopen). */
   holdingReply: boolean;
+}
+
+/**
+ * The conversation's draft, in whichever state the send path left it
+ * (W-23..W-27, W-31): the newest draft row, whatever its status, so the
+ * conversation screen can render every answer state from one shape.
+ */
+/**
+ * The conversation's newest draft in any state, with the send-machine
+ * fields the conversation screen's answer area reads. Internal to the
+ * detail module's shape; the UI reads it through ConversationDetail.
+ */
+interface DraftDetail {
+  id: string;
+  body: string;
+  status: 'draft' | 'pending_send' | 'sending' | 'sent' | 'failed' | 'set_aside';
+  /** 'ami' for a drafted reply, 'user' for a composer reply (W-27). */
+  senderType: 'ami' | 'user';
+  refundAmountCents: number | null;
+  refundChargeId: string | null;
+  /** The person's tick on the refund checkbox (W-23). */
+  refundApproved: boolean;
+  undoDeadline: Date | null;
+  failureMessage: string | null;
+  /** The approver's name, for the "approved by ..." context (W-24). */
+  approvedBy: string | null;
 }
 
 /** The customer panel (W-16): company, plan, customer since, conversations. */
@@ -45,7 +76,17 @@ export interface ConversationDetail {
   id: string;
   subject: string;
   status: string;
-  pigeonhole: { id: string; name: string; color: string };
+  pigeonhole: {
+    id: string;
+    name: string;
+    color: string;
+    /** The hole's autonomy level, for the draft header line and the pause (W-28). */
+    autonomy: AutonomyLevel;
+    /** Below this sort confidence Ami does not draft (W-25). */
+    confidenceThreshold: number;
+  };
+  /** Ami's second-choice hole at sort time, for the low-confidence notice (W-25). */
+  sortAlternativeName: string | null;
   /** Percent 0-100; null when a person sorted the conversation (W-16). */
   sortConfidence: number | null;
   assignedTo: { id: string; name: string } | null;
@@ -54,8 +95,10 @@ export interface ConversationDetail {
   /** When Ami's holding reply went out; null when none was sent (W-34). */
   holdingReplySentAt: Date | null;
   messages: ThreadMessage[];
-  /** The one active Ami draft on the conversation, read-only (W-16). */
-  draft: { body: string } | null;
+  /** The conversation's newest draft, any state, or null when none (W-23). */
+  draft: DraftDetail | null;
+  /** What Ami checked on the latest draft, for the evidence card (W-22). */
+  facts: { source: string; text: string }[];
   customer: CustomerSummary;
 }
 
@@ -78,15 +121,18 @@ export async function getConversationDetail(
     throw new Error(`conversation ${conversationId} names a missing customer`);
   }
 
-  const [assignee, messageRows, conversationCount, draft, handoffRow] = await Promise.all([
+  const [assignee, messageRows, conversationCount, draftRow, handoffRow] = await Promise.all([
     conversationRow.assignedToId
       ? getUserById(db, conversationRow.assignedToId)
       : Promise.resolve(undefined),
     listMessages(db, organizationId, conversationId),
     countCustomerConversations(db, organizationId, conversationRow.customerId),
-    getActiveDraft(db, conversationId),
+    getLatestDraftForConversation(db, organizationId, conversationId),
     getHandoffForConversation(db, organizationId, conversationId),
   ]);
+
+  // The facts ride on the draft: no draft, no evidence card (W-22).
+  const facts = draftRow ? await listFactsForDraft(db, draftRow.id) : [];
 
   // The holding reply lives on the handoff note (W-34, C-4), not the
   // conversation row: when Ami stepped back it stamped the moment there.
@@ -101,6 +147,11 @@ export async function getConversationDetail(
       const sender = await getUserById(db, row.sentByUserId);
       sentBy = sender?.name ?? null;
     }
+    // The approver's name rides on the message for the "approved by ..."
+    // context of an Ami send (W-24).
+    const approvedBy = row.approvedByUserId
+      ? ((await getUserById(db, row.approvedByUserId))?.name ?? null)
+      : null;
     // The holding reply is Ami's outgoing message stamped at the
     // handoff's holdingReplySentAt (the seed pairs the two).
     const holdingReply =
@@ -113,6 +164,7 @@ export async function getConversationDetail(
       channel: row.channel,
       body: row.body,
       sentBy,
+      approvedBy,
       createdAt: row.createdAt,
       holdingReply,
     });
@@ -122,13 +174,40 @@ export async function getConversationDetail(
     id: conversationRow.id,
     subject: conversationRow.subject,
     status: conversationRow.status,
-    pigeonhole: { id: hole.id, name: hole.name, color: hole.color },
+    pigeonhole: {
+      id: hole.id,
+      name: hole.name,
+      color: hole.color,
+      autonomy: parseAutonomyLevel(hole.autonomy),
+      confidenceThreshold: hole.confidenceThreshold,
+    },
+    sortAlternativeName: conversationRow.sortAlternativeId
+      ? ((await getPigeonholeById(db, organizationId, conversationRow.sortAlternativeId))?.name ??
+        null)
+      : null,
     sortConfidence: conversationRow.sortConfidence,
     assignedTo: assignee ?? null,
     snoozedUntil: conversationRow.snoozedUntil,
     holdingReplySentAt: holdingReplySentAt,
     messages,
-    draft: draft ? { body: draft.body } : null,
+    draft: draftRow
+      ? {
+          id: draftRow.id,
+          body: draftRow.body,
+          status: draftRow.status as
+            'draft' | 'pending_send' | 'sending' | 'sent' | 'failed' | 'set_aside',
+          senderType: draftRow.senderType === 'user' ? 'user' : 'ami',
+          refundAmountCents: draftRow.refundAmountCents,
+          refundChargeId: draftRow.refundChargeId,
+          refundApproved: draftRow.refundApproved,
+          undoDeadline: draftRow.undoDeadline,
+          failureMessage: draftRow.failureMessage,
+          approvedBy: draftRow.approvedById
+            ? ((await getUserById(db, draftRow.approvedById))?.name ?? null)
+            : null,
+        }
+      : null,
+    facts: facts.map((fact) => ({ source: fact.source, text: fact.text })),
     customer: {
       id: customerRow.id,
       name: customerRow.name,

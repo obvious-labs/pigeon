@@ -4,6 +4,8 @@
  * the client never disagree about a time.
  */
 import type { ConversationDetail, CustomerSummary } from '@/core/conversations/detail';
+import { AMI_COPY, factSourceLabel } from '@/core/ami/copy';
+import { draftSettingLine, amiMayDraft } from '@/core/ami/autonomy';
 import {
   channelLabel,
   formatCustomerSince,
@@ -91,7 +93,11 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
     if (message.sentBy === 'Ami') {
       return {
         who: 'Ami',
-        context: message.holdingReply ? HOLDING_REPLY_CONTEXT : undefined,
+        context: message.holdingReply
+          ? HOLDING_REPLY_CONTEXT
+          : message.approvedBy
+            ? AMI_COPY.approvedByContext(firstName(message.approvedBy))
+            : undefined,
         time,
         body: message.body,
         from: 'ami',
@@ -104,6 +110,150 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
       from: 'team',
     };
   });
+}
+
+/**
+ * The answer-work card(s) the conversation screen shows under the thread —
+ * the drawn states of the answer prototype (W-23..W-27, W-31): the draft
+ * with its actions, the sent/undo banner, the failed-send notice, and the
+ * taken-over composer. The evidence card and the low-confidence notice
+ * stand beside these; the screen composes them from the same detail.
+ */
+export type DraftCardView =
+  /** W-23: Ami's draft waits for approval. */
+  | {
+      kind: 'ready';
+      draftId: string;
+      setting: string;
+      body: string;
+      refundOffer: string | null;
+      approveChecked: boolean;
+    }
+  /** W-28/W-33: the hole paused Ami — the header stays, the body becomes
+   * the pause note, and the actions go. */
+  | { kind: 'paused'; setting: string }
+  /** W-24/W-25: approved, holding the undo window — the banner reads sent. */
+  | { kind: 'sending'; draftId: string; body: string; undoSeconds: number | null }
+  /** W-24: gone out. The refund notice stands alone when a refund was approved. */
+  | { kind: 'sent'; refundNotice: { title: string; words: string } | null }
+  /** W-31: Gmail refused the send; the draft stays with a Try again action. */
+  | {
+      kind: 'failed';
+      draftId: string;
+      setting: string;
+      body: string;
+      refundOffer: string | null;
+      approveChecked: boolean;
+    }
+  /** W-27: the person took it — Ami's draft is set aside, the composer opens. */
+  | { kind: 'taken'; line: string; composer: { label: string; note: string } | null };
+
+/** The evidence card's rows: what Ami checked, with the source's label (W-22). */
+export interface EvidenceView {
+  title: string;
+  rows: { source: string; text: string }[];
+}
+
+export function toEvidenceView(facts: { source: string; text: string }[]): EvidenceView | null {
+  if (facts.length === 0) {
+    return null;
+  }
+  return {
+    title: AMI_COPY.evidenceTitle,
+    rows: facts.map((fact) => ({ source: factSourceLabel(fact.source), text: fact.text })),
+  };
+}
+
+/**
+ * The draft card for the conversation's newest draft, whatever its state.
+ * A person's composer reply in its undo window reads as the same sent/undo
+ * banner (one pending-send mechanism, W-27).
+ */
+export function toDraftCardView(
+  detail: ConversationDetail,
+  personName: string,
+): DraftCardView | null {
+  const draft = detail.draft;
+  if (!draft) {
+    return null;
+  }
+  const refundOffer =
+    draft.refundAmountCents === null
+      ? null
+      : AMI_COPY.refundCheckLine(draft.refundAmountCents / 100);
+  const setting = draftSettingLine(detail.pigeonhole.name, detail.pigeonhole.autonomy);
+  const paused = !amiMayDraft(detail.pigeonhole.autonomy);
+
+  if (draft.status === 'draft' || draft.status === 'failed') {
+    // W-28/W-33: a hole at Never Ami or No reply keeps the draft card's
+    // header but swaps the body for the pause note and drops the actions —
+    // Ami may not act there, and the person writes the reply instead.
+    if (paused && draft.senderType === 'ami') {
+      return { kind: 'paused', setting };
+    }
+    return {
+      kind: draft.status === 'draft' ? 'ready' : 'failed',
+      draftId: draft.id,
+      setting,
+      body: draft.body,
+      refundOffer,
+      approveChecked: draft.refundApproved,
+    };
+  }
+  if (draft.status === 'pending_send' || draft.status === 'sending') {
+    const undoSeconds = draft.undoDeadline
+      ? Math.max(0, Math.ceil((draft.undoDeadline.getTime() - Date.now()) / 1000))
+      : null;
+    return { kind: 'sending', draftId: draft.id, body: draft.body, undoSeconds };
+  }
+  if (draft.status === 'set_aside') {
+    return {
+      kind: 'taken',
+      line: AMI_COPY.takenOverLine(
+        draft.refundApproved && draft.refundAmountCents !== null
+          ? draft.refundAmountCents / 100
+          : null,
+      ),
+      composer: {
+        label: AMI_COPY.composerLabel(firstName(detail.customer.name)),
+        note: AMI_COPY.composerNote(firstName(personName)),
+      },
+    };
+  }
+  // sent: the thread carries the message; the refund notice stands alone.
+  return {
+    kind: 'sent',
+    refundNotice:
+      draft.refundApproved && draft.refundAmountCents !== null
+        ? {
+            title: AMI_COPY.refundDoneTitle(draft.refundAmountCents / 100),
+            words: AMI_COPY.refundDoneWords(firstName(detail.customer.name)),
+          }
+        : null,
+  };
+}
+
+export function firstNameOf(name: string): string {
+  return name.split(/\s+/)[0] ?? name;
+}
+
+function firstName(name: string): string {
+  return firstNameOf(name);
+}
+
+/**
+ * The low-confidence notice (W-25): Ami sorted below the hole's floor, so
+ * it drafted nothing and a person should move the conversation if the hole
+ * is wrong. Null when the sort is fine or a person sorted it.
+ */
+export function toLowConfidenceView(detail: ConversationDetail): { words: string } | null {
+  const confidence = detail.sortConfidence;
+  if (confidence === null || confidence >= detail.pigeonhole.confidenceThreshold) {
+    return null;
+  }
+  return {
+    words: AMI_COPY.lowConfidenceWords(detail.sortAlternativeName, detail.pigeonhole.name),
+  };
 }
 
 /** The customer panel's facts, with the prototype's "Not checked yet" rows (W-16). */

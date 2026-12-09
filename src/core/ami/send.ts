@@ -1,0 +1,375 @@
+/**
+ * The reply send path (W-23..W-27, W-31, W-32): approve into a 10-second
+ * undo window, dispatch through the provider once, undo while it holds,
+ * take over, edit, retry. One pending-send mechanism carries Ami's drafts
+ * and a person's own composer reply (W-27); the draft row's state machine
+ * (draft → pending_send → sent | failed, or set_aside) is the source of
+ * truth the conversation screen renders.
+ */
+import {
+  addMessage,
+  approveDraft,
+  claimDueDraftForDispatch,
+  createAmiDraft,
+  editDraft as editDraftRow,
+  getConversation,
+  getDraftById,
+  getFirstIncomingRoute,
+  listDuePendingDrafts,
+  markDraftSendFailed,
+  markDraftSent,
+  recordActivity,
+  retryDraftForSend,
+  setDraftAside,
+  undoDraftSend,
+} from '@/data-access/inbox';
+import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
+import type { GmailConnector } from '@/integrations/gmail/types';
+import type { SlackConnector } from '@/integrations/slack/types';
+import type { StripeConnector } from '@/integrations/stripe/types';
+import type { AnyDb } from '@/data-access/types';
+
+import { AMI_COPY } from './copy';
+
+/** The providers a send can reach. Tests pass doubles; edges pass live ones. */
+export interface AmiSendConnectors {
+  stripe: StripeConnector;
+  gmail?: GmailConnector;
+  slack?: SlackConnector;
+}
+
+export type ApproveOutcome = 'pending' | 'not_found' | 'cant_be_done';
+
+/**
+ * Approve a draft (W-24): it holds pending through the undo window, then
+ * dispatches. The refund checkbox is the person's tick (W-23); a refund
+ * over the connector cap is refused loudly — Ami may never offer one past
+ * the cap (W-29).
+ */
+export async function approveDraftForSend(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    draftId: string;
+    approvedById: string;
+    refundApproved: boolean;
+    now?: Date;
+  },
+): Promise<ApproveOutcome> {
+  const now = input.now ?? new Date();
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return 'not_found';
+  }
+  if (input.refundApproved && (draft.refundAmountCents ?? 0) / 100 > STRIPE_REFUND_CAP_USD) {
+    throw new Error(
+      `refund $${((draft.refundAmountCents ?? 0) / 100).toFixed(2)} is over the connector cap ` +
+        `$${STRIPE_REFUND_CAP_USD.toFixed(2)} (W-29)`,
+    );
+  }
+  const approved = await approveDraft(db, {
+    organizationId: input.organizationId,
+    draftId: input.draftId,
+    approvedById: input.approvedById,
+    refundApproved: input.refundApproved,
+    undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
+  });
+  return approved ? 'pending' : 'cant_be_done';
+}
+
+export type UndoOutcome = 'undone' | 'not_found' | 'too_late';
+
+/** Undo inside the window (W-25): the draft is back as it was. */
+export async function undoDraftWithinWindow(
+  db: AnyDb,
+  input: { organizationId: string; draftId: string; undoneById: string },
+): Promise<UndoOutcome> {
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return 'not_found';
+  }
+  const undone = await undoDraftSend(db, {
+    organizationId: input.organizationId,
+    draftId: input.draftId,
+    undoneById: input.undoneById,
+  });
+  return undone ? 'undone' : 'too_late';
+}
+
+export type DispatchOutcome = 'sent' | 'failed' | 'not_due' | 'gone' | 'no_route' | 'no_provider';
+
+/**
+ * Send one claimed draft through its conversation's channel, exactly once.
+ * The claim (claimDueDraftForDispatch) is the send-once lock: the winner
+ * talks to the provider, everyone else gets not_due or gone. A provider
+ * refusal rolls the draft to failed (W-31) — nothing lands in the thread
+ * as sent.
+ */
+export async function dispatchDraft(
+  db: AnyDb,
+  connectors: AmiSendConnectors,
+  input: { organizationId: string; draftId: string; now?: Date },
+): Promise<DispatchOutcome> {
+  const now = input.now ?? new Date();
+  const claimed = await claimDueDraftForDispatch(db, { draftId: input.draftId, now });
+  if (!claimed) {
+    const draft = await getDraftById(db, input.organizationId, input.draftId);
+    if (!draft) return 'gone';
+    if (draft.status === 'pending_send' && draft.undoDeadline && draft.undoDeadline > now) {
+      return 'not_due';
+    }
+    return 'gone';
+  }
+
+  const conversationRow = await getConversation(db, input.organizationId, claimed.conversationId);
+  if (!conversationRow) {
+    await markDraftSendFailed(db, { draftId: claimed.id, failureMessage: 'Conversation is gone.' });
+    return 'failed';
+  }
+
+  // Route by the channel the customer wrote through; a chat conversation's
+  // reply is the message row itself — the widget polls for it.
+  const route = await getFirstIncomingRoute(db, input.organizationId, claimed.conversationId);
+  const channel = route.channel;
+  let providerFailure: string | undefined;
+  let externalThreadId: string | undefined;
+  try {
+    if (channel === 'gmail') {
+      if (!connectors.gmail) {
+        providerFailure = 'No Gmail connection to send through.';
+      } else if (route.externalThreadId) {
+        const result = await connectors.gmail.sendReply(route.externalThreadId, claimed.body);
+        if (result.ok) {
+          externalThreadId = route.externalThreadId;
+        } else {
+          providerFailure = result.reason;
+        }
+      } else {
+        providerFailure = 'No Gmail thread to reply in.';
+      }
+    } else if (channel === 'slack') {
+      if (!connectors.slack) {
+        providerFailure = 'No Slack connection to send through.';
+      } else if (route.externalThreadId) {
+        const result = await connectors.slack.postReply(route.externalThreadId, claimed.body);
+        if (result.ok) {
+          externalThreadId = route.externalThreadId;
+        } else {
+          providerFailure = result.reason;
+        }
+      } else {
+        providerFailure = 'No Slack thread to reply in.';
+      }
+    }
+  } catch (error) {
+    // A provider fault (down, refused) must leave the draft visibly failed,
+    // never crash the dispatcher (W-31).
+    providerFailure = error instanceof Error ? error.message : 'The provider failed.';
+  }
+
+  if (providerFailure) {
+    await markDraftSendFailed(db, { draftId: claimed.id, failureMessage: providerFailure });
+    return 'failed';
+  }
+
+  // The provider accepted: the send-once lock closes here.
+  await markDraftSent(db, { draftId: claimed.id });
+
+  await addMessage(db, {
+    id: crypto.randomUUID(),
+    organizationId: input.organizationId,
+    conversationId: claimed.conversationId,
+    direction: 'outgoing',
+    channel,
+    body: claimed.body,
+    sentByType: claimed.senderType,
+    sentByUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
+    approvedByUserId: claimed.senderType === 'ami' ? claimed.approvedById : null,
+    externalThreadId: externalThreadId ?? null,
+    createdAt: now,
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: claimed.conversationId,
+    action: 'sent',
+    actorType: claimed.senderType,
+    actorUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
+  });
+
+  // The refund runs after the reply is out (W-24), only on the person's
+  // tick (W-29), and never above the cap — approved at approve time.
+  if (claimed.refundApproved && claimed.refundAmountCents && claimed.refundChargeId) {
+    const refund = await connectors.stripe.createRefund({
+      chargeId: claimed.refundChargeId,
+      amountUsd: claimed.refundAmountCents / 100,
+      approvedBy: claimed.approvedById,
+    });
+    await recordActivity(db, {
+      organizationId: input.organizationId,
+      conversationId: claimed.conversationId,
+      action: 'refunded',
+      actorType: 'user',
+      actorUserId: claimed.approvedById,
+      detail: refund.ok
+        ? `Refunded $${(claimed.refundAmountCents / 100).toFixed(2)} in Stripe (${refund.refundId}).`
+        : `Stripe did not refund: ${refund.reason}`,
+    });
+  }
+  return 'sent';
+}
+
+/** Sweep every due pending send (the catch-up cron's flush, W-24/W-27). */
+export async function dispatchDueDrafts(
+  db: AnyDb,
+  connectors: AmiSendConnectors,
+  now?: Date,
+): Promise<{ sent: number; failed: number }> {
+  const at = now ?? new Date();
+  const due = await listDuePendingDrafts(db, at);
+  let sent = 0;
+  let failed = 0;
+  for (const { draft, conversation: conversationRow } of due) {
+    const outcome = await dispatchDraft(db, connectors, {
+      organizationId: conversationRow.organizationId,
+      draftId: draft.id,
+      now: at,
+    });
+    if (outcome === 'sent') sent += 1;
+    if (outcome === 'failed') failed += 1;
+  }
+  return { sent, failed };
+}
+
+/** Flush any due pending send on one conversation before its screen renders. */
+export async function flushDueDraftForConversation(
+  db: AnyDb,
+  connectors: AmiSendConnectors,
+  input: { organizationId: string; conversationId: string; now?: Date },
+): Promise<void> {
+  const at = input.now ?? new Date();
+  const due = await listDuePendingDrafts(db, at);
+  for (const { draft, conversation: conversationRow } of due) {
+    if (draft.conversationId !== input.conversationId) continue;
+    if (conversationRow.organizationId !== input.organizationId) continue;
+    await dispatchDraft(db, connectors, {
+      organizationId: input.organizationId,
+      draftId: draft.id,
+      now: at,
+    });
+  }
+}
+
+export type TakeOverOutcome = 'taken' | 'not_found';
+
+/** Take it from here (W-27): Ami steps back, the person owns the reply. */
+export async function takeOverDraft(
+  db: AnyDb,
+  input: { organizationId: string; draftId: string; takenById: string },
+): Promise<TakeOverOutcome> {
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return 'not_found';
+  }
+  const taken = await setDraftAside(db, input.draftId);
+  if (taken) {
+    await recordActivity(db, {
+      organizationId: input.organizationId,
+      conversationId: draft.conversationId,
+      action: 'handed_off',
+      actorType: 'user',
+      actorUserId: input.takenById,
+      detail: 'Took over from Ami.',
+    });
+  }
+  return taken ? 'taken' : 'not_found';
+}
+
+export type EditOutcome = 'edited' | 'not_found';
+
+/** Edit the draft (W-26): what is sent is the edited text, and the log says who. */
+export async function editDraftBody(
+  db: AnyDb,
+  input: { organizationId: string; draftId: string; body: string; editedById: string },
+): Promise<EditOutcome> {
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return 'not_found';
+  }
+  const edited = await editDraftRow(db, {
+    organizationId: input.organizationId,
+    draftId: input.draftId,
+    body: input.body,
+    editedById: input.editedById,
+  });
+  if (!edited) {
+    return 'not_found';
+  }
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: edited.conversationId,
+    action: 'edited',
+    actorType: 'user',
+    actorUserId: input.editedById,
+  });
+  return 'edited';
+}
+
+/**
+ * The person's own reply from the composer (W-27): it goes out under their
+ * name after the same undo window, via the same dispatch.
+ */
+export async function sendComposerReply(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    body: string;
+    senderId: string;
+    now?: Date;
+  },
+): Promise<{ draftId: string } | undefined> {
+  const now = input.now ?? new Date();
+  const draft = await createAmiDraft(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    body: input.body,
+    senderType: 'user',
+  });
+  // The same pending-send mechanism as an approved Ami draft (W-27): the
+  // composer reply holds through the undo window, then dispatches.
+  await approveDraft(db, {
+    organizationId: input.organizationId,
+    draftId: draft.id,
+    approvedById: input.senderId,
+    refundApproved: false,
+    undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
+  });
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    action: 'drafted',
+    actorType: 'user',
+    actorUserId: input.senderId,
+    detail: 'Wrote the reply.',
+  });
+  return { draftId: draft.id };
+}
+
+export type RetryOutcome = 'pending' | 'not_found' | 'cant_be_done';
+
+/** Try again (W-31): a refused send re-enters the undo window and dispatches. */
+export async function retryFailedDraft(
+  db: AnyDb,
+  input: { organizationId: string; draftId: string; now?: Date },
+): Promise<RetryOutcome> {
+  const now = input.now ?? new Date();
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return 'not_found';
+  }
+  const retried = await retryDraftForSend(db, {
+    draftId: input.draftId,
+    undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
+  });
+  return retried ? 'pending' : 'cant_be_done';
+}

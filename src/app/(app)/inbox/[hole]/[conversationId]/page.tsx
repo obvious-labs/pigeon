@@ -12,9 +12,20 @@ import { getConversationDetail } from '@/core/conversations/detail';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { resolveWorkspaceId } from '@/core/workspace';
+import { amiLiveConnectors } from '@/core/ami/connectors';
+import { flushDueDraftForConversation } from '@/core/ami/send';
 import { getDb } from '@/db';
+import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
 import { ConversationScreen } from '@/features/inbox/ConversationScreen';
-import { customerFactRows, toQueueRowView, toThreadMessageViews } from '@/features/inbox/view';
+import {
+  customerFactRows,
+  firstNameOf,
+  toDraftCardView,
+  toEvidenceView,
+  toLowConfidenceView,
+  toQueueRowView,
+  toThreadMessageViews,
+} from '@/features/inbox/view';
 
 /**
  * The conversation page (W-16, W-17): the open thread beside the queue it
@@ -37,6 +48,13 @@ export default async function ConversationPage({ params }: ConversationPageProps
   const db = getDb();
   const organizationId = await resolveWorkspaceId(db, session.user.id);
 
+  // A send whose undo window closed while nobody was watching goes out
+  // before the screen reads the draft, so what renders is the true state
+  // (the cron is the catch-all; this is the person's catch-up).
+  await flushDueDraftForConversation(db, amiLiveConnectors(), {
+    organizationId,
+    conversationId,
+  });
   const [detail, sidebar] = await Promise.all([
     getConversationDetail(db, organizationId, conversationId),
     getInboxSidebar(db, organizationId),
@@ -84,6 +102,21 @@ export default async function ConversationPage({ params }: ConversationPageProps
     .filter((candidate) => candidate.id !== detail.pigeonhole.id)
     .map((candidate) => ({ id: candidate.id, name: candidate.name }));
 
+  // The answer-work area under the thread (W-22..W-28, W-31): evidence,
+  // draft states, low-confidence and pause. The person's name words the
+  // composer's "Sends from ..." note.
+  const personName = session.user.name ?? 'You';
+  const answer: AnswerAreaProps = {
+    conversationId: detail.id,
+    evidence: toEvidenceView(detail.facts),
+    card: toDraftCardView(detail, personName),
+    lowConfidence: toLowConfidenceView(detail),
+    paused: detail.pigeonhole.autonomy === 'never' || detail.pigeonhole.autonomy === 'no_reply',
+    moveTargets,
+    customerFirstName: firstNameOf(detail.customer.name),
+    personFirstName: firstNameOf(personName),
+  };
+
   return (
     <ConversationScreen
       backHref={isAll ? '/inbox/all' : `/inbox/${holeParam}`}
@@ -103,12 +136,12 @@ export default async function ConversationPage({ params }: ConversationPageProps
         assigneeName: detail.assignedTo?.name ?? null,
         promisedChip: promisedReplyChip(detail.holdingReplySentAt, now),
         messages: toThreadMessageViews(detail),
-        draftBody: detail.draft?.body ?? null,
         isDone: detail.status === 'done',
         snoozedNotice: snoozedUntil
           ? snoozedNotice(snoozedUntil, now, detail.pigeonhole.name, detail.customer.name)
           : null,
         doneNotice: detail.status === 'done' ? doneNotice(detail.customer.name) : null,
+        answer,
       }}
       tools={{
         conversationId: detail.id,

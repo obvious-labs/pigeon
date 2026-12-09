@@ -393,7 +393,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     });
   }
 
-  function addIncoming(id: string, body: string, atDate: Date): void {
+  function addIncoming(id: string, body: string, atDate: Date, externalThreadId?: string): void {
     messageRows.push({
       id: `msg-${id}-in`,
       conversationId: id,
@@ -401,6 +401,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       direction: 'incoming',
       channel: 'gmail',
       body,
+      externalThreadId: externalThreadId ?? null,
       createdAt: atDate,
     });
   }
@@ -433,7 +434,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       lastMessageAt,
       handoffReason: spec.handoff?.reason ?? null,
     });
-    addIncoming(spec.id, spec.body, arrival);
+    addIncoming(spec.id, spec.body, arrival, spec.externalThreadId);
 
     // Ami's draft. Sent replies get a sent draft (W-32: sent once); the six
     // the prototypes count stay waiting for a person (W-12).

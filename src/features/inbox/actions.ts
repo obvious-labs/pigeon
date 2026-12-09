@@ -12,6 +12,16 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
+import {
+  approveDraftForSend,
+  editDraftBody,
+  retryFailedDraft,
+  sendComposerReply,
+  takeOverDraft,
+  undoDraftWithinWindow,
+} from '@/core/ami/send';
+import { answerConversation } from '@/core/ami/answer';
+import { amiModel } from '@/core/ami/connectors';
 import { move, markDone, reopen, snooze } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
 import { getPigeonholeById } from '@/data-access/inbox';
@@ -74,4 +84,104 @@ export async function moveConversationAction(input: {
   if (hole) {
     redirect(`/inbox/${hole.nameKey}/${input.conversationId}`);
   }
+}
+
+/**
+ * The answer-work actions (T4, W-23..W-27, W-31): approve, edit, take over,
+ * undo, retry, the composer send and Ask Ami. Each resolves the workspace
+ * server-side and hands the outcome back, so the client's state card can
+ * show the drawn conflict and too-late states instead of guessing.
+ */
+export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late';
+
+export async function approveDraftAction(input: {
+  draftId: string;
+  refundApproved: boolean;
+}): Promise<AnswerActionOutcome> {
+  const { db, organizationId, userId } = await actionContext();
+  const outcome = await approveDraftForSend(db, {
+    organizationId,
+    draftId: input.draftId,
+    approvedById: userId,
+    refundApproved: input.refundApproved,
+  });
+  revalidatePath('/inbox');
+  return outcome === 'pending' ? 'ok' : outcome;
+}
+
+export async function undoDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
+  const { db, organizationId, userId } = await actionContext();
+  const outcome = await undoDraftWithinWindow(db, {
+    organizationId,
+    draftId: input.draftId,
+    undoneById: userId,
+  });
+  revalidatePath('/inbox');
+  return outcome === 'undone' ? 'ok' : outcome;
+}
+
+export async function editDraftAction(input: {
+  draftId: string;
+  body: string;
+}): Promise<AnswerActionOutcome> {
+  const { db, organizationId, userId } = await actionContext();
+  const outcome = await editDraftBody(db, {
+    organizationId,
+    draftId: input.draftId,
+    body: input.body,
+    editedById: userId,
+  });
+  revalidatePath('/inbox');
+  return outcome === 'edited' ? 'ok' : outcome;
+}
+
+export async function takeOverAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
+  const { db, organizationId, userId } = await actionContext();
+  const outcome = await takeOverDraft(db, {
+    organizationId,
+    draftId: input.draftId,
+    takenById: userId,
+  });
+  revalidatePath('/inbox');
+  return outcome === 'taken' ? 'ok' : outcome;
+}
+
+export async function retryDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
+  const { db, organizationId } = await actionContext();
+  const outcome = await retryFailedDraft(db, {
+    organizationId,
+    draftId: input.draftId,
+    now: new Date(),
+  });
+  revalidatePath('/inbox');
+  return outcome === 'pending' ? 'ok' : outcome;
+}
+
+/** The composer's send (W-27): the person's reply waits out the same undo window. */
+export async function sendReplyAction(input: {
+  conversationId: string;
+  body: string;
+}): Promise<AnswerActionOutcome> {
+  const { db, organizationId, userId } = await actionContext();
+  const created = await sendComposerReply(db, {
+    organizationId,
+    conversationId: input.conversationId,
+    body: input.body,
+    senderId: userId,
+  });
+  revalidatePath('/inbox');
+  return created ? 'ok' : 'not_found';
+}
+
+/** Ask Ami for a starting point (W-25): a draft when the autonomy allows it. */
+export async function askAmiAction(input: {
+  conversationId: string;
+}): Promise<AnswerActionOutcome> {
+  const { db, organizationId } = await actionContext();
+  const result = await answerConversation(db, amiModel(), {
+    organizationId,
+    conversationId: input.conversationId,
+  });
+  revalidatePath('/inbox');
+  return result.ok ? 'ok' : 'cant_be_done';
 }
