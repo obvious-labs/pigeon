@@ -1397,19 +1397,6 @@ export async function getCustomerByEmail(
   return rows[0];
 }
 
-/** The workspace id a signed-in user belongs to, undefined when they do not. */
-export async function getOrganizationIdByUser(
-  db: AnyDb,
-  userId: string,
-): Promise<string | undefined> {
-  const rows = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1);
-  return rows[0]?.organizationId;
-}
-
 /** A connector of one kind in the workspace, undefined when it is not connected. */
 export async function getConnectorByKind(
   db: AnyDb,
