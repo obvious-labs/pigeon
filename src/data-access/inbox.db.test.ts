@@ -244,7 +244,9 @@ describe('inbox data access (seeded PGlite)', () => {
   describe('assign (W-16)', () => {
     it('assigns to a member of the workspace and records who assigned it', async () => {
       const row = await seedConversation();
-      await db.insert(member).values(buildMember({ organizationId: orgId, userId, role: 'member' }));
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: orgId, userId, role: 'member' }));
       const assigned = await assignConversation(db, {
         organizationId: orgId,
         conversationId: row.id,
@@ -273,7 +275,9 @@ describe('inbox data access (seeded PGlite)', () => {
     });
 
     it('returns undefined for another workspace\u2019s conversation', async () => {
-      await db.insert(member).values(buildMember({ organizationId: orgId, userId, role: 'member' }));
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: orgId, userId, role: 'member' }));
       const other = must(
         (
           await db

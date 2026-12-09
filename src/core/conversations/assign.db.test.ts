@@ -4,10 +4,11 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { assign } from './actions';
 import { getConversationDetail } from './detail';
 import { listActivity } from '@/data-access/inbox';
-import { conversation, customer, organization, pigeonhole, user } from '@/db/schema';
+import { conversation, customer, member, organization, pigeonhole, user } from '@/db/schema';
 import {
   buildConversation,
   buildCustomer,
+  buildMember,
   buildOrganization,
   buildPigeonhole,
   buildUser,
@@ -53,6 +54,9 @@ describe('assign (seeded PGlite, W-16)', () => {
       ])
       .returning();
     holeId = must(holes[0], 'pigeonhole').id;
+    // Assignees are teammates: Wren is a member of the workspace the
+    // conversation belongs to (assignConversation checks the target).
+    await db.insert(member).values(buildMember({ organizationId: orgId, userId: wrenId }));
     const customers = await db
       .insert(customer)
       .values(

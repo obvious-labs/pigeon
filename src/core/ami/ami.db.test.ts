@@ -733,6 +733,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       });
       const { markDraftSendAlone } = await import('@/data-access/inbox');
       await markDraftSendAlone(db, {
+        organizationId: orgId,
         draftId: aloneDraft.id,
         now: new Date('2026-12-09T10:00:00.000Z'),
       });

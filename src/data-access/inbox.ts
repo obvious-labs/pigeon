@@ -572,10 +572,7 @@ export async function assignConversation(
     .select({ id: member.id })
     .from(member)
     .where(
-      and(
-        eq(member.organizationId, input.organizationId),
-        eq(member.userId, input.assignedToId),
-      ),
+      and(eq(member.organizationId, input.organizationId), eq(member.userId, input.assignedToId)),
     )
     .limit(1);
   if (!membership[0]) {
