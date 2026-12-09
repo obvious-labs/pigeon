@@ -82,7 +82,6 @@ export function Sidebar({
             <SideItem
               key={view.href}
               href={view.href}
-              label={live?.label ?? view.label}
               current={view.name.toLowerCase() === activeView}
               count={live?.count ?? view.count}
             >
@@ -113,7 +112,6 @@ export function Sidebar({
             key={hole.id}
             kind="pigeonhole"
             href={`/inbox/${hole.slug}`}
-            label={`${hole.name}, ${hole.open} open`}
             current={hole.slug === activePigeonholeSlug}
             marker={<Marker kind={markerForSlug(hole.slug)} />}
             count={String(hole.open)}
@@ -121,7 +119,7 @@ export function Sidebar({
             {hole.name}
           </SideItem>
         ))}
-        <SideItem kind="pigeonhole" href="/pigeonhole-settings?new=1" label="New pigeonhole">
+        <SideItem kind="pigeonhole" href="/pigeonhole-settings?new=1">
           <span className="side-new-mark" aria-hidden="true">
             +
           </span>
@@ -154,7 +152,7 @@ export function Sidebar({
           }
         />
       )}
-      <SideItem href="/feedback" label="Feedback, 0 open" count="0">
+      <SideItem href="/feedback" count="0">
         Feedback
       </SideItem>
       <div className="shell-me">

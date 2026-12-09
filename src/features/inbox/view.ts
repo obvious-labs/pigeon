@@ -27,8 +27,6 @@ import type { MarkerKind } from '../../../design/system/components/Marker';
 export interface QueueRowView {
   id: string;
   href: string;
-  /** The row's accessible name: "name in Pigeonhole. Subject. Chip. Time." */
-  label: string;
   name: string;
   markerKind: MarkerKind;
   markerTitle: string;
@@ -56,13 +54,11 @@ export function toQueueRowView(
   const chipLabel = snoozedUntil
     ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now)}`
     : row.chip;
-  // The handoff rows carry a second, solid chip saying why (W-34); its
-  // words stand in the accessible name where the prototype puts them.
-  const nameChip = row.reasonChip ?? chipLabel;
+  // The handoff rows carry a second, solid chip saying why (W-34); it
+  // renders next to the status chip on the row.
   return {
     id: row.id,
     href: `/inbox/${hole.nameKey}/${row.id}`,
-    label: `${row.customerName} in ${hole.name}. ${row.subject}. ${nameChip}. ${time}.`,
     name: row.customerName,
     markerKind: markerForHole(hole.nameKey),
     markerTitle: hole.name,

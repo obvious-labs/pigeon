@@ -28,30 +28,21 @@ const DEMO: ShellSidebarCounts = {
 
 describe('liveView (W-63)', () => {
   test('a fresh workspace reads its own zeros, never the demo numbers', () => {
-    expect(liveView('Flocks', FRESH)).toEqual({
-      label: 'Flocks, 0 in the air',
-      count: '0',
-    });
-    expect(liveView('Ami', FRESH)).toEqual({ label: 'Ami, 0 drafts', count: '0 drafts' });
-    expect(liveView('Connectors', FRESH)).toEqual({
-      label: 'Connectors, 0 of 0 connected',
-      count: '0 of 0',
-    });
+    expect(liveView('Flocks', FRESH)).toEqual({ count: '0' });
+    expect(liveView('Ami', FRESH)).toEqual({ count: '0 drafts' });
+    expect(liveView('Connectors', FRESH)).toEqual({ count: '0 of 0' });
   });
 
-  test('the demo workspace keeps the prototype words (W-12)', () => {
-    expect(liveView('Inbox', DEMO)).toEqual({ label: 'Inbox, 61 open', count: '61' });
-    expect(liveView('Flocks', DEMO)).toEqual({ label: 'Flocks, 3 in the air', count: '3' });
-    expect(liveView('Ami', DEMO)).toEqual({ label: 'Ami, 6 drafts', count: '6 drafts' });
-    expect(liveView('Connectors', DEMO)).toEqual({
-      label: 'Connectors, 6 of 6 connected',
-      count: '6 of 6',
-    });
+  test('the demo workspace keeps the prototype numbers (W-12)', () => {
+    expect(liveView('Inbox', DEMO)).toEqual({ count: '61' });
+    expect(liveView('Flocks', DEMO)).toEqual({ count: '3' });
+    expect(liveView('Ami', DEMO)).toEqual({ count: '6 drafts' });
+    expect(liveView('Connectors', DEMO)).toEqual({ count: '6 of 6' });
   });
 
   test('one draft reads the singular', () => {
     const one = { ...FRESH, amiDrafts: 1 };
-    expect(liveView('Ami', one)).toEqual({ label: 'Ami, 1 draft', count: '1 draft' });
+    expect(liveView('Ami', one)).toEqual({ count: '1 draft' });
   });
 
   test('an unknown view keeps the static words', () => {

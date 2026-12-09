@@ -16,7 +16,7 @@ const meta = {
           '',
           '**Rules.** Counts in mono; the current view carries aria-current; pigeonhole items carry their marker.',
           '',
-          '**Accessibility.** aria-label "name, count open"; aria-current="page" on the open view.',
+          '**Accessibility.** The accessible name is the link\'s own words (name and count) — no aria-label override, so the name can never drift from the visible text (WCAG 2.5.3); aria-current="page" on the open view.',
         ].join('\n'),
       },
     },
@@ -29,7 +29,7 @@ export const Current = {
   name: 'The current view',
   render: () => (
     <div style={{ width: 208, background: 'var(--ink)' }}>
-      <SideItem href="/inbox/all" current label="Inbox, 61 open" count="61">
+      <SideItem href="/inbox/all" current count="61">
         Inbox
       </SideItem>
     </div>
@@ -43,7 +43,7 @@ export const Pigeonhole = {
   name: 'A pigeonhole with its marker',
   render: () => (
     <div style={{ width: 208, background: 'var(--ink)' }}>
-      <SideItem kind="pigeonhole" href="/inbox/bug" label="Bug, 12 open" marker={<Marker kind="bug" />} count="12">
+      <SideItem kind="pigeonhole" href="/inbox/bug" marker={<Marker kind="bug" />} count="12">
         Bug
       </SideItem>
     </div>
