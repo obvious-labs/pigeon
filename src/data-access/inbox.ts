@@ -239,6 +239,12 @@ export async function moveConversation(
     movedById: string;
   },
 ): Promise<typeof conversation.$inferSelect | undefined> {
+  // The pigeonhole id comes from the client (W-18's move menu), so the target
+  // is checked against the workspace: a foreign hole id moves nothing.
+  const target = await getPigeonholeById(db, input.organizationId, input.pigeonholeId);
+  if (!target) {
+    return undefined;
+  }
   const rows = await db
     .update(conversation)
     .set({ pigeonholeId: input.pigeonholeId })
@@ -559,6 +565,22 @@ export async function assignConversation(
     assignedById: string;
   },
 ): Promise<typeof conversation.$inferSelect | undefined> {
+  // The assignee id comes from the client (W-16's assign menu), so the target
+  // is checked against the workspace's members: a foreign user id assigns
+  // nothing.
+  const membership = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(
+      and(
+        eq(member.organizationId, input.organizationId),
+        eq(member.userId, input.assignedToId),
+      ),
+    )
+    .limit(1);
+  if (!membership[0]) {
+    return undefined;
+  }
   const rows = await db
     .update(conversation)
     .set({ assignedToId: input.assignedToId })
@@ -881,12 +903,20 @@ export async function retryDraftForSend(
  */
 export async function markDraftSendAlone(
   db: AnyDb,
-  input: { draftId: string; now: Date },
+  input: { organizationId: string; draftId: string; now: Date },
 ): Promise<typeof amiDraft.$inferSelect | undefined> {
   const rows = await db
     .update(amiDraft)
     .set({ status: 'pending_send', undoDeadline: input.now })
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'draft')))
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'draft'),
+        // The draft table carries no organization column; scope through the
+        // conversation's workspace so a foreign draft id does nothing.
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+      ),
+    )
     .returning();
   return rows[0];
 }
