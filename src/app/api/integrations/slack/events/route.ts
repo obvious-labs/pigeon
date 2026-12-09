@@ -2,8 +2,9 @@
  * The Slack events route (C-11): Slack (or the checker, or a test)
  * delivers shared-channel messages here; intake turns each one into a
  * conversation for the workspace the channel belongs to. Thin edge: read
- * the body, verify the signature when the deployment has a signing
- * secret, call one core function, shape the response.
+ * the body, verify the signature (the local sandbox may run without a
+ * signing secret; every deployed environment refuses one), call one core
+ * function, shape the response.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
@@ -54,11 +55,13 @@ export async function POST(request: Request): Promise<Response> {
     if (!verifySlackSignature(env.slackSigningSecret, request.headers, body)) {
       return Response.json({ error: 'bad signature' }, { status: 401 });
     }
-  } else if (env.appEnv === 'production') {
-    // A production deploy without a signing secret would be an
-    // unauthenticated write into every workspace. The connection package
-    // sets it; until then production refuses the route.
-    return Response.json({ error: 'Slack signing secret is not configured' }, { status: 500 });
+  } else if (env.appEnv !== 'sandbox') {
+    // A deployed environment (ci, preview, production) without a signing
+    // secret would accept an unauthenticated write into every workspace.
+    // The connection package sets it; until then the route refuses
+    // everything — the email intake route's posture. Only the local
+    // sandbox (dev) keeps the unsigned path.
+    return Response.json({ error: 'Slack signing secret is not configured' }, { status: 503 });
   }
 
   let payload: unknown;

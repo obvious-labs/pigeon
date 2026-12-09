@@ -268,6 +268,7 @@ describe('connectors page (W-50..W-59)', () => {
     // connector row and intake flows again — into the same conversation.
     const reconnected = await completeSlackConnect(db.db, EMULATED_ENV, {
       organizationId: orgId,
+      state: 'emulated',
       code: 'emulated',
       connectedById: userId,
       redirectUri: 'https://app.example/api/connectors/slack/callback',
@@ -302,6 +303,7 @@ describe('connectors page (W-50..W-59)', () => {
     const orgId = org[0]!.id;
     const result = await completeSlackConnect(db.db, EMULATED_ENV, {
       organizationId: orgId,
+      state: 'emulated',
       code: 'emulated',
       connectedById: userId,
       redirectUri: 'https://app.example/api/connectors/slack/callback',

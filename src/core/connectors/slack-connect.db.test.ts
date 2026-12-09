@@ -1,0 +1,232 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { and, eq } from 'drizzle-orm';
+
+import { completeSlackConnect, startSlackConnect } from './connect';
+import { buildSlackState, verifySlackState } from '@/integrations/slack/real';
+import { connector, organization, user } from '@/db/schema';
+import { buildOrganization, buildUser } from '@/testing/factories';
+import { testDb } from '@/testing/testDb';
+import type { TestDb } from '@/testing/testDb';
+import type { Env } from '@/env';
+
+// The real exchange hits Slack's API; the state checks under test run
+// before it, and the happy path stubs it so the connect flow can finish.
+vi.mock('@/integrations/slack/real', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, exchangeSlackCode: vi.fn() };
+});
+
+import { exchangeSlackCode } from '@/integrations/slack/real';
+
+const SECRET = 'test-better-auth-secret';
+
+const REAL_ENV = {
+  appEnv: 'ci',
+  slackClientId: '1234.pigeon',
+  slackClientSecret: 'slack-secret',
+  betterAuthSecret: SECRET,
+} satisfies Pick<Env, 'appEnv' | 'slackClientId' | 'slackClientSecret' | 'betterAuthSecret'>;
+
+const EMULATED_ENV = { appEnv: 'ci' } satisfies Pick<Env, 'appEnv'>;
+
+async function seedConnectedSlack(db: TestDb, organizationId: string, token: string) {
+  await db.db.insert(connector).values({
+    id: `cn-${crypto.randomUUID()}`,
+    organizationId,
+    kind: 'slack',
+    state: 'connected',
+    scopes: 'read, post',
+    accessToken: token,
+  });
+}
+
+async function slackRow(db: TestDb, organizationId: string) {
+  const rows = await db.db
+    .select()
+    .from(connector)
+    .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, 'slack')))
+    .limit(1);
+  return rows[0];
+}
+
+describe('Slack connect OAuth state (regression: crafted install links)', () => {
+  let db: TestDb;
+
+  beforeEach(async () => {
+    db = await testDb();
+    vi.mocked(exchangeSlackCode).mockReset();
+  });
+
+  afterEach(async () => {
+    await db.client.close();
+  });
+
+  async function newWorkspace(): Promise<{ organizationId: string; userId: string }> {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const member = await db.db.insert(user).values(buildUser()).returning();
+    return { organizationId: org[0]!.id, userId: member[0]!.id };
+  }
+
+  it('the happy path still connects: signed state, exchanged code, stored token', async () => {
+    const { organizationId, userId } = await newWorkspace();
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: true,
+      botToken: 'xoxb-real-token',
+      teamId: 'T123',
+      teamName: 'Bird Seed',
+    });
+    const result = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'real-code',
+      connectedById: userId,
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(true);
+    const row = await slackRow(db, organizationId);
+    expect(row?.state).toBe('connected');
+    expect(row?.accessToken).toBe('xoxb-real-token');
+  });
+
+  it('rejects a state signed for a different workspace without touching the stored token', async () => {
+    const { organizationId } = await newWorkspace();
+    const { organizationId: attackerOrgId } = await newWorkspace();
+    await seedConnectedSlack(db, organizationId, 'xoxb-keep-me');
+    const result = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(attackerOrgId, SECRET),
+      code: 'attacker-code',
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({
+      reason: 'That connection was started in a different workspace. Try again.',
+    });
+    const row = await slackRow(db, organizationId);
+    expect(row?.state).toBe('connected');
+    expect(row?.accessToken).toBe('xoxb-keep-me');
+  });
+
+  it('rejects a missing state without wiping the token', async () => {
+    const { organizationId } = await newWorkspace();
+    await seedConnectedSlack(db, organizationId, 'xoxb-keep-me');
+    const result = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: null,
+      code: 'real-code',
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(false);
+    const row = await slackRow(db, organizationId);
+    expect(row?.state).toBe('connected');
+    expect(row?.accessToken).toBe('xoxb-keep-me');
+  });
+
+  it('a bare callback with no state and no code is a no-op, not a refusal', async () => {
+    // With an existing connection: the token survives, the state never
+    // flips to refused.
+    const { organizationId } = await newWorkspace();
+    await seedConnectedSlack(db, organizationId, 'xoxb-keep-me');
+    const bare = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: null,
+      code: null,
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(bare.ok).toBe(false);
+    const row = await slackRow(db, organizationId);
+    expect(row?.state).toBe('connected');
+    expect(row?.accessToken).toBe('xoxb-keep-me');
+
+    // Without any row: nothing is written either.
+    const { organizationId: emptyOrgId } = await newWorkspace();
+    await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId: emptyOrgId,
+      state: null,
+      code: null,
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(await slackRow(db, emptyOrgId)).toBeUndefined();
+  });
+
+  it('rejects a forged state and an expired state', async () => {
+    const { organizationId } = await newWorkspace();
+    const forged = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: 'nonce.other-org.abc.forged-signature',
+      code: 'real-code',
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(forged.ok).toBe(false);
+    expect(forged).toMatchObject({ reason: 'OAuth state signature mismatch.' });
+
+    // Eleven minutes after minting, the state is stale.
+    const stale = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'real-code',
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+      now: Date.now() + 11 * 60 * 1000,
+    });
+    expect(stale.ok).toBe(false);
+    expect(stale).toMatchObject({ reason: 'OAuth state expired; start the connection again.' });
+  });
+
+  it('the emulated path still connects without credentials', async () => {
+    const { organizationId, userId } = await newWorkspace();
+    const result = await completeSlackConnect(db.db, EMULATED_ENV, {
+      organizationId,
+      state: 'emulated',
+      code: 'emulated',
+      connectedById: userId,
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(true);
+    expect(await slackRow(db, organizationId)).toMatchObject({
+      state: 'connected',
+      accessToken: 'xoxb-emulated',
+    });
+  });
+});
+
+describe('startSlackConnect state binding', () => {
+  it('binds a signed, workspace-bound state into the install URL', () => {
+    const start = startSlackConnect(
+      {
+        slackClientId: '1234.pigeon',
+        betterAuthSecret: SECRET,
+        appUrl: 'https://pigeon.example',
+      },
+      'org-123',
+    );
+    if (start.mode !== 'redirect') {
+      throw new Error('expected the redirect mode');
+    }
+    const state = new URL(start.url).searchParams.get('state') ?? '';
+    expect(verifySlackState(state, SECRET, Date.now())).toMatchObject({
+      organizationId: 'org-123',
+    });
+  });
+
+  it('refuses the redirect when no secret can sign the state, and emulates without credentials', () => {
+    expect(
+      startSlackConnect(
+        { slackClientId: '1234.pigeon', betterAuthSecret: undefined, appUrl: 'https://x' },
+        'org-123',
+      ).mode,
+    ).toBe('unconfigured');
+    expect(
+      startSlackConnect(
+        { slackClientId: undefined, betterAuthSecret: SECRET, appUrl: 'https://x' },
+        'org-123',
+      ).mode,
+    ).toBe('emulated');
+  });
+});

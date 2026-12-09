@@ -6,6 +6,8 @@
  * connection package; until then the scripted double answers real modes
  * (decision 0008).
  */
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+
 import { fetchWithDeadline } from '../deadline';
 
 export interface SlackAppConfig {
@@ -38,6 +40,63 @@ export function buildSlackInstallUrl(
     state: options.state,
   });
   return `https://slack.com/oauth/v2/authorize?${params.toString()}`;
+}
+
+/**
+ * One signed OAuth state: nonce, workspace, age. Mirrors the Gmail flow's
+ * anti-forgery state (decision 0008): the HMAC stops a forged install link
+ * from attaching an attacker's Slack grant to a victim's workspace, and the
+ * age keeps a leaked link from connecting days later.
+ */
+export function buildSlackState(organizationId: string, secret: string, nonce?: string): string {
+  const value = nonce ?? randomUUID();
+  const issuedAt = Date.now().toString(36);
+  const payload = `${value}.${organizationId}.${issuedAt}`;
+  const signature = signPayload(payload, secret);
+  return `${payload}.${signature}`;
+}
+
+export interface VerifiedSlackState {
+  nonce: string;
+  organizationId: string;
+}
+
+/**
+ * Verifies signature and age (ten minutes). Throws with the reason instead of
+ * returning null, so the callback can tell the user state expired versus was
+ * rejected — the same contract as verifyGmailState.
+ */
+export function verifySlackState(
+  state: string,
+  secret: string,
+  now = Date.now(),
+): VerifiedSlackState {
+  const parts = state.split('.');
+  if (parts.length !== 4) {
+    throw new Error('Malformed OAuth state.');
+  }
+  const [nonce, organizationId, issuedAt, signature] = parts;
+  if (!nonce || !organizationId || !issuedAt || !signature) {
+    throw new Error('Malformed OAuth state.');
+  }
+  const expected = signPayload(`${nonce}.${organizationId}.${issuedAt}`, secret);
+  // timingSafeEqual demands equal buffer lengths; a tampered state usually
+  // has a different length, and a different length is itself a mismatch.
+  // Gate the safe compare on it so every forgery gets the same sentence.
+  const presented = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (presented.length !== expectedBuffer.length || !timingSafeEqual(presented, expectedBuffer)) {
+    throw new Error('OAuth state signature mismatch.');
+  }
+  const ageMs = now - parseInt(issuedAt, 36);
+  if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > 10 * 60 * 1000) {
+    throw new Error('OAuth state expired; start the connection again.');
+  }
+  return { nonce, organizationId };
+}
+
+function signPayload(payload: string, secret: string): string {
+  return createHmac('sha256', secret).update(payload).digest('base64url');
 }
 
 interface SlackOauthAccessResponse {
