@@ -180,8 +180,10 @@ export interface ConversationSpec {
     rule: string;
     facts: string;
     worth?: string;
-    holdingAt?: string;
-    holdingBody?: string;
+    /** Every handoff sends the holding reply exactly once (W-40): the
+     * fields are required so a handoff spec cannot land silent. */
+    holdingAt: string;
+    holdingBody: string;
   };
   loopIn?: UserKey;
   // Customer detail where the prototypes draw it (W-16).
@@ -1019,6 +1021,11 @@ export const CONVERSATIONS: ConversationSpec[] = [
       facts:
         'The questionnaire came as an attachment and no one has answered it yet. Their renewal depends on it.',
       worth: 'Ingrid signs these. The last one took a day to turn around.',
+      // W-40: the same class of gap PR #82 closed for Paola — every handoff
+      // holds the customer with a reply that names who will follow up.
+      holdingAt: '2026-12-07T13:11:00Z',
+      holdingBody:
+        "Hi Emeka, thanks for sending the questionnaire. Security forms are handled personally by our team, so I've passed this to Wren with everything you've attached. You'll hear from her today.",
     },
   },
   // --- Done, sent by Wren (the Done filter, W-14) ----------------------------

@@ -34,6 +34,10 @@ export interface AnswerAreaProps {
   lowConfidence: { words: string } | null;
   /** A hole at Never Ami or No reply: Ami is paused for the whole hole (W-28). */
   paused: boolean;
+  /** The conversation carries Ami's handoff note — the Needs-a-human states
+   * drawn in handoff.html: the reply bar with Write the reply and the
+   * composer closed by default, not the answer screen's open composer. */
+  handoff: boolean;
   /** The holes the low-confidence Move can offer (W-25). */
   moveTargets: { id: string; name: string }[];
   /** The customer's first name, for the composer's label. */
@@ -66,6 +70,7 @@ export function AnswerArea({
   card,
   lowConfidence,
   paused,
+  handoff,
   moveTargets,
   customerFirstName,
   personFirstName,
@@ -183,10 +188,7 @@ export function AnswerArea({
   const loopedIn = (loopIn?.loopedFirstNames.length ?? 0) > 0;
   const loopInButton =
     loopIn?.suggestedFirstName && !loopedIn ? (
-      <Button
-        tone="secondary"
-        onClick={() => void run(() => loopInTeammateAction({ conversationId }))}
-      >
+      <Button tone="quiet" onClick={() => void run(() => loopInTeammateAction({ conversationId }))}>
         {AMI_COPY.loopInAction(loopIn.suggestedFirstName)}
       </Button>
     ) : null;
@@ -258,7 +260,9 @@ export function AnswerArea({
         </div>
       ) : null}
 
-      {paused && !card ? <PlainNotice title="Ami is paused" words={AMI_COPY.pausedNote} /> : null}
+      {paused && !handoff && !card ? (
+        <PlainNotice title="Ami is paused" words={AMI_COPY.pausedNote} />
+      ) : null}
 
       {card?.kind === 'paused' ? (
         <div className="pg-draft" data-testid="draft-paused">
@@ -340,7 +344,7 @@ export function AnswerArea({
         </div>
       ) : null}
 
-      {card?.kind === 'paused' || (paused && !card) ? (
+      {card?.kind === 'paused' || (paused && !handoff && !card) ? (
         <Composer
           kind="reply"
           label={AMI_COPY.composerLabel(customerFirstName)}
@@ -351,16 +355,30 @@ export function AnswerArea({
         />
       ) : null}
 
-      {paused ? (
-        // W-37: the paused reply bar mirrors the prototype — Ask Ami is
-        // visibly disabled (the hole pauses Ami) and the loop-in act sits
-        // beside it. A stale click still lands the conflict notice.
-        <div className="pg-reply-bar" data-testid="reply-bar-paused">
-          <Button tone="secondary" disabled>
-            {AMI_COPY.askStartingPointAction}
-          </Button>
-          {loopInButton}
-        </div>
+      {paused && !card && !composerOpen ? (
+        handoff ? (
+          // W-37: the handoff screen's reply bar — the prototype's default
+          // state (handoff.html). Write the reply opens the composer; Ask
+          // Ami stays honestly disabled while the hole pauses Ami, and the
+          // bar hides while the composer is open (the write state).
+          <div className="pg-reply-bar" role="status" data-testid="reply-bar">
+            <Button onClick={() => setComposerOpen(true)}>{AMI_COPY.writeReplyAction}</Button>
+            <Button tone="secondary" disabled>
+              {AMI_COPY.askStartingPointAction}
+            </Button>
+            {loopInButton}
+          </div>
+        ) : (
+          // W-28: the paused reply bar on the answer screen — Ask Ami is
+          // visibly disabled (the hole pauses Ami). A stale click still
+          // lands the conflict notice.
+          <div className="pg-reply-bar" data-testid="reply-bar-paused">
+            <Button tone="secondary" disabled>
+              {AMI_COPY.askStartingPointAction}
+            </Button>
+            {loopInButton}
+          </div>
+        )
       ) : null}
 
       {loopedIn && loopIn ? (
@@ -381,7 +399,19 @@ export function AnswerArea({
           label={AMI_COPY.composerLabel(customerFirstName)}
           id={composerId}
           note={AMI_COPY.composerNote(personFirstName)}
-          sendLabel="Send"
+          notice={paused && handoff ? AMI_COPY.pausedNote : undefined}
+          sendLabel={paused && handoff ? AMI_COPY.handoffSendAction : 'Send'}
+          ask={
+            handoff
+              ? {
+                  label: AMI_COPY.askStartingPointAction,
+                  disabled: paused,
+                  onClick: () => void run(() => askAmiAction({ conversationId })),
+                }
+              : undefined
+          }
+          cancelLabel={handoff ? AMI_COPY.cancelAction : undefined}
+          onCancel={() => setComposerOpen(false)}
           onSend={sendComposer()}
         />
       ) : null}

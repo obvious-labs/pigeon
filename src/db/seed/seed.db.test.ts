@@ -4,7 +4,7 @@
  * and the criteria name (W-12 and friends). These run on the real migrations
  * and the same tables the data-access layer reads.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, beforeAll, test } from 'vitest';
 
 import {
@@ -16,6 +16,7 @@ import {
   flockMember,
   handoff,
   invoice,
+  message,
   subscription,
 } from '@/db/schema';
 import { resetWorkspace } from './seedWorkspace';
@@ -164,6 +165,41 @@ describe('Bird Seed workspace (Q-6)', () => {
     expect(malins).toHaveLength(1);
     const malin = must(malins[0], 'Malin Ostrander');
     expect(malin.snoozedUntil?.toISOString().slice(0, 10)).toBe('2026-12-09');
+  });
+
+  test('W-40: every handoff holds the customer with exactly one holding reply', async () => {
+    // The class PR #82 closed for Paola: no conversation may land in
+    // Needs a human without Ami's holding reply, sent exactly once. The
+    // seed writes one holding message per handoff, at the handoff's
+    // holdingReplySentAt, and the reply names who will follow up.
+    const notes = await harness.db
+      .select({
+        id: handoff.id,
+        conversationId: handoff.conversationId,
+        holdingReplySentAt: handoff.holdingReplySentAt,
+        holdingReplyBody: handoff.holdingReplyBody,
+      })
+      .from(handoff);
+    expect(notes.length).toBeGreaterThan(0);
+    for (const note of notes) {
+      expect(note.holdingReplySentAt, `handoff ${note.id} sent no holding reply`).not.toBeNull();
+      expect(note.holdingReplyBody, `handoff ${note.id} has no holding words`).not.toBeNull();
+      const holds = await harness.db
+        .select({ id: message.id, body: message.body })
+        .from(message)
+        .where(
+          and(
+            eq(message.conversationId, note.conversationId),
+            eq(message.sentByType, 'ami'),
+            eq(message.direction, 'outgoing'),
+            eq(message.createdAt, note.holdingReplySentAt as Date),
+          ),
+        );
+      expect(holds, `handoff ${note.id} must hold the customer exactly once`).toHaveLength(1);
+      // Each reply promises the follow-up: the words differ per customer
+      // (the prototypes draw Viktor's and Paola's), the promise is the class.
+      expect(must(holds[0], `holding reply for ${note.id}`).body).toMatch(/today/);
+    }
   });
 
   test('Reset is idempotent: resetting twice leaves the same counts', async () => {

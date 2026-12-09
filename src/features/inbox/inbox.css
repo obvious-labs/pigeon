@@ -384,15 +384,23 @@
 }
 
 /* The handoff note under the thread (W-36), the prototype's .pg-handoff
-   block drawn in handoff.html, tokens-based (reference handoff.css). */
+   block drawn in handoff.html, tokens-based (reference handoff.css). The
+   block is a dark surface by design: the label tokens (--violet-on-dark,
+   --dark-text-meta) and the body's --ground are all dark-surface pairs —
+   on a light surface they fail WCAG AA (the axe color-contrast findings). */
 .pg-handoff-note {
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  gap: var(--space-3);
   flex-direction: column;
   display: flex;
 }
 .pg-handoff-note h2 {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   margin: 0;
 }
@@ -412,7 +420,7 @@
 .pg-handoff-note .pg-t-eyebrow {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--text-meta);
+  color: var(--dark-text-meta);
 }
 .pg-handoff-note-hd {
   justify-content: space-between;
