@@ -11,8 +11,6 @@ export interface SideItemProps {
   marker?: ReactNode;
   /** The open count at the end of the row, if any. */
   count?: ReactNode;
-  /** Accessible name including the count, e.g. "Inbox, 61 open". */
-  label: string;
   children: ReactNode;
 }
 
@@ -22,7 +20,6 @@ export function SideItem({
   href,
   marker,
   count,
-  label,
   children,
 }: SideItemProps) {
   const className = `pg-side-item${kind === 'pigeonhole' ? ' pg-side-item--hole' : ''}`;
@@ -31,7 +28,6 @@ export function SideItem({
       className={className}
       href={href}
       aria-current={current ? 'page' : undefined}
-      aria-label={label}
     >
       {marker}
       <span>{children}</span>

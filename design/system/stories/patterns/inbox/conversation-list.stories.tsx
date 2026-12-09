@@ -575,7 +575,6 @@ function Queue() {
             <ConversationRow
               key={row.href}
               href={row.href}
-              label={`${row.name} in ${row.hole}. ${row.subject}. ${row.chipText}. ${row.time}.`}
               name={row.name}
               marker={<Marker kind={MARKERS[row.hole]} />}
               time={row.time}

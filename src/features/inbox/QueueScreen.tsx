@@ -99,7 +99,6 @@ export function QueueScreen({
             <ConversationRow
               key={row.id}
               href={row.href}
-              label={row.label}
               name={row.name}
               marker={<Marker kind={row.markerKind} />}
               time={row.time}

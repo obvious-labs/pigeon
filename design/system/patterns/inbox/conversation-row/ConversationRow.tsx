@@ -4,8 +4,6 @@ import './conversation-row.css';
 export interface ConversationRowProps {
   /** Where the row links. */
   href: string;
-  /** Accessible name: "name in Pigeonhole. Subject. Chip. Time." */
-  label: string;
   /** Who the conversation is with, next to the marker. */
   name: string;
   /** The pigeonhole marker, from the Marker component. */
@@ -24,10 +22,15 @@ export interface ConversationRowProps {
 /**
  * One conversation in the queue.
  * Cut from design/prototypes/answer.html (#inbox queue rows).
+ *
+ * The accessible name comes from the row's own words (name, time, subject,
+ * snippet, chip) — never an aria-label override: WCAG 2.5.3 / axe
+ * label-content-name-mismatch fails when the name reorders or renames the
+ * visible text. The pigeonhole needs no spelling out: the queue's own
+ * heading carries it.
  */
 export function ConversationRow({
   href,
-  label,
   name,
   marker,
   time,
@@ -41,7 +44,6 @@ export function ConversationRow({
       className="pg-row"
       href={href}
       aria-current={current ? 'true' : undefined}
-      aria-label={label}
     >
       <span className="pg-row-top">
         <span>

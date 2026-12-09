@@ -11,14 +11,16 @@ export interface SideItemProps {
   marker?: ReactNode;
   /** The open count at the end of the row, if any. */
   count?: ReactNode;
-  /** Accessible name including the count, e.g. "Inbox, 61 open". */
-  label: string;
   children: ReactNode;
 }
 
 /**
  * One view or pigeonhole in the sidebar.
  * Cut from design/prototypes/answer.html (drawn in every shell state, e.g. #inbox).
+ *
+ * The accessible name comes from the link's own words (name and count) —
+ * never an aria-label override: WCAG 2.5.3 / axe label-content-name-mismatch
+ * fails when the name reorders or renames the visible text.
  */
 export function SideItem({
   kind = 'view',
@@ -26,7 +28,6 @@ export function SideItem({
   href,
   marker,
   count,
-  label,
   children,
 }: SideItemProps) {
   const className = `pg-side-item${kind === 'pigeonhole' ? ' pg-side-item--hole' : ''}`;
@@ -35,7 +36,6 @@ export function SideItem({
       className={className}
       href={href}
       aria-current={current ? 'page' : undefined}
-      aria-label={label}
     >
       {marker}
       <span>{children}</span>

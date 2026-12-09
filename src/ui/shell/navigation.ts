@@ -17,7 +17,6 @@ export interface Pigeonhole {
 export interface NavView {
   name: string;
   href: string;
-  label: string;
   count: string;
 }
 
@@ -40,9 +39,9 @@ export interface ShellSidebarCounts {
   amiPaused: boolean;
 }
 
-/** A view's live words: the accessible label and the visible count badge. */
+/** A view's live visible count badge (W-63). The link's accessible name is
+ * its own words (WCAG 2.5.3), so no label words are composed here. */
 export interface LiveViewMeta {
-  label: string;
   count: string;
 }
 
@@ -57,20 +56,13 @@ function draftsWords(n: number): string {
 export function liveView(name: string, counts: ShellSidebarCounts): LiveViewMeta | null {
   switch (name) {
     case 'Inbox':
-      return { label: `Inbox, ${counts.inboxOpen} open`, count: String(counts.inboxOpen) };
+      return { count: String(counts.inboxOpen) };
     case 'Flocks':
-      return {
-        label: `Flocks, ${counts.flocksInAir} in the air`,
-        count: String(counts.flocksInAir),
-      };
+      return { count: String(counts.flocksInAir) };
     case 'Ami':
-      return {
-        label: `Ami, ${draftsWords(counts.amiDrafts)}`,
-        count: draftsWords(counts.amiDrafts),
-      };
+      return { count: draftsWords(counts.amiDrafts) };
     case 'Connectors': {
-      const ofTotal = `${counts.connectorsConnected} of ${counts.connectorsTotal}`;
-      return { label: `Connectors, ${ofTotal} connected`, count: ofTotal };
+      return { count: `${counts.connectorsConnected} of ${counts.connectorsTotal}` };
     }
     default:
       return null;
@@ -94,15 +86,10 @@ export function sidebarAmiPaused(holeName: string): string {
 }
 
 export const NAV_VIEWS: NavView[] = [
-  { name: 'Inbox', href: '/inbox/all', label: 'Inbox, 61 open', count: '61' },
-  { name: 'Flocks', href: '/flocks', label: 'Flocks, 3 in the air', count: '3' },
-  { name: 'Ami', href: '/ami', label: 'Ami, 6 drafts', count: '6 drafts' },
-  {
-    name: 'Connectors',
-    href: '/connectors',
-    label: 'Connectors, 6 of 6 connected',
-    count: '6 of 6',
-  },
+  { name: 'Inbox', href: '/inbox/all', count: '61' },
+  { name: 'Flocks', href: '/flocks', count: '3' },
+  { name: 'Ami', href: '/ami', count: '6 drafts' },
+  { name: 'Connectors', href: '/connectors', count: '6 of 6' },
 ];
 
 export const PIGEONHOLES: Pigeonhole[] = [

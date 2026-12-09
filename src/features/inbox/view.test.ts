@@ -44,9 +44,6 @@ describe('toQueueRowView with a snoozed row (#inbox-snoozed)', () => {
     expect(row.chipLabel).toBe('Snoozed until tomorrow, 9:00 AM');
     expect(row.chipTone).toBe('neutral');
     expect(row.snippet).toBe('We close the studio in July. Can we pause our plan for the month?');
-    expect(row.label).toBe(
-      'Malin Ostrander in Billing. Pausing our plan for the summer. Snoozed until tomorrow, 9:00 AM. Yesterday.',
-    );
   });
 
   it('leaves an unsnoozed row alone', () => {
