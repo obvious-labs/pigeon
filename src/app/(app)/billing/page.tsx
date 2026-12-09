@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 
 import { requireAuthSession } from '@/auth/session';
 import { requireWorkspaceContext } from '@/auth/workspace';
@@ -244,9 +245,9 @@ function Side({ view }: { view: BillingView }) {
         <div className="bl-seats">
           <h2>{view.side.seatsHeading}</h2>
           <p>{view.side.seatsWords}</p>
-          <a className="bl-ink-link" href="/team">
+          <Link className="bl-ink-link" href="/team">
             Open Team
-          </a>
+          </Link>
         </div>
       </Card>
       <Card>
@@ -256,6 +257,7 @@ function Side({ view }: { view: BillingView }) {
             <div className="bl-plan-row" key={row.name}>
               <div className="bl-plan-row-head">
                 <b>{row.name}</b>
+                {/* mailto stays a raw anchor: next/link is for in-app routes. */}
                 {row.isCurrent ? <Chip tone="violet">Your plan</Chip> : null}
                 {row.priceIsLink ? (
                   <a className="pg-link bl-plan-price" href={AIRFORCE_MAILTO}>
@@ -268,9 +270,9 @@ function Side({ view }: { view: BillingView }) {
               <p className="bl-plan-desc">{row.desc}</p>
             </div>
           ))}
-          <a className="pg-link" href="/#pricing">
+          <Link className="pg-link" href="/#pricing">
             Compare plans
-          </a>
+          </Link>
         </div>
       </Card>
     </div>

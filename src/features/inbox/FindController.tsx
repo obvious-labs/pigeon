@@ -15,6 +15,7 @@
  * leaves positioning to the pattern's own fixed CSS (anchored={false}).
  */
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { MenuPopover } from '@design/components/Menu';
@@ -94,16 +95,16 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
   const resultLinks = matched ? (
     <>
       {results?.pigeonholes.map((hole) => (
-        <a key={hole.href} className="pg-menu-item pg-find-result" href={hole.href}>
+        <Link key={hole.href} className="pg-menu-item pg-find-result" href={hole.href}>
           <span>{hole.name}</span>
           <span className="pg-find-detail">Pigeonhole</span>
-        </a>
+        </Link>
       ))}
       {results?.conversations.map((hit) => (
-        <a key={hit.href} className="pg-menu-item pg-find-result" href={hit.href}>
+        <Link key={hit.href} className="pg-menu-item pg-find-result" href={hit.href}>
           <span>{hit.subject}</span>
           <span className="pg-find-detail">{hit.name}</span>
-        </a>
+        </Link>
       ))}
     </>
   ) : (
