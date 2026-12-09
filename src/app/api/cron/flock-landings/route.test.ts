@@ -46,9 +46,7 @@ describe('GET /api/cron/flock-landings', () => {
       notes: 0,
       failed: 0,
     });
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('[flock-landings] skipped'),
-    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[flock-landings] skipped'));
     expect(mockedCheck).not.toHaveBeenCalled();
   });
 
