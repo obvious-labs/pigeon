@@ -152,7 +152,7 @@ describe('lint boundary rules', () => {
   it('a data-access file may import the schema, drizzle and the shared value domains (OD4-11)', async () => {
     const result = await lintAt(
       fixturePath('src/data-access/example.test-fixture.ts'),
-      `import { organization } from '@/db/schema'\nimport { eq } from 'drizzle-orm'\nimport type { PlanId } from '@/core/shared/enums'\nexport const x = eq\n`,
+      `import { organization } from '@/db/schema'\nimport { eq } from 'drizzle-orm'\nimport type { PlanId } from '@/core/shared/enums'\nexport const x = [eq, organization] as const\nexport type Y = PlanId\n`,
     );
     expect(result.errorCount).toBe(0);
   });
