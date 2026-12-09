@@ -90,6 +90,14 @@ describe('setup service over PGlite with the scripted doubles', () => {
         ].sort(),
       );
       expect(holes.every((hole) => hole.description !== '')).toBe(true);
+      // Readers address the built-ins by hyphenated key (visitor handoff's
+      // 'needs-a-human', Ami settings' 'how-to'); the seed writes the same
+      // shape. An underscore key here made the widget handoff 503 in every
+      // sign-up workspace (T7, 2026-12-09).
+      const keys = holes.map((hole) => hole.nameKey);
+      expect(keys).toContain('needs-a-human');
+      expect(keys).toContain('how-to');
+      expect(keys.every((key) => !key.includes('_'))).toBe(true);
 
       const orgs = await listOrganizationsForUser(db, userId);
       expect(orgs).toHaveLength(1);
