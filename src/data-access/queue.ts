@@ -6,9 +6,9 @@
  * `organizationId` and filters on it — scope by construction, never by
  * remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 
-import { conversation, customer } from '@/db/schema';
+import { conversation, customer, pigeonhole } from '@/db/schema';
 import { inQueue } from './scoping';
 import type { AnyDb, QueueFilter } from './types';
 
@@ -131,6 +131,34 @@ export async function countQueueRows(db: AnyDb, options: QueueOptions): Promise<
     .innerJoin(customer, eq(customer.id, conversation.customerId))
     .where(queueWhere(options));
   return row?.total ?? 0;
+}
+
+/**
+ * Every conversation the workspace holds (woc_empty1, woc_empty2), except
+ * mail Ami shooed: a first message that landed in Shooed must not end the
+ * day-one state — the inbox still shows its checklist and the Shooed row
+ * reads "1 new". This is a row count, not a queue count: it deliberately
+ * ignores the queue filters, and it is the one "day one" test.
+ */
+export async function countWorkspaceConversations(
+  db: AnyDb,
+  organizationId: string,
+): Promise<number> {
+  const shooedRows = await db
+    .select({ id: pigeonhole.id })
+    .from(pigeonhole)
+    .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.nameKey, 'shooed')));
+  const shooedId = shooedRows[0]?.id;
+  const rows = await db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        shooedId ? ne(conversation.pigeonholeId, shooedId) : undefined,
+      ),
+    );
+  return rows.length;
 }
 
 /**

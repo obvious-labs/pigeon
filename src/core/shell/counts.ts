@@ -10,6 +10,7 @@ import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
 import { amiStatsAnchorDay, getLatestAmiWorkAt, getOrganizationRow } from '@/data-access/ami';
 import { countFlocksInAir } from '@/data-access/flocks';
 import { countConnectors } from '@/data-access/setup';
+import { countWorkspaceConversations } from '@/core/conversations/queue';
 import type { AnyDb } from '@/data-access/types';
 
 export interface ShellCounts {
@@ -27,6 +28,8 @@ export interface ShellCounts {
   amiAnsweredToday: number;
   /** Whether "Pause Ami" is on (W-43): every screen shows "Ami is paused". */
   amiPaused: boolean;
+  /** Day one (woc_empty1, woc_empty2): no conversation has ever existed. */
+  firstDay: boolean;
 }
 
 /**
@@ -38,14 +41,16 @@ export async function getShellCounts(
   organizationId: string,
   now: Date = new Date(),
 ): Promise<ShellCounts> {
-  const [sidebar, flocksInAir, amiDrafts, connectors, latestWork, orgRow] = await Promise.all([
-    getInboxSidebar(db, organizationId),
-    countFlocksInAir(db, organizationId),
-    countActiveAmiDrafts(db, organizationId),
-    countConnectors(db, organizationId),
-    getLatestAmiWorkAt(db, organizationId),
-    getOrganizationRow(db, organizationId),
-  ]);
+  const [sidebar, flocksInAir, amiDrafts, connectors, latestWork, orgRow, heldConversations] =
+    await Promise.all([
+      getInboxSidebar(db, organizationId),
+      countFlocksInAir(db, organizationId),
+      countActiveAmiDrafts(db, organizationId),
+      countConnectors(db, organizationId),
+      getLatestAmiWorkAt(db, organizationId),
+      getOrganizationRow(db, organizationId),
+      countWorkspaceConversations(db, organizationId),
+    ]);
   // The sidebar's "answered alone today" counts the same anchored day the
   // Ami page's stats describe — one source of truth, so the chip and the
   // page can never disagree (fidelity row 7).
@@ -68,5 +73,6 @@ export async function getShellCounts(
     connectorsTotal: connectors.total,
     amiAnsweredToday,
     amiPaused: orgRow?.amiPausedAt != null,
+    firstDay: heldConversations === 0,
   };
 }

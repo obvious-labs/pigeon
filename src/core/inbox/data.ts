@@ -5,6 +5,7 @@
  */
 export {
   getConnectorByWidgetKey,
+  getConnectorByKind,
   getConversation,
   getHandoffForConversation,
   getPigeonholeById,

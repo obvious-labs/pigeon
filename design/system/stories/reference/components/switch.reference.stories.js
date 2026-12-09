@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false},"checked":{"control":"boolean"}},
-  parameters: {"layout":"padded","docs":{"description":{"component":"One setting that is on or off, such as Return flight or Pause Ami.\n\n**Rules.** A switch changes something immediately; a row explains what it does.\n\n**When to use something else.** When the change only applies after a Save, use a checkbox.\n\n**Do**\n\n- Label what is being switched, not the state: \"Ami sends replies\".\n- Show the result right away.\n\n**Don't**\n\n- Don't use a switch inside a form that needs submitting.\n- Don't rely on color alone to show on or off.\n\n**Accessibility.** role=\"switch\" with aria-checked; the row text labels it; Space toggles.\n\n**Keyboard.** Space toggles it (Enter too, for a button-based switch).\n\n**Roles and names.** role=\"switch\" with aria-checked, or a native checkbox styled as a switch.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a switch (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}}},
+  parameters: {"layout":"padded","docs":{"description":{"component":"One setting that is on or off, such as Return flight or Pause Ami.\n\n**Rules.** A switch changes something immediately; a row explains what it does.\n\n**Accessibility.** role=\"switch\" with aria-checked; the row text labels it; Space toggles."}}},
 };
 
 export const On = {

@@ -2050,6 +2050,166 @@
   }
  },
  {
+  "file": "day-one.html",
+  "hash": "day-one-inbox",
+  "state": "day-one-inbox",
+  "label": "day-one-inbox: /inbox/all, the checklist and the Gmail freshness line",
+  "width": 0,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 1440,
+   "height": 1000
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-inbox-phone",
+  "state": "day-one-inbox-phone",
+  "label": "day-one-inbox: /inbox/all, the checklist and the Gmail freshness line (390 px)",
+  "width": 390,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [
+   ".pg-phone-dock"
+  ],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 390,
+   "height": 844
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-inbox-snoozed",
+  "state": "day-one-inbox-snoozed",
+  "label": "day-one-inbox-snoozed: /inbox/all?filter=snoozed, the one-sentence line",
+  "width": 0,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 1440,
+   "height": 1000
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-inbox-snoozed-phone",
+  "state": "day-one-inbox-snoozed-phone",
+  "label": "day-one-inbox-snoozed: /inbox/all?filter=snoozed, the one-sentence line (390 px)",
+  "width": 390,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [
+   ".pg-phone-dock"
+  ],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 390,
+   "height": 844
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-ami",
+  "state": "day-one-ami",
+  "label": "day-one-ami: /ami, the ready card",
+  "width": 0,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 1440,
+   "height": 1000
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-ami-phone",
+  "state": "day-one-ami-phone",
+  "label": "day-one-ami: /ami, the ready card (390 px)",
+  "width": 390,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [
+   ".pg-phone-dock"
+  ],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 390,
+   "height": 844
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-flocks",
+  "state": "day-one-flocks",
+  "label": "day-one-flocks: /flocks, nothing in the air",
+  "width": 0,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 1440,
+   "height": 1000
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-flocks-phone",
+  "state": "day-one-flocks-phone",
+  "label": "day-one-flocks: /flocks, nothing in the air (390 px)",
+  "width": 390,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [
+   ".pg-phone-dock"
+  ],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 390,
+   "height": 844
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-pigeonholes",
+  "state": "day-one-pigeonholes",
+  "label": "day-one-pigeonholes: /pigeonhole-settings, no suggestion banner",
+  "width": 0,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 1440,
+   "height": 1000
+  }
+ },
+ {
+  "file": "day-one.html",
+  "hash": "day-one-pigeonholes-phone",
+  "state": "day-one-pigeonholes-phone",
+  "label": "day-one-pigeonholes: /pigeonhole-settings, no suggestion banner (390 px)",
+  "width": 390,
+  "screen": "day-one",
+  "skeleton": "",
+  "overlays": [
+   ".pg-phone-dock"
+  ],
+  "darkScheme": 0,
+  "viewport": {
+   "width": 390,
+   "height": 844
+  }
+ },
+ {
   "file": "emails.html",
   "hash": "return-flight-email",
   "state": "return-flight-email",

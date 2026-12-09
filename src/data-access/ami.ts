@@ -10,6 +10,7 @@ import { alias } from 'drizzle-orm/pg-core';
 
 import { getOrganization } from './workspace';
 import { memberUserJoin } from './scoping';
+import { countWorkspaceConversations } from './queue';
 
 import {
   activityLog,
@@ -300,6 +301,8 @@ export interface AmiDayStats {
   handedOff: number;
   /** Mean minutes from a conversation's arrival to its first reply; null when none. */
   firstReplyMinutes: number | null;
+  /** Day one (woc_empty2): the workspace has never held a conversation. */
+  firstDay: boolean;
 }
 
 function startOfUtcDay(at: Date): Date {
@@ -411,6 +414,7 @@ export async function getAmiDayStats(
     drafted: draftedRows[0]?.n ?? 0,
     handedOff: handedRows[0]?.n ?? 0,
     firstReplyMinutes,
+    firstDay: (await countWorkspaceConversations(db, organizationId)) === 0,
   };
 }
 

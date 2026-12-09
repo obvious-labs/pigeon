@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false},"state":{"control":"inline-radio","options":["working","paused"],"description":"Drawn: working, paused"}},
-  parameters: {"layout":"padded","docs":{"description":{"component":"The live Ami line at the foot of the sidebar.\n\n**Rules.** One bold status line and one line of what it did today.\n\n**When to use something else.** To confirm a finished action, use a toast. For a field error, use the field's error.\n\n**Do**\n\n- Lead with what happened, then what to do, and give the action as a button or link.\n- Match the tone to the stakes: warning only for real risk.\n\n**Don't**\n\n- Don't stack several notices; combine or prioritize.\n- Don't rely on color or an icon alone to show the severity.\n\n**Accessibility.** A status that updates politely.\n\n**Keyboard.** Its actions are in the normal tab order.\n\n**Roles and names.** role=\"status\" for information, role=\"alert\" only for urgent problems that appear without the person asking.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a notice (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}}},
+  parameters: {"layout":"padded","docs":{"description":{"component":"The live Ami line at the foot of the sidebar.\n\n**Rules.** One bold status line and one line of what it did today.\n\n**Accessibility.** A status that updates politely."}}},
 };
 
 export const Working = {
