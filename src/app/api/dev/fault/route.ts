@@ -1,10 +1,13 @@
 /**
  * The dev-only fault switch route (decision 0010's checker mechanisms,
- * K-11's forceable failure): arms or clears the shared email fault and
- * the shared connector fault (W-59), so a checker can force a delivery
- * failure or an adapter revocation on a disposable venue and then walk
- * the UI's partial accounting, retry affordance, or Needs-attention
- * card in the UI.
+ * K-11's forceable failure): arms or clears the shared email fault, the
+ * shared connector fault (W-59), and the billing decline (W-74's forced
+ * decline), so a checker can force a delivery failure, an adapter
+ * revocation, or a declined payment on a disposable venue and then walk
+ * the state it produces in the UI. The body picks the fault: `target:
+ * "billing"` declines the next payment attempt, a `connector` name
+ * faults that connector's connect flow, and anything else (the
+ * default) scripts the email provider.
  *
  * The gate lives in `sharedFaultDecision`, exported so its refusal is
  * unit-provable. It never exists on a deployed environment, so there
@@ -17,7 +20,10 @@ import {
   resetConnectorFault,
 } from '@/test-support/connector-faults';
 import {
+  armBillingDecline,
   armSharedFault,
+  billingDeclineArmedState,
+  resetBillingDecline,
   resetSharedFault,
   sharedFaultDecision,
   sharedFaultState,
@@ -30,10 +36,12 @@ export async function POST(request: Request): Promise<Response> {
     return new Response('Not found', { status: 404 });
   }
   const body = (await request.json().catch(() => undefined)) as
-    { kind?: string; message?: string; reset?: boolean; connector?: string } | undefined;
+    | { kind?: string; message?: string; reset?: boolean; connector?: string; target?: string }
+    | undefined;
   if (body?.reset) {
     resetSharedFault();
     resetConnectorFault();
+    resetBillingDecline();
     return Response.json({ armed: false });
   }
   const kind = body?.kind;
@@ -45,10 +53,16 @@ export async function POST(request: Request): Promise<Response> {
   }
   // With a connector kind the fault targets that connector's connect flow
   // (W-59: the adapter revokes or fails mid-flow and the card turns to
-  // Needs-attention); without one it fails the next gated email send.
+  // Needs-attention); with target "billing" it declines the billing
+  // double's next payment attempt (W-74: a checkout's first payment or a
+  // retry fails once); without either it fails the next gated email send.
   if (body?.connector) {
     armConnectorFault(body.connector, kind as (typeof KINDS)[number], body?.message);
     return Response.json({ armed: true, fault: connectorFaultState() });
+  }
+  if (body?.target === 'billing') {
+    armBillingDecline();
+    return Response.json({ armed: true, fault: { kind, target: 'billing' } });
   }
   armSharedFault(kind as (typeof KINDS)[number], body?.message);
   return Response.json({ armed: true, fault: sharedFaultState() });
@@ -60,5 +74,6 @@ export async function GET(): Promise<Response> {
   }
   return Response.json({
     armed: sharedFaultState() ?? connectorFaultState() ?? false,
+    billingDeclineArmed: billingDeclineArmedState(),
   });
 }

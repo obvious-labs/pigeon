@@ -9,6 +9,7 @@ import type {
 } from '@/integrations/billing/types';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
+import { takeBillingDecline } from './shared-faults';
 
 /**
  * The billing double: Pigeon's own Stripe Billing, emulated (decision 0008).
@@ -24,6 +25,13 @@ export interface BillingDoubleConfig {
   card?: CardOnFile;
   /** Arm the next checkout's payment to decline (W-74). */
   declineNextPayment?: boolean;
+}
+
+/** An open checkout session: the request it was opened from, and its
+ *  payment once the person completed it on the double's hosted page. */
+interface OpenSession {
+  request: CheckoutSessionRequest;
+  completed: CompletedCheckout | null;
 }
 
 export interface BillingDouble extends BillingAdapter {
@@ -60,10 +68,27 @@ function formatDate(date: Date): string {
 export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDouble {
   const orgs = new Map<string, OrgState>();
   const sessions: CheckoutSession[] = [];
+  const openSessions = new Map<string, OpenSession>();
   const invoices: AdapterInvoice[] = [];
   const paymentAttempts: { paid: boolean; at: string }[] = [];
   const { gate, switches } = createFaultGate('Billing');
   let declineNext = config.declineNextPayment ?? false;
+
+  /** Consume the next-decline arm — the instance's own switch, or the
+   *  shared one a checker armed through the dev fault route (W-74). */
+  function takeDecline(): boolean {
+    const armed = declineNext;
+    declineNext = false;
+    return armed || takeBillingDecline();
+  }
+
+  /** The first payment of a new subscription: 30 days out, or the trial's
+   *  end when the checkout was a trial's "Add a card". */
+  function periodEndAt(trialEndAt: string | undefined, now: Date): string {
+    const end = new Date(now);
+    end.setUTCDate(end.getUTCDate() + 30);
+    return trialEndAt ?? end.toISOString();
+  }
 
   function stateFor(organizationId: string): OrgState {
     let state = orgs.get(organizationId);
@@ -123,10 +148,11 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
           planName: 'Flock',
           seats: request.seats,
           total: `$${(total / 100).toFixed(2)}`,
-          firstPaymentDate: formatDate(firstPayment),
+          firstPaymentDate: formatDate(new Date(periodEndAt(request.trialEndAt, new Date()))),
         },
       };
       sessions.push(session);
+      openSessions.set(session.sessionId, { request, completed: null });
       return session;
     },
 
@@ -154,8 +180,7 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
     async retryPayment(organizationId) {
       await gate();
       const state = stateFor(organizationId);
-      const paid = !declineNext;
-      declineNext = false;
+      const paid = !takeDecline();
       paymentAttempts.push({ paid, at: new Date().toISOString() });
       if (!state.subscription) return { paid: false, invoice: null };
       const invoice = issueInvoice(state, state.subscription.seats, paid);
@@ -187,11 +212,50 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
       return { ...state.subscription };
     },
 
-    async retrieveCheckoutSession(): Promise<CompletedCheckout | null> {
+    async retrieveCheckoutSession(sessionId: string): Promise<CompletedCheckout | null> {
       await gate();
-      // The emulated checkout completes in-process (no hosted page to come
-      // back from), so no session is ever read back on the emulated walk.
-      return null;
+      const open = openSessions.get(sessionId);
+      if (!open) return null;
+      // The person pays on the hosted page and comes back: reading the
+      // session back completes it. A card-change session stores the card
+      // only (W-80); a trial's "Add a card" creates the subscription with
+      // the trial still running and waits for its end to charge (W-70);
+      // any other checkout charges the first month at once — paid, or
+      // declined when the fault switch is armed (W-73, W-74).
+      if (open.completed) return open.completed;
+      const request = open.request;
+      const state = stateFor(request.organizationId);
+      const now = new Date();
+      const card: CardOnFile = {
+        stripePaymentMethodId: `pm_double_${sessionId}`,
+        brand: config.card?.brand ?? 'Visa',
+        last4: config.card?.last4 ?? '4242',
+      };
+      state.card = card;
+      if (request.isCardChange) {
+        open.completed = {
+          organizationId: request.organizationId,
+          card,
+          subscription: null,
+          invoice: null,
+        };
+        return { ...open.completed };
+      }
+      const declined = takeDecline();
+      paymentAttempts.push({ paid: !declined, at: now.toISOString() });
+      const subscription: AdapterSubscription = {
+        stripeSubscriptionId: `sub_double_${request.organizationId.slice(0, 8)}`,
+        status: declined ? 'past_due' : request.trialEndAt ? 'trialing' : 'active',
+        seats: request.seats,
+        currentPeriodEnd: periodEndAt(request.trialEndAt, now),
+        cancelAt: null,
+      };
+      state.subscription = { ...subscription };
+      // No invoice until money moves: a trial's first payment waits for the
+      // trial's end (W-70); an ordinary checkout charges at once (W-73).
+      const invoice = request.trialEndAt ? null : issueInvoice(state, request.seats, !declined);
+      open.completed = { organizationId: request.organizationId, card, subscription, invoice };
+      return { ...open.completed };
     },
   };
 }

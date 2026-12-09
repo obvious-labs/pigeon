@@ -8,12 +8,15 @@ import type {
   BillingAdapter,
   AdapterInvoice,
   CompletedCheckout,
+  PlanId,
 } from '@/integrations/billing/types';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import type { EmailConnector } from '@/integrations/email/types';
 import {
+  countConversation,
   getCard,
   getOrCreateSubscription,
+  getSubscription,
   putCard,
   recordInvoice,
   updateSubscription,
@@ -22,9 +25,13 @@ import {
 import type { AnyDb } from '@/data-access/types';
 import { member, organization, user } from '@/db/schema';
 import { and, eq } from 'drizzle-orm';
-import { PaymentFailedEmail } from '@/emails/pigeon';
+import { getEnv } from '@/env';
+import { createEmailConnector } from '@/integrations/email';
+import { resolveAdapterMode } from '@/integrations/modes';
+import { ReceiptEmail, PaymentFailedEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { formatUsd, flockTotalCents } from './plans';
+import { shouldCountConversation } from './conversations';
 import {
   decideCancel,
   decideDowngrade,
@@ -143,6 +150,21 @@ export interface CheckoutContext {
 }
 
 /**
+ * The owner emails a completed checkout or a paid retry fires (W-73,
+ * W-74). Edges build the context; the email connector defaults to the
+ * environment's mode-resolved one, and tests pass the double.
+ */
+export interface CheckoutNotify {
+  context: CheckoutContext;
+  email?: EmailConnector;
+}
+
+/** The email connector an email-sending domain uses when no test supplies one. */
+function defaultEmailConnector(): EmailConnector {
+  return createEmailConnector(resolveAdapterMode(getEnv()));
+}
+
+/**
  * "Add a card" (W-70): opens the hosted page, which shows the plan, the
  * seats, the total a month and the first payment's date before anything
  * is paid. Pigeon receives no card number — the adapter has nowhere to
@@ -227,7 +249,6 @@ export interface PaymentFailedResult {
  */
 export async function recordPaymentFailure(
   db: AnyDb,
-  billing: BillingAdapter,
   email: EmailConnector,
   organizationId: string,
   context: CheckoutContext,
@@ -276,16 +297,19 @@ export async function recordPaymentFailure(
 
 /**
  * The retry after a card update (W-74): tried at once; when it goes
- * through, the invoice is stored exactly as Stripe charged it (W-77).
+ * through, the invoice is stored exactly as Stripe charged it (W-77)
+ * and the owner gets the receipt (W-73) — once per invoice, so a
+ * webhook replay cannot email it twice.
  */
 export async function retryPaymentAfterCardUpdate(
   db: AnyDb,
   billing: BillingAdapter,
   organizationId: string,
+  notify?: CheckoutNotify,
 ): Promise<{ paid: boolean; invoice: AdapterInvoice | null }> {
   const result = await billing.retryPayment(organizationId);
   if (result.paid && result.invoice) {
-    await recordInvoice(db, organizationId, {
+    const { created } = await recordInvoice(db, organizationId, {
       stripeInvoiceId: result.invoice.stripeInvoiceId,
       amountCents: result.invoice.amountCents,
       currency: result.invoice.currency,
@@ -296,6 +320,13 @@ export async function retryPaymentAfterCardUpdate(
       paidAt: result.invoice.paidAt ? new Date(result.invoice.paidAt) : null,
     });
     await updateSubscription(db, organizationId, { paymentRetryUntil: null });
+    if (notify && created) {
+      await sendOwnerReceipt(db, notify.email ?? defaultEmailConnector(), organizationId, {
+        amountCents: result.invoice.amountCents,
+        periodStart: new Date(result.invoice.periodStart),
+        seats: Math.round(result.invoice.amountCents / FLOCK_SEAT_PRICE_CENTS),
+      });
+    }
   }
   return { paid: result.paid, invoice: result.invoice };
 }
@@ -337,10 +368,15 @@ export async function ownerOf(db: AnyDb, organizationId: string) {
  * invoice when the checkout charged at once, and move a trial to Flock.
  * Every write is idempotent, so the /billing return path and the webhook
  * can both apply the same checkout safely — whoever lands first, never twice.
+ * When `notify` is given, the money-moving outcomes email the owner: a
+ * paid invoice its receipt (W-73), a declined one the failure email and
+ * the 14-day retry window (W-74). The webhook path passes none — its
+ * receipt rides the invoice.paid event instead.
  */
 export async function applyCompletedCheckout(
   db: AnyDb,
   checkout: CompletedCheckout,
+  notify?: CheckoutNotify,
 ): Promise<void> {
   const { organizationId, card, subscription, invoice } = checkout;
   if (card) {
@@ -367,7 +403,7 @@ export async function applyCompletedCheckout(
   }
   if (invoice) {
     const owner = await ownerOf(db, organizationId);
-    await recordInvoice(db, organizationId, {
+    const { created } = await recordInvoice(db, organizationId, {
       stripeInvoiceId: invoice.stripeInvoiceId,
       amountCents: invoice.amountCents,
       currency: invoice.currency,
@@ -380,6 +416,20 @@ export async function applyCompletedCheckout(
       cardLast4: card?.last4 ?? null,
       billedToUserId: owner?.userId ?? null,
     });
+    if (notify && created) {
+      const email = notify.email ?? defaultEmailConnector();
+      if (invoice.status === 'paid') {
+        await sendOwnerReceipt(db, email, organizationId, {
+          amountCents: invoice.amountCents,
+          periodStart: new Date(invoice.periodStart),
+          seats: Math.max(1, Math.round(invoice.amountCents / FLOCK_SEAT_PRICE_CENTS)),
+        });
+      } else {
+        // W-74: the checkout's first payment declined — the owner email
+        // and the 14-day retry window, exactly as an invoice payment_failed.
+        await recordPaymentFailure(db, email, organizationId, notify.context, invoice);
+      }
+    }
   }
 }
 
@@ -387,9 +437,10 @@ export async function applyCompletedCheckout(
  * The /billing return path (W-70): the person is back from the hosted
  * page with the session id in the URL. Reading the session back through
  * the adapter finishes the flow even when the webhook has not landed yet;
- * the webhook repeats the same idempotent writes when it does. Returns
- * the one-shot banner event the page should show, or null when the
- * session is not complete (the webhook decides) or belongs to another
+ * the webhook repeats the same idempotent writes when it does. A card
+ * change on a past-due workspace retries the payment at once (W-74).
+ * Returns the one-shot banner event the page should show, or null when
+ * the session is not complete (the webhook decides) or belongs to another
  * workspace.
  */
 export async function completeCheckoutFromReturn(
@@ -397,9 +448,66 @@ export async function completeCheckoutFromReturn(
   billing: BillingAdapter,
   organizationId: string,
   sessionId: string,
-): Promise<'card_added' | 'card_changed' | null> {
+  notify?: CheckoutNotify,
+): Promise<'card_added' | 'card_changed' | 'payment_fixed' | null> {
   const checkout = await billing.retrieveCheckoutSession(sessionId);
   if (!checkout || checkout.organizationId !== organizationId) return null;
-  await applyCompletedCheckout(db, checkout);
+  const row = await getSubscription(db, organizationId);
+  const wasPastDue = row?.plan === 'flock' && row.paymentRetryUntil !== null;
+  await applyCompletedCheckout(db, checkout, notify);
+  if (wasPastDue && !checkout.subscription) {
+    // W-74: the card just changed on a workspace already in the retry
+    // window — the payment is tried again at once, with 'Payment went
+    // through' when it lands.
+    const result = await retryPaymentAfterCardUpdate(db, billing, organizationId, notify);
+    return result.paid ? 'payment_fixed' : 'card_changed';
+  }
   return checkout.subscription ? 'card_added' : 'card_changed';
+}
+
+/**
+ * A new conversation arrived (W-67): count it against the meter on the
+ * plan that meters — messages always arrive, and the counter tells the
+ * truth about them. The intake edges call this inside their loud-catch
+ * seams, so a counting failure is visible but never fails the intake.
+ */
+export async function recordConversationStarted(db: AnyDb, organizationId: string): Promise<void> {
+  const row = await getOrCreateSubscription(db, organizationId);
+  if (!shouldCountConversation({ plan: row.plan as PlanId })) return;
+  await countConversation(db, organizationId);
+}
+
+/** The owner's receipt email (W-73): "Your Pigeon receipt for <date>", from Pigeon's own address (Q-10), amount exactly what was charged (W-77). */
+export async function sendOwnerReceipt(
+  db: AnyDb,
+  email: EmailConnector,
+  organizationId: string,
+  invoice: { amountCents: number; periodStart: Date; seats: number },
+): Promise<void> {
+  const owner = await ownerOf(db, organizationId);
+  if (!owner) return;
+  const card = await getCard(db, organizationId);
+  const day = invoice.periodStart.toLocaleDateString('en-US', { timeZone: 'UTC' });
+  const rendered = await renderEmail(
+    ReceiptEmail({
+      date: day,
+      workspaceName: owner.workspaceName,
+      planName: 'Flock',
+      seats: invoice.seats,
+      seatPrice: formatUsd(2900),
+      cardBrand: card?.brand ?? 'card',
+      cardLast4: card?.last4 ?? '····',
+      total: formatUsd(invoice.amountCents),
+      nextPaymentAmount: formatUsd(invoice.amountCents),
+      nextPaymentDate: 'in a month',
+      receiptUrl: '',
+    }),
+  );
+  await email.send({
+    from: 'Pigeon <hello@trypigeon.app>',
+    to: owner.email,
+    subject: `Your Pigeon receipt for ${day}`,
+    html: rendered.html,
+    text: rendered.text,
+  });
 }

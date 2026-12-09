@@ -4,8 +4,10 @@ import {
   cancelFlock,
   changeCard,
   completeCardCheckout,
+  completeCheckoutFromReturn,
   downgradeToFledgling,
   findTrialExpired,
+  recordConversationStarted,
   recordPaymentFailure,
   resumeFlock,
   retryPaymentAfterCardUpdate,
@@ -21,13 +23,14 @@ import {
   updateSubscription,
   putCard,
 } from '@/data-access/billing';
-import { buildOrganization } from '@/testing/factories';
+import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { organization } from '@/db/schema';
+import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter } from '@/integrations/billing/types';
 import { createBillingDouble, type BillingDouble } from '@/test-support/billing-double';
 import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
+import { armBillingDecline, resetBillingDecline } from '@/test-support/shared-faults';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 
 const OWNER = {
@@ -243,7 +246,6 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       const now = new Date('2026-12-08T12:00:00Z');
       const result = await recordPaymentFailure(
         db,
-        billing,
         email,
         orgId,
         OWNER,
@@ -346,6 +348,95 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       expect((await getOrCreateSubscription(db, otherId)).plan).toBe('fledgling');
       expect(await listInvoices(db, otherId)).toEqual([]);
       expect(await getCard(db, otherId)).toBeUndefined();
+    });
+  });
+
+  describe('checkout completion and the wiring (W-73, W-74)', () => {
+    // The receipt and failure emails go to the workspace's owner.
+    beforeEach(async () => {
+      const users = await db
+        .insert(user)
+        .values(buildUser({ email: OWNER.ownerEmail }))
+        .returning();
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: orgId, userId: users[0]!.id, role: 'owner' }));
+    });
+
+    it('the return path applies an immediate payment: invoice row and receipt email (W-73)', async () => {
+      const { sessionId } = await startCheckout(db, billing, orgId, OWNER);
+      const event = await completeCheckoutFromReturn(db, billing, orgId, sessionId, {
+        context: OWNER,
+        email,
+      });
+      expect(event).toBe('card_added');
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0]?.status).toBe('paid');
+      expect(invoices[0]?.amountCents).toBe(FLOCK_SEAT_PRICE_CENTS);
+      expect(email.outbox).toHaveLength(1);
+      expect(email.outbox[0]?.to).toBe(OWNER.ownerEmail);
+      expect(email.outbox[0]?.subject).toMatch(/^Your Pigeon receipt for /);
+      // The card is stored as brand and last four only.
+      expect(await getCard(db, orgId)).toMatchObject({ brand: 'Visa', last4: '4242' });
+      // A second return of the same session cannot double-write.
+      await completeCheckoutFromReturn(db, billing, orgId, sessionId, {
+        context: OWNER,
+        email,
+      });
+      expect(await listInvoices(db, orgId)).toHaveLength(1);
+      expect(email.outbox).toHaveLength(1);
+    });
+
+    it('a forced decline emails the owner and opens the retry window; the retry goes through (W-74)', async () => {
+      // The checker's fault switch (decision 0010): the next payment attempt declines once.
+      armBillingDecline();
+      const { sessionId } = await startCheckout(db, billing, orgId, OWNER);
+      await completeCheckoutFromReturn(db, billing, orgId, sessionId, {
+        context: OWNER,
+        email,
+      });
+      const failed = await listInvoices(db, orgId);
+      expect(failed).toHaveLength(1);
+      expect(failed[0]?.status).toBe('open');
+      expect(email.outbox).toHaveLength(1);
+      expect(email.outbox[0]?.subject).toContain('go through');
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).not.toBeNull();
+
+      // "Update card" retries the payment at once, and the receipt lands (W-74, W-73).
+      resetBillingDecline();
+      await changeCard(db, billing, orgId, 'pm_double_v2');
+      const retried = await retryPaymentAfterCardUpdate(db, billing, orgId, {
+        context: OWNER,
+        email,
+      });
+      expect(retried.paid).toBe(true);
+      expect(email.outbox).toHaveLength(2);
+      expect(email.outbox[1]?.subject).toMatch(/^Your Pigeon receipt for /);
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).toBeNull();
+    });
+
+    it('a card-change checkout stores the card and writes no invoice (W-80)', async () => {
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
+      await completeCardCheckout(db, billing, orgId, {
+        stripePaymentMethodId: 'pm_double_trial_card',
+        brand: 'Visa',
+        last4: '4242',
+      });
+      expect(await getCard(db, orgId)).toMatchObject({ brand: 'Visa', last4: '4242' });
+      expect(await listInvoices(db, orgId)).toEqual([]);
+      expect(email.outbox).toEqual([]);
+    });
+  });
+
+  describe('the conversation meter (W-67)', () => {
+    it('counts new conversations while Fledgling and not on Flock', async () => {
+      await recordConversationStarted(db, orgId);
+      await recordConversationStarted(db, orgId);
+      expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(2);
+      await updateSubscription(db, orgId, { plan: 'flock' });
+      await recordConversationStarted(db, orgId);
+      expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(2);
     });
   });
 });

@@ -21,7 +21,12 @@ import { TrialEndingEmail } from '@/emails/pigeon';
 import { downgradeToFledgling, snapshotOf } from './service';
 import { flockTotalCents, formatUsd } from './plans';
 import { formatResetDate } from './conversations';
-import { hasRetryWindowClosed, isTrialExpired, shouldSendTrialReminder } from './state-machine';
+import {
+  hasCancellationRunOut,
+  hasRetryWindowClosed,
+  isTrialExpired,
+  shouldSendTrialReminder,
+} from './state-machine';
 
 /** The email connector a cron run uses when no test supplies one. */
 function defaultEmailConnector(): EmailConnector {
@@ -59,6 +64,9 @@ export interface TrialReminderContext {
 export interface TrialRemindersResult {
   /** The workspaces reminded in this run; a repeat run reports none. */
   reminded: string[];
+  /** The workspaces whose send failed; the marker stays unset and the
+   *  next run retries. Never silently dropped (venue investigation). */
+  failed: string[];
 }
 
 /**
@@ -96,6 +104,7 @@ export async function sendTrialReminders(
     );
 
   const reminded: string[] = [];
+  const failed: string[] = [];
   for (const row of rows) {
     const snapshot = snapshotOf(row.subscription);
     if (!shouldSendTrialReminder(snapshot, now)) continue;
@@ -114,17 +123,28 @@ export async function sendTrialReminders(
         addCardUrl: `${context.appUrl}/billing`,
       }),
     );
-    await email.send({
-      from: 'Pigeon <hello@trypigeon.app>',
-      to: row.ownerEmail,
-      subject: `Your Flock trial ends on ${endDate}`,
-      html: rendered.html,
-      text: rendered.text,
-    });
+    try {
+      await email.send({
+        from: 'Pigeon <hello@trypigeon.app>',
+        to: row.ownerEmail,
+        subject: `Your Flock trial ends on ${endDate}`,
+        html: rendered.html,
+        text: rendered.text,
+      });
+    } catch (error) {
+      // A failed send must be loud: the row keeps its unsent marker, the
+      // failure lands in the cron log and in this result, and the next run
+      // retries. A silent swallow would look like a reminder nobody got —
+      // and on the venue the emulated connector accepts every send without
+      // real delivery, so this log line is the only visible trace.
+      console.error(`[billing] trial reminder to ${row.ownerEmail} failed:`, error);
+      failed.push(row.subscription.organizationId);
+      continue;
+    }
     await updateSubscription(db, row.subscription.organizationId, { trialReminderSentAt: now });
     reminded.push(row.subscription.organizationId);
   }
-  return { reminded };
+  return { reminded, failed };
 }
 
 export interface RetryExpiryResult {
@@ -148,6 +168,20 @@ export async function expirePaymentRetries(
   const downgraded: string[] = [];
   for (const row of rows) {
     if (!hasRetryWindowClosed(snapshotOf(row), now)) continue;
+    const decision = await downgradeToFledgling(db, row.organizationId);
+    if (decision.ok) downgraded.push(row.organizationId);
+  }
+  // W-75: a cancelled Flock whose paid-through day has passed goes back to
+  // Fledgling in the same daily run — the one writer of that transition,
+  // so "Flock ended on <day>" appears by the next cron tick (06:00 UTC)
+  // or on a checker's on-demand run. The card row is kept (W-75's
+  // "Start Flock again"), and resume still works until the day runs out.
+  const cancelled = await db
+    .select()
+    .from(subscription)
+    .where(and(eq(subscription.plan, 'flock'), isNotNull(subscription.cancelAt)));
+  for (const row of cancelled) {
+    if (!hasCancellationRunOut(snapshotOf(row), now)) continue;
     const decision = await downgradeToFledgling(db, row.organizationId);
     if (decision.ok) downgraded.push(row.organizationId);
   }

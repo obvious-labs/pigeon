@@ -17,19 +17,21 @@ import { requireAuthSession } from '@/auth/session';
 import { getEnv } from '@/env';
 import { getDb } from '@/db';
 import {
+  applyCompletedCheckout,
   cancelFlock,
+  changeCard,
   completeCardCheckout,
   resumeFlock,
+  retryPaymentAfterCardUpdate,
   startCheckout,
   startTrial,
   type CheckoutContext,
+  type CheckoutNotify,
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { getOrganization, findMemberByEmail } from '@/data-access/team';
-import { updateSubscription, getSubscription } from '@/data-access/billing';
+import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { organizationIdForMemberUser } from '@/data-access/feedback';
-
-type CardEvent = 'card_added' | 'card_changed';
 
 /** Where a failed billing mutation sends the owner: a plain-language banner, never a silent 500 (W-70, W-75). */
 const ERROR_TARGETS = {
@@ -48,10 +50,6 @@ const EMULATED_CHECKOUT_CARD = {
   brand: 'Visa',
   last4: '4242',
 } as const;
-
-function eventFor(variant: 'trial' | 'change' | 'restart'): CardEvent {
-  return variant === 'change' ? 'card_changed' : 'card_added';
-}
 
 async function requireOwnerBilling() {
   const session = await requireAuthSession();
@@ -72,10 +70,17 @@ export async function startTrialAction(): Promise<void> {
 }
 
 /**
- * "Add a card" / "Change card" / "Start Flock again" (W-70, W-75): opens
- * the hosted checkout, which on the emulated double completes in-process
- * and returns to /billing with a one-shot banner. A provider failure
- * redirects to a plain-language error banner — never a silent 500.
+ * "Add a card" / "Change card" / "Start Flock again" (W-70, W-73, W-74,
+ * W-75): opens the hosted checkout, which on the emulated double completes
+ * in-process and returns to /billing with a one-shot banner; a connected
+ * Stripe adapter sends the owner to the hosted page and the webhook
+ * completes the session. Each emulated variant now walks the behavior its
+ * criterion names: a card change charges nothing (W-80); a trial's card
+ * waits for the trial's end (W-70); a Flock purchase or "Start Flock
+ * again" pays at once — invoice row and receipt email (W-73); "Update
+ * card" on a past-due workspace retries at once, with 'Payment went
+ * through' when it lands (W-74). A provider failure redirects to a
+ * plain-language error banner — never a silent 500.
  */
 export async function startCheckoutAction(variant: 'trial' | 'change' | 'restart'): Promise<void> {
   const { db, organizationId, workspaceName, owner } = await requireOwnerBilling();
@@ -88,26 +93,52 @@ export async function startCheckoutAction(variant: 'trial' | 'change' | 'restart
       workspaceName,
       returnUrl: `${env.appUrl}/billing`,
     };
+    const notify: CheckoutNotify = { context };
     const { billing, mode } = await defaultBillingConnector();
-    const checkout = await startCheckout(db, billing, organizationId, context);
+    const row = await getSubscription(db, organizationId);
     if (mode === 'emulated') {
-      await completeCardCheckout(db, billing, organizationId, EMULATED_CHECKOUT_CARD);
-      // The Stripe subscription sync — the adapter package's job in production —
-      // is what stamps the paid period and seat quantity on the row; without it a
-      // cancellation runs to "now" and cannot be undone (W-75), and seats read 0.
-      // The emulated walk mirrors the sync the double's own checkout describes:
-      // a first payment 30 days out, quantity max(1, seats) as the session asked.
-      const current = await getSubscription(db, organizationId);
-      await updateSubscription(db, organizationId, {
-        currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        seatCount: Math.max(1, current?.seatCount ?? 0),
-      });
+      if (
+        variant === 'change' ||
+        (variant === 'restart' && row?.plan === 'flock' && row.paymentRetryUntil)
+      ) {
+        // A card change (W-80), or "Update card" on a past-due workspace
+        // (W-74): no new subscription — the card is stored, and the
+        // open invoice is retried at once.
+        await changeCard(db, billing, organizationId, EMULATED_CHECKOUT_CARD.stripePaymentMethodId);
+        if (variant === 'restart') {
+          const result = await retryPaymentAfterCardUpdate(db, billing, organizationId, notify);
+          target = result.paid ? '/billing?event=payment_fixed' : '/billing';
+        } else {
+          target = '/billing?event=card_changed';
+        }
+      } else if (variant === 'trial') {
+        // W-70: the card is stored, the trial moves to Flock, and the
+        // first payment waits for the trial's end — no invoice yet.
+        await completeCardCheckout(db, billing, organizationId, EMULATED_CHECKOUT_CARD);
+        const current = await getSubscription(db, organizationId);
+        await updateSubscription(db, organizationId, {
+          currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          seatCount: Math.max(1, current?.seatCount ?? 0),
+        });
+        target = '/billing?event=card_added';
+      } else {
+        // W-73: a full payment checkout — Fledgling to Flock, or "Start
+        // Flock again" (W-75). The double's hosted page completes the
+        // payment; the same domain path the webhook uses applies the
+        // subscription, the invoice row and the receipt email.
+        const checkout = await startCheckout(db, billing, organizationId, context);
+        const completed = await billing.retrieveCheckoutSession(checkout.sessionId);
+        if (completed) await applyCompletedCheckout(db, completed, notify);
+        // The row's true state draws: paid Flock, or past-due with the
+        // failure email sent when the forced decline was armed (W-74).
+        target = '/billing';
+      }
       revalidatePath('/billing');
-      target = `/billing?event=${eventFor(variant)}`;
     } else {
       // The hosted page completes the flow: the webhook applies the session
       // when Stripe calls, and the /billing return path applies the same
       // idempotent writes when the person lands back first (W-70).
+      const checkout = await startCheckout(db, billing, organizationId, context);
       target = checkout.url;
     }
   } catch (error) {

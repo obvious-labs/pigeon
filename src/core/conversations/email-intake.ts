@@ -11,6 +11,7 @@
 import { getConnectorByKind } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
+import { recordConversationStarted } from '@/core/billing/service';
 import {
   createEmailCustomer,
   createEmailIntakeConversation,
@@ -135,6 +136,15 @@ export async function intakeEmail(db: AnyDb, event: InboundEmailEvent): Promise<
   });
   if (!created) {
     await touchConversation(db, organizationId, conversationId, sentAt);
+  }
+  if (created) {
+    // W-67: the meter counts every new conversation while Fledgling. A
+    // counting failure is visible, never an intake failure.
+    try {
+      await recordConversationStarted(db, organizationId);
+    } catch (error) {
+      console.error('conversation counting failed.', error);
+    }
   }
   // Flock seams (K-3, K-5): the stored message can auto-join an open flock
   // and joins Ami's hunch sample. A failure here never fails the intake.

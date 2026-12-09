@@ -61,3 +61,36 @@ export function sharedFaultState(): ArmedFault | undefined {
 export function takeSharedFault(): ArmedFault | undefined {
   return globalStore().armed;
 }
+
+/**
+ * The shared billing decline (decision 0010's fault switch for W-74): arm
+ * it and the billing double's next payment attempt — a checkout's first
+ * payment or a retry — declines once. Like the shared email fault, it is
+ * process-wide so a checker can arm it through the dev fault route and
+ * then walk the declined state in the UI; it is consumed by the attempt,
+ * so the retry after a card update goes through.
+ */
+
+let billingDeclineArmed = false;
+
+/** Arm the decline: the billing double's next payment attempt fails. */
+export function armBillingDecline(): void {
+  billingDeclineArmed = true;
+}
+
+/** Clear the decline (the fault route's reset clears both faults). */
+export function resetBillingDecline(): void {
+  billingDeclineArmed = false;
+}
+
+/** Whether a decline is armed (the fault route's GET reports it). */
+export function billingDeclineArmedState(): boolean {
+  return billingDeclineArmed;
+}
+
+/** What the billing double consults before a payment attempt: consume once. */
+export function takeBillingDecline(): boolean {
+  const armed_ = billingDeclineArmed;
+  billingDeclineArmed = false;
+  return armed_;
+}
