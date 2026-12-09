@@ -10,6 +10,12 @@ export interface ChatWidgetFrameProps {
   tagline: string;
   /** The chat log: bubbles, the intro, or both. */
   children: ReactNode;
+  /**
+   * Reserved space below the log, outside its scroll: a panel that must stay
+   * visible while the trail scrolls, e.g. the visitor's email-capture form.
+   * Content here never overdraws the log and never scrolls away with it.
+   */
+  panel?: ReactNode;
   /** Extra buttons above the composer, e.g. "Talk to a person". */
   actions?: ReactNode;
   /** Label on the send button. */
@@ -29,6 +35,7 @@ export function ChatWidgetFrame({
   title,
   tagline,
   children,
+  panel,
   actions,
   sendLabel = 'Send',
   label = 'Chat with Bird Seed',
@@ -67,6 +74,7 @@ export function ChatWidgetFrame({
       >
         {children}
       </div>
+      {panel}
       {actions ? (
         <div
           style={{

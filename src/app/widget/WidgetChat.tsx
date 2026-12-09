@@ -309,6 +309,35 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
           </>
         )
       }
+      panel={
+        phase === 'person' && conversationId && !emailSaved ? (
+          <form
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 'var(--space-2)',
+              padding: 'var(--space-3) var(--space-4) 0',
+              borderTop: '1px solid var(--line-soft)',
+            }}
+            onSubmit={(event) => void saveEmail(event)}
+          >
+            <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+              {EMAIL_PROMPT}
+            </span>
+            <input
+              name="email"
+              type="email"
+              className="pg-input"
+              placeholder={EMAIL_PLACEHOLDER}
+              aria-label="Your email address"
+              style={{ flex: '1 1 auto', minWidth: 0 }}
+            />
+            <button className={buttonClass('secondary', 'sm')} type="submit">
+              {EMAIL_SAVE}
+            </button>
+          </form>
+        ) : null
+      }
     >
       <div
         style={{
@@ -316,7 +345,12 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
           flexDirection: 'column',
           gap: 'var(--space-2h)',
           flex: '1 1 auto',
-          minHeight: 0,
+          // No min-height:0 here. A shrink license lets this wrapper shrink
+          // below its content when the trail outgrows the body, and the
+          // wrapper's visible overflow then paints over the email form
+          // stacked beneath it (the C-8 overlap). With the default
+          // min-height:auto the wrapper keeps its content height and the
+          // body scrolls instead.
         }}
       >
         {bubbles.length === 0 ? (
@@ -347,32 +381,6 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
           </p>
         ) : null}
       </div>
-      {phase === 'person' && conversationId && !emailSaved ? (
-        <form
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 'var(--space-2)',
-            padding: 'var(--space-3) var(--space-4) 0',
-          }}
-          onSubmit={(event) => void saveEmail(event)}
-        >
-          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
-            {EMAIL_PROMPT}
-          </span>
-          <input
-            name="email"
-            type="email"
-            className="pg-input"
-            placeholder={EMAIL_PLACEHOLDER}
-            aria-label="Your email address"
-            style={{ flex: '1 1 auto', minWidth: 0 }}
-          />
-          <button className={buttonClass('secondary', 'sm')} type="submit">
-            {EMAIL_SAVE}
-          </button>
-        </form>
-      ) : null}
     </ChatWidgetFrame>
   );
 }
