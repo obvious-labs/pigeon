@@ -60,8 +60,7 @@ async function requireOwnerBilling() {
 /** "Try Flock free for 14 days" (W-69). */
 export async function startTrialAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
-  const { billing } = await defaultBillingConnector();
-  await startTrial(db, billing, organizationId);
+  await startTrial(db, organizationId);
   revalidatePath('/billing');
 }
 

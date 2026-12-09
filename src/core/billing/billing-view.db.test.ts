@@ -128,7 +128,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
   });
 
   it('draws the trial card after "Try Flock free for 14 days" (W-69)', async () => {
-    await startTrial(db, billing, orgId, NOW);
+    await startTrial(db, orgId, NOW);
     const v = await view();
     expect(v.kind).toBe('owner');
     if (v.kind !== 'owner') return;
@@ -140,7 +140,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
   });
 
   it('draws the Flock card after the card comes back (W-70, W-77)', async () => {
-    await startTrial(db, billing, orgId, NOW);
+    await startTrial(db, orgId, NOW);
     const checkout = await startCheckout(db, billing, orgId, CHECKOUT_CONTEXT);
     await completeCardCheckout(db, billing, orgId, TEST_CARD);
     // Two people have joined since checkout; the join flow's seat update is
@@ -158,7 +158,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
   });
 
   it('draws the cancellation and its undo (W-75)', async () => {
-    await startTrial(db, billing, orgId, NOW);
+    await startTrial(db, orgId, NOW);
     await completeCardCheckout(db, billing, orgId, TEST_CARD);
     // The Stripe subscription sync owns the paid period; without it a
     // cancellation runs to "now" and cannot be undone (decideCancel). The
@@ -181,7 +181,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
   });
 
   it("draws the past-due banner when the payment doesn't go through (W-74)", async () => {
-    await startTrial(db, billing, orgId, NOW);
+    await startTrial(db, orgId, NOW);
     await completeCardCheckout(db, billing, orgId, TEST_CARD);
     double.declineNextPayment();
     await recordPaymentFailure(db, billing, email, orgId, CHECKOUT_CONTEXT, null, NOW);
@@ -192,7 +192,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
   });
 
   it("draws the teammate's managed view without invoices (W-76)", async () => {
-    await startTrial(db, billing, orgId, NOW);
+    await startTrial(db, orgId, NOW);
     await completeCardCheckout(db, billing, orgId, TEST_CARD);
     const v = await view({ viewerRole: 'member' });
     expect(v.kind).toBe('managed');
@@ -202,7 +202,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
   });
 
   it('draws the seat-added banner from the newest invoice and the seat count (W-72)', async () => {
-    await startTrial(db, billing, orgId, NOW);
+    await startTrial(db, orgId, NOW);
     await completeCardCheckout(db, billing, orgId, TEST_CARD);
     // The first period's invoice billed two seats; a third has joined since.
     await db.insert(invoice).values({
