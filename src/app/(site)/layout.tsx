@@ -19,14 +19,12 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
     <div className="cl-page site-page">
       {children}
       {/* Dogfooding (todo_zapZGUtF): the build owner's own widget launcher,
-      byte-for-byte the line buildWidgetSnippet hands customers — same src,
-      same data-key, async and non-blocking. Site group only; the app, auth
-      and /widget pages never load it. See docs/BUILD-NOTES.md. */}
-      <script
-        src="https://trypigeon.app/widget.js"
-        data-key="7f11592842f84118bef0f5338f77fc56"
-        async
-      />
+      the line buildWidgetSnippet hands customers — same src, same
+      attributes, async and non-blocking. Key is the demo workspace's
+      seeded chat_widget key (src/db/seed/seedWorkspace.ts:126), so the
+      bubble opens on production. Site group only; the app, auth and
+      /widget pages never load it. See docs/BUILD-NOTES.md. */}
+      <script src="https://trypigeon.app/widget.js" data-key="wk-demo-birdseed" async />
     </div>
   );
 }
