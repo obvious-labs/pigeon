@@ -37,11 +37,22 @@ export function signupMessage(signup: WorkspaceSignup): string {
   return `New workspace: ${signup.workspaceName} signed up${actor}`;
 }
 
+/**
+ * The alert's deadline (the /onboarding 504 class, T7, 2026-12-08): this
+ * sender is awaited inside `ensureWorkspaceForUser`, which the app layout
+ * runs on every signed-in request. A Slack webhook that never settles used
+ * to be able to hold sign-up open until the function was killed — the
+ * fail-safe catch only guards rejections, not hangs — so the post now races
+ * a five-second budget and a slow Slack counts as a swallowed failure.
+ */
+const SLACK_ALERT_TIMEOUT_MS = 5_000;
+
 async function postJson(url: string, body: string): Promise<void> {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body,
+    signal: AbortSignal.timeout(SLACK_ALERT_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`Slack incoming webhook responded ${response.status}`);

@@ -6,6 +6,17 @@
  */
 import type { IncomingEmail } from '@/integrations/gmail/types';
 import type { AmiModel } from '@/integrations/ami/types';
+import { raceDeadline } from '@/integrations/deadline';
+
+/** The scan-card deadline (the /onboarding 504, T7, 2026-12-08): the read
+ * runs inside the page render, and the function is killed at 60s, so the
+ * read must fit its budget — 50 sequential model calls did not. The read
+ * sorts with bounded concurrency and stops launching new sorts at the
+ * deadline, tallies what finished, and lets the card say exactly how many
+ * messages were read. */
+const SETUP_READ_BUDGET_MS = 25_000;
+const SETUP_READ_PER_SORT_MS = 8_000;
+const SETUP_READ_CONCURRENCY = 4;
 
 interface ReadTallyEntry {
   pigeonholeId: string;
@@ -50,30 +61,61 @@ export class SetupReadError extends Error {
  * The full read: recent mail in, tallies out. Ami's sort failures stop the
  * read and say so — a silent partial read would draw the wrong picture on
  * step 2. `max` bounds the mailbox fetch; the criteria's demo reads 500, a
- * fresh workspace has far fewer.
+ * fresh workspace has far fewer. `budget` bounds the wall clock: sorts run
+ * with bounded concurrency, each sort itself races `perSortMs`, and once
+ * `deadlineMs` has passed no further sort is launched — the tallies cover
+ * the messages that were actually sorted, which the scan card reports
+ * honestly ("Ami read your last N messages"). The deadline exists because
+ * the read runs inside /onboarding's render: an unbudgeted read hung the
+ * function into a 504 (T7, 2026-12-08).
  */
 export async function sortRecentMail(
   messages: IncomingEmail[],
   ami: Pick<AmiModel, 'sort'>,
   pigeonholeName: (id: string) => string,
   max = 50,
+  budget: { deadlineMs?: number; perSortMs?: number; concurrency?: number } = {},
 ): Promise<SortRead> {
   const slice = messages.slice(0, max);
   if (slice.length === 0) {
     return { sorted: 0, tallies: [] };
   }
+  const deadline = Date.now() + (budget.deadlineMs ?? SETUP_READ_BUDGET_MS);
+  const perSortMs = budget.perSortMs ?? SETUP_READ_PER_SORT_MS;
+  const concurrency = budget.concurrency ?? SETUP_READ_CONCURRENCY;
+
   const outcomes: { pigeonholeId: string; confidence: number }[] = [];
-  for (const message of slice) {
-    try {
-      outcomes.push(
-        await ami.sort({ conversationId: `setup-${message.threadId}`, text: messageBody(message) }),
-      );
-    } catch (error) {
-      throw new SetupReadError(
-        `Ami could not sort "${message.subject}": ${error instanceof Error ? error.message : String(error)}`,
-      );
+  let next = 0;
+
+  async function sortWhileWithinBudget(): Promise<void> {
+    while (next < slice.length && Date.now() < deadline) {
+      const message = slice[next];
+      if (!message) break;
+      next += 1;
+      try {
+        outcomes.push(
+          await raceDeadline(
+            ami.sort({ conversationId: `setup-${message.threadId}`, text: messageBody(message) }),
+            perSortMs,
+            () => new Error(`Ami took too long to sort "${message.subject}".`),
+          ),
+        );
+      } catch (error) {
+        throw new SetupReadError(
+          `Ami could not sort "${message.subject}": ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
   }
+
+  const workers = Array.from({ length: Math.min(concurrency, slice.length) }, () =>
+    sortWhileWithinBudget(),
+  );
+  // A failed sort stops the read (the semantic above); whichever worker
+  // failed first names its message, so rethrow just that reason.
+  const settled = await Promise.allSettled(workers);
+  const failed = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
+  if (failed) throw failed.reason;
   return tallySortOutcomes(outcomes, pigeonholeName);
 }
 

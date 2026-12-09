@@ -50,9 +50,15 @@ export default async function OnboardingPage({
   if (!state) redirect('/inbox/all');
 
   const connected = state.gmail?.state === 'connected';
+  // W-8 draws the read on step 2 only, and it is the one expensive thing
+  // this render can do — a real mailbox read is bounded, but it is still
+  // tens of seconds of model calls. Running it on every /onboarding GET
+  // (any step, even after connecting) is what hung the function into the
+  // production 504 (T7, 2026-12-08): only read when step 2 will show it.
+  const step = asSetupStep(state.organization.setupStep);
   let read: SortRead | null = null;
   let readError: string | undefined;
-  if (connected) {
+  if (connected && !state.finished && step === 2) {
     const result = await runSetupRead(db, { env: getEnv(), organizationId: organization.id });
     if ('error' in result) {
       readError = result.error;
@@ -64,7 +70,7 @@ export default async function OnboardingPage({
   const storedChoice = state.organization.setupPastMailChoices;
   return (
     <SetupWizard
-      step={asSetupStep(state.organization.setupStep)}
+      step={step}
       finished={state.finished}
       replay={replay}
       connected={connected}

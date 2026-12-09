@@ -7,6 +7,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import type { Env } from '@/env';
+import { fetchWithDeadline } from '../deadline';
 
 const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -119,17 +120,25 @@ export async function exchangeGmailCode(
   request: { code: string; appUrl: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<GmailTokenResult> {
-  const response = await fetchImpl(GOOGLE_TOKEN_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      code: request.code,
-      client_id: config.googleClientId,
-      client_secret: config.googleClientSecret,
-      redirect_uri: joinUrl(request.appUrl, GMAIL_CALLBACK_PATH),
-      grant_type: 'authorization_code',
-    }),
-  });
+  // The consent callback awaits this exchange; a hung Google call must
+  // reject, not hold the route open until the function is killed (T7).
+  const response = await fetchWithDeadline(
+    fetchImpl,
+    GOOGLE_TOKEN_URL,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code: request.code,
+        client_id: config.googleClientId,
+        client_secret: config.googleClientSecret,
+        redirect_uri: joinUrl(request.appUrl, GMAIL_CALLBACK_PATH),
+        grant_type: 'authorization_code',
+      }),
+    },
+    10_000,
+    () => new Error('Google token exchange did not answer within 10s.'),
+  );
   if (!response.ok) {
     throw new Error(`Google token exchange failed (${response.status}).`);
   }
