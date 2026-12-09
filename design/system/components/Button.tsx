@@ -8,6 +8,13 @@ export interface ButtonProps {
   /** primary = the screen's one filled action; secondary = the rest; quiet = minor actions. */
   tone?: ButtonTone;
   size?: ButtonSize;
+  /**
+   * 'submit' for the one button a form submits with a pointer click
+   * (W-44's checker finding: a hard-coded type="button" left the Add-rule
+   * form submitting on Enter only). Everything else stays type="button",
+   * the safe default inside and outside forms.
+   */
+  type?: 'button' | 'submit';
   /** Toggle buttons (autonomy pills) carry the pressed state. */
   pressed?: boolean;
   disabled?: boolean;
@@ -31,6 +38,7 @@ export function buttonClass(tone: ButtonTone = 'primary', size: ButtonSize = 'md
 export function Button({
   tone = 'primary',
   size = 'md',
+  type = 'button',
   pressed,
   disabled,
   onClick,
@@ -41,7 +49,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      type="button"
+      type={type}
       className={[buttonClass(tone, size, pressed === true), className]
         .filter(Boolean)
         .join(' ')}

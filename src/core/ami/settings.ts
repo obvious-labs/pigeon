@@ -141,6 +141,33 @@ export class RuleTooLongError extends Error {
   }
 }
 
+export class RuleNotOneSentenceError extends Error {
+  constructor() {
+    super('That rule is more than one sentence. Keep it to one sentence of up to 200 characters.');
+    this.name = 'RuleNotOneSentenceError';
+  }
+}
+
+export class RuleEmptyError extends Error {
+  constructor() {
+    super('Write the rule first.');
+    this.name = 'RuleEmptyError';
+  }
+}
+
+/**
+ * Whether the rule text carries a second sentence (W-44): a sentence
+ * terminator followed by whitespace and a new sentence's start — a
+ * capital, a digit or a quote. "Use the U.S. spelling in every reply."
+ * stays one sentence (the dot after the abbreviation is followed by a
+ * lowercase word), while "Never offer a discount. Always be kind." is
+ * refused. Pure; the client pre-check shares it.
+ */
+export function ruleHasSecondSentence(text: string): boolean {
+  const body = text.trim().replace(/[.!?]+[\s]*$/, '');
+  return /[.!?]\s+["“'A-Z0-9]/.test(body);
+}
+
 export class RuleLimitReachedError extends Error {
   constructor() {
     super(`A workspace can hold at most ${RULE_MAX_COUNT} rules.`);
@@ -168,7 +195,17 @@ export async function addHouseRule(
   input: { organizationId: string; userId: string | null; text: string },
 ): Promise<void> {
   const text = input.text.trim();
-  if (text.length === 0 || text.length > RULE_MAX_LENGTH) {
+  // W-44's checker findings: an empty submit and a two-sentence rule each
+  // drew no refusal at all. Both are refused here, with their own words —
+  // the domain is the source of truth; the form pre-checks for instant
+  // feedback and must stay in step with these classes.
+  if (text.length === 0) {
+    throw new RuleEmptyError();
+  }
+  if (ruleHasSecondSentence(text)) {
+    throw new RuleNotOneSentenceError();
+  }
+  if (text.length > RULE_MAX_LENGTH) {
     throw new RuleTooLongError();
   }
   const count = await countHouseRules(db, input.organizationId);

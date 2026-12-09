@@ -91,12 +91,14 @@ export async function answerConversation(
     return { ok: true, outcome: 'paused' };
   }
   let confidence: number;
+  let sortedIntoId: string;
   try {
     const outcome = await ami.sort({
       conversationId: conversationRow.id,
       text: conversationRow.subject,
     });
     confidence = outcome.confidence;
+    sortedIntoId = outcome.pigeonholeId;
     // The sort and its log line commit together or not at all (W-33): a
     // half-applied sort would leave a sorted conversation with no line.
     await db.transaction(async (tx) => {
@@ -121,6 +123,18 @@ export async function answerConversation(
     return { ok: false, reason: 'model_down' };
   }
 
+  // W-46: the level that acts on this message is the destination hole's —
+  // the hole the sort actually chose — read fresh after the sort commits.
+  // The pre-sort row's level governs only whether Ami touches the
+  // conversation at all; using it for the draft made a just-changed level
+  // miss the very message that landed in that hole.
+  const destination = await getPigeonholeById(db, input.organizationId, sortedIntoId);
+  if (!destination) {
+    // The sort committed into a hole that no longer exists; drafting under
+    // another hole's rules would be a guess, so none is written.
+    return { ok: true, outcome: 'skipped' };
+  }
+
   // W-43's logged promise ("Messages are still sorted, and nothing is
   // drafted or sent") is enforced here: a paused workspace sorts on, but
   // no draft is written and nothing goes out until someone resumes Ami.
@@ -129,12 +143,17 @@ export async function answerConversation(
   }
 
   // W-30: under the confidence floor (default 60) Ami drafts nothing.
-  const floor = hole.confidenceThreshold ?? CONFIDENCE_FLOOR;
+  const floor = destination.confidenceThreshold ?? CONFIDENCE_FLOOR;
   if (confidence < floor) {
     return { ok: true, outcome: 'no_draft' };
   }
 
-  const autonomy = parseAutonomyLevel(hole.autonomy);
+  const autonomy = parseAutonomyLevel(destination.autonomy);
+  // W-29/W-46: a hole at Never Ami or No reply gets no draft — including
+  // the hole the message just landed in, not only the one it started in.
+  if (!amiMayDraft(autonomy)) {
+    return { ok: true, outcome: 'skipped' };
+  }
   try {
     // Facts first (W-22): whatever the lookups return grounds the draft.
     const facts: Array<{ source: string; text: string }> = [];
