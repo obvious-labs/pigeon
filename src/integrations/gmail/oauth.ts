@@ -101,7 +101,10 @@ export function buildGmailConsentUrl(config: GmailOAuthConfig, options: ConsentU
     response_type: 'code',
     scope: GMAIL_SCOPES.join(' '),
     access_type: 'offline',
-    prompt: 'consent',
+    // 'consent' alone still consents whichever account the browser session
+    // holds — the silent wrong-account connect (2026-12-09). 'select_account'
+    // forces Google's chooser so the person picks the support address.
+    prompt: 'consent select_account',
     login_hint: options.loginHint,
     state,
   });

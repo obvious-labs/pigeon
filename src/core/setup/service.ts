@@ -42,23 +42,49 @@ export type { SortRead };
 export const NO_MAILBOX_ERROR = 'Connect your support inbox first.';
 
 /**
+ * The sentence for the broken connect's row shape — the connector says
+ * connected but no consent token was ever stored (the production
+ * CredentialModeError, 2026-12-09). It is an error, not the empty-mailbox
+ * state, so a dead connection is never dressed up as an honest empty inbox.
+ */
+export const MISSING_CONSENT_TOKEN_ERROR =
+  'Gmail is connected but its consent token is missing. Connect Gmail again to mint one.';
+
+/**
+ * The refusal for consenting the wrong Google account (2026-12-09): it
+ * names both addresses so the person can see exactly what they picked and
+ * what they meant to pick. No connector row is written for an unverified
+ * account.
+ */
+function gmailAccountMismatchError(
+  grantedEmail: string | undefined,
+  supportAddress: string,
+): string {
+  if (!grantedEmail) {
+    return `Google did not report which account consented, so it cannot be checked against your support address (${supportAddress}). Nothing was stored — connect Gmail again and choose ${supportAddress} in Google's account chooser.`;
+  }
+  return `Google connected ${grantedEmail}, but your support address is ${supportAddress}. Nothing was stored — connect Gmail again and choose ${supportAddress} in Google's account chooser.`;
+}
+
+/**
  * The read's result. `notConnected` marks the honest empty-mailbox state —
- * no Gmail connector, or a connector row that says connected but never
- * minted a consent token (the seeded demo workspace, a callback that hung
- * before the exchange) — so step 2 can render its onboarding copy instead
- * of an error. Every other failure comes back as a sentence, never a
- * thrown error: the read runs inside a server action, and a throw is an
- * HTTP 500 (the mailbox-read 500, 2026-12-09).
+ * no Gmail connector at all — so step 2 can render its onboarding copy
+ * instead of an error. A connected row without a consent token is NOT that
+ * state: it is a broken connect, returned as a sentence (see
+ * MISSING_CONSENT_TOKEN_ERROR). Every other failure comes back as a
+ * sentence, never a thrown error: the read runs inside a server action,
+ * and a throw is an HTTP 500 (the mailbox-read 500, 2026-12-09).
  */
 export type SetupReadResult =
   { organization: OrganizationRow; read: SortRead } | { error: string; notConnected?: true };
 
 /**
- * Connected means usable: in a real mode the connector row must carry the
- * consent token the callback stored. A connected row without one cannot
- * read a single message — the real adapter would refuse it — so the read
- * treats it exactly like no connection at all. Inlined in `runSetupRead`
- * (not a helper) so TypeScript keeps the narrowing for the adapter calls.
+ * Connected means a row exists with state 'connected' — nothing more. In a
+ * real mode the row must ALSO carry the consent token the callback stored;
+ * a connected row without one is the broken connect, returned as its own
+ * error from `runSetupRead`, not this empty state. Inlined in
+ * `runSetupRead` (not a helper) so TypeScript keeps the narrowing for the
+ * adapter calls.
  */
 const NOT_CONNECTED = { error: NO_MAILBOX_ERROR, notConnected: true } as const;
 
@@ -289,6 +315,29 @@ export async function completeGmailConsent(
       },
       { code: input.code, appUrl: input.env.appUrl },
     );
+    // The wrong-account connect (2026-12-09): verify that the account Google
+    // consented is the typed support address BEFORE anything is stored — the
+    // state check proves the workspace, never the account. A mismatch (or a
+    // consent whose account Google did not report) stores nothing and names
+    // both addresses so the person can see what went wrong.
+    const organization = await getOrganization(db, input.organizationId);
+    const typedAddress = organization?.supportAddress?.trim() ?? '';
+    const grantedEmail = token.grantedEmail?.trim().toLowerCase();
+    if (!organization || !typedAddress) {
+      return {
+        ok: false,
+        redirectTo: step1,
+        error:
+          'Your workspace has no support address to verify the Google account against. Enter it in step 1 and connect again.',
+      };
+    }
+    if (grantedEmail !== typedAddress.toLowerCase()) {
+      return {
+        ok: false,
+        redirectTo: step1,
+        error: gmailAccountMismatchError(token.grantedEmail, typedAddress),
+      };
+    }
     await upsertConnector(db, {
       organizationId: input.organizationId,
       kind: 'gmail',
@@ -331,10 +380,15 @@ export async function runSetupRead(
   const gmail = await getConnector(db, { organizationId: input.organizationId, kind: 'gmail' });
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
   // Emulated mode needs no consent token (the scripted double reads a
-  // scripted inbox); a real mode reads the real Gmail, so connected means
-  // the callback stored its token.
-  if (!gmail || gmail.state !== 'connected' || (mode !== 'emulated' && !gmail.accessToken)) {
+  // scripted inbox). No connected row is the honest empty-mailbox state; a
+  // connected row without its token is a broken connect — the production
+  // CredentialModeError shape — and must be said, not dressed up as an
+  // empty inbox (2026-12-09).
+  if (!gmail || gmail.state !== 'connected') {
     return NOT_CONNECTED;
+  }
+  if (mode !== 'emulated' && !gmail.accessToken) {
+    return { error: MISSING_CONSENT_TOKEN_ERROR };
   }
   try {
     const connector = createGmailConnector(mode, input.gmailEmulated, {

@@ -40,6 +40,12 @@ export interface SetupWizardProps {
   connectedNotice: boolean;
   /** The callback's sentence when the consent trip failed (?error=…). */
   consentError?: string;
+  /**
+   * The connected mailbox's own address, from the connector row (2026-12-09):
+   * step 1 says which Google account actually consented, so a wrong-account
+   * connect is visible the moment the step renders.
+   */
+  connectedAccount?: string | null;
   supportAddress: string;
   pastMailChoice: PastMailChoice | null;
   pigeonholes: {
@@ -332,6 +338,7 @@ export function SetupWizard(props: SetupWizardProps) {
               connected={props.connected}
               connectedNotice={props.connectedNotice}
               consentError={props.consentError}
+              connectedAccount={props.connectedAccount}
               pastChoice={pastChoice}
               setPastChoice={setPastChoice}
               pending={pending}
@@ -397,6 +404,8 @@ interface StepInboxProps {
   connected: boolean;
   connectedNotice: boolean;
   consentError?: string;
+  /** The mailbox's own address — the account that actually consented. */
+  connectedAccount?: string | null;
   pastChoice: PastMailChoice;
   setPastChoice: (value: PastMailChoice) => void;
   pending: boolean;
@@ -450,7 +459,15 @@ function StepInbox(props: StepInboxProps) {
         <>
           <div className="ob-address-actions">
             <span className="ob-connector-state">Gmail connected</span>
-            <span className="pg-t-meta ob-address-note">Looking for your recent messages.</span>
+            {/* The connected account's own address (2026-12-09): a
+                wrong-account connect must be readable right here, not only
+                on /connectors. When the row carries no account (a tokenless
+                row), the note stays generic. */}
+            <span className="pg-t-meta ob-address-note">
+              {props.connectedAccount
+                ? `Reading ${props.connectedAccount}.`
+                : 'Looking for your recent messages.'}
+            </span>
           </div>
           {props.connectedNotice && (
             <p className="pg-t-meta">Gmail connected. Choose what Ami reads first, below.</p>
