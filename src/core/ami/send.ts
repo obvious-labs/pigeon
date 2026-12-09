@@ -31,9 +31,14 @@ import type { AnyDb } from '@/data-access/types';
 
 import { AMI_COPY } from './copy';
 
-/** The providers a send can reach. Tests pass doubles; edges pass live ones. */
+/**
+ * The providers a send can reach. Tests pass doubles; edges pass live ones.
+ * A connector is absent when no real adapter exists for the environment's
+ * mode (decision 0008: adapters own mode) — the send degrades honestly
+ * instead of the edge throwing at construction.
+ */
 export interface AmiSendConnectors {
-  stripe: StripeConnector;
+  stripe?: StripeConnector;
   gmail?: GmailConnector;
   slack?: SlackConnector;
 }
@@ -198,12 +203,16 @@ export async function dispatchDraft(
 
   // The refund runs after the reply is out (W-24), only on the person's
   // tick (W-29), and never above the cap — approved at approve time.
+  // With no Stripe connection the refund did not run; that is recorded,
+  // never thrown — the reply is already out.
   if (claimed.refundApproved && claimed.refundAmountCents && claimed.refundChargeId) {
-    const refund = await connectors.stripe.createRefund({
-      chargeId: claimed.refundChargeId,
-      amountUsd: claimed.refundAmountCents / 100,
-      approvedBy: claimed.approvedById,
-    });
+    const refund = connectors.stripe
+      ? await connectors.stripe.createRefund({
+          chargeId: claimed.refundChargeId,
+          amountUsd: claimed.refundAmountCents / 100,
+          approvedBy: claimed.approvedById,
+        })
+      : ({ ok: false, code: 'unknown_charge', reason: 'no Stripe connection' } as const);
     await recordActivity(db, {
       organizationId: input.organizationId,
       conversationId: claimed.conversationId,
