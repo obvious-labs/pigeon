@@ -7,6 +7,8 @@ export interface SideItemProps {
   kind?: SideItemKind;
   current?: boolean;
   href?: string;
+  /** The new-row variant: muted, brightening on hover (the prototypes' --new). */
+  new?: boolean;
   /** For pigeonholes: the marker element at the start of the row. */
   marker?: ReactNode;
   /** The open count at the end of the row, if any. */
@@ -18,11 +20,18 @@ export function SideItem({
   kind = 'view',
   current,
   href,
+  new: isNew,
   marker,
   count,
   children,
 }: SideItemProps) {
-  const className = `pg-side-item${kind === 'pigeonhole' ? ' pg-side-item--hole' : ''}`;
+  const className = [
+    'pg-side-item',
+    kind === 'pigeonhole' ? 'pg-side-item--hole' : '',
+    isNew ? 'pg-side-item--new' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <a
       className={className}

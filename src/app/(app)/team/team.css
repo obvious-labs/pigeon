@@ -71,6 +71,14 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+/* The build wraps the prototype's direct children in a <form>; giving the form
+   the same flex column keeps the Send invite button a stretched flex child,
+   as the prototype draws it. */
+.team-invite-form form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
 
 .team-invite-error {
   margin: 0;
