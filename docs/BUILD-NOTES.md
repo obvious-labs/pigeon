@@ -213,6 +213,18 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - **Why C-6 failed on deployed main while C-7/C-10 passed.** The checker's launcher page embeds `/widget.js` from `https://trypigeon.app`, so the `/widget` iframe's Referer is `https://trypigeon.app` — but the seed's `CHAT_WIDGET_SITES` held only `app.`/`docs.birdseed.example`, so the origin gate refused exactly the deployment being checked. The fix is data, not code: `trypigeon.app` and `www.trypigeon.app` are now in the seed's `CHAT_WIDGET_SITES` (`src/db/seed/data.ts`), so `pnpm db:reset` seeds four `chat_widget_site` rows and the same origin check that already refuses `evil.example` accepts the deployed host. No widget-route change.
 - **Re-check recipe on a fresh seed** (C-6/C-10 together): after the seed change lands on main, point `DATABASE_URL` at the demo database, `pnpm db:reset`, then (1) `curl -s "https://trypigeon.app/widget?key=wk-demo-birdseed" -H "Referer: https://trypigeon.app" | grep -c "This chat is not set up"` reads 0 — the chat renders; (2) the same curl with `Referer: https://evil.example/page` still greps 1 (C-10 holds); (3) the browser walk at step (3) of the checker recipe above shows the Ami empty state.
 
+### Learned by the inbound-email intake package (C-1/C-4 mechanism, todo_ZRgarsG6, 2026-12-09)
+
+- **Checker recipe: deliver a customer email to the intake, off production.** In a sandbox or local dev (emulated mode is the default there):
+  1. Set `EMAIL_INTAKE_WEBHOOK_SECRET=whsec_$(openssl rand -base64 32)` in `.env.local` and start the dev server (`pnpm dev`). The route refuses everything (503) until the secret exists; in emulated mode any value both the server and the sender agree on works.
+  2. Seed and connect: `pnpm db:reset`, then sign in and connect the Gmail connector for the Bird Seed workspace (the seed maps `support@birdseed.example` to it). Intake requires a connected connector for the destination address — an unmapped address lands nowhere, by design.
+  3. Send a customer email (the emulated sender, signed with the same secret):
+     `EMAIL_INTAKE_WEBHOOK_SECRET=<the secret> pnpm tsx scripts/email/send-inbound.ts --base-url=http://localhost:3000 --from="Viktor Lendvai <viktor.lendvai@larkspur.example>" --to=support@birdseed.example --subject="Round trip" --body="Viktor's myna is refusing to sing."`
+     Add `--dry-run` to print the signed envelope without sending. The script prints the route's JSON outcome; a `kind: "received"` with `created: true` means the conversation landed in Bird Seed's inbox.
+  4. Re-deliver the same message with a fixed id — `--message-id=roundtrip-001` on both sends: the route answers `created: false` for the second (idempotent on the provider message id), not a second conversation. (Without `--message-id`, each run mints a fresh id — a genuinely new email, which correctly opens a new conversation.)
+- **Real mode (preview/production) stays inert without credentials.** Set `EMAIL_INTAKE_WEBHOOK_SECRET` (a `whsec_…` value minted when the webhook endpoint is registered with the provider) and `RESEND_API_KEY`; the endpoint is `<APP_URL>/api/integrations/email/events`. The real provider's webhook payload is metadata-only, so the adapter fetches the body through the Received Emails API with the event's `email_id`, deadline-bounded; a fetch failure surfaces as a 500 so the provider retries.
+- **Why signature verification lives in the adapter.** The route calls core (`intakeEmailWebhook`), which picks the mode, verifies the Svix envelope, parses the event, fetches the body when the payload is metadata-only, and files the mail; routes never import `@/integrations/*` directly. An unauthenticated write into every workspace's inbox is the one failure the adapter refuses to allow: no secret, no route.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
@@ -239,6 +251,37 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - **Test sign-in as a seeded persona**: with the venue running, open `http://localhost:3100/api/dev/test-sign-in?email=wren.castellanos%40birdseed.example` (any seeded address: wren/marisol/ingrid/kwame/teo `.castellanos/.achterberg/.halvorsen/.oyelaran/.banks` `@birdseed.example`). The route mints a single-use sign-in (decision 0010) and lands signed-in on `/onboarding`; "Open the inbox" then renders the workspace with the W-12 counts in the sidebar. Verified in a real browser on the `9db2f1b` build.
 - **On-demand flock landing (the checker's recipe)**: `curl -s -X POST http://localhost:3100/api/cron/flock-merge-simulation -H "Authorization: Bearer $CRON_SECRET" -H 'content-type: application/json' -d '{"flockId":"flock-safari-export"}'` — the bearer is `CRON_SECRET` from `venue.env`; verified 401 without/with a wrong bearer, 200 with the right one (`{"ok":true,"landed":["flock-safari-export"],"notes":41,"failed":0}`), after which a reset restores the three in-the-air flocks.
 - **Never run against production** (`trypigeon.app` and the production Neon): `src/db/seed/cli.ts reset` or `seed`, any `pnpm db:reset`, the flock-merge-simulation POST, or test sign-in with intent to write. The production demo database is shared; keep production checks read-only. The disposable venue's credentials live only in `/home/user/work/t11/venue.env` on the project sandbox — never copy them into the production pigeon project's environment.
+### The release-candidate venue build-out: portable reset recipe and the code-level gate (todo_A0TXIcC7, 2026-12-09)
+
+- **The gate, from the route's code.** `testSignInDecision` (`src/app/api/dev/test-sign-in/route.ts`) serves the checker route only when `appEnv === 'sandbox'` and `ALLOW_TEST_SIGNIN=1`; every Vercel deployment carries `VERCEL_ENV` (`preview` or `production`), so the route 404s on all of them regardless of the flag — the mechanism cannot exist in production by construction (decision 0010). A `next start` host without `VERCEL_ENV` resolves `appEnv` to `sandbox`, which is why the venue lives on the project sandbox, not Vercel. The T11 section above documents the live venue built exactly this way (disposable Neon `pigeon_verify_t11`, tmux `svc-3100`, test sign-in and the flock-landing bearer verified against it) — for the deployed venue, use that section; the recipe below is the portable version, proven from a plain repo checkout.
+- **DO NOT run any of this against production** (`trypigeon.app` and its Neon): `pnpm db:reset`, the seed CLI, or the flock-merge-simulation POST. The production demo database is shared and stays reset-free; keep production checks read-only. `ALLOW_TEST_SIGNIN=1` belongs on the venue deployment only.
+- **Portable reset recipe** (proven on scratch Postgres 17 on 2026-12-09: two consecutive resets with identical summaries, then the count check green; a disposable Neon branch is the same Postgres 17):
+  1. `git checkout <deployed commit>`, `pnpm install`.
+  2. `DATABASE_URL=<venue db url> pnpm db:reset` — truncates every table (the table list is derived from `pg_tables` at run time, so a schema change cannot leave one behind), re-applies migrations, re-seeds Bird Seed. Expected summary: 1 organization, 5 team members, 8 pigeonholes, 6 connectors, 210 conversations (78 flock members), 121 drafts, 5 flocks, 201 customers, 338 activity entries.
+  3. Count check through the canonical service (do not invent SQL). File form — tsx's `--eval` mode compiles as CJS and cannot top-level-await:
+
+     ```sh
+     cat > .check-counts.mts <<'EOF'
+     import { drizzle } from 'drizzle-orm/postgres-js';
+     import postgres from 'postgres';
+     import { organization } from '@/db/schema';
+     import { getShellCounts } from '@/core/shell/counts';
+
+     const db = drizzle(postgres(process.env.DATABASE_URL!, { max: 1 }));
+     const org = (await db.select().from(organization))[0]!;
+     console.log(JSON.stringify(await getShellCounts(db, org.id)));
+     EOF
+     DATABASE_URL=<venue db url> pnpm exec tsx .check-counts.mts; rm .check-counts.mts
+     ```
+
+     Expected exactly: `inboxOpen 61, flocksInAir 3, amiDrafts 6, connectorsConnected 6, connectorsTotal 6` (W-12).
+- **Seed-date caveat.** The seed anchors its dates to 2026-12-08, so `amiAnsweredToday` (which the check above prints) reads 0 on any later day; note it in evidence rather than "fixing" the seed.
+
+### The second verification venue, port 3101 (todo_cFLz9N7N, 2026-12-09)
+
+- **What it is.** A second disposable venue, identical in purpose to the T11 venue above, so parallel checker walks stop serializing on one resource. It runs the current `origin/main` head (`a18fbf7`, built from origin with no product-code changes) on the Obvious project sandbox in tmux session `svc-3101`, `next start -p 3101` from `/home/user/work/pigeon` (this build lives in the project sandbox's own working copy; the T11 venue's `/home/user/work/pigeon-main` was left untouched). Its database is its own disposable Neon database `pigeon_verify_t5` on the same Neon project (created with `CREATE DATABASE` over the direct — non-pooler — connection; never the production Neon, never `pigeon_verify_t11`). Environment lives in `/home/user/work/t5/venue.env`: `DATABASE_URL` → `pigeon_verify_t5`, `APP_URL='http://localhost:3101'`, `ALLOW_TEST_SIGNIN=1`, `CRON_SECRET`, `BETTER_AUTH_SECRET`. Reachability: `http://localhost:3101` from any thread on the project sandbox; publicly `https://0ug5yx6uda-3101.hosted.obvious.ai` (same hosted-URL caveat as the T11 venue — Better Auth cookies are stripped, so signed-in walks happen against localhost). The counts script is `/home/user/work/pigeon/t5-counts.mts`, the same copy of `getShellCounts`.
+- **Reset recipe (portable, PR #71)** — same as the T11 runbook, with the T5 paths: `export PATH=/home/user/node24/bin:$PATH`; `cd /home/user/work/pigeon`; `node --env-file=/home/user/work/t5/venue.env ./node_modules/tsx/dist/cli.mjs src/db/seed/cli.ts reset`; then `node --env-file=/home/user/work/t5/venue.env ./node_modules/tsx/dist/cli.mjs ./t5-counts.mts` must read exactly `Inbox 61 open | Flocks in the air 3 | Ami 6 drafts | Connectors 6 of 6`. Verified on two consecutive resets on the `a18fbf7` build.
+- **Never run against production** (`trypigeon.app` and the production Neon): the reset/seed commands, `pnpm db:reset`, the flock-merge-simulation POST, or test sign-in with intent to write. The T5 venue's credentials live only in `/home/user/work/t5/venue.env` on the project sandbox — never point the production pigeon project at them, and never point the T5 venue at the T11 database or vice versa; each venue owns exactly one disposable database.
 
 
 ### Migration 0007 on production Neon, and the conversation-page 500 (todo_ar8ZYuV6, 2026-12-09)
