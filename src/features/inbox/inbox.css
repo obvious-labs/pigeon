@@ -193,8 +193,16 @@
 .pg-earlier-row > :last-child {
   color: var(--text-meta);
 }
-.pg-earlier-row > a {
-  min-height: 0px;
+/* The prototype (answer.css) collapses the Earlier links to text height on
+   desktop only (min-width: 800px); the first port applied the collapse at
+   every width, which dropped the touch target to ~19px — under WCAG 2.5.8's
+   24x24 floor. Keep the prototype's compact desktop drawing but never under
+   24px; below 800px the shared .pg-link's 44px stands, as the prototype
+   draws the phone. */
+@media (min-width: 800px) {
+  .pg-earlier-row > a {
+    min-height: 24px;
+  }
 }
 
 /* The Needs-a-human queue's line under its count (#inbox-done-reopen),

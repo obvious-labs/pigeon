@@ -5,6 +5,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 ## Learned
 
+- Prototype media queries are load-bearing when porting: `answer.css` collapses the customer panel's Earlier links to text height (`min-height: 0`) only at `min-width: 800px`; porting the collapse unconditionally defeated the shared `.pg-link` 44px touch target at every width (axe serious, WCAG 2.5.8). Port the media query with the rule, and floor any collapsed link at 24px on desktop.
 - Greenfield on 2026-12-08: single initial commit, no tooling. The scaffold package sets the stack (decisions 0001-0002) and the repo's `AGENTS.md`.
 - All eleven prototypes share a byte-identical `:root` token block (md5 6dc42c95, 114 tokens); extract the design system from `answer.html` first (see `design/system/EXTRACTION-PLAN.md` on `feat/design-system`).
 - Design-system `compare` refs: the reference screenshots for viewport-sized samples (screens, layouts, fixed overlays) include the prototypes' state-switcher notice and sometimes an unapplied state, so they read as false diffs; story renders are correct (details in `design/system/DECISIONS.md`, 2026-12-08). Component-level samples match cleanly — trust component `compare`, verify screens by eye.
