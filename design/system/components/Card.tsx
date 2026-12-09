@@ -9,13 +9,14 @@ export interface CardProps {
   surface?: CardSurface;
   style?: CSSProperties;
   'aria-label'?: string;
+  className?: string;
   children: ReactNode;
 }
 
-export function Card({ surface = 'default', style, 'aria-label': ariaLabel, children }: CardProps) {
+export function Card({ surface = 'default', style, 'aria-label': ariaLabel, className, children }: CardProps) {
   const modifier = surface === 'default' ? '' : ` pg-card--${surface}`;
   return (
-    <div className={`pg-card${modifier}`} style={style} aria-label={ariaLabel}>
+    <div className={`pg-card${modifier}${className ? ` ${className}` : ''}`} style={style} aria-label={ariaLabel}>
       {children}
     </div>
   );

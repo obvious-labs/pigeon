@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { PigeonMark } from '@design/components/Brand';
 import { authClient } from '@/auth/client';
 import { signInAddressError } from '@/core/shared/text';
 
@@ -255,18 +256,7 @@ export function SignInFailed({
 function Brand() {
   return (
     <div className="sign-in-brand">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 40 40"
-        width={28}
-        height={28}
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <circle cx="18" cy="20" r="14" fill="var(--ink)" />
-        <path d="M30 16 L39 20 L30 24 Z" fill="var(--ink)" />
-        <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
-        <circle cx="21" cy="17" r="2" fill="var(--ink)" />
-      </svg>
+      <PigeonMark onInk={false} />
       <span className="pg-wordmark">pigeon</span>
     </div>
   );

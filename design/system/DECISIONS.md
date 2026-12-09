@@ -82,3 +82,17 @@ before asking the same question again.
   library Spinner if dsComponents1 ships one. The failure Toast stays
   polite (`role="status"`); failures people must read and act on belong in
   the failure Notice on the page.
+- **2026-12-09 — The six primitives the app was still hand-drawing (change order rev 10).**
+  Icon (the stroke glyphs close, chevron-down, menu, find, copied from the
+  prototype SVGs), Textarea (owning its "N of M" character counter via
+  maxLength), Skeleton, Spinner, Table (typed columns, real th/td) and
+  CountBadge (the sidebar's mono count, lifted from side-item.css). Skeleton
+  and Spinner have no prototype source — the prototypes draw no loading
+  state — so they are authored from the tokens' calm register: a pulse, no
+  shimmer; the violet arc on the line track. The AmiWaiting pattern composes
+  Card + Spinner + Skeleton for the Ask Ami long wait. The pigeon mark left
+  Brand.tsx as the exported PigeonMark so app views stop re-drawing it
+  inline. App call sites switched: PhoneFrame's four icons, the pigeonhole
+  description textarea, the billing invoice list (Table), the sidebar counts
+  (SideItem → CountBadge), and the pigeon marks on the auth, site and
+  connectors views.

@@ -2,6 +2,7 @@ import { ConnectorActions } from './connector-buttons';
 import './connectors.css';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
+import { PigeonMark } from '@design/components/Brand';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import type { ConnectorKind } from '@/core/connectors/copy';
 import {
@@ -179,18 +180,7 @@ function ConnectorMark({ kind }: { kind: ConnectorKind | 'sentry' | 'linear' }) 
   if (kind === 'chat_widget') {
     return (
       <span className="connector-icon connector-icon--own">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 40 40"
-          width="28"
-          height="28"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <circle cx="18" cy="20" r="14" fill="var(--ground)" />
-          <path d="M30 16 L39 20 L30 24 Z" fill="var(--ground)" />
-          <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
-          <circle cx="21" cy="17" r="2" fill="var(--ink)" />
-        </svg>
+        <PigeonMark onInk />
       </span>
     );
   }

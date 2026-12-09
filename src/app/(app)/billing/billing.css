@@ -149,22 +149,14 @@
   font-size: 13px;
 }
 
-.bl-invoice {
-  border-top: var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  padding: 6px 20px;
-}
-
-.bl-invoice-date {
-  flex: 0 0 120px;
+.bl-invoice-table {
+  /* The old .bl-invoice flex rows sat 20px inside the card; the table keeps
+     that inset, and the row rhythm comes from the design system's table.css. */
+  padding: 0 var(--space-5);
 }
 
 .bl-invoice-what {
   color: var(--text-meta);
-  flex: 999 1 120px;
   font-size: 13px;
 }
 
