@@ -312,7 +312,7 @@ function StripeDialog({ onClose }: { onClose: () => void }) {
         <form id="ob-stripe-connect" action={formAction}>
           <Field
             label={STRIPE_KEY_LABEL}
-            id="ob-stripe-key"
+            id="ob-stripe-key-input"
             state={state?.error ? 'error' : 'default'}
             error={state?.error}
           >

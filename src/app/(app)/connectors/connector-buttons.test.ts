@@ -38,6 +38,20 @@ describe('the widget Manage dialog label contract', () => {
   );
 });
 
+describe('the Stripe key dialog label contract', () => {
+  it('labels the key input programmatically', () => {
+    // Same drift class the W-59 checker caught on the Manage dialog: the
+    // Field's htmlFor pointed at an id no control held, so the visible
+    // Stripe-key label reached nothing (axe's `label` rule).
+    const fieldBlock = buttons.match(/<Field[\s\S]*?<\/Field>/g) ?? [];
+    const owning = fieldBlock.find((block) => block.includes('ob-stripe-key-input'));
+    expect(owning, 'a Field wraps the ob-stripe-key-input control').toBeTruthy();
+    const fieldId = owning!.match(/<Field[^>]*id="([^"]+)"/)?.[1];
+    expect(fieldId, 'the Field htmlFor targets the control').toBe('ob-stripe-key-input');
+    expect(owning).toMatch(/<input[\s\S]*id="ob-stripe-key-input"/);
+  });
+});
+
 describe('the widget Manage dialog Escape contract', () => {
   it('closes on Escape through the Dialog onClose wiring', () => {
     // The Manage dialog passes its close handler to Dialog, which listens
