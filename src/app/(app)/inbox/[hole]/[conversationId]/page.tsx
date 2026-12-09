@@ -9,6 +9,7 @@ import {
   snoozedNotice,
 } from '@/core/conversations/copy';
 import { getConversationDetail } from '@/core/conversations/detail';
+import { listMembersWithUsers } from '@/data-access/team';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { resolveWorkspaceId } from '@/core/workspace';
@@ -18,6 +19,7 @@ import { getDb } from '@/db';
 import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
 import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {
+  assigneeChipOf,
   customerFactRows,
   firstNameOf,
   toDraftCardView,
@@ -55,9 +57,10 @@ export default async function ConversationPage({ params }: ConversationPageProps
     organizationId,
     conversationId,
   });
-  const [detail, sidebar] = await Promise.all([
+  const [detail, sidebar, members] = await Promise.all([
     getConversationDetail(db, organizationId, conversationId),
     getInboxSidebar(db, organizationId),
+    listMembersWithUsers(db, organizationId),
   ]);
   if (!detail) {
     notFound();
@@ -133,7 +136,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
         holeName: detail.pigeonhole.name,
         sortNote:
           detail.sortConfidence === null ? null : `Sorted by Ami, ${detail.sortConfidence}% sure`,
-        assigneeName: detail.assignedTo?.name ?? null,
+        assigneeName: assigneeChipOf(detail.assignedTo?.name ?? null),
         promisedChip: promisedReplyChip(detail.holdingReplySentAt, now),
         messages: toThreadMessageViews(detail),
         isDone: detail.status === 'done',
@@ -147,6 +150,7 @@ export default async function ConversationPage({ params }: ConversationPageProps
         conversationId: detail.id,
         snoozeChoices,
         moveTargets,
+        assignTargets: members.map((member) => ({ id: member.userId, name: member.name })),
       }}
       details={{
         name: detail.customer.name,

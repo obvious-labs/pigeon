@@ -310,7 +310,7 @@ export const activityLog = pgTable(
     conversationId: text('conversation_id')
       .notNull()
       .references(() => conversation.id, { onDelete: 'cascade' }),
-    /** sorted | drafted | sent | approved | edited | undone | refunded | moved | handed_off | flock_matched */
+    /** sorted | drafted | sent | approved | edited | undone | refunded | moved | assigned | handed_off | flock_matched */
     action: text('action').notNull(),
     detail: text('detail'),
     /** 'ami' or the acting user's id. */

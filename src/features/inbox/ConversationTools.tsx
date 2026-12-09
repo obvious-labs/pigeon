@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { Sheet } from '../../../design/system/components/Sheet';
 import '../../../design/system/components/dialog.css';
 import {
+  assignConversationAction,
   markDoneAction,
   moveConversationAction,
   reopenConversationAction,
@@ -25,6 +26,8 @@ export interface ConversationToolsProps {
   snoozeChoices: { key: string; label: string }[];
   /** The other pigeonholes, for Move. */
   moveTargets: { id: string; name: string }[];
+  /** The workspace's members, for Assign (W-16). */
+  assignTargets: { id: string; name: string }[];
 }
 
 function useIsPhone() {
@@ -44,9 +47,10 @@ export function ConversationTools({
   isDone,
   snoozeChoices,
   moveTargets,
+  assignTargets,
 }: ConversationToolsProps) {
   const phone = useIsPhone();
-  const [openMenu, setOpenMenu] = useState<'snooze' | 'move' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'assign' | 'snooze' | 'move' | null>(null);
 
   const close = () => setOpenMenu(null);
   const snoozeChoice_ = (key: string) => {
@@ -56,6 +60,10 @@ export function ConversationTools({
   const moveChoice = (pigeonholeId: string) => {
     close();
     void moveConversationAction({ conversationId, pigeonholeId });
+  };
+  const assignChoice = (assigneeId: string) => {
+    close();
+    void assignConversationAction({ conversationId, assignedToId: assigneeId });
   };
   const toggleDone = () => {
     if (isDone) {
@@ -103,8 +111,58 @@ export function ConversationTools({
     </div>
   );
 
+  const assignMenu = (
+    <div className="pg-menu" role="menu" aria-label="Assign to">
+      <span className="pg-menu-label" aria-hidden="true">
+        Assign to
+      </span>
+      {assignTargets.map((target) => (
+        <button
+          key={target.id}
+          type="button"
+          role="menuitem"
+          className="pg-menu-item"
+          onClick={() => assignChoice(target.id)}
+        >
+          {target.name}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="pg-conversation-tools">
+      {/* The assign menu works in every state, done included: picking a
+          person hands them the conversation (W-16). */}
+      <span className="pg-move">
+        <button
+          type="button"
+          className="pg-btn pg-btn--tool"
+          aria-haspopup="menu"
+          aria-expanded={openMenu === 'assign' || undefined}
+          onClick={() => setOpenMenu(openMenu === 'assign' ? null : 'assign')}
+        >
+          Assign
+        </button>
+        {openMenu === 'assign' ? (
+          phone ? (
+            <Sheet title="Assign to" onClose={close}>
+              {assignTargets.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  className="pg-menu-item"
+                  onClick={() => assignChoice(target.id)}
+                >
+                  {target.name}
+                </button>
+              ))}
+            </Sheet>
+          ) : (
+            assignMenu
+          )
+        ) : null}
+      </span>
       {/* The done state keeps Move alone: Reopen lives in the done notice
           under the thread, as #inbox-done-reopen draws it. */}
       {!isDone ? (

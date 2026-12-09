@@ -321,6 +321,41 @@ export async function reopenConversation(
   return reopened;
 }
 
+/** Assign a conversation to a person (W-16); the header chip names them. */
+export async function assignConversation(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    assignedToId: string;
+    assignedById: string;
+  },
+): Promise<typeof conversation.$inferSelect | undefined> {
+  const rows = await db
+    .update(conversation)
+    .set({ assignedToId: input.assignedToId })
+    .where(
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
+    )
+    .returning();
+  const assigned = rows[0];
+  if (!assigned) {
+    return undefined;
+  }
+  // W-42: every action a person takes on a conversation gets one line.
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: assigned.id,
+    action: 'assigned',
+    actorType: 'user',
+    actorUserId: input.assignedById,
+  });
+  return assigned;
+}
+
 /**
  * Create a pending reply (W-23, W-27). Ami's drafts and a person's composer
  * reply share the one pending-send mechanism; senderType says whose. Any

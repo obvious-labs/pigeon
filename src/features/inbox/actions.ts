@@ -22,7 +22,7 @@ import {
 } from '@/core/ami/send';
 import { answerConversation } from '@/core/ami/answer';
 import { amiModel } from '@/core/ami/connectors';
-import { move, markDone, reopen, snooze } from '@/core/conversations/actions';
+import { assign, move, markDone, reopen, snooze } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
 import { getPigeonholeById } from '@/data-access/inbox';
 import { getDb } from '@/db';
@@ -62,6 +62,20 @@ export async function markDoneAction(input: { conversationId: string }): Promise
 export async function reopenConversationAction(input: { conversationId: string }): Promise<void> {
   const { db, organizationId, userId } = await actionContext();
   await reopen(db, { organizationId, conversationId: input.conversationId, userId });
+  revalidatePath('/inbox');
+}
+
+export async function assignConversationAction(input: {
+  conversationId: string;
+  assignedToId: string;
+}): Promise<void> {
+  const { db, organizationId, userId } = await actionContext();
+  await assign(db, {
+    organizationId,
+    conversationId: input.conversationId,
+    assignedToId: input.assignedToId,
+    userId,
+  });
   revalidatePath('/inbox');
 }
 

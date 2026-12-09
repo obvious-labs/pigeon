@@ -37,7 +37,7 @@ interface ConversationScreenData {
   subject: string;
   holeName: string;
   sortNote: string | null;
-  /** The assignee's name, for the "Assigned to ..." header chip. */
+  /** The assignee chip's full words ("Assigned to Wren"), or null. */
   assigneeName: string | null;
   /** "Promised a reply today", while Ami's holding reply stands. */
   promisedChip: string | null;
@@ -87,9 +87,7 @@ export function ConversationScreen({
             <div className="pg-conversation-chips">
               <Chip>{conversation.holeName}</Chip>
               {conversation.sortNote ? <Chip>{conversation.sortNote}</Chip> : null}
-              {conversation.assigneeName ? (
-                <Chip>Assigned to {conversation.assigneeName}</Chip>
-              ) : null}
+              {conversation.assigneeName ? <Chip>{conversation.assigneeName}</Chip> : null}
               {conversation.promisedChip ? <Chip>{conversation.promisedChip}</Chip> : null}
             </div>
           </div>
