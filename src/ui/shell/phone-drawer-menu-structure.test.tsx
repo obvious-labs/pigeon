@@ -74,20 +74,13 @@ describe('drawer menuitems sit inside a menu container (WCAG 1.3.1)', () => {
     name: 'Menu sheet',
     markup: () =>
       renderToStaticMarkup(
-        <MenuSheet
-          person={DEMO_PERSON}
-          onSignOut={async () => {}}
-          onRename={() => {}}
-          onClose={() => {}}
-        />,
+        <MenuSheet person={DEMO_PERSON} onSignOut={async () => {}} onRename={() => {}} />,
       ),
   };
   const menuWithoutRename = {
     name: 'Menu sheet (no rename action)',
     markup: () =>
-      renderToStaticMarkup(
-        <MenuSheet person={DEMO_PERSON} onSignOut={async () => {}} onClose={() => {}} />,
-      ),
+      renderToStaticMarkup(<MenuSheet person={DEMO_PERSON} onSignOut={async () => {}} />),
   };
   const sheets = [pagesLive, pagesDemo, menuWithRename, menuWithoutRename];
 

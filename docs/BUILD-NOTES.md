@@ -10,6 +10,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 ## Learned
 
+- **A popover that owns focus return must capture it on open, not on close.** The MenuPopover records `document.activeElement` in an open-effect and restores it in that effect's cleanup — so every close path (Escape, outside click, item activation, unmount) gets the restore for free, and no close handler can forget it. Capturing at close time instead reads whatever the browser focused last (often body after the list unmounts) and silently returns focus to nothing.
 - Prototype media queries are load-bearing when porting: `answer.css` collapses the customer panel's Earlier links to text height (`min-height: 0`) only at `min-width: 800px`; porting the collapse unconditionally defeated the shared `.pg-link` 44px touch target at every width (axe serious, WCAG 2.5.8). Port the media query with the rule, and floor any collapsed link at 24px on desktop.
 - Greenfield on 2026-12-08: single initial commit, no tooling. The scaffold package sets the stack (decisions 0001-0002) and the repo's `AGENTS.md`.
 - All eleven prototypes share a byte-identical `:root` token block (md5 6dc42c95, 114 tokens); extract the design system from `answer.html` first (see `design/system/EXTRACTION-PLAN.md` on `feat/design-system`).

@@ -60,3 +60,36 @@
   outline: var(--focus-ring);
   outline-offset: -2px;
 }
+
+
+/* The Menu popover (woc_dsMenu1): the wrapper anchors the list under its
+   trigger; the list flips above with .pg-menu--above when the measured
+   room below cannot hold it (the account menu at the sidebar's foot). */
+
+.pg-menu-popover {
+  position: relative;
+  display: inline-flex;
+}
+
+.pg-menu-popover--stretch {
+  width: 100%;
+  display: block;
+}
+
+.pg-menu-popover .pg-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  /* Above the scrim (z-index 30), matching the design system's dialog layer. */
+  z-index: 31;
+}
+
+.pg-menu-popover--stretch .pg-menu {
+  right: 0;
+  min-width: 0;
+}
+
+.pg-menu-popover .pg-menu--above {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
