@@ -200,6 +200,7 @@ describe('startSlackConnect state binding', () => {
   it('binds a signed, workspace-bound state into the install URL', () => {
     const start = startSlackConnect(
       {
+        appEnv: 'ci',
         slackClientId: '1234.pigeon',
         betterAuthSecret: SECRET,
         appUrl: 'https://pigeon.example',
@@ -218,15 +219,142 @@ describe('startSlackConnect state binding', () => {
   it('refuses the redirect when no secret can sign the state, and emulates without credentials', () => {
     expect(
       startSlackConnect(
-        { slackClientId: '1234.pigeon', betterAuthSecret: undefined, appUrl: 'https://x' },
+        {
+          appEnv: 'ci',
+          slackClientId: '1234.pigeon',
+          betterAuthSecret: undefined,
+          appUrl: 'https://x',
+        },
         'org-123',
       ).mode,
     ).toBe('unconfigured');
     expect(
       startSlackConnect(
-        { slackClientId: undefined, betterAuthSecret: SECRET, appUrl: 'https://x' },
+        {
+          appEnv: 'ci',
+          slackClientId: undefined,
+          betterAuthSecret: SECRET,
+          appUrl: 'https://x',
+        },
         'org-123',
       ).mode,
     ).toBe('emulated');
+  });
+});
+
+describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
+  // The double's token is a marker, never a credential: a deployed
+  // environment must refuse before the emulated exchange can run, and no
+  // connected row may land. Both deploy targets are walked; sandbox and
+  // CI keep the emulated path unchanged.
+  let db: TestDb;
+
+  beforeEach(async () => {
+    db = await testDb();
+    vi.mocked(exchangeSlackCode).mockReset();
+  });
+
+  afterEach(async () => {
+    await db.client.close();
+  });
+
+  async function newWorkspace(): Promise<{ organizationId: string; userId: string }> {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const member = await db.db.insert(user).values(buildUser()).returning();
+    return { organizationId: org[0]!.id, userId: member[0]!.id };
+  }
+
+  for (const appEnv of ['preview', 'production'] as const) {
+    it(`startSlackConnect refuses ${appEnv} with the owner-accepted words when the client id is unset`, () => {
+      const start = startSlackConnect(
+        {
+          appEnv,
+          slackClientId: undefined,
+          betterAuthSecret: SECRET,
+          appUrl: 'https://pigeon.example',
+        },
+        'org-123',
+      );
+      expect(start).toMatchObject({
+        mode: 'unconfigured',
+        reason: 'Slack is not configured in this environment yet.',
+      });
+    });
+
+    it(`completeSlackConnect refuses ${appEnv} before any exchange when the credentials are unset`, async () => {
+      const { organizationId, userId } = await newWorkspace();
+      // The hand-picked state and code a forged callback would carry: the
+      // gate must refuse them before the emulated exchange runs.
+      const result = await completeSlackConnect(
+        db.db,
+        { appEnv, betterAuthSecret: SECRET },
+        {
+          organizationId,
+          state: 'emulated',
+          code: 'emulated',
+          connectedById: userId,
+          redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+        },
+      );
+      expect(result.ok).toBe(false);
+      expect(result).toMatchObject({
+        reason: 'Slack is not configured in this environment yet.',
+      });
+      expect(vi.mocked(exchangeSlackCode)).not.toHaveBeenCalled();
+      expect(await slackRow(db, organizationId)).toBeUndefined();
+    });
+
+    it(`completeSlackConnect refuses ${appEnv} when only the client secret is missing`, async () => {
+      // od8-1: either unset credential must refuse — a client id alone
+      // cannot complete a real exchange.
+      const { organizationId, userId } = await newWorkspace();
+      const result = await completeSlackConnect(
+        db.db,
+        { appEnv, slackClientId: '1234.pigeon', betterAuthSecret: SECRET },
+        {
+          organizationId,
+          state: 'emulated',
+          code: 'emulated',
+          connectedById: userId,
+          redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+        },
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        reason: 'Slack is not configured in this environment yet.',
+      });
+      expect(await slackRow(db, organizationId)).toBeUndefined();
+    });
+  }
+
+  it('a deployed environment with both credentials is untouched by the gate', async () => {
+    const { organizationId, userId } = await newWorkspace();
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: true,
+      botToken: 'xoxb-real',
+      teamId: 'T123',
+      teamName: 'Bird Seed',
+    });
+    const result = await completeSlackConnect(
+      db.db,
+      {
+        appEnv: 'production',
+        slackClientId: '1234.pigeon',
+        slackClientSecret: 'slack-secret',
+        betterAuthSecret: SECRET,
+      },
+      {
+        organizationId,
+        state: buildSlackState(organizationId, SECRET),
+        code: 'real-code',
+        connectedById: userId,
+        redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(await slackRow(db, organizationId)).toMatchObject({
+      state: 'connected',
+      accessToken: 'xoxb-real',
+    });
   });
 });

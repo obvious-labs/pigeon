@@ -151,10 +151,14 @@ describe('connectors page (W-50..W-59)', () => {
 
   it('connects Notion through its read-only double (W-55)', async () => {
     const org = await db.db.insert(organization).values(buildOrganization()).returning();
-    const result = await connectNotion(db.db, {
-      organizationId: org[0]!.id,
-      connectedById: userId,
-    });
+    const result = await connectNotion(
+      db.db,
+      { appEnv: 'ci' },
+      {
+        organizationId: org[0]!.id,
+        connectedById: userId,
+      },
+    );
     expect(result.ok).toBe(true);
     const rows = await db.db.select().from(connector);
     const row = rows.find(
@@ -396,10 +400,14 @@ describe('connectors page (W-50..W-59)', () => {
     const orgId = org[0]!.id;
     armConnectorFault('notion', 'down', 'Notion is down for maintenance.');
     try {
-      const result = await connectNotion(db.db, {
-        organizationId: orgId,
-        connectedById: userId,
-      });
+      const result = await connectNotion(
+        db.db,
+        { appEnv: 'ci' },
+        {
+          organizationId: orgId,
+          connectedById: userId,
+        },
+      );
       expect(result.ok).toBe(false);
       const rows = await db.db.select().from(connector);
       expect(rows.filter((candidate) => candidate.organizationId === orgId)).toHaveLength(0);

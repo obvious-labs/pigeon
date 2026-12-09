@@ -69,6 +69,16 @@ export const MANAGE_LABEL = 'Manage';
 /** W-53: the notice when the person says no on Slack's page. */
 export const SLACK_DECLINED_COPY = 'Slack was not connected. Nothing was read.';
 
+/**
+ * OD-8's deployed-environment refusals (owner-accepted words, decision
+ * 0017): the connect cards' honest answer when the live path does not
+ * exist where the app is running. Not prototype copy — the prototype
+ * draws no not-configured state; the build owner accepted these lines
+ * for the refusal screens (od8-8).
+ */
+export const SLACK_NOT_CONFIGURED_COPY = 'Slack is not configured in this environment yet.';
+export const NOTION_NOT_AVAILABLE_COPY = 'Notion is not available in this environment yet.';
+
 /** The "Still in the nest" section (W-50). */
 export const NEST_TITLE = 'Still in the nest';
 export const NEST_BLURB = 'Not built yet. Vote, and the most wanted one ships next.';
