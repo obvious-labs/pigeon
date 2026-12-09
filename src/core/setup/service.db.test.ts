@@ -307,11 +307,13 @@ describe('setup service over PGlite with the scripted doubles', () => {
         organizationId: organization.id,
         supportAddress: 'support@acme.example',
       });
-      const fetchSpy = vi
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation(
-          googleTokenFetch({ access_token: 'at-1', id_token: fakeIdToken('support@acme.example') }),
-        );
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        googleTokenFetch({
+          access_token: 'at-1',
+          refresh_token: 'rt-1',
+          id_token: fakeIdToken('support@acme.example'),
+        }),
+      );
       try {
         const result = await completeGmailConsent(db, {
           env: REAL_ENV,
@@ -324,6 +326,9 @@ describe('setup service over PGlite with the scripted doubles', () => {
         expect(stored?.state).toBe('connected');
         expect(stored?.externalAccount).toBe('support@acme.example');
         expect(stored?.accessToken).toBe('at-1');
+        // The discarded refresh token (2026-12-09): the access token dies in
+        // about an hour, so the long-lived credential must be stored too.
+        expect(stored?.refreshToken).toBe('rt-1');
       } finally {
         fetchSpy.mockRestore();
       }

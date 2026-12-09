@@ -29,6 +29,13 @@ export const connector = pgTable(
      * there. Rotation and revocation are track 7's job.
      */
     accessToken: text('access_token'),
+    /**
+     * Gmail only: Google's long-lived credential, minted because the consent
+     * asks offline access. The access token dies in about an hour; without
+     * this column the connection silently stops working the same day
+     * (2026-12-09). Rotation and revocation are track 7's job.
+     */
+    refreshToken: text('refresh_token'),
     /** Chat widget only: the snippet key (C-10). */
     widgetKey: text('widget_key'),
     /** Chat widget only: the words the chat offers before anyone writes (W-57). */

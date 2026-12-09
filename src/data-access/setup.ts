@@ -195,6 +195,7 @@ export async function upsertConnector(
     scopes?: string;
     externalAccount?: string;
     accessToken?: string;
+    refreshToken?: string;
   },
 ): Promise<ConnectorRow> {
   const [row] = await db
@@ -207,6 +208,7 @@ export async function upsertConnector(
       scopes: input.scopes,
       externalAccount: input.externalAccount,
       accessToken: input.accessToken,
+      refreshToken: input.refreshToken,
       lastSyncedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -216,6 +218,7 @@ export async function upsertConnector(
         scopes: input.scopes,
         externalAccount: input.externalAccount,
         accessToken: input.accessToken,
+        refreshToken: input.refreshToken,
         lastSyncedAt: new Date(),
       },
     })
