@@ -99,20 +99,22 @@ export async function listInvoices(db: AnyDb, organizationId: string): Promise<I
 
 /**
  * Records an invoice exactly as Stripe charged it (W-73, W-77). Idempotent
- * on the Stripe invoice id, so a webhook replay cannot double-write. The
- * caller supplies the invoice's fields; id and organizationId are set here.
+ * on the Stripe invoice id, so a webhook replay cannot double-write — the
+ * result says whether this call created the row, and the receipt email
+ * waits on it. The caller supplies the invoice's fields; id and
+ * organizationId are set here.
  */
 export async function recordInvoice(
   db: AnyDb,
   organizationId: string,
   data: Omit<typeof invoice.$inferInsert, 'id' | 'organizationId'>,
-): Promise<InvoiceRow> {
+): Promise<{ invoice: InvoiceRow; created: boolean }> {
   const rows = await db
     .insert(invoice)
     .values({ id: randomUUID(), organizationId, ...data })
     .onConflictDoNothing({ target: invoice.stripeInvoiceId })
     .returning();
-  if (rows[0]) return rows[0];
+  if (rows[0]) return { invoice: rows[0], created: true };
   const existing = await db
     .select()
     .from(invoice)
@@ -123,5 +125,5 @@ export async function recordInvoice(
       ),
     );
   if (!existing[0]) throw new Error(`Invoice ${data.stripeInvoiceId} vanished after upsert`);
-  return existing[0];
+  return { invoice: existing[0], created: false };
 }

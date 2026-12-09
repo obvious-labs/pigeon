@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 
 import { requireAuthSession } from '@/auth/session';
 import { getDb } from '@/db';
@@ -10,7 +11,16 @@ import { Card } from '../../../../design/system/components/Card';
 import { Chip } from '../../../../design/system/components/Chip';
 import { Stat } from '../../../../design/system/components/Stat';
 
-import { billingView, AIRFORCE_MAILTO, type BillingView } from '@/core/billing/billing-view';
+import {
+  billingView,
+  billingFailureBanner,
+  formatBillingDay,
+  AIRFORCE_MAILTO,
+  type BillingView,
+  type BillingFailureKind,
+} from '@/core/billing/billing-view';
+import { defaultBillingConnector } from '@/core/billing/connector';
+import { completeCheckoutFromReturn } from '@/core/billing/service';
 import { BillingActions, ReceiptDialog } from './billing-dialogs';
 import {
   startTrialAction,
@@ -36,7 +46,27 @@ function eventOf(raw: string | string[] | undefined): BillingEvent | null {
   return EVENTS.includes(value as BillingEvent) ? (value as BillingEvent) : null;
 }
 
-function Banner({ view }: { view: Extract<BillingView, { kind: 'owner' }> }) {
+const FAILURES: BillingFailureKind[] = ['checkout_failed', 'cancel_failed', 'resume_failed'];
+
+function failureOf(raw: string | string[] | undefined): BillingFailureKind | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return FAILURES.includes(value as BillingFailureKind) ? (value as BillingFailureKind) : null;
+}
+
+function firstParam(raw: string | string[] | undefined): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value ?? null;
+}
+
+function Banner({
+  view,
+  workspaceName,
+  runsUntil,
+}: {
+  view: Extract<BillingView, { kind: 'owner' }>;
+  workspaceName: string;
+  runsUntil: string | null;
+}) {
   const banner = view.banner;
   if (!banner) return null;
   return (
@@ -45,12 +75,22 @@ function Banner({ view }: { view: Extract<BillingView, { kind: 'owner' }> }) {
         <b>{banner.title}</b>
         {banner.line ? <span className="pg-banner-line">{banner.line}</span> : null}
       </div>
-      {banner.action ? <Actions actions={[banner.action]} /> : null}
+      {banner.action ? (
+        <Actions actions={[banner.action]} workspaceName={workspaceName} runsUntil={runsUntil} />
+      ) : null}
     </section>
   );
 }
 
-function Actions({ actions }: { actions: Parameters<typeof BillingActions>[0]['actions'] }) {
+function Actions({
+  actions,
+  workspaceName,
+  runsUntil,
+}: {
+  actions: Parameters<typeof BillingActions>[0]['actions'];
+  workspaceName: string;
+  runsUntil: string | null;
+}) {
   return (
     <BillingActions
       actions={actions}
@@ -58,11 +98,33 @@ function Actions({ actions }: { actions: Parameters<typeof BillingActions>[0]['a
       startCheckout={startCheckoutAction}
       cancelFlock={cancelFlockAction}
       resumeFlock={resumeFlockAction}
+      workspaceName={workspaceName}
+      runsUntil={runsUntil}
     />
   );
 }
 
-function PlanCard({ card }: { card: BillingView['planCard'] }) {
+function FailureBanner({ failure }: { failure: BillingFailureKind }) {
+  const banner = billingFailureBanner(failure);
+  return (
+    <section className="pg-banner bl-banner" role="alert">
+      <div>
+        <b>{banner.title}</b>
+        <span className="pg-banner-line">{banner.line}</span>
+      </div>
+    </section>
+  );
+}
+
+function PlanCard({
+  card,
+  workspaceName,
+  runsUntil,
+}: {
+  card: BillingView['planCard'];
+  workspaceName: string;
+  runsUntil: string | null;
+}) {
   return (
     <Card>
       <div className="bl-plan">
@@ -84,7 +146,9 @@ function PlanCard({ card }: { card: BillingView['planCard'] }) {
             </div>
           ))}
         </dl>
-        {card.actions.length ? <Actions actions={card.actions} /> : null}
+        {card.actions.length ? (
+          <Actions actions={card.actions} workspaceName={workspaceName} runsUntil={runsUntil} />
+        ) : null}
         {card.usage ? (
           <div className="bl-usage">
             <div className="bl-usage-head">
@@ -199,6 +263,7 @@ export default async function BillingPage({
   if (!organizationId) {
     redirect('/onboarding');
   }
+  const params = await searchParams;
   const [workspace, subscription, cardRow, invoices, members, self] = await Promise.all([
     getOrganization(db, organizationId),
     getOrCreateSubscription(db, organizationId),
@@ -210,6 +275,28 @@ export default async function BillingPage({
   if (!workspace || !self) {
     redirect('/onboarding');
   }
+  // The checkout return (W-70): the person is back from Stripe's hosted
+  // page with a session id. When the webhook has not landed yet, the
+  // return finishes the flow here; whoever lands first applies the same
+  // idempotent writes. A failure here changes nothing — the page draws
+  // the row's true state and the webhook retries the delivery.
+  if (self.role === 'owner') {
+    const sessionId = firstParam(params.session_id);
+    if (sessionId) {
+      let returnTarget: string | null = null;
+      try {
+        const { billing } = await defaultBillingConnector();
+        const event = await completeCheckoutFromReturn(db, billing, organizationId, sessionId);
+        if (event) {
+          revalidatePath('/billing');
+          returnTarget = `/billing?event=${event}`;
+        }
+      } catch (error) {
+        console.error('[billing] checkout return could not be reconciled:', error);
+      }
+      if (returnTarget) redirect(returnTarget);
+    }
+  }
   const owner = members.find((member) => member.role === 'owner');
   const view = billingView({
     subscription,
@@ -219,23 +306,31 @@ export default async function BillingPage({
     members,
     workspaceName: workspace.name,
     manager: { name: owner?.name ?? self.name, email: owner?.email ?? self.email },
-    event: eventOf((await searchParams).event),
+    event: eventOf(params.event),
     now: new Date(),
   });
+  // W-75: the cancel dialog names this workspace, and names the day a
+  // paid period runs to. A trial has no paid day yet, so the dialog's
+  // fallback wording stands in.
+  const runsUntil = subscription.currentPeriodEnd
+    ? formatBillingDay(subscription.currentPeriodEnd)
+    : null;
+  const failure = failureOf(params.error);
 
   return (
     <div className="bl">
       <h1 className="bl-title">Billing</h1>
       <div className="bl-band">
         <div className="bl-main">
+          {failure ? <FailureBanner failure={failure} /> : null}
           {view.kind === 'owner' ? (
             <>
-              <Banner view={view} />
-              <PlanCard card={view.planCard} />
+              <Banner view={view} workspaceName={workspace.name} runsUntil={runsUntil} />
+              <PlanCard card={view.planCard} workspaceName={workspace.name} runsUntil={runsUntil} />
               <Invoices view={view} />
             </>
           ) : (
-            <PlanCard card={view.planCard} />
+            <PlanCard card={view.planCard} workspaceName={workspace.name} runsUntil={runsUntil} />
           )}
         </div>
         <Side view={view} />

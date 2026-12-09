@@ -49,6 +49,8 @@ export interface CheckoutSessionRequest {
   returnUrl: string;
   /** True when this checkout adds a card to an existing trial (W-70). */
   isCardChange?: boolean;
+  /** An active trial's end: the subscription's first payment waits for it (the trial is set at subscription creation). */
+  trialEndAt?: string;
 }
 
 export interface CheckoutSession {
@@ -93,6 +95,16 @@ export interface AdapterSubscription {
   cancelAt: string | null;
 }
 
+/** What a completed hosted checkout carries back to the domain, in Pigeon's own shapes. */
+export interface CompletedCheckout {
+  organizationId: string;
+  card: CardOnFile | null;
+  /** The subscription the checkout created; null for a card-change session. */
+  subscription: AdapterSubscription | null;
+  /** The first invoice, when the checkout charged at once (W-77). */
+  invoice: AdapterInvoice | null;
+}
+
 export interface BillingAdapter {
   /** Opens the hosted card page (W-70, W-80). Pigeon never sees the number. */
   createCheckoutSession(request: CheckoutSessionRequest): Promise<CheckoutSession>;
@@ -110,4 +122,10 @@ export interface BillingAdapter {
   cancelAtPeriodEnd(organizationId: string): Promise<AdapterSubscription>;
   /** Undoes a cancellation before the period ends (W-75). */
   resumeSubscription(organizationId: string): Promise<AdapterSubscription>;
+  /**
+   * Reads back a hosted checkout the person has returned from, so the
+   * billing page can finish the flow even when the webhook has not landed
+   * yet. Null while the session is still open (then the webhook decides).
+   */
+  retrieveCheckoutSession(sessionId: string): Promise<CompletedCheckout | null>;
 }

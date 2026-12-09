@@ -31,6 +31,17 @@ export interface QueueScreenProps {
   count: string;
   /** A quiet line under the count, e.g. the Needs-a-human queue's note. */
   sub?: string;
+  /**
+   * The over-limit notice under the queue header (W-67), drawn the way
+   * the prototype's #inbox-limit-reached state does: messages still
+   * arrive, so the notice says what waits and the way out, not an error.
+   */
+  notice?: {
+    head: string;
+    line: string;
+    href: string;
+    action: string;
+  };
   filters: QueueFilterView[];
   rows: QueueRowView[];
   /** The open conversation's row href, marked aria-current. */
@@ -45,6 +56,7 @@ export function QueueScreen({
   title,
   count,
   sub,
+  notice,
   filters,
   rows,
   activeHref,
@@ -59,6 +71,11 @@ export function QueueScreen({
         <span className="pg-queue-count">{count}</span>
       </header>
       {sub ? <p className="pg-queue-sub">{sub}</p> : null}
+      {notice ? (
+        <p className="pg-notice" role="status">
+          <b>{notice.head}</b> {notice.line} <a href={notice.href}>{notice.action}</a>
+        </p>
+      ) : null}
       <fieldset aria-label="Show" className="pg-queue-pills">
         {filters.map((filter) => (
           <Filter

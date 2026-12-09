@@ -183,4 +183,35 @@ describe('billing schedules over PGlite with the emulated providers', () => {
       expect(email.outbox).toHaveLength(1);
     });
   });
+
+  describe('the expired-trial downgrade (W-71)', () => {
+    // A Flock trial started December 1 in the same daily run as the retry
+    // expiry — this cron owns the downgrade, the reminder path only emails.
+    beforeEach(async () => {
+      await startTrial(db, orgId, DEC_1);
+      expect(email.outbox).toHaveLength(0);
+    });
+
+    it('leaves a live trial alone — 3 days left is not expired', async () => {
+      const result = await expirePaymentRetries(db, DEC_12);
+      expect(result.downgraded).toEqual([]);
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('flock_trial');
+    });
+
+    it('downgrades to Fledgling the day after the trial ends', async () => {
+      const result = await expirePaymentRetries(db, new Date('2026-12-16T12:00:00Z'));
+      expect(result.downgraded).toEqual([orgId]);
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('fledgling');
+      expect(row?.trialEndsAt).toBeNull();
+      expect(email.outbox).toHaveLength(0); // the downgrade itself sends nothing
+    });
+
+    it('is idempotent: the second run finds nothing still on trial', async () => {
+      await expirePaymentRetries(db, new Date('2026-12-16T12:00:00Z'));
+      const again = await expirePaymentRetries(db, new Date('2026-12-17T12:00:00Z'));
+      expect(again.downgraded).toEqual([]);
+    });
+  });
 });

@@ -31,6 +31,13 @@ import { organizationIdForMemberUser } from '@/data-access/feedback';
 
 type CardEvent = 'card_added' | 'card_changed';
 
+/** Where a failed billing mutation sends the owner: a plain-language banner, never a silent 500 (W-70, W-75). */
+const ERROR_TARGETS = {
+  checkout: '/billing?error=checkout_failed',
+  cancel: '/billing?error=cancel_failed',
+  resume: '/billing?error=resume_failed',
+} as const;
+
 /**
  * The card the emulated in-process checkout "comes back" with (W-70):
  * Pigeon stores only brand and last four, and the double's hosted page has
@@ -67,49 +74,71 @@ export async function startTrialAction(): Promise<void> {
 /**
  * "Add a card" / "Change card" / "Start Flock again" (W-70, W-75): opens
  * the hosted checkout, which on the emulated double completes in-process
- * and returns to /billing with a one-shot banner.
+ * and returns to /billing with a one-shot banner. A provider failure
+ * redirects to a plain-language error banner — never a silent 500.
  */
 export async function startCheckoutAction(variant: 'trial' | 'change' | 'restart'): Promise<void> {
   const { db, organizationId, workspaceName, owner } = await requireOwnerBilling();
   const env = getEnv();
-  const context: CheckoutContext = {
-    ownerEmail: owner.email,
-    ownerName: owner.name,
-    workspaceName,
-    returnUrl: `${env.appUrl}/billing`,
-  };
-  const { billing, mode } = await defaultBillingConnector();
-  const checkout = await startCheckout(db, billing, organizationId, context);
-  if (mode === 'emulated') {
-    await completeCardCheckout(db, billing, organizationId, EMULATED_CHECKOUT_CARD);
-    // The Stripe subscription sync — the adapter package's job in production —
-    // is what stamps the paid period and seat quantity on the row; without it a
-    // cancellation runs to "now" and cannot be undone (W-75), and seats read 0.
-    // The emulated walk mirrors the sync the double's own checkout describes:
-    // a first payment 30 days out, quantity max(1, seats) as the session asked.
-    const current = await getSubscription(db, organizationId);
-    await updateSubscription(db, organizationId, {
-      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      seatCount: Math.max(1, current?.seatCount ?? 0),
-    });
-    revalidatePath('/billing');
-    redirect(`/billing?event=${eventFor(variant)}`);
+  let target: string;
+  try {
+    const context: CheckoutContext = {
+      ownerEmail: owner.email,
+      ownerName: owner.name,
+      workspaceName,
+      returnUrl: `${env.appUrl}/billing`,
+    };
+    const { billing, mode } = await defaultBillingConnector();
+    const checkout = await startCheckout(db, billing, organizationId, context);
+    if (mode === 'emulated') {
+      await completeCardCheckout(db, billing, organizationId, EMULATED_CHECKOUT_CARD);
+      // The Stripe subscription sync — the adapter package's job in production —
+      // is what stamps the paid period and seat quantity on the row; without it a
+      // cancellation runs to "now" and cannot be undone (W-75), and seats read 0.
+      // The emulated walk mirrors the sync the double's own checkout describes:
+      // a first payment 30 days out, quantity max(1, seats) as the session asked.
+      const current = await getSubscription(db, organizationId);
+      await updateSubscription(db, organizationId, {
+        currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        seatCount: Math.max(1, current?.seatCount ?? 0),
+      });
+      revalidatePath('/billing');
+      target = `/billing?event=${eventFor(variant)}`;
+    } else {
+      // The hosted page completes the flow: the webhook applies the session
+      // when Stripe calls, and the /billing return path applies the same
+      // idempotent writes when the person lands back first (W-70).
+      target = checkout.url;
+    }
+  } catch (error) {
+    console.error('[billing] checkout could not start:', error);
+    target = ERROR_TARGETS.checkout;
   }
-  redirect(checkout.url);
+  redirect(target);
 }
 
 /** "Cancel Flock" (W-75): Flock runs to the day already paid for. */
 export async function cancelFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
-  const { billing } = await defaultBillingConnector();
-  await cancelFlock(db, billing, organizationId);
+  try {
+    const { billing } = await defaultBillingConnector();
+    await cancelFlock(db, billing, organizationId);
+  } catch (error) {
+    console.error('[billing] cancellation could not start:', error);
+    redirect(ERROR_TARGETS.cancel);
+  }
   revalidatePath('/billing');
 }
 
 /** "Keep Flock" (W-75): lift the cancellation before the period ends. */
 export async function resumeFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
-  const { billing } = await defaultBillingConnector();
-  await resumeFlock(db, billing, organizationId);
+  try {
+    const { billing } = await defaultBillingConnector();
+    await resumeFlock(db, billing, organizationId);
+  } catch (error) {
+    console.error('[billing] Flock could not resume:', error);
+    redirect(ERROR_TARGETS.resume);
+  }
   revalidatePath('/billing');
 }

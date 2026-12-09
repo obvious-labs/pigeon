@@ -58,6 +58,21 @@ const envSchema = z.object({
   // build and every other feature work without it; the routes refuse to
   // run while it is unset, so an unauthenticated cron is impossible.
   cronSecret: z.string().min(1).optional(),
+  /**
+   * Pigeon's own Stripe Billing key (decision 0006). Test mode only, in
+   * every environment including production — no real card is ever charged
+   * (W-77). Optional so builds, CI and emulated runs need nothing; the
+   * billing adapter refuses to construct without it outside emulated mode.
+   */
+  stripeSecretKey: z
+    .string()
+    .min(1)
+    .refine((key) => key.startsWith('sk_test_'), {
+      message: 'Pigeon billing runs Stripe test mode only (decision 0006); sk_live_ is refused.',
+    })
+    .optional(),
+  /** The signing secret Stripe sends with billing webhook deliveries. Optional; the route refuses to run while it is unset. */
+  stripeWebhookSecret: z.string().min(1).optional(),
   // Dev-only checker mechanism (decision 0010): the test-sign-in route
   // serves only when this is set AND the environment is not deployed.
   allowTestSignIn: z.boolean(),
@@ -114,6 +129,10 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     }
     for (const prefix of TEST_CREDENTIAL_PREFIXES) {
       for (const [name, value] of Object.entries(raw)) {
+        // Decision 0006: Pigeon's own billing runs Stripe test mode everywhere
+        // in v1, so the billing key's sk_test_ value in production is correct,
+        // not a misconfiguration. Every other test credential stays refused.
+        if (name === 'STRIPE_SECRET_KEY' || name === 'SECRET_STRIPE_TEST_SECRET_KEY') continue;
         if (value !== undefined && value.startsWith(prefix)) {
           throw new EnvError(`Test credential ${name} (prefix ${prefix}) is set in production`);
         }
@@ -183,6 +202,10 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     slackFeedbackWebhookUrl:
       raw.SLACK_FEEDBACK_WEBHOOK_URL ?? raw.SECRET_SLACK_FEEDBACK_WEBHOOK_URL,
     cronSecret: raw.CRON_SECRET,
+    // The workspace secret store injects its names with a SECRET_ prefix,
+    // so both spellings are accepted and the plain one wins.
+    stripeSecretKey: raw.STRIPE_SECRET_KEY ?? raw.SECRET_STRIPE_TEST_SECRET_KEY,
+    stripeWebhookSecret: raw.STRIPE_WEBHOOK_SECRET ?? raw.SECRET_STRIPE_WEBHOOK_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
   });
   if (!parsed.success) {

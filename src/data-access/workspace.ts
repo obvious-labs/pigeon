@@ -1,10 +1,16 @@
 /** Workspace-membership data access: which workspace a person belongs to. */
 import { eq } from 'drizzle-orm';
 
-import { member } from '@/db/schema';
+import { member, organization } from '@/db/schema';
 import type { AnyDb } from './types';
 
-/** The one workspace the person belongs to, or undefined when none (W-10). */
+/**
+ * The one workspace the person belongs to, or undefined when none (W-10).
+ * When a user carries more than one member row (the seed adds a second
+ * membership), every resolver must pick the same workspace — the shell's
+ * rule, oldest organization first — or the billing page shows one
+ * workspace's numbers while the header shows another's (W-76).
+ */
 export async function getWorkspaceIdForUser(
   db: AnyDb,
   userId: string,
@@ -12,7 +18,9 @@ export async function getWorkspaceIdForUser(
   const rows = await db
     .select({ organizationId: member.organizationId })
     .from(member)
+    .innerJoin(organization, eq(organization.id, member.organizationId))
     .where(eq(member.userId, userId))
+    .orderBy(organization.createdAt)
     .limit(1);
   return rows[0]?.organizationId;
 }

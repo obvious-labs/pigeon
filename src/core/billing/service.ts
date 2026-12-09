@@ -4,7 +4,11 @@
  * owner emails each flow sends. Every function takes the db handle and
  * the organizationId — scope by construction (AGENTS.md).
  */
-import type { BillingAdapter, AdapterInvoice } from '@/integrations/billing/types';
+import type {
+  BillingAdapter,
+  AdapterInvoice,
+  CompletedCheckout,
+} from '@/integrations/billing/types';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import type { EmailConnector } from '@/integrations/email/types';
 import {
@@ -16,6 +20,8 @@ import {
   type SubscriptionRow,
 } from '@/data-access/billing';
 import type { AnyDb } from '@/data-access/types';
+import { member, organization, user } from '@/db/schema';
+import { and, eq } from 'drizzle-orm';
 import { PaymentFailedEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { formatUsd, flockTotalCents } from './plans';
@@ -140,7 +146,8 @@ export interface CheckoutContext {
  * "Add a card" (W-70): opens the hosted page, which shows the plan, the
  * seats, the total a month and the first payment's date before anything
  * is paid. Pigeon receives no card number — the adapter has nowhere to
- * put one.
+ * put one. An active trial hands its end to the session, so Stripe sets
+ * the trial at subscription creation and the first payment waits for it.
  */
 export async function startCheckout(
   db: AnyDb,
@@ -157,6 +164,8 @@ export async function startCheckout(
     workspaceName: context.workspaceName,
     seats,
     returnUrl: context.returnUrl,
+    trialEndAt:
+      row.plan === 'flock_trial' ? (row.trialEndsAt?.toISOString() ?? undefined) : undefined,
   });
   return { url: session.url, sessionId: session.sessionId, display: session.display };
 }
@@ -179,15 +188,19 @@ export async function completeCardCheckout(
   card: { stripePaymentMethodId: string; brand: string; last4: string },
 ): Promise<{ cardStored: boolean }> {
   await putCard(db, organizationId, card);
-  const row = await getOrCreateSubscription(db, organizationId);
-  if (row.plan === 'flock_trial') {
-    await updateSubscription(db, organizationId, {
-      plan: 'flock',
-      seatLimit: 2,
-      conversationLimit: 100,
-    });
-  }
+  await startFlockAfterTrial(db, organizationId);
   return { cardStored: true };
+}
+
+/** A trial whose card is added becomes paid Flock at once; the first payment waits for the trial's end (W-70). Idempotent by plan. */
+async function startFlockAfterTrial(db: AnyDb, organizationId: string): Promise<void> {
+  const row = await getOrCreateSubscription(db, organizationId);
+  if (row.plan !== 'flock_trial') return;
+  await updateSubscription(db, organizationId, {
+    plan: 'flock',
+    seatLimit: 2,
+    conversationLimit: 100,
+  });
 }
 
 /** "Change card" (W-80): the new card pays the next payment. */
@@ -300,4 +313,93 @@ export async function findTrialExpired(
 /** The monthly total Flock charges for the current seats, in cents (W-72). @public — shown on the invite quote (later package). */
 export function currentMonthlyTotalCents(row: SubscriptionRow): number {
   return flockTotalCents(Math.max(1, row.seatCount));
+}
+
+/**
+ * The workspace's owner member and user, for the receipt's addressee and
+ * the invoice's "billed to" (W-73, W-76). Undefined when the roster has
+ * no owner yet (a workspace still being set up).
+ */
+export async function ownerOf(db: AnyDb, organizationId: string) {
+  const rows = await db
+    .select({ userId: user.id, email: user.email, workspaceName: organization.name })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .innerJoin(organization, eq(organization.id, member.organizationId))
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * Applies a completed hosted checkout (W-70): store the card (brand and
+ * last four only), sync the subscription Stripe created, record the first
+ * invoice when the checkout charged at once, and move a trial to Flock.
+ * Every write is idempotent, so the /billing return path and the webhook
+ * can both apply the same checkout safely — whoever lands first, never twice.
+ */
+export async function applyCompletedCheckout(
+  db: AnyDb,
+  checkout: CompletedCheckout,
+): Promise<void> {
+  const { organizationId, card, subscription, invoice } = checkout;
+  if (card) {
+    await putCard(db, organizationId, card);
+  }
+  if (subscription) {
+    await updateSubscription(db, organizationId, {
+      // A checkout that created the subscription sets the plan outright —
+      // a workspace buying Flock straight from Fledgling (no trial, or a
+      // trial that already expired) must land on Flock, and a trialing
+      // subscription means the trial is still running (decision 0006:
+      // the trial is set at subscription creation).
+      plan: subscription.status === 'trialing' ? 'flock_trial' : 'flock',
+      seatLimit: 2,
+      conversationLimit: 100,
+      stripeSubscriptionId: subscription.stripeSubscriptionId,
+      currentPeriodEnd: new Date(subscription.currentPeriodEnd),
+      seatCount: Math.max(1, subscription.seats),
+    });
+  } else {
+    // A card-only session (add/change card): a trial whose card is added
+    // becomes paid Flock at once; the first payment waits for the end (W-70).
+    await startFlockAfterTrial(db, organizationId);
+  }
+  if (invoice) {
+    const owner = await ownerOf(db, organizationId);
+    await recordInvoice(db, organizationId, {
+      stripeInvoiceId: invoice.stripeInvoiceId,
+      amountCents: invoice.amountCents,
+      currency: invoice.currency,
+      status: invoice.status,
+      plan: 'flock',
+      seatCount: Math.max(1, Math.round(invoice.amountCents / FLOCK_SEAT_PRICE_CENTS)),
+      periodStart: new Date(invoice.periodStart),
+      paidAt: invoice.paidAt ? new Date(invoice.paidAt) : null,
+      cardBrand: card?.brand ?? null,
+      cardLast4: card?.last4 ?? null,
+      billedToUserId: owner?.userId ?? null,
+    });
+  }
+}
+
+/**
+ * The /billing return path (W-70): the person is back from the hosted
+ * page with the session id in the URL. Reading the session back through
+ * the adapter finishes the flow even when the webhook has not landed yet;
+ * the webhook repeats the same idempotent writes when it does. Returns
+ * the one-shot banner event the page should show, or null when the
+ * session is not complete (the webhook decides) or belongs to another
+ * workspace.
+ */
+export async function completeCheckoutFromReturn(
+  db: AnyDb,
+  billing: BillingAdapter,
+  organizationId: string,
+  sessionId: string,
+): Promise<'card_added' | 'card_changed' | null> {
+  const checkout = await billing.retrieveCheckoutSession(sessionId);
+  if (!checkout || checkout.organizationId !== organizationId) return null;
+  await applyCompletedCheckout(db, checkout);
+  return checkout.subscription ? 'card_added' : 'card_changed';
 }

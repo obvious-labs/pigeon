@@ -161,6 +161,15 @@
   color: var(--text-secondary);
 }
 
+/* The over-limit notice under the queue header (#inbox-limit-reached, W-67),
+   drawn with the billing prototype's own .pg-notice rule. */
+.pg-notice {
+  background: var(--orange-tint);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-3h);
+  font-size: 14px;
+}
+
 /* The notice cards under the thread (#inbox-snoozed, #inbox-done-reopen):
    the prototype's .pg-plain-notice rules over the design system's card. */
 .pg-plain-notice {
