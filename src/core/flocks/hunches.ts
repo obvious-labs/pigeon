@@ -1,0 +1,179 @@
+/**
+ * Hunches (K-2, K-3, K-5): Ami notices the same problem reaching several
+ * people, raises one hunch per fingerprint, and turns a confirmed hunch
+ * into a flock in the air. Split out of service.ts per the audit's
+ * oversized-modules table; every export keeps its signature.
+ */
+import {
+  addFlockMember,
+  createFlock,
+  dismissHunch,
+  getHunch,
+  listConversationCustomers,
+  listConversationSubjects,
+  listHunches,
+  listIncomingMessagesSince,
+  attachHunchToFlock,
+  upsertHunch,
+} from '@/data-access/flocks';
+import type { AnyDb } from '@/data-access/types';
+import { fingerprintFromText, isHunchWorthy } from './fingerprint';
+
+/**
+ * Raise a hunch (K-3): Ami proposes a flock when at least 3 different
+ * customers describe the same problem. The threshold is checked before
+ * the row is written; a dismissed fingerprint is never raised again
+ * (K-2), which upsertHunch's unique index plus the dismissed tombstone
+ * enforce.
+ */
+export async function raiseHunch(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    messageTexts: string[];
+    distinctCustomers: number;
+    /** The conversations the sample came from; "Make it a flock" joins them. */
+    conversationIds?: string[];
+  },
+): Promise<{ raised: boolean; fingerprint: string; hunchId: string | null }> {
+  const fingerprint = fingerprintFromText(input.messageTexts.join(' '));
+  if (!isHunchWorthy(input.distinctCustomers) || !fingerprint) {
+    return { raised: false, fingerprint, hunchId: null };
+  }
+  const hunch = await upsertHunch(db, {
+    organizationId: input.organizationId,
+    fingerprint,
+    sampleSize: input.messageTexts.length,
+    sampleConversationIds: input.conversationIds,
+  });
+  return { raised: true, fingerprint, hunchId: hunch.id };
+}
+
+/** How long after a message arrives Ami may still count it in a sample (K-3). */
+const HUNCH_LOOKBACK_HOURS = 24;
+
+/**
+ * The clustering step behind K-3, called from every intake seam after a
+ * message is stored: the workspace's incoming messages of the last day
+ * are grouped by fingerprint, each group counts distinct customers, and
+ * a group at the threshold raises (or refreshes) one hunch. A dismissed
+ * fingerprint never raises again. A failure here never fails the intake.
+ */
+export async function clusterHunches(
+  db: AnyDb,
+  input: { organizationId: string },
+): Promise<{ raised: boolean; fingerprints: string[] }> {
+  const since = new Date(Date.now() - HUNCH_LOOKBACK_HOURS * 3_600_000);
+  const rows = await listIncomingMessagesSince(db, input.organizationId, since);
+  const groups = new Map<string, { customers: Set<string>; conversationIds: string[] }>();
+  for (const row of rows) {
+    const fingerprint = fingerprintFromText(row.body);
+    if (!fingerprint) {
+      continue;
+    }
+    let group = groups.get(fingerprint);
+    if (!group) {
+      group = { customers: new Set(), conversationIds: [] };
+      groups.set(fingerprint, group);
+    }
+    group.customers.add(row.customerId);
+    if (!group.conversationIds.includes(row.conversationId)) {
+      group.conversationIds.push(row.conversationId);
+    }
+  }
+  const existing = await listHunches(db, input.organizationId);
+  // Every group is examined: an early return here meant that once one
+  // fingerprint had raised a hunch, no later group could ever reach its
+  // own threshold (the seeded hunch upserted and returned on every
+  // intake), so the workspace never learned about a second problem.
+  const raised: string[] = [];
+  for (const [fingerprint, group] of groups) {
+    if (!isHunchWorthy(group.customers.size)) {
+      continue;
+    }
+    // A dismissed fingerprint is never raised again (K-2's tombstone).
+    if (existing.some((hunch) => hunch.fingerprint === fingerprint && hunch.dismissedAt)) {
+      continue;
+    }
+    const hunch = await upsertHunch(db, {
+      organizationId: input.organizationId,
+      fingerprint,
+      sampleSize: group.customers.size,
+      sampleConversationIds: group.conversationIds,
+      customerCount: group.customers.size,
+    });
+    raised.push(hunch.fingerprint);
+  }
+  return { raised: raised.length > 0, fingerprints: raised };
+}
+
+/** "Not related" (K-2): the hunch is dismissed and never raised again. */
+export async function dismissHunchForever(
+  db: AnyDb,
+  input: { organizationId: string; hunchId: string },
+): Promise<{ ok: boolean; sampleSize: number }> {
+  const dismissed = await dismissHunch(db, input);
+  if (!dismissed) {
+    return { ok: false, sampleSize: 0 };
+  }
+  return { ok: true, sampleSize: dismissed.sampleSize };
+}
+
+/**
+ * "Make it a flock" (K-2): the hunch's sample messages become a flock in
+ * the air, the hunch is marked as made, and the members join once per
+ * person. The title comes from the sample conversations' shared subject,
+ * so the banner needs to pass nothing but the hunch's id.
+ */
+export async function makeFlockFromHunch(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    hunchId: string;
+  },
+): Promise<
+  { ok: true; flockId: string; title: string; people: number } | { ok: false; reason: 'not_found' }
+> {
+  const hunch = await getHunch(db, input.organizationId, input.hunchId);
+  if (!hunch) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const conversationIds = hunch.sampleConversationIds ?? [];
+  const subjects = await listConversationSubjects(db, input.organizationId, conversationIds);
+  // The sample's first subject is the problem's name (K-2's banner line).
+  const title = subjects[0] ?? 'A problem Ami spotted';
+  // The hunch's fingerprint rides on the flock (K-5): later messages that
+  // match it auto-join, once per person.
+  // K-5: the sample can hold several conversations from one customer;
+  // the first conversation of each person joins, the rest are skipped.
+  const rows = await listConversationCustomers(db, input.organizationId, conversationIds);
+  const seenCustomers = new Set<string>();
+  // The flock, its founding members and the hunch's attachment commit
+  // together: a flock pointing at no hunch (or the reverse) is a half
+  // build nobody can join or dismiss.
+  const created = await db.transaction(async (tx) => {
+    const flock = await createFlock(tx, {
+      organizationId: input.organizationId,
+      title,
+      fingerprint: hunch.fingerprint,
+    });
+    for (const row of rows) {
+      if (seenCustomers.has(row.customerId)) {
+        continue;
+      }
+      seenCustomers.add(row.customerId);
+      await addFlockMember(tx, {
+        organizationId: input.organizationId,
+        flockId: flock.id,
+        conversationId: row.id,
+      });
+    }
+    await attachHunchToFlock(tx, {
+      organizationId: input.organizationId,
+      hunchId: input.hunchId,
+      flockId: flock.id,
+    });
+    return flock;
+  });
+  return { ok: true, flockId: created.id, title, people: seenCustomers.size };
+}
