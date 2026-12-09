@@ -53,6 +53,15 @@ const envSchema = z.object({
   githubPrivateKey: z.string().min(1).optional(),
   /** Optional slug of the installed GitHub App (the connectors page's install URL, W-56). */
   githubAppSlug: z.string().min(1).optional(),
+  /**
+   * Optional GitHub App OAuth client credentials, required by the connect
+   * callback's user-authorization proof (red team audit finding 3):
+   * exchange the install trip's user code, then confirm the installation in
+   * GET /user/installations before connecting. Unset, the connect callback
+   * refuses every connection rather than connecting without proof.
+   */
+  githubAppClientId: z.string().min(1).optional(),
+  githubAppClientSecret: z.string().min(1).optional(),
   /** Optional Slack app credentials for the connectors page's OAuth flow (W-53). */
   slackClientId: z.string().min(1).optional(),
   slackClientSecret: z.string().min(1).optional(),
@@ -206,6 +215,8 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     githubAppId: raw.GITHUB_APP_ID ?? raw.SECRET_GITHUB_APP_ID,
     githubPrivateKey: raw.GITHUB_PRIVATE_KEY ?? raw.SECRET_GITHUB_PRIVATE_KEY,
     githubAppSlug: raw.GITHUB_APP_SLUG ?? raw.SECRET_GITHUB_APP_SLUG,
+    githubAppClientId: raw.GITHUB_APP_CLIENT_ID ?? raw.SECRET_GITHUB_APP_CLIENT_ID,
+    githubAppClientSecret: raw.GITHUB_APP_CLIENT_SECRET ?? raw.SECRET_GITHUB_APP_CLIENT_SECRET,
     slackClientId: raw.SLACK_CLIENT_ID ?? raw.SECRET_SLACK_CLIENT_ID,
     slackClientSecret: raw.SLACK_CLIENT_SECRET ?? raw.SECRET_SLACK_CLIENT_SECRET,
     slackFeedbackWebhookUrl:

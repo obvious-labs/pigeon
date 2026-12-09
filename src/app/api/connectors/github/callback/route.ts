@@ -1,8 +1,11 @@
 /**
  * GET /api/connectors/github/callback — the installed GitHub App returns here
  * after the install trip (W-56). A thin edge: the session identifies the
- * workspace, the connectors domain proves the install by minting a token and
- * records the connection, and the browser lands back on the Connectors page.
+ * workspace, the connectors domain verifies the signed state, proves the
+ * user can access the installation (a user-authorization code plus
+ * GET /user/installations — the install-token mint alone proves nothing
+ * about the requester), records the connection, and the browser lands back
+ * on the Connectors page.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
@@ -27,6 +30,8 @@ export async function GET(request: NextRequest) {
     organizationId,
     installationId,
     connectedById: session.user.id,
+    state: request.nextUrl.searchParams.get('state') ?? undefined,
+    code: request.nextUrl.searchParams.get('code') ?? undefined,
   });
   const flag = result.ok ? 'github-connected' : 'github-failed';
   return NextResponse.redirect(new URL(`/connectors?connect=${flag}`, request.nextUrl.origin));

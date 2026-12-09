@@ -105,10 +105,13 @@ export async function connectNotionAction(): Promise<ConnectResult> {
   return { ok: true };
 }
 
-/** W-56: Connect GitHub. Sends the workspace to the installed app's install page. */
+/** W-56: Connect GitHub. Sends the workspace to the installed app's install
+ * page with a signed, workspace-bound state for the callback to verify. */
 export async function connectGithubAction(): Promise<ConnectResult> {
-  await requireAuthSession();
-  const start = startGithubConnect(getEnv());
+  const { user } = await requireAuthSession();
+  const db = getDb();
+  const organizationId = await resolveWorkspaceId(db, user.id);
+  const start = startGithubConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return { ok: false, error: start.reason };
   return { ok: true, url: start.url };
 }

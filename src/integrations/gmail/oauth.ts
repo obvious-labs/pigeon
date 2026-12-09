@@ -4,10 +4,9 @@
  * for a token. Decision 0008: scopes are read and send only, for the one
  * connected support address.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
 import type { Env } from '@/env';
 import { fetchWithDeadline } from '../deadline';
+import { buildSignedState, verifySignedState } from '../signed-state';
 
 const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -36,61 +35,12 @@ export interface ConsentUrlOptions {
   nonce?: string;
 }
 
-/** One signed state: nonce, workspace, age. The HMAC stops forged states. */
-export function buildGmailState(organizationId: string, secret: string, nonce?: string): string {
-  const value = nonce ?? randomNonce();
-  const issuedAt = Date.now().toString(36);
-  const payload = `${value}.${organizationId}.${issuedAt}`;
-  const signature = signPayload(payload, secret);
-  return `${payload}.${signature}`;
-}
-
-export interface VerifiedGmailState {
-  nonce: string;
-  organizationId: string;
-}
-
 /**
- * Verifies signature and age (ten minutes). Throws with the reason instead of
- * returning null, so the callback can tell the user state expired versus was
- * rejected.
+ * The anti-forgery state rides the shared signed-state scheme, the one the
+ * GitHub connect flow uses too; the Gmail names stay for the flow's callers.
  */
-export function verifyGmailState(
-  state: string,
-  secret: string,
-  now = Date.now(),
-): VerifiedGmailState {
-  const parts = state.split('.');
-  if (parts.length !== 4) {
-    throw new Error('Malformed OAuth state.');
-  }
-  const [nonce, organizationId, issuedAt, signature] = parts;
-  if (!nonce || !organizationId || !issuedAt || !signature) {
-    throw new Error('Malformed OAuth state.');
-  }
-  const expected = signPayload(`${nonce}.${organizationId}.${issuedAt}`, secret);
-  // timingSafeEqual demands equal buffer lengths; a tampered state usually
-  // has a different length, and a different length is itself a mismatch.
-  // Gate the safe compare on it so every forgery gets the same sentence.
-  const presented = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-  if (presented.length !== expectedBuffer.length || !timingSafeEqual(presented, expectedBuffer)) {
-    throw new Error('OAuth state signature mismatch.');
-  }
-  const ageMs = now - parseInt(issuedAt, 36);
-  if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > 10 * 60 * 1000) {
-    throw new Error('OAuth state expired; start the connection again.');
-  }
-  return { nonce, organizationId };
-}
-
-function signPayload(payload: string, secret: string): string {
-  return createHmac('sha256', secret).update(payload).digest('base64url');
-}
-
-function randomNonce(): string {
-  return crypto.randomUUID();
-}
+export const buildGmailState = buildSignedState;
+export const verifyGmailState = verifySignedState;
 
 /** The consent URL Google should receive — scopes say read and send, nothing more. */
 export function buildGmailConsentUrl(config: GmailOAuthConfig, options: ConsentUrlOptions): string {

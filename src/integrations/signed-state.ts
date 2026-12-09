@@ -1,0 +1,59 @@
+/**
+ * Signed anti-forgery state for connect flows that hand the browser to a
+ * provider and get it back (Gmail consent, GitHub App install). One scheme:
+ * nonce.workspace.issuedAt.HMAC — the signature stops forged states, the
+ * workspace binding stops a state minted in one workspace being spent in
+ * another, and the age check stops a captured state living forever.
+ */
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+
+export function buildSignedState(organizationId: string, secret: string, nonce?: string): string {
+  const value = nonce ?? randomUUID();
+  const issuedAt = Date.now().toString(36);
+  const payload = `${value}.${organizationId}.${issuedAt}`;
+  const signature = signPayload(payload, secret);
+  return `${payload}.${signature}`;
+}
+
+export interface VerifiedSignedState {
+  nonce: string;
+  organizationId: string;
+}
+
+/**
+ * Verifies signature and age (ten minutes). Throws with the reason instead of
+ * returning null, so the callback can tell the user the state expired versus
+ * was rejected.
+ */
+export function verifySignedState(
+  state: string,
+  secret: string,
+  now = Date.now(),
+): VerifiedSignedState {
+  const parts = state.split('.');
+  if (parts.length !== 4) {
+    throw new Error('Malformed OAuth state.');
+  }
+  const [nonce, organizationId, issuedAt, signature] = parts;
+  if (!nonce || !organizationId || !issuedAt || !signature) {
+    throw new Error('Malformed OAuth state.');
+  }
+  const expected = signPayload(`${nonce}.${organizationId}.${issuedAt}`, secret);
+  // timingSafeEqual demands equal buffer lengths; a tampered state usually
+  // has a different length, and a different length is itself a mismatch.
+  // Gate the safe compare on it so every forgery gets the same sentence.
+  const presented = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (presented.length !== expectedBuffer.length || !timingSafeEqual(presented, expectedBuffer)) {
+    throw new Error('OAuth state signature mismatch.');
+  }
+  const ageMs = now - parseInt(issuedAt, 36);
+  if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > 10 * 60 * 1000) {
+    throw new Error('OAuth state expired; start the connection again.');
+  }
+  return { nonce, organizationId };
+}
+
+function signPayload(payload: string, secret: string): string {
+  return createHmac('sha256', secret).update(payload).digest('base64url');
+}
