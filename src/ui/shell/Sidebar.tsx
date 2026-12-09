@@ -130,24 +130,11 @@ export function Sidebar({
       </nav>
       {/* The status line's numbers come from the workspace's own day
           (W-63); the prototype's "38 answered alone today" shows only in
-<<<<<<< HEAD
-          previews that pass no counts. On a pigeonhole whose autonomy
-          pauses Ami, the line reads paused — derived from the same hole
-          row the conversation page reads, one source of truth (T5 anomaly
-          a). */}
-      <AmiStatus
-        state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
-        detail={
-          counts
-            ? activeHole && !activeHole.amiMayDraft
-              ? sidebarAmiPaused(activeHole.name)
-              : amiStatusDetail(counts)
-            : '38 answered alone today. 6 drafts wait for you.'
-        }
-      />
-=======
           previews that pass no counts. A paused workspace shows "Ami is
-          paused" with its resume action (W-43). */}
+          paused" with its resume action (W-43). On a pigeonhole whose
+          autonomy pauses Ami, the line reads paused — derived from the same
+          hole row the conversation page reads, one source of truth (T5
+          anomaly a). The workspace pause wins when both apply. */}
       {counts?.amiPaused ? (
         <AmiStatus
           state="paused"
@@ -157,13 +144,16 @@ export function Sidebar({
         />
       ) : (
         <AmiStatus
-          state="working"
+          state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
           detail={
-            counts ? amiStatusDetail(counts) : '38 answered alone today. 6 drafts wait for you.'
+            counts
+              ? activeHole && !activeHole.amiMayDraft
+                ? sidebarAmiPaused(activeHole.name)
+                : amiStatusDetail(counts)
+              : '38 answered alone today. 6 drafts wait for you.'
           }
         />
       )}
->>>>>>> 088b274 (feat(ami): build the Ami screen and pigeonhole settings (T6))
       <SideItem href="/feedback" label="Feedback, 0 open" count="0">
         Feedback
       </SideItem>
