@@ -17,7 +17,7 @@ function signedHeaders(
     .digest('hex');
   return new Headers({
     'x-slack-signature': `v0=${signature}`,
-    'x-slack-timestamp': String(timestampSeconds),
+    'x-slack-request-timestamp': String(timestampSeconds),
   });
 }
 
@@ -39,6 +39,23 @@ describe('verifySlackSignature', () => {
 
   it('rejects requests without Slack signature headers', () => {
     expect(verifySlackSignature(SECRET, new Headers(), BODY)).toBe(false);
+  });
+
+  it('rejects the nonstandard x-slack-timestamp header Slack never sends (T15 regression)', () => {
+    const timestampSeconds = Math.floor(Date.now() / 1000);
+    const signature = createHmac('sha256', SECRET)
+      .update(`v0:${timestampSeconds}:${BODY}`)
+      .digest('hex');
+    expect(
+      verifySlackSignature(
+        SECRET,
+        new Headers({
+          'x-slack-signature': `v0=${signature}`,
+          'x-slack-timestamp': String(timestampSeconds),
+        }),
+        BODY,
+      ),
+    ).toBe(false);
   });
 });
 

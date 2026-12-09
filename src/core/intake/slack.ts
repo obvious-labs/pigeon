@@ -19,8 +19,11 @@ const SIGNATURE_MAX_AGE_SECONDS = 5 * 60;
 
 /**
  * The signature Slack sends as `v0=<hmac-sha256>` over
- * `v0:<timestamp>:<body>`, keyed with the app's signing secret. Verified
- * in constant time; anything missing or stale fails.
+ * `v0:<timestamp>:<body>`, keyed with the app's signing secret. Slack names
+ * the headers `X-Slack-Signature` and `X-Slack-Request-Timestamp` — the
+ * timestamp must be read under that exact standard name, or real Slack
+ * events fail verification while a synthetic probe passes (T15 finding).
+ * Verified in constant time; anything missing or stale fails.
  */
 export function verifySlackSignature(
   signingSecret: string,
@@ -29,7 +32,7 @@ export function verifySlackSignature(
   now: Date = new Date(),
 ): boolean {
   const header = headers.get('x-slack-signature');
-  const timestampHeader = headers.get('x-slack-timestamp');
+  const timestampHeader = headers.get('x-slack-request-timestamp');
   if (!header || !timestampHeader) {
     return false;
   }
