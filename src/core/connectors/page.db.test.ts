@@ -9,6 +9,8 @@ import {
   saveStarterPrompts,
   saveWidgetSites,
 } from './connect';
+import { needsAttentionLine } from './copy';
+import { armConnectorFault, resetConnectorFault } from '@/test-support/connector-faults';
 import { loadConnectorsPageData } from './page';
 import { buildConnectorsView } from './view';
 import { connector, organization, user } from '@/db/schema';
@@ -188,5 +190,78 @@ describe('connectors page (W-50..W-59)', () => {
     const view = buildConnectorsView(data);
     const stripe = view.groups[1]!.cards.find((card) => card.kind === 'stripe');
     expect(stripe?.state).toBe('needs_attention');
+  });
+
+  it('an adapter fault mid-flow flips a connected card to needs attention (W-59)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    // The state means "we had access and lost it": seed Stripe and Notion
+    // connected, then arm a checker fault against Stripe's adapter.
+    await seedConnectorRow(db, orgId, 'stripe', { state: 'connected' });
+    await seedConnectorRow(db, orgId, 'notion', { state: 'connected' });
+    armConnectorFault('stripe', 'revoked');
+    try {
+      const result = await connectStripe(db.db, EMULATED_ENV, {
+        organizationId: orgId,
+        key: 'rk_test_123',
+        connectedById: userId,
+      });
+      expect(result.ok).toBe(false);
+
+      const rows = await db.db.select().from(connector);
+      const stripe = rows.find(
+        (candidate) => candidate.organizationId === orgId && candidate.kind === 'stripe',
+      );
+      expect(stripe?.state).toBe('needs_attention');
+
+      // The card carries the state with its prototype words, and the count drops.
+      const data = await loadConnectorsPageData(db.db, orgId);
+      const view = buildConnectorsView(data);
+      expect(view.countConnected).toBe(1);
+      expect(view.countTotal).toBe(6);
+      const card = view.groups[1]!.cards.find((candidate) => candidate.kind === 'stripe');
+      expect(card?.state).toBe('needs_attention');
+      expect(needsAttentionLine('stripe')).toBe(
+        'Access was revoked in Stripe / nothing is read until you connect again',
+      );
+
+      // Notion keeps its connection: the fault was scoped to Stripe.
+      const notion = rows.find(
+        (candidate) => candidate.organizationId === orgId && candidate.kind === 'notion',
+      );
+      expect(notion?.state).toBe('connected');
+    } finally {
+      resetConnectorFault();
+    }
+
+    // After the reset the next connect succeeds and recovers the card.
+    const recovered = await connectStripe(db.db, EMULATED_ENV, {
+      organizationId: orgId,
+      key: 'rk_test_123',
+      connectedById: userId,
+    });
+    expect(recovered.ok).toBe(true);
+    const rows = await db.db.select().from(connector);
+    const stripe = rows.find(
+      (candidate) => candidate.organizationId === orgId && candidate.kind === 'stripe',
+    );
+    expect(stripe?.state).toBe('connected');
+  });
+
+  it('an adapter fault on a first-ever connect reports the error without creating a row (W-59)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    armConnectorFault('notion', 'down', 'Notion is down for maintenance.');
+    try {
+      const result = await connectNotion(db.db, {
+        organizationId: orgId,
+        connectedById: userId,
+      });
+      expect(result.ok).toBe(false);
+      const rows = await db.db.select().from(connector);
+      expect(rows.filter((candidate) => candidate.organizationId === orgId)).toHaveLength(0);
+    } finally {
+      resetConnectorFault();
+    }
   });
 });

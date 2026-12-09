@@ -166,8 +166,12 @@ export async function saveStarterPromptsAction(
 }
 
 /**
- * W-59: the demo's seam for a revoked provider. The Slack intake marks this
- * on auth failures; the checkers' recipe uses this action to reach the state.
+ * W-59: the checkers' seam for a revoked provider. The reachable production
+ * path is an adapter fault in a connect flow (guardConnectorFault in
+ * core/connectors/connect.ts); this action marks the state on demand, and
+ * the client boundary in connector-buttons.tsx references it so the build
+ * registers it in the server-action manifest. The trigger recipe lives in
+ * docs/BUILD-NOTES.md → "Checker recipe: W-59".
  *
  * @public — used by the checkers' recipe, not by app code.
  */

@@ -13,6 +13,7 @@ import { chatWidgetSite, connector, slackChannel } from '@/db/schema';
 import type { AnyDb } from '@/data-access/types';
 import type { Env } from '@/env';
 import { resolveAdapterMode } from '@/integrations/modes';
+import { AdapterFaultError } from '@/integrations/faults';
 import { createStripeConnector } from '@/integrations/stripe';
 import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
 import { createNotionConnector } from '@/integrations/notion';
@@ -27,6 +28,27 @@ function newWidgetKey(): string {
 }
 
 type ConnectFailure = { ok: false; reason: string };
+
+/**
+ * W-59: when a checker has armed a connector fault through the dev fault
+ * route, the flow's adapter call fails with it and the connector turns
+ * to Needs-attention — the reachable path for a provider that revokes
+ * or stops accepting. The mark only lands when a row already exists:
+ * the state means "we had access and lost it", so a first-ever connect
+ * that faults just reports the error.
+ */
+async function guardConnectorFault(
+  db: AnyDb,
+  organizationId: string,
+  kind: ConnectorKind,
+): Promise<void> {
+  const { takeConnectorFault } = await import('@/test-support/connector-faults');
+  const fault = takeConnectorFault(kind);
+  if (fault) {
+    await markConnectorNeedsAttention(db, { organizationId, kind });
+    throw new AdapterFaultError(fault);
+  }
+}
 
 async function upsertConnector(
   db: AnyDb,
@@ -80,12 +102,18 @@ export async function connectStripe(
 ): Promise<{ ok: true } | ConnectFailure> {
   const mode = resolveAdapterMode(env);
   const stripe = createStripeConnector(mode);
-  const result = await stripe.connect(input.key.trim());
-  if (!result.ok) {
-    return {
-      ok: false,
-      reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason,
-    };
+  try {
+    await guardConnectorFault(db, input.organizationId, 'stripe');
+    const result = await stripe.connect(input.key.trim());
+    if (!result.ok) {
+      return {
+        ok: false,
+        reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason,
+      };
+    }
+  } catch (error) {
+    if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+    throw error;
   }
   await upsertConnector(db, input.organizationId, 'stripe', {
     state: 'connected',
@@ -103,13 +131,19 @@ export async function connectNotion(
 ): Promise<{ ok: true } | ConnectFailure> {
   // Emulated explicitly: the scripted double is Notion's adapter in v1.
   const notion = createNotionConnector('emulated');
-  const snapshot = await notion.getWorkspaceSnapshot();
-  await upsertConnector(db, input.organizationId, 'notion', {
-    state: 'connected',
-    scopes: 'read only',
-    externalAccount: `${snapshot.pageCount} pages`,
-    connectedById: input.connectedById,
-  });
+  try {
+    await guardConnectorFault(db, input.organizationId, 'notion');
+    const snapshot = await notion.getWorkspaceSnapshot();
+    await upsertConnector(db, input.organizationId, 'notion', {
+      state: 'connected',
+      scopes: 'read only',
+      externalAccount: `${snapshot.pageCount} pages`,
+      connectedById: input.connectedById,
+    });
+  } catch (error) {
+    if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+    throw error;
+  }
   return { ok: true };
 }
 
@@ -156,22 +190,35 @@ export async function completeSlackConnect(
   const channels: { channelId: string; name: string }[] = [];
 
   if (env.slackClientId && env.slackClientSecret) {
-    const exchanged = await exchangeSlackCode(
-      { clientId: env.slackClientId, clientSecret: env.slackClientSecret },
-      { code: input.code, redirectUri: input.redirectUri },
-    );
-    if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
-    botToken = exchanged.botToken;
+    let exchanged: Awaited<ReturnType<typeof exchangeSlackCode>>;
+    try {
+      await guardConnectorFault(db, input.organizationId, 'slack');
+      exchanged = await exchangeSlackCode(
+        { clientId: env.slackClientId, clientSecret: env.slackClientSecret },
+        { code: input.code, redirectUri: input.redirectUri },
+      );
+      if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
+      botToken = exchanged.botToken;
+    } catch (error) {
+      if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+      throw error;
+    }
     teamName = exchanged.teamName || null;
     sharedChannelCount = null;
   } else {
     // Emulated: the scripted double connects in place; its channel rows
     // arrive through the workspace seed.
     const { createSlackDouble } = await import('@/test-support/slack-double');
-    const result = await createSlackDouble().connect();
-    if (!result.ok) return { ok: false, reason: result.reason };
-    botToken = 'xoxb-emulated';
-    sharedChannelCount = result.sharedChannels;
+    try {
+      await guardConnectorFault(db, input.organizationId, 'slack');
+      const result = await createSlackDouble().connect();
+      if (!result.ok) return { ok: false, reason: result.reason };
+      botToken = 'xoxb-emulated';
+      sharedChannelCount = result.sharedChannels;
+    } catch (error) {
+      if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+      throw error;
+    }
   }
 
   await upsertConnector(db, input.organizationId, 'slack', {
@@ -233,6 +280,7 @@ export async function completeGithubConnect(
     return { ok: false, reason: 'GitHub is not configured for this deployment yet.' };
   }
   try {
+    await guardConnectorFault(db, input.organizationId, 'github');
     await mintInstallationToken(
       { appId: env.githubAppId, privateKey: env.githubPrivateKey },
       { installationId: input.installationId },

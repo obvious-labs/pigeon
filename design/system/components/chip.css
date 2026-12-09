@@ -23,6 +23,13 @@
   color: var(--green-text);
 }
 
+/* The Needs-attention chip (W-59), the connect prototype's rule:
+   .pg-chip--orange { background: var(--orange-tint); color: var(--ink); } */
+.pg-chip--orange {
+  background: var(--orange-tint);
+  color: var(--ink);
+}
+
 .pg-chip--solid {
   background: var(--ink);
   color: var(--ground);
