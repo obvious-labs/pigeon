@@ -610,16 +610,17 @@ export default async function HomePage() {
                   <li>A named human (Dee)</li>
                 </ul>
                 {/*
-                  W-64: "Let's talk" opens an email to hello@trypigeon.app with
-                  the subject "Airforce", here and on the Billing screen, the
-                  same anchor signed in or out (billing.html draws it in every
-                  state).
+                  W-64: the Airforce CTA ("Send us a message", the
+                  prototype's words) opens an email to hello@trypigeon.app
+                  with the subject "Airforce", here and on the Billing
+                  screen, the same anchor signed in or out (billing.html
+                  draws it in every state).
                 */}
                 <a
                   className={`${buttonClass('secondary', 'md')} site-pricing-button`}
                   href="mailto:hello@trypigeon.app?subject=Airforce"
                 >
-                  Let&apos;s talk
+                  Send us a message
                 </a>
               </div>
             </div>

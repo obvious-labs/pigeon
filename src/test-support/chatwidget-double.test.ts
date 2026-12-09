@@ -10,10 +10,10 @@ describe('the chat widget double', () => {
     });
   });
 
-  it('refuses a site that is not on the list with the C-10 copy', async () => {
+  it('refuses a site that is not on the list with the not-allowed copy (C-10)', async () => {
     const widget = createChatWidgetDouble();
     const result = await widget.checkSite('evil.example', 'key_123');
-    expect(result).toEqual({ allowed: false, reason: 'This chat is not set up' });
+    expect(result).toEqual({ allowed: false, reason: 'Chat is not available on this site' });
   });
 
   it('refuses when there is no key', async () => {

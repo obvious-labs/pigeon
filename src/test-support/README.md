@@ -82,7 +82,8 @@ Every double shares one fault-gate (`fault-gate.ts`) with four switches:
 
 1. Create it: `const widget = createChatWidgetDouble()`.
 2. `checkSite(siteId, key)` allows a site on the allow-list with a key (C-10);
-   anything else gets "This chat is not set up". `allowSite` / `disallowSite`
+   a request with no key gets "This chat is not set up"; a site not on the
+   list gets "Chat is not available on this site". `allowSite` / `disallowSite`
    edit the list mid-test.
 3. Failure switches: `failWith('refused')`, `revoke()`.
 

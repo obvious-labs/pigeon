@@ -1,7 +1,9 @@
 /**
  * "Talk to a person" (C-8): the widget page moves its chat to Needs a
  * human here. The visitor keeps polling /api/widget/messages on the same
- * thread; a person's reply arrives in it.
+ * thread; a person's reply arrives in it. With no conversationId (the
+ * visitor chose a person before writing anything), the thread opens in
+ * Needs a human instead.
  */
 import { VisitorChatNotFoundError, handVisitorToPerson } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
