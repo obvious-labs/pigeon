@@ -30,40 +30,36 @@ afterEach(() => {
 });
 
 describe('GET /api/cron/flock-landings', () => {
-  it('skips with a logged no-op when the real GitHub adapter is absent (decision 0008)', async () => {
+  it('runs the sweep with the per-workspace GitHub builder', async () => {
+    const github = createGithubDouble();
     mockedConnectors.mockReturnValue({
-      github: null,
+      githubConnectorForWorkspace: vi.fn().mockResolvedValue(github),
       delivery: {},
     });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    const response = await GET(cronRequest());
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
-      skipped: 'github-adapter',
-      landed: [],
-      notes: 0,
-      failed: 0,
-    });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[flock-landings] skipped'));
-    expect(mockedCheck).not.toHaveBeenCalled();
-  });
-
-  it('still runs the sweep through the emulated connector', async () => {
-    const github = createGithubDouble();
-    mockedConnectors.mockReturnValue({ github, delivery: {} });
     mockedCheck.mockResolvedValue({ landed: ['flock-1'], notes: 2, failed: 0 });
 
     const response = await GET(cronRequest());
 
     expect(response.status).toBe(200);
-    expect(mockedCheck).toHaveBeenCalledWith(getDb(), github, {});
+    expect(mockedCheck).toHaveBeenCalledWith(getDb(), expect.any(Function), {});
     await expect(response.json()).resolves.toEqual({
       landed: ['flock-1'],
       notes: 2,
       failed: 0,
     });
+  });
+
+  it('still runs the sweep when a workspace has no GitHub connector', async () => {
+    mockedConnectors.mockReturnValue({
+      githubConnectorForWorkspace: vi.fn().mockResolvedValue(null),
+      delivery: {},
+    });
+    mockedCheck.mockResolvedValue({ landed: [], notes: 0, failed: 0 });
+
+    const response = await GET(cronRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ landed: [], notes: 0, failed: 0 });
   });
 
   it('rethrows an unexpected connector failure instead of swallowing it', async () => {
