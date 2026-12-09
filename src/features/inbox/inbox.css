@@ -335,8 +335,9 @@
   margin: 0;
 }
 
-/* The taken-over line (W-27) and the edit field (W-26). */
-.pg-taken-over {
+/* The taken-over line (W-27), the paused note (W-28) and the edit field (W-26). */
+.pg-taken-over,
+.pg-draft-note {
   color: var(--text-secondary);
   margin: 0;
   font-size: 13px;

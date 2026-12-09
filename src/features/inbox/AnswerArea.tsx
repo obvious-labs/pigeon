@@ -226,18 +226,29 @@ export function AnswerArea({
         </div>
       ) : null}
 
-      {paused ? <PlainNotice title="Ami is paused" words={AMI_COPY.pausedNote} /> : null}
+      {paused && !card ? <PlainNotice title="Ami is paused" words={AMI_COPY.pausedNote} /> : null}
+
+      {card?.kind === 'paused' ? (
+        <div className="pg-draft" data-testid="draft-paused">
+          <div className="pg-draft-hd">
+            <b>Ami's draft</b>
+            <span className="pg-msg-time">{card.setting}</span>
+          </div>
+          <p className="pg-draft-note">{AMI_COPY.pausedNote}</p>
+        </div>
+      ) : null}
+
+      {conflict ? (
+        <p className="pg-notice" role="alert" data-testid="conflict-notice">
+          <b>{AMI_COPY.cantBeDoneTitle}</b> {AMI_COPY.cantBeDoneWords}
+        </p>
+      ) : null}
 
       {card && (card.kind === 'ready' || card.kind === 'failed') ? (
         <div data-testid="draft-card">
           {card.kind === 'failed' ? (
             <p className="pg-notice" role="alert">
               <b>{AMI_COPY.notSentTitle}</b> {AMI_COPY.notSentWords}
-            </p>
-          ) : null}
-          {conflict ? (
-            <p className="pg-notice" role="alert">
-              <b>{AMI_COPY.cantBeDoneTitle}</b> {AMI_COPY.cantBeDoneWords}
             </p>
           ) : null}
           <AmiDraft
@@ -290,6 +301,25 @@ export function AnswerArea({
               onSend={sendComposer()}
             />
           ) : null}
+        </div>
+      ) : null}
+
+      {card?.kind === 'paused' || (paused && !card) ? (
+        <Composer
+          kind="reply"
+          label={AMI_COPY.composerLabel(customerFirstName)}
+          id={composerId}
+          note={AMI_COPY.pausedNote}
+          sendLabel="Send"
+          onSend={sendComposer()}
+        />
+      ) : null}
+
+      {paused ? (
+        <div className="pg-sent-actions">
+          <Button tone="secondary" onClick={() => void run(() => askAmiAction({ conversationId }))}>
+            {AMI_COPY.askStartingPointAction}
+          </Button>
         </div>
       ) : null}
 

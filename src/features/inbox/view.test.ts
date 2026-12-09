@@ -249,7 +249,7 @@ describe('toDraftCardView across the answer states', () => {
     });
   });
 
-  it('shows no draft card for a hole Ami may not act in (W-28)', () => {
+  it('shows the paused card with the setting and no actions (W-28)', () => {
     const view = toDraftCardView(
       answerDetail({
         pigeonhole: {
@@ -261,7 +261,7 @@ describe('toDraftCardView across the answer states', () => {
         },
         draft: {
           id: 'dft-6',
-          body: 'A draft a paused hole should not show.',
+          body: 'A draft a paused hole keeps quiet about.',
           status: 'draft',
           senderType: 'ami',
           refundAmountCents: null,
@@ -274,7 +274,10 @@ describe('toDraftCardView across the answer states', () => {
       }) as unknown as ConversationDetail,
       'Wren Castellanos',
     );
-    expect(view).toBeNull();
+    expect(view).toEqual({
+      kind: 'paused',
+      setting: 'Legal is set to Never Ami',
+    });
   });
 });
 

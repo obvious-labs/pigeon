@@ -129,6 +129,9 @@ export type DraftCardView =
       refundOffer: string | null;
       approveChecked: boolean;
     }
+  /** W-28/W-33: the hole paused Ami — the header stays, the body becomes
+   * the pause note, and the actions go. */
+  | { kind: 'paused'; setting: string }
   /** W-24/W-25: approved, holding the undo window — the banner reads sent. */
   | { kind: 'sending'; draftId: string; body: string; undoSeconds: number | null }
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
@@ -182,10 +185,11 @@ export function toDraftCardView(
   const paused = !amiMayDraft(detail.pigeonhole.autonomy);
 
   if (draft.status === 'draft' || draft.status === 'failed') {
-    // W-28: a hole at Never Ami or No reply shows the pause note, not a
-    // draft with actions — Ami may not act there at all.
+    // W-28/W-33: a hole at Never Ami or No reply keeps the draft card's
+    // header but swaps the body for the pause note and drops the actions —
+    // Ami may not act there, and the person writes the reply instead.
     if (paused && draft.senderType === 'ami') {
-      return null;
+      return { kind: 'paused', setting };
     }
     return {
       kind: draft.status === 'draft' ? 'ready' : 'failed',
