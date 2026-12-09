@@ -32,12 +32,11 @@ import {
   listPigeonholes,
   updateOrganization,
   updatePigeonholeAutonomy,
-  updatePigeonholeAutonomyForAll,
   upsertConnector,
   type ConnectorRow,
   type OrganizationRow,
 } from '@/data-access/setup';
-import { BUILTIN_PIGEONHOLES } from './builtin-pigeonholes';
+import { BUILTIN_PIGEONHOLES, seedAutonomyFor } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
 import {
   isValidSupportAddress,
@@ -643,10 +642,15 @@ export async function savePastMailChoice(
 
 /**
  * Step 4's last click (W-9, W-10): the chosen starting autonomy applies to
- * every pigeonhole (the prototype's step 4 is one choice for the whole
- * workspace — "Pick a starting point for every pigeonhole"), then the leash
- * comes off and setup is finished. Unknown levels are refused loudly — the
- * UI only offers the three.
+ * the pigeonholes still sitting on their seed defaults (the prototype's
+ * step 4 is one choice for the whole workspace — "Pick a starting point for
+ * every pigeonhole"), then the leash comes off and setup is finished.
+ * Unknown levels are refused loudly — the UI only offers the three.
+ *
+ * OD-9 S-2: a replay never overwrites an autonomy level an owner set in
+ * Pigeonholes settings (W-45's edit dialog writes it straight onto the row,
+ * away from its seed default) — the bulk set reaches only the untouched
+ * defaults. The updates commit together with the setup-finished stamp.
  */
 export async function releaseAmi(
   db: AnyDb,
@@ -657,9 +661,16 @@ export async function releaseAmi(
   if (!isAutonomyLevel(input.startingAutonomy)) {
     throw new Error(`Unknown leash level: ${input.startingAutonomy}`);
   }
-  await updatePigeonholeAutonomyForAll(db, {
-    organizationId,
-    autonomy: input.startingAutonomy,
+  const holes = await listPigeonholes(db, organizationId);
+  const atSeedDefault = holes.filter((hole) => hole.autonomy === seedAutonomyFor(hole.nameKey));
+  await db.transaction(async (tx) => {
+    for (const hole of atSeedDefault) {
+      await updatePigeonholeAutonomy(tx, {
+        organizationId,
+        pigeonholeId: hole.id,
+        autonomy: input.startingAutonomy,
+      });
+    }
   });
   await updateOrganization(db, organizationId, { setupFinishedAt: now });
 }

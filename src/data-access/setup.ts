@@ -158,18 +158,6 @@ export async function updatePigeonholeAutonomy(
     );
 }
 
-/** Sets every pigeonhole's autonomy at once — step 4's one starting choice
- *  for the whole workspace (first-run.html onboarding-autonomy). */
-export async function updatePigeonholeAutonomyForAll(
-  db: AnyDb,
-  input: { organizationId: string; autonomy: string },
-): Promise<void> {
-  await db
-    .update(pigeonhole)
-    .set({ autonomy: input.autonomy })
-    .where(eq(pigeonhole.organizationId, input.organizationId));
-}
-
 export type ConnectorRow = typeof connector.$inferSelect;
 
 /**
