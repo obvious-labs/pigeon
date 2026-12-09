@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 
 import { getAuth } from '@/auth';
 import { readAuthSession } from '@/auth/session';
@@ -20,6 +21,13 @@ import { getInvitationDetail } from '@/core/team/data';
  * link, which renders the prototype's used-or-expired words.
  */
 export async function acceptInvitationAction(invitationId: string): Promise<void> {
+  // Zod first (OD10-10): a hand-forged id never reaches the service. The
+  // refusal is the link page's own used-or-expired words — this edge's
+  // every outcome is a redirect, so there is no envelope to draw
+  // (the OD10-10 exemption, written down).
+  if (!z.string().min(1).max(200).safeParse(invitationId).success) {
+    redirect('/join/');
+  }
   const session = await readAuthSession();
   if (!session) {
     // Signed out again (cookie expired between render and click): finish
@@ -56,6 +64,11 @@ export async function acceptInvitationAction(invitationId: string): Promise<void
  * 15 minutes) and the acceptance runs against that session.
  */
 export async function joinInvitationAction(invitationId: string): Promise<void> {
+  // Same Zod gate as the accept path (OD10-10): the id may spend an
+  // email, never more.
+  if (!z.string().min(1).max(200).safeParse(invitationId).success) {
+    redirect('/join/');
+  }
   const existing = await readAuthSession();
   if (existing) {
     // Signed in after all (cookie landed between render and click): the
