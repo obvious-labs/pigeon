@@ -9,7 +9,6 @@ import {
   releaseAmi,
   runSetupRead,
   savePastMailChoice,
-  setAutonomy,
   startGmailConsent,
   type AutonomyLevel,
   type PastMailChoice,
@@ -66,15 +65,21 @@ export async function savePastMailChoiceAction(choice: PastMailChoice): Promise<
   return { ok: true };
 }
 
-/** Step 4's leash: one pigeonhole's level (W-9). */
-export async function setAutonomyAction(
-  pigeonholeId: string,
-  level: AutonomyLevel,
-): Promise<ActionResult> {
+/**
+ * Step 4's last click (W-9): the chosen starting autonomy applies to every
+ * pigeonhole, then the leash comes off and setup is finished. The level
+ * rides with the release because the prototype's step 4 is one choice for
+ * the whole workspace, not one per hole.
+ */
+export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<ActionResult> {
   const { db, organizationId } = await workspace();
-  await setAutonomy(db, { organizationId, pigeonholeId, level });
+  await releaseAmi(db, organizationId, { startingAutonomy });
   revalidatePath('/onboarding');
-  return { ok: true };
+  // Whole-page navigation with the release flag: a replay's wizard must show
+  // the "All set" screen after this click, and ?released=1 is what tells it
+  // the release just landed (see wizard-view.ts — a replay cannot infer it
+  // from `finished`, which was already true when the replay began).
+  return { ok: true, url: '/onboarding?released=1' };
 }
 
 /** Back and the step rail: reopen any step the workspace has reached (W-6). */
@@ -83,18 +88,6 @@ export async function goToStepAction(step: number): Promise<ActionResult> {
   await goToSetupStep(db, { organizationId, step });
   revalidatePath('/onboarding');
   return { ok: true };
-}
-
-/** Step 4's last click: the leash comes off and setup is finished (W-9). */
-export async function releaseAction(): Promise<ActionResult> {
-  const { db, organizationId } = await workspace();
-  await releaseAmi(db, organizationId);
-  revalidatePath('/onboarding');
-  // Whole-page navigation with the release flag: a replay's wizard must show
-  // the "All set" screen after this click, and ?released=1 is what tells it
-  // the release just landed (see wizard-view.ts — a replay cannot infer it
-  // from `finished`, which was already true when the replay began).
-  return { ok: true, url: '/onboarding?released=1' };
 }
 
 /**

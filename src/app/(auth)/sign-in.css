@@ -172,6 +172,11 @@ img {
 
 .sign-in-title {
   margin: 0 0 var(--space-1);
+  /* The prototype's h1 keeps the browser's default heading sizing (2em of
+     the 14px body = 28px, bold); Tailwind's preflight strips both, so the
+     built title rendered smaller than the prototype's (fidelity row 8). */
+  font-size: 28px;
+  font-weight: 700;
 }
 
 .sign-in-outcome {
