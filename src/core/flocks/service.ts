@@ -41,7 +41,9 @@ import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
 import { addMessage } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
-import { flockLiveConnectors } from './connectors';
+import { githubConnectorForWorkspace } from './connectors';
+import { getEnv } from '@/env';
+import { getDb } from '@/db';
 import { returnFlightEmailSubject, UNKNOWN_ISSUE_COPY } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
 import type { EmailConnector } from '@/integrations/email/types';
@@ -667,7 +669,9 @@ export async function sendFlockUpdate(
  * every in-the-air flock with a linked issue, asks GitHub whether the
  * pull request that fixes it merged, and lands the ones that did. The
  * GitHub double's scripted pull request is the checker's lever: a
- * checker flips it to merged and runs this job on demand.
+ * checker flips it to merged and runs this job on demand. A workspace
+ * with no GitHub connector (never connected, or the adapter unavailable)
+ * is skipped, not failed.
  */
 export async function checkFlockLandings(
   db: AnyDb,
@@ -706,7 +710,7 @@ export async function checkFlockLandings(
 /** The cron's sweep: the landing check across every workspace (K-9). */
 export async function checkAllFlockLandings(
   db: AnyDb,
-  github: GithubConnector | null,
+  buildGithub: (organizationId: string) => Promise<GithubConnector | null>,
   connectors: FlockDeliveryConnectors,
 ): Promise<{ landed: string[]; notes: number; failed: number }> {
   const candidates = await findOpenFlocksWithIssue(db);
@@ -714,6 +718,7 @@ export async function checkAllFlockLandings(
   let notes = 0;
   let failed = 0;
   for (const candidate of candidates) {
+    const github = await buildGithub(candidate.organizationId);
     const result = await checkFlockLandings(db, github, connectors, {
       organizationId: candidate.organizationId,
     });
@@ -755,7 +760,8 @@ export async function simulateFlockMerge(
     flockId: input.flockId,
     issueStatus: 'shipped',
   });
-  const result = await checkFlockLandings(db, flockLiveConnectors().github, connectors, {
+  const github = await githubConnectorForWorkspace(getDb(), getEnv(), flockRow.organizationId);
+  const result = await checkFlockLandings(db, github, connectors, {
     organizationId: flockRow.organizationId,
   });
   return { ok: true, ...result };

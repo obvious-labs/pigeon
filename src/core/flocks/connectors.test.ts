@@ -12,26 +12,25 @@ afterEach(() => {
 });
 
 describe('flockLandingsConnectors', () => {
-  it('returns the emulated connectors in emulated mode', () => {
+  it('returns the emulated delivery connectors in emulated mode', () => {
     mockedEnv.mockReturnValue({ appEnv: 'ci' } as ReturnType<typeof getEnv>);
 
-    const { github, delivery } = flockLandingsConnectors();
+    const wiring = flockLandingsConnectors();
 
-    expect(github).not.toBeNull();
-    expect(delivery.slack).toBeDefined();
-    expect(delivery.email).toBeDefined();
+    expect(wiring.githubConnectorForWorkspace).toBeInstanceOf(Function);
+    expect(wiring.delivery.slack).toBeDefined();
+    expect(wiring.delivery.email).toBeDefined();
   });
 
-  it('returns a null GitHub and undefined Slack connector in production mode (decision 0008)', () => {
+  it('builds no delivery Slack connector in production when none exists (decision 0008)', () => {
     mockedEnv.mockReturnValue({
       appEnv: 'production',
       resendApiKey: 're_live_abc123',
     } as ReturnType<typeof getEnv>);
 
-    const { github, delivery } = flockLandingsConnectors();
+    const wiring = flockLandingsConnectors();
 
-    expect(github).toBeNull();
-    expect(delivery.slack).toBeUndefined();
-    expect(delivery.email).toBeDefined();
+    expect(wiring.delivery.slack).toBeUndefined();
+    expect(wiring.delivery.email).toBeDefined();
   });
 });

@@ -49,17 +49,18 @@ describe('resolveAdapterMode', () => {
 });
 
 describe('adapter factories', () => {
-  // Four connectors still have no real implementation: they refuse real
-  // modes outright. Gmail and the Ami model have real adapters (decision
-  // 0008's connection packages) — theirs is a credentials contract: they
-  // refuse to run in a real mode without the credential that mode needs,
-  // never falling back to the emulated double. Stripe's real adapter
-  // answers real modes too, and refuses a live account at connect time
-  // with the W-54 sentence (tested against the service in the DB suite).
+  // Three connectors still have no real implementation: they refuse real
+  // modes outright. Gmail, Stripe and the Ami model have real adapters
+  // (decision 0008's connection packages) — theirs is a credentials
+  // contract: they refuse to run in a real mode without the credential
+  // that mode needs, never falling back to the emulated double. Stripe's
+  // real adapter answers real modes too, and refuses a live account at
+  // connect time with the W-54 sentence (tested against the service in
+  // the DB suite). GitHub's real adapter rides the workspace's stored
+  // installation id the same way.
   const notImplemented = [
     ['Slack', createSlackConnector],
     ['Notion', createNotionConnector],
-    ['GitHub', createGithubConnector],
     ['the chat widget', createChatWidgetConnector],
   ] as const;
 
@@ -94,6 +95,29 @@ describe('adapter factories', () => {
 
   it('drives the real Gmail adapter from the stored consent token', () => {
     const adapter = createGmailConnector('development', undefined, { accessToken: 'token' });
+    expect(adapter).toBeDefined();
+    void adapter;
+  });
+
+  it('refuses a real GitHub without the workspace connection the callback stored', () => {
+    expect(() => createGithubConnector('development')).toThrow(CredentialModeError);
+    expect(() => createGithubConnector('production')).toThrow(
+      /workspace connection the callback stored/,
+    );
+  });
+
+  it('refuses a real GitHub without the App credentials the environment holds', () => {
+    expect(() => createGithubConnector('production', undefined, { installationId: '123' })).toThrow(
+      /GITHUB_APP_ID/,
+    );
+  });
+
+  it('drives the real GitHub adapter from the stored installation id', () => {
+    const adapter = createGithubConnector('production', undefined, {
+      installationId: '123',
+      appId: '5894196',
+      privateKey: 'key',
+    });
     expect(adapter).toBeDefined();
     void adapter;
   });

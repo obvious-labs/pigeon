@@ -1,10 +1,11 @@
 'use server';
 
 import { requireAuthSession } from '@/auth/session';
-import { flockLiveConnectors } from '@/core/flocks/connectors';
+import { githubConnectorForWorkspace } from '@/core/flocks/connectors';
 import { linkIssue } from '@/core/flocks/service';
 import { resolveWorkspaceId } from '@/core/workspace';
 import { getDb } from '@/db';
+import { getEnv } from '@/env';
 
 /**
  * The flock detail's issue-link action (K-6): the number is validated
@@ -25,7 +26,16 @@ export async function linkIssueAction(
   if (!organizationId) {
     throw new Error(`No workspace for user ${user.id}`);
   }
-  return linkIssue(db, flockLiveConnectors().github, {
+  // The workspace's own GitHub connection answers the lookup; with none,
+  // the action refuses with the connect copy instead of crashing.
+  const github = await githubConnectorForWorkspace(db, getEnv(), organizationId);
+  if (!github) {
+    return {
+      ok: false,
+      reason: 'GitHub is not connected for this workspace. Connect it on the Connectors page.',
+    };
+  }
+  return linkIssue(db, github, {
     organizationId,
     flockId,
     repo,
