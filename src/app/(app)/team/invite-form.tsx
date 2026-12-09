@@ -37,7 +37,7 @@ export function InviteForm({
       <form action={formAction} noValidate>
         <Field
           label="Email"
-          id="invite-email"
+          id="invite-email-input"
           state={state?.tone === 'error' ? 'error' : 'default'}
         >
           <input
