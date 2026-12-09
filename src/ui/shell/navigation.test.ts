@@ -11,6 +11,7 @@ const FRESH: ShellSidebarCounts = {
   connectorsConnected: 0,
   connectorsTotal: 0,
   amiAnsweredToday: 0,
+  amiPaused: false,
 };
 
 /** The Bird Seed demo workspace's numbers (W-12), reached only with data. */
@@ -22,6 +23,7 @@ const DEMO: ShellSidebarCounts = {
   connectorsConnected: 6,
   connectorsTotal: 6,
   amiAnsweredToday: 38,
+  amiPaused: false,
 };
 
 describe('liveView (W-63)', () => {

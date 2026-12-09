@@ -1,0 +1,293 @@
+/* The Ami screen (T6), cut from design/prototypes/tune.html (#ami) and its
+   pattern reference (design/system/reference/patterns/tune.css). Raw values
+   live in the design system's tokens; nothing here invents one. */
+
+.ami {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  max-width: var(--content-max);
+  padding: 28px clamp(16px, 3vw, 40px) 40px;
+}
+
+.ami-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.ami-head-id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4h);
+  min-width: 0;
+}
+
+.ami-bird {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.ami-head-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+  min-width: 0;
+}
+
+.ami-head-words h1 {
+  margin: 0;
+}
+
+.ami-head-sub {
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.ami-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.ami-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  align-items: flex-start;
+}
+
+.ami-log {
+  gap: 0;
+  flex: 999 1 440px;
+  min-width: 0;
+}
+
+.ami-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-4h) var(--space-5);
+}
+
+.ami-log-head h2,
+.ami-side h2,
+.ami-rules h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.ami-log-note {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ami-log-row {
+  padding: 14px var(--space-5);
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+}
+
+.ami-log-time {
+  flex: none;
+  width: 64px;
+  min-width: 64px;
+}
+
+.ami-log-words {
+  flex: 999 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ami-log-headline {
+  font-weight: 500;
+}
+
+.ami-log-context {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ami-log-empty {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-secondary);
+}
+
+.ami-side {
+  flex: 1 1 400px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.ami-autonomy-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+  padding: 10px 0;
+}
+
+.ami-autonomy-name {
+  font-weight: 500;
+}
+
+.ami-autonomy-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.ami-connector-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.ami-connector-name {
+  font-weight: 500;
+}
+
+.ami-connector-detail {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ami-rules {
+  gap: var(--space-3);
+}
+
+.ami-rule-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ami-rule-list li {
+  overflow-wrap: anywhere;
+}
+
+.ami-rule-remove {
+  margin-left: var(--space-2);
+}
+
+.ami-rule-empty {
+  color: var(--text-secondary);
+}
+
+.ami-rule-add {
+  align-self: flex-start;
+}
+
+.ami-rule-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.ami-rule-form .pg-field {
+  flex: 1 1 280px;
+  max-width: none;
+}
+
+.ami-rule-status {
+  margin: 0;
+}
+
+.ami-pause-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ami-pause-word {
+  font-weight: 600;
+}
+
+/* The shared prototype classes the Ami screens draw and the app does not
+   yet own elsewhere (flocks.css owns its own copy; the prototypes draw
+   these from tune.css). */
+
+.pg-t-page {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pg-t-body {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.pg-t-ui {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.pg-t-meta {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.pg-t-data {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.pg-row-time {
+  font-family: var(--font-mono);
+  color: var(--text-meta);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (max-width: 799px) {
+  .ami-header-actions {
+    flex: 1 1 100%;
+  }
+
+  .ami-header-button {
+    width: 100%;
+  }
+
+  .ami-autonomy-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ami-autonomy-pills > * {
+    min-width: 0;
+    padding-inline: var(--space-2);
+    flex: 1 1 0;
+  }
+}

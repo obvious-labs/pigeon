@@ -36,6 +36,8 @@ export interface ShellSidebarCounts {
   connectorsTotal: number;
   /** Replies Ami sent by itself during the current UTC day. */
   amiAnsweredToday: number;
+  /** Whether "Pause Ami" is on (W-43): the status line shows "Ami is paused". */
+  amiPaused: boolean;
 }
 
 /** A view's live words: the accessible label and the visible count badge. */

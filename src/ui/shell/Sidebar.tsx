@@ -16,6 +16,7 @@ import {
   markerForSlug,
   sidebarAmiPaused,
 } from './navigation';
+import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import { Marker } from '../../../design/system/components/Marker';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
@@ -33,6 +34,10 @@ export interface SidebarProps {
   find?: ReactNode;
   /** The signed-in session person; without it the demo person shows. */
   person?: ShellPerson;
+  /** Resumes Ami from the paused status line (W-43). */
+  onResumeAmi?: () => Promise<void>;
+  /** Renames the workspace from the account menu's dialog (W-49). */
+  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
 }
 
 /**
@@ -48,6 +53,8 @@ export function Sidebar({
   counts,
   find,
   person,
+  onResumeAmi,
+  onRenameWorkspace,
 }: SidebarProps) {
   // The signed-in person; DEMO_PERSON only when no session person was
   // passed (shell previews), the Bird Seed demo workspace's Wren (Q-6).
@@ -59,6 +66,7 @@ export function Sidebar({
   const activeHole = counts?.holes.find((hole) => hole.slug === activePigeonholeSlug);
 
   const [accountOpen, setAccountOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
 
   return (
     <aside className="shell-side">
@@ -122,20 +130,30 @@ export function Sidebar({
       </nav>
       {/* The status line's numbers come from the workspace's own day
           (W-63); the prototype's "38 answered alone today" shows only in
-          previews that pass no counts. On a pigeonhole whose autonomy
-          pauses Ami, the line reads paused — derived from the same hole
-          row the conversation page reads, one source of truth (T5 anomaly
-          a). */}
-      <AmiStatus
-        state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
-        detail={
-          counts
-            ? activeHole && !activeHole.amiMayDraft
-              ? sidebarAmiPaused(activeHole.name)
-              : amiStatusDetail(counts)
-            : '38 answered alone today. 6 drafts wait for you.'
-        }
-      />
+          previews that pass no counts. A paused workspace shows "Ami is
+          paused" with its resume action (W-43). On a pigeonhole whose
+          autonomy pauses Ami, the line reads paused — derived from the same
+          hole row the conversation page reads, one source of truth (T5
+          anomaly a). The workspace pause wins when both apply. */}
+      {counts?.amiPaused ? (
+        <AmiStatus
+          state="paused"
+          detail="Messages are still sorted, and nothing is drafted or sent."
+          resumeLabel={onResumeAmi ? 'Resume Ami' : undefined}
+          onResume={onResumeAmi}
+        />
+      ) : (
+        <AmiStatus
+          state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
+          detail={
+            counts
+              ? activeHole && !activeHole.amiMayDraft
+                ? sidebarAmiPaused(activeHole.name)
+                : amiStatusDetail(counts)
+              : '38 answered alone today. 6 drafts wait for you.'
+          }
+        />
+      )}
       <SideItem href="/feedback" label="Feedback, 0 open" count="0">
         Feedback
       </SideItem>
@@ -150,9 +168,21 @@ export function Sidebar({
           onClick={() => setAccountOpen((open) => !open)}
         />
         {accountOpen ? (
-          <AccountMenu person={me} onClose={() => setAccountOpen(false)} onSignOut={onSignOut} />
+          <AccountMenu
+            person={me}
+            onClose={() => setAccountOpen(false)}
+            onSignOut={onSignOut}
+            onRename={onRenameWorkspace ? () => setRenaming(true) : undefined}
+          />
         ) : null}
       </div>
+      {renaming && onRenameWorkspace ? (
+        <RenameWorkspaceDialog
+          currentName={me.workspace}
+          rename={onRenameWorkspace}
+          onClose={() => setRenaming(false)}
+        />
+      ) : null}
     </aside>
   );
 }
@@ -166,10 +196,13 @@ function AccountMenu({
   person,
   onClose,
   onSignOut,
+  onRename,
 }: {
   person: ShellPerson;
   onClose: () => void;
   onSignOut: () => Promise<void>;
+  /** Opens the rename dialog; absent in previews without the action. */
+  onRename?: () => void;
 }) {
   return (
     <div className="shell-menu-anchor">
@@ -181,7 +214,7 @@ function AccountMenu({
         <MenuItem href="/team">Team</MenuItem>
         <MenuItem href="/billing">Billing</MenuItem>
         <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
-        <MenuItem onClick={onClose}>Rename workspace</MenuItem>
+        <MenuItem onClick={onRename ?? onClose}>Rename workspace</MenuItem>
         <MenuItem onClick={onSignOut}>Sign out</MenuItem>
       </Menu>
     </div>

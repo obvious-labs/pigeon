@@ -61,6 +61,12 @@ export const pigeonhole = pgTable(
     nameKey: text('name_key').notNull(),
     description: text('description').notNull().default(''),
     ownerId: text('owner_id').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Where Ami's output goes when this hole is not owned by a member:
+     * a member id, 'everyone', 'ami', or null for unassigned. Distinct
+     * from ownerId so special destinations survive member deletion.
+     */
+    goesTo: text('goes_to'),
     autonomy: text('autonomy').notNull().default('draft_only'),
     confidenceThreshold: integer('confidence_threshold').notNull().default(60),
     color: text('color').notNull().default('gray'),
@@ -319,9 +325,15 @@ export const activityLog = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
-    conversationId: text('conversation_id')
-      .notNull()
-      .references(() => conversation.id, { onDelete: 'cascade' }),
+    /**
+     * The conversation the entry is about. Null for workspace-level
+     * entries that belong to no single conversation (W-43's pause, W-46's
+     * autonomy and pigeonhole edits, W-49's rename): the log is still one
+     * append-only record of who did what.
+     */
+    conversationId: text('conversation_id').references(() => conversation.id, {
+      onDelete: 'cascade',
+    }),
     /** sorted | drafted | sent | approved | edited | undone | refunded | moved | assigned | handed_off | looped_in | flock_matched */
     action: text('action').notNull(),
     detail: text('detail'),
