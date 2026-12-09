@@ -5,3 +5,5 @@
 **Consequences:** OAuth apps for Google, Slack, Notion and GitHub must be registered by a person in each console (redirect URLs known after first deploy). Hand-written fakes only where the emulator lacks coverage.
 **Confirmation:** Adapter tests assert scope limits; the startup guard blocks production credentials off production.
 **Revisit when:** A connector needs write access beyond the criteria (refused: nothing beyond criteria).
+
+**Amended 2026-12-09 (todo_O780tOC1):** The mode guard now runs in both directions for mailbox reads — `assertNotEmulatedOnDeployed` (`src/integrations/modes.ts`) makes a deployed environment (preview, production) refuse the emulated adapter even when a caller forces the mode, pinned by `service.db.test.ts`. Prompt: the T12/T13/T15 "demo mail in production onboarding" report traced to hard-coded prototype copy in the setup wizard's past-mail preview (see BUILD-NOTES), not to the adapter path; the guard addition is defense in depth.
