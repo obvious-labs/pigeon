@@ -29,6 +29,17 @@ export interface GmailDouble extends GmailConnector {
   /** Everything sendReply accepted, oldest first. */
   readonly outbox: readonly SentEmail[];
   readonly supportAddress: string;
+  /**
+   * The sync surface (OD-5): deliver a new inbound mail as Gmail would —
+   * into the inbox, with a history entry — then read history and full
+   * messages the way the sync engine does. Tests drive time by calling
+   * deliverInbound, not by sleeping out a poll.
+   */
+  deliverInbound(email: IncomingEmail & { id?: string }): { id: string; historyId: string };
+  /** The sync's history read: message ids added after a cursor. */
+  historyList(startHistoryId: string): { messageIds: string[]; nextHistoryId: string };
+  /** The sync's full-body read for one message id. */
+  messageFull(id: string): IncomingEmail & { id: string };
 }
 
 const DEFAULT_SUPPORT_ADDRESS = 'support@birdseed.example';
@@ -77,11 +88,42 @@ export function createGmailDouble(config: GmailDoubleConfig = {}): GmailDouble {
   const inbox: IncomingEmail[] = config.inbox ?? defaultInbox(supportAddress);
   const outbox: SentEmail[] = [];
   const { gate, switches } = createFaultGate('Gmail');
+  // The sync's history ledger (OD-5): one entry per delivered mail, the
+  // way Gmail's history records every messageAdded. Monotonic ids; the
+  // cursor a test stores is one of these, and the entry carries the mail
+  // itself so the full-body read answers what was delivered.
+  const history: { id: string; historyId: string; email: IncomingEmail }[] = [];
+  let nextHistoryNumber = 1;
+  let nextMessageNumber = 1;
 
   return {
     switches,
     outbox,
     supportAddress,
+
+    deliverInbound(email) {
+      const id = email.id ?? `msg-${nextMessageNumber}`;
+      nextMessageNumber += 1;
+      inbox.push({ ...email });
+      const historyId = String(nextHistoryNumber);
+      nextHistoryNumber += 1;
+      history.push({ id, historyId, email: { ...email } });
+      return { id, historyId };
+    },
+
+    historyList(startHistoryId) {
+      const cursor = Number(startHistoryId);
+      const messageIds = history
+        .filter((entry) => Number(entry.historyId) > cursor)
+        .map((entry) => entry.id);
+      return { messageIds, nextHistoryId: String(nextHistoryNumber - 1) };
+    },
+
+    messageFull(id) {
+      const entry = history.find((candidate) => candidate.id === id);
+      if (!entry) throw new Error(`Gmail double holds no message ${id}.`);
+      return { ...entry.email, id };
+    },
 
     async fetchMessages() {
       await gate();

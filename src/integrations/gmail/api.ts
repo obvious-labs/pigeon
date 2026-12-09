@@ -37,6 +37,30 @@ interface GmailMessageResponse {
   };
 }
 
+/**
+ * The sync read's shapes (OD-5): a history listing and a full-format
+ * message. Only the fields the sync consumes are typed; Gmail returns
+ * more.
+ */
+interface GmailHistoryListResponse {
+  history?: {
+    id: string;
+    messages?: { id: string; threadId: string }[];
+  }[];
+  historyId?: string;
+}
+
+interface GmailFullMessageResponse extends GmailMessageResponse {
+  payload?: {
+    headers?: { name: string; value: string }[];
+    body?: { data?: string };
+    parts?: {
+      mimeType?: string;
+      body?: { data?: string };
+    }[];
+  };
+}
+
 /** The newest inbox messages, oldest-first, as Pigeon's read expects them. */
 export async function fetchGmailInbox(
   options: GmailApiOptions,
@@ -159,4 +183,147 @@ export function createGmailApiConnector(options: GmailApiOptions): GmailConnecto
       return sendGmailReply(options, request);
     },
   };
+}
+
+/**
+ * The sync read (OD-5, D1/D5): every mailbox change after a stored history
+ * cursor, as Gmail message ids, plus the newest history id to store as the
+ * next cursor. `users.history.list` with a `startHistoryId` replays every
+ * change after that cursor; only messages added to the mailbox
+ * (`messageAdded`) matter for intake — labels moved or deleted are not
+ * new mail. A 404 means the cursor predates Gmail's retention window
+ * (roughly 30 days of history): the caller re-initializes from a full
+ * list, never silently skips.
+ */
+export async function listGmailHistory(
+  options: GmailApiOptions,
+  startHistoryId: string,
+): Promise<{ messageIds: string[]; nextHistoryId: string | undefined }> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const response = await fetchWithDeadline(
+    doFetch,
+    `${GMAIL_API_BASE}/history?startHistoryId=${encodeURIComponent(startHistoryId)}&historyTypes=messageAdded`,
+    { headers: authHeaders(options.accessToken) },
+    GMAIL_TIMEOUT_MS,
+    () => new Error(`Gmail history did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
+  );
+  if (response.status === 404) {
+    // Gmail expired the cursor's history: signal the caller to re-sync.
+    throw new GmailHistoryExpiredError(startHistoryId);
+  }
+  if (!response.ok) {
+    throw new Error(`Gmail history failed (${response.status}).`);
+  }
+  const list = (await response.json()) as GmailHistoryListResponse;
+  const messageIds: string[] = [];
+  for (const entry of list.history ?? []) {
+    for (const message of entry.messages ?? []) {
+      if (!messageIds.includes(message.id)) {
+        messageIds.push(message.id);
+      }
+    }
+  }
+  return { messageIds, nextHistoryId: list.historyId };
+}
+
+/**
+ * The mailbox's current history id (`users.getProfile`): what a first sync
+ * cycle initializes its cursor to, and what an expired cursor re-initializes
+ * to. Not a read of any message — a marker meaning "everything before this
+ * id is either already stored or owned by the backfill".
+ */
+export async function getProfileHistoryId(options: GmailApiOptions): Promise<string> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const response = await fetchWithDeadline(
+    doFetch,
+    `${GMAIL_API_BASE}/profile`,
+    { headers: authHeaders(options.accessToken) },
+    GMAIL_TIMEOUT_MS,
+    () => new Error(`Gmail profile did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
+  );
+  if (!response.ok) {
+    throw new Error(`Gmail profile failed (${response.status}).`);
+  }
+  const profile = (await response.json()) as { historyId?: string };
+  if (!profile.historyId) {
+    throw new Error('Gmail profile returned no historyId; the sync cannot start.');
+  }
+  return profile.historyId;
+}
+
+/** Raised when Gmail no longer holds history for the stored cursor (a 404). */
+export class GmailHistoryExpiredError extends Error {
+  constructor(readonly startHistoryId: string) {
+    super(`Gmail history before ${startHistoryId} has expired; re-sync from a full list.`);
+    this.name = 'GmailHistoryExpiredError';
+  }
+}
+
+/**
+ * One message at `format=full` (OD-5, D5): the body the snippet-only
+ * onboarding read does not carry. Still `gmail.readonly` — no scope
+ * change. Returns null for a message with no sender (a draft), matching
+ * the onboarding read's rule.
+ */
+export async function fetchGmailMessageFull(
+  options: GmailApiOptions,
+  id: string,
+): Promise<SyncedGmailMessage | null> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const response = await fetchWithDeadline(
+    doFetch,
+    `${GMAIL_API_BASE}/messages/${encodeURIComponent(id)}?format=full`,
+    { headers: authHeaders(options.accessToken) },
+    GMAIL_TIMEOUT_MS,
+    () => new Error(`Gmail message ${id} did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
+  );
+  if (!response.ok) {
+    throw new Error(`Gmail message ${id} failed (${response.status}).`);
+  }
+  const raw = (await response.json()) as GmailFullMessageResponse;
+  const headers = raw.payload?.headers ?? [];
+  const header = (name: string) =>
+    headers.find((entry) => entry.name.toLowerCase() === name.toLowerCase())?.value ?? '';
+  const from = header('From');
+  if (!from) return null;
+  return {
+    id: raw.id,
+    threadId: raw.threadId,
+    from,
+    to: header('To'),
+    subject: header('Subject'),
+    body: decodeMimeBody(raw.payload),
+    receivedAt:
+      header('Date') || (raw.internalDate ? new Date(Number(raw.internalDate)).toUTCString() : ''),
+  };
+}
+
+/** A synced message: the provider ids intake needs, plus the full read. */
+export interface SyncedGmailMessage {
+  /** Gmail's message id — the intake-identity dedup key (OD-5, C3). */
+  id: string;
+  threadId: string;
+  from: string;
+  to: string;
+  subject: string;
+  body: string;
+  receivedAt: string;
+}
+
+/**
+ * The text body of a full-format payload: the top-level body when it
+ * carries text, else the first text/plain part of a multipart body.
+ * Gmail encodes MIME bodies base64 (URL-safe); an undecodable body
+ * degrades to empty, the same shape a metadata-only webhook event has.
+ */
+function decodeMimeBody(payload: GmailFullMessageResponse['payload']): string {
+  const direct = payload?.body?.data;
+  if (direct) return decodeBase64UrlUtf8(direct);
+  const part = payload?.parts?.find((entry) => entry.mimeType === 'text/plain');
+  if (part?.body?.data) return decodeBase64UrlUtf8(part.body.data);
+  return '';
+}
+
+function decodeBase64UrlUtf8(data: string): string {
+  return Buffer.from(data, 'base64url').toString('utf8');
 }

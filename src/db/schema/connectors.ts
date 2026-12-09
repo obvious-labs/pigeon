@@ -45,6 +45,13 @@ export const connector = pgTable(
      * says otherwise.
      */
     accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+    /**
+     * Gmail only: the history cursor the sync poll resumes from (OD-5 D2).
+     * Gmail's history API replays every change after this id, so the cursor
+     * — not the process — is the sync's memory: a redeploy between poll
+     * cycles loses nothing. Null until the first sync cycle initializes it.
+     */
+    gmailHistoryId: text('gmail_history_id'),
     /** Chat widget only: the snippet key (C-10). */
     widgetKey: text('widget_key'),
     /** Chat widget only: the words the chat offers before anyone writes (W-57). */
