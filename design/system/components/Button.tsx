@@ -25,6 +25,9 @@ export interface ButtonProps {
   /** Screen-scoped hook class (e.g. ob-sign-out) alongside the pg-btn classes. */
   className?: string;
   'aria-label'?: string;
+  /** Popup state, handed down by MenuPopover (the dock's Menu button). */
+  'aria-expanded'?: boolean;
+  'aria-haspopup'?: 'menu' | 'dialog';
   children: ReactNode;
 }
 
@@ -54,6 +57,8 @@ export function Button({
   style,
   className,
   'aria-label': ariaLabel,
+  'aria-expanded': ariaExpanded,
+  'aria-haspopup': ariaHaspopup,
   children,
 }: ButtonProps) {
   return (
@@ -64,6 +69,8 @@ export function Button({
         .join(' ')}
       aria-pressed={pressed === undefined ? undefined : pressed}
       aria-busy={busy || undefined}
+      aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHaspopup}
       disabled={disabled || busy}
       onClick={onClick}
       style={style}

@@ -6,7 +6,7 @@ import { AmiStatus } from '@design/components/AmiStatus';
 import { Brand } from '@design/components/Brand';
 import { Button } from '@design/components/Button';
 import { Icon } from '@design/components/Icon';
-import { MenuItem } from '@design/components/Menu';
+import { MenuPopover, MenuItem } from '@design/components/Menu';
 import { Marker } from '@design/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
@@ -109,40 +109,31 @@ export interface MenuSheetProps {
   onSignOut: () => Promise<void>;
   /** Opens the rename dialog; absent in previews without the action. */
   onRename?: () => void;
-  onClose: () => void;
 }
 
 /**
- * The Menu sheet, over the bottom dock: the account items. Exported for
- * the same guard test as PagesSheet.
+ * The Menu sheet's body (answer.html #bottom-menu-phone): the workspace
+ * run, then the person block and the account run. The sheet around it —
+ * head, grab handle, scrim, open/close, Escape, outside click, focus
+ * return, scroll lock — belongs to the MenuPopover it renders inside
+ * (contentRole "none": the body owns its own menu runs, so the content
+ * must not sit inside a single role="menu"). Exported for the same
+ * structure guard test as PagesSheet.
  */
-export function MenuSheet({ person, onSignOut, onRename, onClose }: MenuSheetProps) {
+export function MenuSheet({ person, onSignOut, onRename }: MenuSheetProps) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      data-state="open"
-      className="sheet sheet--bottom"
-      aria-label="Menu"
-    >
-      <div className="sheet-head">
-        <span className="sheet-grab" aria-hidden="true" />
-        <h2 className="sheet-title">Menu</h2>
-        <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-      </div>
-      <h3 className="sheet-label">Workspace</h3>
+    <>
+      <h3 className="pg-sheet-label">Workspace</h3>
       <div role="menu">
         <MenuItem href="/feedback">
           <span>Feedback</span>
-          <span className="phone-menu-count">0</span>
+          <span className="pg-phone-menu-count">0</span>
         </MenuItem>
         <MenuItem href="/team">Team</MenuItem>
         <MenuItem href="/billing">Billing</MenuItem>
         <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
       </div>
-      <h3 className="sheet-label">Account</h3>
+      <h3 className="pg-sheet-label">Account</h3>
       <div className="pg-me">
         <Avatar fill={person.avatarFill} ink={person.avatarInk}>
           {person.initials}
@@ -154,14 +145,14 @@ export function MenuSheet({ person, onSignOut, onRename, onClose }: MenuSheetPro
         </span>
       </div>
       <div role="menu">
-        <MenuItem onClick={onRename ?? onClose}>Rename workspace</MenuItem>
+        <MenuItem onClick={onRename}>Rename workspace</MenuItem>
         <MenuItem onClick={onSignOut}>Sign out</MenuItem>
       </div>
-    </div>
+    </>
   );
 }
 
-type Sheet = 'pages' | 'menu' | 'find' | null;
+type Sheet = 'pages' | 'find' | null;
 
 /**
  * The phone frame (below 800px): the ink top bar with the brand and the
@@ -265,32 +256,36 @@ export function PhoneFrame({
             conversations, messages, pages
           </span>
         </button>
-        <Button tone="secondary" onClick={() => openSheet('menu')}>
-          <Icon name="menu" />
-          Menu
-        </Button>
+        <MenuPopover
+          sheet
+          sheetTitle="Menu"
+          sheetGrab
+          contentRole="none"
+          label="Menu"
+          trigger={(props) => (
+            <Button
+              tone="secondary"
+              aria-expanded={props['aria-expanded']}
+              aria-haspopup={props['aria-haspopup']}
+              onClick={props.onClick}
+            >
+              <Icon name="menu" />
+              Menu
+            </Button>
+          )}
+        >
+          <MenuSheet
+            person={me}
+            onSignOut={onSignOut}
+            onRename={onRenameWorkspace ? () => setRenaming(true) : undefined}
+          />
+        </MenuPopover>
       </div>
 
       {sheet ? <div className="scrim" data-state="open" onClick={close} /> : null}
 
       {sheet === 'pages' ? (
         <PagesSheet counts={counts} onResumeAmi={onResumeAmi} onClose={close} />
-      ) : null}
-
-      {sheet === 'menu' ? (
-        <MenuSheet
-          person={me}
-          onSignOut={onSignOut}
-          onRename={
-            onRenameWorkspace
-              ? () => {
-                  close();
-                  setRenaming(true);
-                }
-              : undefined
-          }
-          onClose={close}
-        />
       ) : null}
 
       {renaming && onRenameWorkspace ? (

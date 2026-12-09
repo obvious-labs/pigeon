@@ -381,6 +381,38 @@ Built from: Button (seen in the samples). Import them; don't restyle them here.
 | `Account` | The account menu |  | `tune.html#account-menu` | 208×273 |
 | `Snooze` | Snooze choices |  | `answer.html#inbox-snooze` | 220×168 |
 
+## Components/MenuPopover
+
+*component.* The trigger and its menu as one thing: it owns open and close, Escape, outside-click close, arrow-key navigation, focus return to the trigger on every close path, and edge flipping. On the phone (under 800px) a `sheet` menu opens as a titled bottom sheet instead.
+
+**Rules.** Call sites pass the trigger and the items and wire none of the behavior themselves — no local open state, no Escape or outside-click listeners, no focus bookkeeping. A menu whose items would cross the viewport's lower edge opens upward (the account menu at the foot of the sidebar). Choosing an item closes the menu; the call site's `onClick` carries only the action.
+
+**When to use something else.** For the main navigation, show it. For a dialog with form fields, use a Dialog. For one or two actions, show buttons.
+
+**Do**
+
+- Spread the trigger props the popover hands you onto your trigger element; add nothing else to it.
+- Use `contentRole="region"` for a labeled panel of links (Find's matches); the field keeps the keystrokes.
+- Use `contentRole="none"` for a composite sheet body that owns its own menu runs (the phone account Menu sheet).
+
+**Don't**
+
+- Don't keep a second copy of open/close, Escape, outside-click or focus-return code at a call site; if it is missing from the popover, add it there.
+- Don't nest a menu inside a dialog; Escape closes the topmost surface only.
+
+**Accessibility.** The trigger gets aria-expanded and aria-haspopup ("menu", or "dialog" for a phone sheet); focus moves to the first item on open (a region keeps it on the trigger) and returns to the trigger on every close path — Escape, outside click, item activation, unmount.
+
+**Keyboard.** Enter, Space or Arrow Down opens it; arrow keys move, Home and End jump to the ends; Enter chooses; Tab closes; Escape closes and returns focus to the trigger.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Closed` | The trigger, menu not open |  | `answer.html#inbox-snooze` | — |
+| `Open` | Open under its trigger |  | `answer.html#inbox-snooze` | — |
+| `FlippedAbove` | Flipped above when the room below is short |  | `tune.html#account-menu` | — |
+| `Region` | Region of links, Find's matches |  | `tune.html#side-find` | — |
+| `SheetPhone` | Phone sheet, Snooze until (390 px) |  | `answer.html#inbox-snooze-phone` | 390×844 (phone) |
+| `SheetGrabPhone` | Phone sheet with the grab handle, the Menu sheet (390 px) |  | `answer.html#bottom-menu-phone` | 390×844 (phone) |
+
 ## Components/Notice
 
 *component.* A short message inside a page or card, such as a bad API key.

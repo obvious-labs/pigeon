@@ -18,6 +18,7 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
+import { listPigeonholeRows } from './queue';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
@@ -299,6 +300,16 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(handed.phase).toBe('person');
     expect(handed.messages.at(-1)?.role).toBe('ami');
     expect(handed.messages.at(-1)?.body).toContain('Wren');
+
+    // A visitor tap is not an Ami step-back, so no step-back reason is
+    // recorded and no reason chip words on the Needs a human row (W-34).
+    const handedRow = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, before.conversationId));
+    expect(handedRow[0]?.handoffReason).toBeNull();
+    const queueRows = await listPigeonholeRows(db, orgId, needsHumanId, 'all');
+    expect(queueRows.find((row) => row.id === before.conversationId)?.reasonChip).toBeNull();
 
     // Wren replies through the shared conversation domain; the visitor's
     // poll sees it in the same thread.

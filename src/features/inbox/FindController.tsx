@@ -6,10 +6,18 @@
  * Enter jumps to the top conversation match; Escape clears through the
  * SideFind pattern's own handler. On the phone the same component feeds
  * the shell's Find sheet (variant="sheet").
+ *
+ * The results panel is the library MenuPopover (woc_dsMenu1) in its
+ * controlled mode: the popover owns Escape, outside-click close and focus
+ * return; the query owns `open` (results or not). The panel is a labeled
+ * region of links, not a menu — the prototypes draw it role="region"
+ * (answer.html #inbox-find) — so the popover keeps focus in the field and
+ * leaves positioning to the pattern's own fixed CSS (anchored={false}).
  */
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { MenuPopover } from '@design/components/Menu';
 import { SideFind } from '@design/patterns/app-shell/side-find/SideFind';
 import { NO_MATCHES } from '@/core/find/find';
 
@@ -83,6 +91,47 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
   const showPanel = variant === 'panel' && results !== null;
   const matched = (results?.conversations.length ?? 0) + (results?.pigeonholes.length ?? 0) > 0;
 
+  const resultLinks = matched ? (
+    <>
+      {results?.pigeonholes.map((hole) => (
+        <a key={hole.href} className="pg-menu-item pg-find-result" href={hole.href}>
+          <span>{hole.name}</span>
+          <span className="pg-find-detail">Pigeonhole</span>
+        </a>
+      ))}
+      {results?.conversations.map((hit) => (
+        <a key={hit.href} className="pg-menu-item pg-find-result" href={hit.href}>
+          <span>{hit.subject}</span>
+          <span className="pg-find-detail">{hit.name}</span>
+        </a>
+      ))}
+    </>
+  ) : (
+    <div className="pg-find-empty">
+      <b>{NO_MATCHES}</b>
+      <span>Try different words.</span>
+    </div>
+  );
+
+  if (variant === 'sheet') {
+    // The phone sheet keeps its own layout (the shell's Find dialog holds
+    // the results inline); the popover's controlled close paths still
+    // apply through the panel variant alone.
+    return (
+      <div
+        className="pg-side-find-wrap"
+        onInputCapture={(event) => {
+          if (event.target instanceof HTMLInputElement) {
+            setQuery(event.target.value);
+          }
+        }}
+      >
+        <SideFind onSearch={onSearch} />
+        {results !== null ? resultLinks : null}
+      </div>
+    );
+  }
+
   return (
     <div
       className="pg-side-find-wrap"
@@ -92,65 +141,25 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
         }
       }}
     >
-      <SideFind onSearch={onSearch} />
-      {showPanel ? (
-        <div className="pg-menu pg-side-find-panel" role="region" aria-label="Matches">
-          {matched ? (
-            <>
-              {results?.pigeonholes.map((hole) => (
-                <a
-                  key={hole.href}
-                  className="pg-menu-item pg-find-result"
-                  href={hole.href}
-                  onClick={() => setResults(null)}
-                >
-                  <span>{hole.name}</span>
-                  <span className="pg-find-detail">Pigeonhole</span>
-                </a>
-              ))}
-              {results?.conversations.map((hit) => (
-                <a
-                  key={hit.href}
-                  className="pg-menu-item pg-find-result"
-                  href={hit.href}
-                  onClick={() => setResults(null)}
-                >
-                  <span>{hit.subject}</span>
-                  <span className="pg-find-detail">{hit.name}</span>
-                </a>
-              ))}
-            </>
-          ) : (
-            <div className="pg-find-empty">
-              <b>{NO_MATCHES}</b>
-              <span>Try different words.</span>
-            </div>
-          )}
-        </div>
-      ) : null}
-      {variant === 'sheet' && results !== null ? (
-        matched ? (
-          <div role="region" aria-label="Matches">
-            {results?.pigeonholes.map((hole) => (
-              <a key={hole.href} className="pg-menu-item pg-find-result" href={hole.href}>
-                <span>{hole.name}</span>
-                <span className="pg-find-detail">Pigeonhole</span>
-              </a>
-            ))}
-            {results?.conversations.map((hit) => (
-              <a key={hit.href} className="pg-menu-item pg-find-result" href={hit.href}>
-                <span>{hit.subject}</span>
-                <span className="pg-find-detail">{hit.name}</span>
-              </a>
-            ))}
-          </div>
-        ) : (
-          <div className="pg-find-empty">
-            <b>{NO_MATCHES}</b>
-            <span>Try different words.</span>
-          </div>
-        )
-      ) : null}
+      <MenuPopover
+        open={showPanel}
+        onOpenChange={(next) => {
+          if (!next) {
+            setResults(null);
+            setQuery('');
+          }
+        }}
+        contentRole="region"
+        label="Matches"
+        anchored={false}
+        contentClassName="pg-side-find-panel"
+        // The field is not a menu trigger (the prototype draws no
+        // aria-expanded or haspopup on it) and typing owns `open`, so the
+        // handed-down trigger props are deliberately unused here.
+        trigger={() => <SideFind onSearch={onSearch} />}
+      >
+        {resultLinks}
+      </MenuPopover>
     </div>
   );
 }
