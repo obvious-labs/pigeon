@@ -73,3 +73,30 @@ describe('the widget Manage dialog Escape contract', () => {
     expect(dialog).toMatch(/opener\.focus\(\)/);
   });
 });
+
+describe('the GitHub connect dialog error contract (W-56)', () => {
+  it('closes the connect dialog when the action refuses, so the alert is readable', () => {
+    // The refusal draws on the connector card (ob-connector-error), which sits
+    // under the open dialog's fixed scrim — the Continue handler must close
+    // the dialog on error or a misconfigured deployment looks like silence.
+    expect(buttons).toContain('connect(connectGithubAction, () => setOpen(null))');
+  });
+
+  it('runs the error-close in the refusal branch, before navigation', () => {
+    const hook = buttons.match(/function useConnectAction[\s\S]*?\n}/)?.[0];
+    expect(hook, 'useConnectAction is defined').toBeTruthy();
+    // The refusal branch: set the error, then the caller's close, then return —
+    // never reaching the reload/navigation branches.
+    const refusal = hook!.match(/if \(!result\.ok\) \{[\s\S]*?\n      \}/)?.[0];
+    expect(refusal, 'the refusal branch is present').toBeTruthy();
+    expect(refusal).toContain('setError(result.error)');
+    expect(refusal).toContain('onError?.()');
+    expect(refusal).toContain('return;');
+    expect(refusal).not.toContain('reload');
+    expect(refusal).not.toContain('assign');
+  });
+
+  it('draws the refusal as a visible alert on the card', () => {
+    expect(buttons).toMatch(/<p className="ob-connector-error" role="alert">/);
+  });
+});

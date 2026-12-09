@@ -21,6 +21,29 @@ export function githubApiHeaders(token: string): Record<string, string> {
   };
 }
 
+/**
+ * Normalizes a stored PEM private key to the strict form node:crypto signs.
+ * Secret stores mangle PEMs in every shape — escaped newlines, one flattened
+ * single line, space-collapsed wraps — and OpenSSL refuses anything but the
+ * 64-character body (ERR_OSSL_UNSUPPORTED), which surfaces downstream as a
+ * connect failure. Strips the header/footer, removes every whitespace
+ * character from the base64 body, re-chunks at 64 and re-wraps, so a
+ * flattened key signs exactly like a properly formatted one. A value without
+ * recognizable PEM markers is returned untouched and fails loudly at the
+ * signer — never silently rewritten into a different key.
+ */
+export function normalizePem(privateKey: string): string {
+  const pem = privateKey.replace(/\\n/g, '\n');
+  const header = pem.match(/-----BEGIN [^-]+-----/)?.[0];
+  const footer = pem.match(/-----END [^-]+-----/)?.[0];
+  if (!header || !footer) return pem;
+  const bodyStart = pem.indexOf(header) + header.length;
+  const base64 = pem.slice(bodyStart, pem.indexOf(footer, bodyStart)).replace(/\s+/g, '');
+  if (!base64) return pem;
+  const chunked = (base64.match(/.{1,64}/g) ?? []).join('\n');
+  return `${header}\n${chunked}\n${footer}`;
+}
+
 /** RS256 JSON Web Token for the GitHub App, good for ten minutes. */
 export function appJwt(appId: string, privateKey: string, now: number = Date.now()): string {
   const header = { alg: 'RS256', typ: 'JWT' };
@@ -34,7 +57,5 @@ export function appJwt(appId: string, privateKey: string, now: number = Date.now
   const input = `${encode(header)}.${encode(payload)}`;
   const signer = createSign('RSA-SHA256');
   signer.update(input);
-  // Secret stores commonly hand the PEM through with escaped newlines.
-  const pem = privateKey.replace(/\\n/g, '\n');
-  return `${input}.${signer.sign(pem).toString('base64url')}`;
+  return `${input}.${signer.sign(normalizePem(privateKey)).toString('base64url')}`;
 }
