@@ -21,6 +21,7 @@ import {
   buildActivityLogEntry,
   buildConversation,
   buildCustomer,
+  buildMember,
   buildMessage,
   buildOrganization,
   buildPigeonhole,
@@ -31,11 +32,13 @@ import {
   amiDraft,
   conversation,
   customer,
+  member,
   message,
   organization,
   pigeonhole,
   user,
 } from '@/db/schema';
+import { getWorkspaceIdForUser } from './workspace';
 import { eq } from 'drizzle-orm';
 
 /** Unwrap an indexed insert result; TS strictness made explicit by choice. */
@@ -396,5 +399,68 @@ describe('inbox data access (seeded PGlite)', () => {
       expect(rows.map((r) => r.conversation.id)).toEqual([mine?.id]);
       expect(await findConversationRows(db, orgId, 'nowhere')).toEqual([]);
     });
+  });
+});
+
+describe('a member with two memberships (W-76)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+
+  beforeEach(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  it("reads the joined workspace's queue — the same workspace the sidebar counts", async () => {
+    // The joined workspace is older than the member's own auto-created one.
+    const orgs = await db
+      .insert(organization)
+      .values([
+        buildOrganization({ name: 'Joined Workspace', createdAt: new Date('2026-11-01') }),
+        buildOrganization({ name: 'Auto Workspace', createdAt: new Date('2026-12-01') }),
+      ])
+      .returning();
+    const joinedOrgId = must(orgs[0], 'organization').id;
+    const autoOrgId = must(orgs[1], 'organization').id;
+    const users = await db.insert(user).values(buildUser()).returning();
+    const memberUserId = must(users[0], 'user').id;
+    await db
+      .insert(member)
+      .values([
+        buildMember({ organizationId: joinedOrgId, userId: memberUserId, role: 'member' }),
+        buildMember({ organizationId: autoOrgId, userId: memberUserId, role: 'owner' }),
+      ]);
+    const holes = await db
+      .insert(pigeonhole)
+      .values(buildPigeonhole({ organizationId: joinedOrgId }))
+      .returning();
+    const joinedHoleId = must(holes[0], 'pigeonhole').id;
+    const customers = await db
+      .insert(customer)
+      .values(buildCustomer({ organizationId: joinedOrgId }))
+      .returning();
+    const conversations = await db
+      .insert(conversation)
+      .values(
+        buildConversation({
+          organizationId: joinedOrgId,
+          pigeonholeId: joinedHoleId,
+          customerId: must(customers[0], 'customer').id,
+        }),
+      )
+      .returning();
+    const seeded = must(conversations[0], 'conversation');
+
+    // Every resolver picks the joined workspace — oldest organization first —
+    // so the member's queue reads land where their sidebar counts do.
+    const resolved = await getWorkspaceIdForUser(db, memberUserId);
+    expect(resolved).toBe(joinedOrgId);
+    const rows = await listQueue(db, joinedOrgId, joinedHoleId);
+    expect(rows.map((row) => row.id)).toEqual([seeded.id]);
   });
 });

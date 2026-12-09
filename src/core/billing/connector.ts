@@ -23,15 +23,13 @@ export interface ResolvedBilling {
 
 export async function defaultBillingConnector(): Promise<ResolvedBilling> {
   const mode = resolveAdapterMode(getEnv());
-  if (mode === 'production') {
-    return { billing: createBillingConnector(mode), mode };
-  }
   try {
     return { billing: createBillingConnector(mode), mode };
   } catch (error) {
     if (!(error instanceof AdapterNotImplementedError)) throw error;
-    // The Stripe Billing adapter arrives with its connection package; until
-    // then a preview walks the flows against the emulated double, loudly.
+    if (mode === 'production') throw error; // production never falls back
+    // No test-mode key on a preview (development keys not set): a preview
+    // walks the flows against the emulated double, loudly.
     console.warn(
       `[billing] The Stripe Billing adapter is not connected for mode "${mode}"; walking the emulated double.`,
     );

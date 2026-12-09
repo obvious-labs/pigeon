@@ -21,7 +21,7 @@ import { TrialEndingEmail } from '@/emails/pigeon';
 import { downgradeToFledgling, snapshotOf } from './service';
 import { flockTotalCents, formatUsd } from './plans';
 import { formatResetDate } from './conversations';
-import { hasRetryWindowClosed, shouldSendTrialReminder } from './state-machine';
+import { hasRetryWindowClosed, isTrialExpired, shouldSendTrialReminder } from './state-machine';
 
 /** The email connector a cron run uses when no test supplies one. */
 function defaultEmailConnector(): EmailConnector {
@@ -148,6 +148,16 @@ export async function expirePaymentRetries(
   const downgraded: string[] = [];
   for (const row of rows) {
     if (!hasRetryWindowClosed(snapshotOf(row), now)) continue;
+    const decision = await downgradeToFledgling(db, row.organizationId);
+    if (decision.ok) downgraded.push(row.organizationId);
+  }
+  // Expired Flock trials downgrade in the same daily run (W-71): the trial
+  // that ended without a card moves to Fledgling here, so no page keeps
+  // saying "0 days left in the Flock trial" after the trial is over. The
+  // trial-reminders path only emails; this run owns the state change.
+  const trials = await db.select().from(subscription).where(eq(subscription.plan, 'flock_trial'));
+  for (const row of trials) {
+    if (!isTrialExpired(snapshotOf(row), now)) continue;
     const decision = await downgradeToFledgling(db, row.organizationId);
     if (decision.ok) downgraded.push(row.organizationId);
   }
