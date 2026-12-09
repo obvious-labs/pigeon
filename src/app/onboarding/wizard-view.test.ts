@@ -62,6 +62,41 @@ describe('isDoneScreen (W-9, Q-8: Replay must reach the release screen)', () => 
   });
 });
 
+describe('the deliberate moves and the error pin coexist (the dead Skip, 2026-12-09)', () => {
+  // The reported defect: on /onboarding?error=…, "Skip for now" ran — the
+  // action persisted step 2 — but the revalidated re-render read the same
+  // URL, whose ?error= re-pinned step 1 over the just-persisted step. The
+  // click looked dead. Both advance actions now navigate whole-page to the
+  // bare /onboarding so the stale error cannot outvote the move, while the
+  // page's pin stays for an error that LANDS.
+  it('goToStepAction navigates whole-page to the bare /onboarding', () => {
+    const actions = readFileSync(new URL('./actions.ts', import.meta.url), 'utf8');
+    const goTo = actions.slice(actions.indexOf('goToStepAction'));
+    expect(goTo).toContain("return { ok: true, url: '/onboarding' };");
+  });
+
+  it('savePastMailChoiceAction navigates whole-page to the bare /onboarding too', () => {
+    // The sibling advance (step 1's Continue on a connected workspace) had
+    // the same shape: persist step 2, return no URL, and the error URL
+    // re-pins — fixed as the same class, not just the skip instance.
+    const actions = readFileSync(new URL('./actions.ts', import.meta.url), 'utf8');
+    const save = actions.slice(
+      actions.indexOf('savePastMailChoiceAction'),
+      actions.indexOf('releaseAction'),
+    );
+    expect(save).toContain("return { ok: true, url: '/onboarding' };");
+  });
+
+  it('the page keeps the error pin, so a landing refusal still holds step 1', () => {
+    // The coexistence half: the clean-URL navigation must not come at the
+    // price of the pin — a consent error arriving on the URL still pins
+    // step 1 and StepInbox still renders the sentence.
+    const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('consentError !== undefined ? 1 : asSetupStep');
+    expect(page).toContain('consentError={consentError}');
+  });
+});
+
 describe('leashSentence (W-9, Q-5: the release copy tells the truth about the choices)', () => {
   it("a uniform Draft only selection keeps the prototype's sentence", () => {
     const levels = ['draft_only', 'draft_only', 'draft_only'] as const;
