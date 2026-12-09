@@ -75,6 +75,7 @@ async function upsertConnector(
       accessToken: values.accessToken ?? null,
       widgetKey: values.widgetKey ?? null,
       connectedById: values.connectedById ?? null,
+      lastSyncedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [connector.organizationId, connector.kind],

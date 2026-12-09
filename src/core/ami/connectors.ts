@@ -4,7 +4,8 @@
  * actions free of provider imports. Tests pass their own doubles instead.
  */
 import { getEnv } from '@/env';
-import { getConnector } from '@/data-access/setup';
+import { getConnector, listPigeonholes } from '@/data-access/setup';
+import type { AnyDb } from '@/data-access/types';
 import { createAmiModel } from '@/integrations/ami';
 import { createGmailConnector } from '@/integrations/gmail';
 import { createSlackConnector } from '@/integrations/slack';
@@ -95,8 +96,28 @@ export async function amiLiveConnectorsForOrganization(
   });
 }
 
-/** The Ami model the edges answer with (decision 0005: mode dispatch). */
-export function amiModel(): ReturnType<typeof createAmiModel> {
+/**
+ * The Ami model the edges answer with (decision 0005: mode dispatch).
+ * The model sorts into a workspace's real pigeonholes, so the factory
+ * loads them here — the bare `createAmiModel(mode)` call this replaces
+ * left the emulated double on its built-in default sort ('how-to', a
+ * name-key slug, not a hole id), which FK-violated on every re-sort
+ * (T7, 2026-12-09). visitor.ts's widget path already worked this way.
+ */
+export async function amiModel(
+  db: AnyDb,
+  organizationId: string,
+): Promise<ReturnType<typeof createAmiModel>> {
   const mode = resolveAdapterMode(getEnv());
-  return createAmiModel(mode);
+  const env = getEnv();
+  const pigeonholes = await listPigeonholes(db, organizationId);
+  return createAmiModel(mode, undefined, {
+    apiKey: env.aiGatewayApiKey,
+    model: env.aiGatewayModel,
+    pigeonholes: pigeonholes.map((hole) => ({
+      id: hole.id,
+      name: hole.name,
+      description: hole.description,
+    })),
+  });
 }

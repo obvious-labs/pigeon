@@ -27,7 +27,12 @@ async function seedConnectorRow(
   db: TestDb,
   organizationId: string,
   kind: string,
-  overrides: Partial<{ state: string; scopes: string | null; externalAccount: string | null }> = {},
+  overrides: Partial<{
+    state: string;
+    scopes: string | null;
+    externalAccount: string | null;
+    lastSyncedAt: Date | null;
+  }> = {},
 ) {
   await db.db.insert(connector).values({
     id: `cn-${crypto.randomUUID()}`,
@@ -84,6 +89,32 @@ describe('connectors page (W-50..W-59)', () => {
     const view = buildConnectorsView(data);
     expect(view.countConnected).toBe(0);
     expect(view.groups.flatMap((group) => group.cards)).toHaveLength(6);
+  });
+
+  it('the connected Notion card shows the live last-synced time (W-55 regression)', async () => {
+    // Regression: the card stayed at 'Connected Dec 9, 4:07 AM' while the
+    // row's last_synced_at moved on. The scope line must carry the live
+    // value, matching the row after a sync.
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    const syncedAt = new Date('2026-12-09T04:12:00.000Z');
+    await seedConnectorRow(db, orgId, 'notion', {
+      state: 'connected',
+      scopes: 'read only',
+      externalAccount: '3 pages',
+      lastSyncedAt: syncedAt,
+    });
+    const data = await loadConnectorsPageData(db.db, orgId);
+    expect(data.rows[0]!.lastSyncedAt).toEqual(syncedAt);
+    const view = buildConnectorsView(data, new Date('2026-12-09T04:13:00.000Z'));
+    const notion = view.groups[1]!.cards.find((card) => card.kind === 'notion');
+    expect(notion?.scopeLine).toBe('3 pages / synced just now / read only');
+
+    // After the fresh window the card names the sync's clock time.
+    const later = buildConnectorsView(data, new Date('2026-12-09T05:13:00.000Z'));
+    expect(later.groups[1]!.cards.find((card) => card.kind === 'notion')?.scopeLine).toBe(
+      '3 pages / synced Dec 9, 4:12 AM / read only',
+    );
   });
 
   it('connects Stripe with a test key and refuses a live key without recording (W-54)', async () => {

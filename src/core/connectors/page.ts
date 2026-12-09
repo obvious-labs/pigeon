@@ -29,6 +29,7 @@ export async function loadConnectorsPageData(
       starterPrompts: connector.starterPrompts,
       connectedByName: user.name,
       createdAt: connector.createdAt,
+      lastSyncedAt: connector.lastSyncedAt,
     })
     .from(connector)
     .leftJoin(user, eq(user.id, connector.connectedById))
@@ -57,6 +58,7 @@ export async function loadConnectorsPageData(
     externalAccount: row.externalAccount,
     connectedByName: row.connectedByName ?? null,
     createdAt: row.createdAt ?? null,
+    lastSyncedAt: row.lastSyncedAt ?? null,
   }));
 
   return {
