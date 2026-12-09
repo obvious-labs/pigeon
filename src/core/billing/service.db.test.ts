@@ -32,6 +32,8 @@ import { createBillingDouble, type BillingDouble } from '@/test-support/billing-
 import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
 import { armBillingDecline, resetBillingDecline } from '@/test-support/shared-faults';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
+import { nextMonthlyPeriodEnd } from './dates';
+import { startCheckoutForOwner } from './service';
 
 const OWNER = {
   ownerEmail: 'wren@birdseed.example',
@@ -39,6 +41,17 @@ const OWNER = {
   workspaceName: 'Bird Seed',
   returnUrl: 'https://app.trypigeon.test/billing',
 };
+
+const TEST_CARD = {
+  stripePaymentMethodId: 'pm_double_visa',
+  brand: 'Visa',
+  last4: '4242',
+} as const;
+
+/** The resolved connector the emulated paths walk (the test's `billing` handle). */
+function emulated(billing: BillingAdapter) {
+  return { billing, mode: 'emulated' as const };
+}
 
 describe('billing service over PGlite with the emulated Stripe Billing', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
@@ -467,6 +480,132 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       expect(await getCard(db, orgId)).toMatchObject({ brand: 'Visa', last4: '4242' });
       expect(await listInvoices(db, orgId)).toEqual([]);
       expect(email.outbox).toEqual([]);
+    });
+  });
+
+  describe('the checkout orchestration (OD4-04)', () => {
+    // The billing page's action is a thin edge over this function; the
+    // same seeded-owner setup applies, since the flows email the owner.
+    beforeEach(async () => {
+      const users = await db
+        .insert(user)
+        .values(buildUser({ email: OWNER.ownerEmail }))
+        .returning();
+      await db
+        .insert(member)
+        .values(buildMember({ organizationId: orgId, userId: users[0]!.id, role: 'owner' }));
+    });
+
+    it('a connected adapter opens the hosted page and writes nothing here (W-70)', async () => {
+      const outcome = await startCheckoutForOwner(
+        db,
+        { billing, mode: 'development' },
+        orgId,
+        'restart',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(outcome).toEqual({ kind: 'hosted', url: 'https://checkout.stripe.test/c/pay_1' });
+      expect((await getSubscription(db, orgId))?.plan).toBe('fledgling');
+      expect(await listInvoices(db, orgId)).toEqual([]);
+      expect(email.outbox).toEqual([]);
+    });
+
+    it("a trial's card checkout moves to Flock and runs one calendar month (W-70)", async () => {
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
+      const before = new Date();
+      const outcome = await startCheckoutForOwner(
+        db,
+        emulated(billing),
+        orgId,
+        'trial',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      const after = new Date();
+      expect(outcome).toEqual({ kind: 'returned', event: 'card_added' });
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('flock');
+      // The raw 30-day ms write is gone: the period runs to the same day
+      // next month on the UTC calendar, never a 30 × 24h count. The
+      // before/after bracket absorbs the clock's march between the two
+      // reads.
+      expect(row?.currentPeriodEnd).not.toBeNull();
+      expect(row!.currentPeriodEnd!.getTime()).toBeGreaterThanOrEqual(
+        nextMonthlyPeriodEnd(before).getTime(),
+      );
+      expect(row!.currentPeriodEnd!.getTime()).toBeLessThanOrEqual(
+        nextMonthlyPeriodEnd(after).getTime(),
+      );
+      // The first payment waits for the trial's end — no invoice, no email.
+      expect(await listInvoices(db, orgId)).toEqual([]);
+      expect(email.outbox).toEqual([]);
+    });
+
+    it('a card change stores the card and writes nothing else (W-80)', async () => {
+      // The trial row is the workspace's billing state; the change moves
+      // no plan and writes no invoice.
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
+      const outcome = await startCheckoutForOwner(
+        db,
+        emulated(billing),
+        orgId,
+        'change',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(outcome).toEqual({ kind: 'returned', event: 'card_changed' });
+      expect(await getCard(db, orgId)).toMatchObject({ brand: 'Visa', last4: '4242' });
+      expect((await getSubscription(db, orgId))?.plan).toBe('flock_trial');
+      expect(await listInvoices(db, orgId)).toEqual([]);
+      expect(email.outbox).toEqual([]);
+    });
+
+    it('"Update card" on a past-due workspace retries the payment at once (W-74)', async () => {
+      armBillingDecline();
+      const { sessionId } = await startCheckout(db, billing, orgId, OWNER);
+      await completeCheckoutFromReturn(db, billing, orgId, sessionId, {
+        context: OWNER,
+        email,
+      });
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).not.toBeNull();
+
+      resetBillingDecline();
+      const outcome = await startCheckoutForOwner(
+        db,
+        emulated(billing),
+        orgId,
+        'restart',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(outcome).toEqual({ kind: 'returned', event: 'payment_fixed' });
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).toBeNull();
+      expect(email.outbox).toHaveLength(2);
+      expect(email.outbox[1]?.subject).toMatch(/^Your Pigeon receipt for /);
+    });
+
+    it('a full payment checkout applies the subscription, the invoice and the receipt (W-73)', async () => {
+      const outcome = await startCheckoutForOwner(
+        db,
+        emulated(billing),
+        orgId,
+        'restart',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(outcome).toEqual({ kind: 'returned', event: null });
+      expect((await getSubscription(db, orgId))?.plan).toBe('flock');
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0]?.status).toBe('paid');
+      expect(email.outbox).toHaveLength(1);
+      expect(email.outbox[0]?.subject).toMatch(/^Your Pigeon receipt for /);
     });
   });
 
