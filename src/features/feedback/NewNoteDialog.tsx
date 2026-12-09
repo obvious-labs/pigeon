@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Button } from '../../../design/system/components/Button';
-import { Dialog, DialogScrim } from '../../../design/system/components/Dialog';
-import { Field } from '../../../design/system/components/Field';
+import { Button } from '@design/components/Button';
+import { Dialog, DialogScrim } from '@design/components/Dialog';
+import { Field } from '@design/components/Field';
 import { EMPTY_NOTE_ERROR } from '@/core/feedback/copy';
 import type { SendNoteOutcome } from '@/core/feedback/feedback';
 import './feedback.css';

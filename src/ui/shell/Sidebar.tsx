@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { AccountTrigger } from '../../../design/system/components/AccountTrigger';
-import { AmiStatus } from '../../../design/system/components/AmiStatus';
-import { Brand } from '../../../design/system/components/Brand';
-import { Menu, MenuItem, MenuLabel, MenuSublabel } from '../../../design/system/components/Menu';
-import { SideFind } from '../../../design/system/components/SideFind';
-import { SideItem } from '../../../design/system/components/SideItem';
+import { AccountTrigger } from '@design/components/AccountTrigger';
+import { AmiStatus } from '@design/components/AmiStatus';
+import { Brand } from '@design/components/Brand';
+import { Menu, MenuItem, MenuLabel, MenuSublabel } from '@design/components/Menu';
+import { SideFind } from '@design/components/SideFind';
+import { SideItem } from '@design/components/SideItem';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import {
   NAV_VIEWS,
@@ -17,7 +17,7 @@ import {
   sidebarAmiPaused,
 } from './navigation';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
-import { Marker } from '../../../design/system/components/Marker';
+import { Marker } from '@design/components/Marker';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 

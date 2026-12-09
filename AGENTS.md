@@ -49,13 +49,18 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 | Drizzle schema, migrations, client, seed                                | `src/db/`                      |
 | Better Auth instance, session helpers (later package)                   | `src/auth/`                    |
 | Provider adapters — the only place a provider SDK may be imported       | `src/integrations/<provider>/` |
+| Emulated adapters — the scripted doubles emulated mode runs             | `src/emulated/`                |
 | Design-system components, presentational only                           | `src/ui/`                      |
+| The design system itself, presentational only (import via `@design/*`)  | `design/system/`               |
 | Test harness: PGlite db, factories                                      | `src/testing/`                 |
 | Environment access — **the only file that reads `process.env`**         | `src/env.ts`                   |
 
-Import alias: `@/` for `src/`. Dependency direction: `app/features/workflows → core → db`,
+Import aliases: `@/` for `src/`, `@design/*` for `design/system/` (never a deep
+relative path). Dependency direction: `app/features/workflows → core → db`,
 with `core` also calling `integrations`. `ui` imports none of them — except the
-pure helpers in `@/core/shared`. The lint rules
+pure helpers in `@/core/shared`. `design/system` imports no app code at all,
+and `core` imports no `@/emulated/*` adapter — mode dispatch lives in each
+integration's `index.ts`. The lint rules
 in `eslint.config.ts` enforce every line of this, and
 `src/testing/boundaries.test.ts` proves they bite. If a rule blocks you, the code
 is in the wrong folder — do not disable the rule inline.

@@ -9,7 +9,7 @@ export type { SignupAlertSender, WorkspaceSignup } from './types';
  * This is an internal alert, not the customer-facing Slack connector
  * (../slack): it has its own credential (SLACK_SIGNUP_WEBHOOK_URL, read only
  * in src/env.ts) and no mode dispatch — there is nothing to emulate beyond
- * the scripted double in src/test-support/signup-alert-double.ts.
+ * the scripted double in src/emulated/signup-alert-double.ts.
  *
  * Hook point: `ensureWorkspaceForUser` (src/core/setup/service.ts, the W-5
  * first-sign-in workspace creation) builds the sender per call with

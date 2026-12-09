@@ -15,8 +15,8 @@ import { member, organization, user } from '@/db/schema';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
-import { createEmailDouble } from '@/test-support/email-double';
-import type { EmailDouble } from '@/test-support/email-double';
+import { createEmailDouble } from '@/emulated/email-double';
+import type { EmailDouble } from '@/emulated/email-double';
 
 describe('team invitations (W-61, W-63, W-79)', () => {
   let db: TestDb;

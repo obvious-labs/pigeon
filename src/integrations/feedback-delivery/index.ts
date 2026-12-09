@@ -1,5 +1,5 @@
 import { getEnv } from '@/env';
-import { createFeedbackDeliveryDouble } from '@/test-support/feedback-delivery-double';
+import { createFeedbackDeliveryDouble } from '@/emulated/feedback-delivery-double';
 
 import { createGithubFeedbackIssueCreator } from './github';
 import { createSlackFeedbackPoster } from './slack';

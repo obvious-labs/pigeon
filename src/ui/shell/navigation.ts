@@ -1,4 +1,4 @@
-import type { MarkerKind } from '@/../design/system/components/Marker';
+import type { MarkerKind } from '@design/components/Marker';
 
 /**
  * The signed-in shell's navigation, with the exact counts the prototypes

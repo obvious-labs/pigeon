@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createFeedbackDelivery, createRealFeedbackDelivery } from './index';
-import { createFeedbackDeliveryDouble } from '@/test-support/feedback-delivery-double';
+import { createFeedbackDeliveryDouble } from '@/emulated/feedback-delivery-double';
 import type { FeedbackDeliveryNote } from './types';
 
 const note: FeedbackDeliveryNote = {

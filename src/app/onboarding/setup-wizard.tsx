@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { signOutAction } from '../(app)/sign-out-action';
-import { Button } from '../../../design/system/components/Button';
-import { Field } from '../../../design/system/components/Field';
+import { Button } from '@design/components/Button';
+import { Field } from '@design/components/Field';
 import {
   goToStepAction,
   releaseAction,

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/env', () => ({ getEnv: () => ({ appEnv: 'sandbox', allowFaultSwitches: true }) }));
 
 import { POST } from './route';
-import { billingDeclineArmedState, resetBillingDecline } from '@/test-support/shared-faults';
+import { billingDeclineArmedState, resetBillingDecline } from '@/emulated/shared-faults';
 
 /**
  * The billing fault's kind spelling (W-74): the checker recipes and the

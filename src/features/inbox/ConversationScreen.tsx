@@ -8,10 +8,10 @@
  * take-over, failure, low-confidence, pause) renders under the thread
  * from AnswerArea (T4).
  */
-import { Avatar } from '../../../design/system/components/Avatar';
-import { Chip } from '../../../design/system/components/Chip';
+import { Avatar } from '@design/components/Avatar';
+import { Chip } from '@design/components/Chip';
 import { AMI_COPY } from '@/core/ami/copy';
-import { ThreadMessage } from '../../../design/system/patterns/inbox/thread-message/ThreadMessage';
+import { ThreadMessage } from '@design/patterns/inbox/thread-message/ThreadMessage';
 import { reopenConversationAction } from './actions';
 import type { QueueScreenProps } from './QueueScreen';
 import type { ConversationToolsProps } from './ConversationTools';
@@ -25,10 +25,10 @@ import type { ThreadMessageView } from './view';
 // prototype's markup); nothing else on this route imports Card, so the
 // card styles come along here — before inbox.css, so the .pg-plain-notice
 // rules win the cascade as they do in the prototype's answer.css.
-import '../../../design/system/components/card.css';
+import '@design/components/card.css';
 // The details panel's Earlier rows link with .pg-link (answer.html); the
 // panel renders plain anchors, so the link styles come along here.
-import '../../../design/system/components/link.css';
+import '@design/components/link.css';
 import './inbox.css';
 
 /** A notice card under the thread (the prototype's pg-plain-notice). */

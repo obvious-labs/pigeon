@@ -20,7 +20,7 @@ import { answerUnsortedConversations, askAmiOutcome } from '@/core/ami/answer';
 import { addHouseRule, setPigeonholeAutonomy, editPigeonhole } from '@/core/ami/settings';
 import { getAmiDayStats } from '@/data-access/ami';
 import { createLoopIn } from '@/data-access/inbox';
-import { createAmiDouble } from '@/test-support/ami-double';
+import { createAmiDouble } from '@/emulated/ami-double';
 import { createGatewayAmiModel } from '@/integrations/ami/gateway';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';

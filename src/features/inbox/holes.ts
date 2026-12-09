@@ -4,7 +4,7 @@
  * rows can never disagree.
  */
 import { markerForSlug } from '@/ui/shell/navigation';
-import type { MarkerKind } from '../../../design/system/components/Marker';
+import type { MarkerKind } from '@design/components/Marker';
 
 export function markerForHole(nameKey: string): MarkerKind {
   return markerForSlug(nameKey);

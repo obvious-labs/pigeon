@@ -8,8 +8,8 @@ import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter } from '@/integrations/billing/types';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { createBillingDouble, type BillingDouble } from '@/test-support/billing-double';
-import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
+import { createBillingDouble, type BillingDouble } from '@/emulated/billing-double';
+import { createEmailDouble, type EmailDouble } from '@/emulated/email-double';
 
 const APP_URL = 'https://app.trypigeon.test';
 

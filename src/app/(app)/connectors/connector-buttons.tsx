@@ -7,9 +7,9 @@
  */
 import { useActionState, useState, useTransition } from 'react';
 
-import { Button, buttonClass } from '../../../../design/system/components/Button';
-import { Dialog } from '../../../../design/system/components/Dialog';
-import { Field } from '../../../../design/system/components/Field';
+import { Button, buttonClass } from '@design/components/Button';
+import { Dialog } from '@design/components/Dialog';
+import { Field } from '@design/components/Field';
 import {
   CANCEL_LABEL,
   CLOSE_LABEL,

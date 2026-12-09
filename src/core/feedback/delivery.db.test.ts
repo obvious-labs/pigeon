@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deliverTeamNote } from './delivery';
 import { createTeamNote } from './feedback';
 import { feedbackNote, organization, user } from '@/db/schema';
-import { createFeedbackDeliveryDouble } from '@/test-support/feedback-delivery-double';
+import { createFeedbackDeliveryDouble } from '@/emulated/feedback-delivery-double';
 import { buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';

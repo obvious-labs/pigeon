@@ -9,8 +9,8 @@ import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter, CompletedCheckout } from '@/integrations/billing/types';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { createBillingDouble } from '@/test-support/billing-double';
-import { createEmailDouble, type EmailDouble } from '@/test-support/email-double';
+import { createBillingDouble } from '@/emulated/billing-double';
+import { createEmailDouble, type EmailDouble } from '@/emulated/email-double';
 
 const WEBHOOK_SECRET = 'whsec_test_pigeon';
 

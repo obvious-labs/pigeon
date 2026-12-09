@@ -4,6 +4,7 @@
  * last four digits the Billing page shows. Amounts are cents, integers.
  */
 import { index, integer, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { InvoiceStatus, PlanId } from '@/core/shared/enums';
 import { organization, user } from './auth';
 
 /**
@@ -19,7 +20,7 @@ export const subscription = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
-    plan: text('plan').notNull().default('fledgling'),
+    plan: text('plan').$type<PlanId>().notNull().default('fledgling'),
     stripeSubscriptionId: text('stripe_subscription_id'),
     /** Seat count in use and the plan's cap (W-64, W-65, W-71). */
     seatCount: integer('seat_count').notNull().default(0),
@@ -76,8 +77,8 @@ export const invoice = pgTable(
     stripeInvoiceId: text('stripe_invoice_id').notNull(),
     amountCents: integer('amount_cents').notNull(),
     currency: text('currency').notNull().default('usd'),
-    status: text('status').notNull(),
-    plan: text('plan').notNull(),
+    status: text('status').$type<InvoiceStatus>().notNull(),
+    plan: text('plan').$type<PlanId>().notNull(),
     seatCount: integer('seat_count').notNull(),
     /** Card brand and last four, "Paid with" on the receipt (W-73). */
     cardBrand: text('card_brand'),

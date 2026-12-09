@@ -27,6 +27,7 @@ import {
   user,
 } from '@/db/schema';
 import type { ActivityLogEntry, NewActivityLogEntry } from '@/db/schema';
+import type { ConnectorKind, ConversationStatus } from '@/core/shared/enums';
 import type { AnyDb } from './types';
 
 /** The user table joined twice for loop-ins: who was looped in, who acted. */
@@ -1368,7 +1369,7 @@ export async function getOrganizationIdByUser(
 export async function getConnectorByKind(
   db: AnyDb,
   organizationId: string,
-  kind: string,
+  kind: ConnectorKind,
 ): Promise<typeof connector.$inferSelect | undefined> {
   const rows = await db
     .select()
@@ -1461,7 +1462,7 @@ export async function moveConversationState(
     organizationId: string;
     conversationId: string;
     pigeonholeId?: string;
-    status?: string;
+    status?: ConversationStatus;
     handoffReason?: string | null;
   },
 ): Promise<typeof conversation.$inferSelect | undefined> {

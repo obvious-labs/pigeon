@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { ChatWidgetFrame } from '../../../design/system/patterns/chat-widget/ChatWidgetFrame';
+import { ChatWidgetFrame } from '@design/patterns/chat-widget/ChatWidgetFrame';
 
 /** Position after the closing tag of the role="log" div (the scroll body). */
 function logBodyEnd(html: string): number {

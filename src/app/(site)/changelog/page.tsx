@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { chipClass } from '../../../../design/system/components/Chip';
-import { buttonClass } from '../../../../design/system/components/Button';
+import { chipClass } from '@design/components/Chip';
+import { buttonClass } from '@design/components/Button';
 import { CHANGELOG_ENTRIES, changelogDate } from '../changelog-entries';
 import { DocPage } from '../_components/DocPage';
 

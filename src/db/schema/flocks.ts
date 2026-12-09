@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { type FlockStatus, type IssueStatus } from '@/core/shared/enums';
 import { organization, user } from './auth';
 import { conversation } from './inbox';
 
@@ -27,7 +28,7 @@ export const flock = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
-    status: text('status').notNull().default('in_the_air'),
+    status: text('status').$type<FlockStatus>().notNull().default('in_the_air'),
     /** Ami's hunch raised this flock (K-2); null when a person made it. */
     hunchMessage: text('hunch_message'),
     /**
@@ -80,7 +81,7 @@ export const flockIssue = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     repo: text('repo').notNull(),
     issueNumber: integer('issue_number').notNull(),
-    issueStatus: text('issue_status').notNull(),
+    issueStatus: text('issue_status').$type<IssueStatus>().notNull(),
     linkedById: text('linked_by_id').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

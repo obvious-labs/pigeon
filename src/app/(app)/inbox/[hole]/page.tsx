@@ -22,7 +22,7 @@ import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversa
 import { getOrCreateSubscription } from '@/data-access/billing';
 import type { PlanId } from '@/core/billing/plans';
 import { getDb } from '@/db';
-import { EmptyState } from '../../../../../design/system/components/EmptyState';
+import { EmptyState } from '@design/components/EmptyState';
 import { QueueScreen } from '@/features/inbox/QueueScreen';
 import { toQueueRowView } from '@/features/inbox/view';
 import type { QueueRowView } from '@/features/inbox/view';

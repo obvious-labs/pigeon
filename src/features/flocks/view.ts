@@ -3,7 +3,7 @@
  * words and shapes the prototype draws. No database, no connectors, so
  * they are unit-testable on their own (K-1, K-4, K-7 to K-12).
  */
-import type { StepItem } from '../../../design/system/patterns/flocks/steps/Steps';
+import type { StepItem } from '@design/patterns/flocks/steps/Steps';
 
 import { DAY_MS } from '@/core/shared/time';
 

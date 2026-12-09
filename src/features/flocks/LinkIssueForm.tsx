@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 
-import { Button } from '../../../design/system/components/Button';
-import { Field } from '../../../design/system/components/Field';
+import { Button } from '@design/components/Button';
+import { Field } from '@design/components/Field';
 import { LINK_AN_ISSUE_LABEL, UNKNOWN_ISSUE_COPY } from '../../core/flocks/copy';
 
 /**

@@ -1,4 +1,4 @@
-import { buttonClass } from '../../../../design/system/components/Button';
+import { buttonClass } from '@design/components/Button';
 import '../site.css';
 import { DocPage } from './DocPage';
 

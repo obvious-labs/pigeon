@@ -48,6 +48,7 @@ import { getEnv } from '@/env';
 import { getDb } from '@/db';
 import { returnFlightEmailSubject, UNKNOWN_ISSUE_COPY } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
+import type { IssueStatus } from '@/core/shared/enums';
 import type { EmailConnector } from '@/integrations/email/types';
 import type { SlackConnector } from '@/integrations/slack/types';
 import { PIGEON_SENDER } from '@/emails/pigeon';
@@ -568,7 +569,7 @@ export async function linkIssue(
 }
 
 /** The stored status from GitHub's open/closed, for the progress card. */
-function mapIssueStateToStatus(state: string): string {
+function mapIssueStateToStatus(state: string): IssueStatus {
   return state === 'closed' ? 'shipped' : 'investigating';
 }
 

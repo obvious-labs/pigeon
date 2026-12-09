@@ -1294,7 +1294,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     last4: SUBSCRIPTION.card.last4,
   });
   await db.insert(invoice).values(
-    SUBSCRIPTION.invoices.map((inv) => ({
+    SUBSCRIPTION.invoices.map((inv): typeof invoice.$inferInsert => ({
       id: `inv-${inv.date}`,
       organizationId: ORGANIZATION_ID,
       stripeInvoiceId: `in_demo_${inv.date.replace(/-/g, '')}`,

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AnyDb } from './types';
 import { connector, member, organization, pigeonhole, verification } from '@/db/schema';
+import type { ConnectorKind } from '@/core/shared/enums';
 
 /** The fields the workspace-creation flow reads off the organization row. */
 export type OrganizationRow = typeof organization.$inferSelect;
@@ -210,7 +211,7 @@ export async function upsertConnector(
   db: AnyDb,
   input: {
     organizationId: string;
-    kind: string;
+    kind: ConnectorKind;
     state: string;
     scopes?: string;
     externalAccount?: string;
@@ -263,7 +264,7 @@ export async function updateConnectorToken(
   db: AnyDb,
   input: {
     organizationId: string;
-    kind: string;
+    kind: ConnectorKind;
     accessToken: string;
     accessTokenExpiresAt: Date;
   },
@@ -280,7 +281,7 @@ export async function updateConnectorToken(
 
 export async function getConnector(
   db: AnyDb,
-  input: { organizationId: string; kind: string },
+  input: { organizationId: string; kind: ConnectorKind },
 ): Promise<ConnectorRow | undefined> {
   const rows = await db
     .select()

@@ -17,12 +17,8 @@ import { AdapterFaultError } from '@/integrations/faults';
 import { createStripeConnector } from '@/integrations/stripe';
 import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
 import { createNotionConnector } from '@/integrations/notion';
-import {
-  buildSlackInstallUrl,
-  buildSlackState,
-  exchangeSlackCode,
-  verifySlackState,
-} from '@/integrations/slack/real';
+import { buildSlackInstallUrl, buildSlackState, verifySlackState } from '@/integrations/slack/real';
+import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
 import {
   exchangeGithubUserCode,
@@ -31,6 +27,7 @@ import {
 import { buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import { parseSiteList, parseStarterPrompts, type StarterPromptsResult } from './copy';
 import type { ConnectorKind } from './copy';
+import { takeConnectorFault } from './connector-faults';
 
 /** The widget's snippet key: 24 hex characters, unguessable in a URL. */
 function newWidgetKey(): string {
@@ -52,7 +49,6 @@ async function guardConnectorFault(
   organizationId: string,
   kind: ConnectorKind,
 ): Promise<void> {
-  const { takeConnectorFault } = await import('@/test-support/connector-faults');
   const fault = takeConnectorFault(kind);
   if (fault) {
     await markConnectorNeedsAttention(db, { organizationId, kind });
@@ -217,9 +213,7 @@ export async function completeSlackConnect(
   if (!input.state || !input.code) {
     return { ok: false, reason: 'Slack did not complete the connection. Try again.' };
   }
-  let botToken: string;
-  let teamName: string | null = null;
-  let sharedChannelCount: number | null = null;
+  /** Never populated in v1: the double's channels arrive through the workspace seed. */
   const channels: { channelId: string; name: string }[] = [];
 
   if (env.slackClientId && env.slackClientSecret) {
@@ -243,36 +237,20 @@ export async function completeSlackConnect(
         reason: 'That connection was started in a different workspace. Try again.',
       };
     }
-    let exchanged: Awaited<ReturnType<typeof exchangeSlackCode>>;
-    try {
-      await guardConnectorFault(db, input.organizationId, 'slack');
-      exchanged = await exchangeSlackCode(
-        { clientId: env.slackClientId, clientSecret: env.slackClientSecret },
-        { code: input.code, redirectUri: input.redirectUri },
-      );
-      if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
-      botToken = exchanged.botToken;
-    } catch (error) {
-      if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
-      throw error;
-    }
-    teamName = exchanged.teamName || null;
-    sharedChannelCount = null;
-  } else {
-    // Emulated: the scripted double connects in place; its channel rows
-    // arrive through the workspace seed.
-    const { createSlackDouble } = await import('@/test-support/slack-double');
-    try {
-      await guardConnectorFault(db, input.organizationId, 'slack');
-      const result = await createSlackDouble().connect();
-      if (!result.ok) return { ok: false, reason: result.reason };
-      botToken = 'xoxb-emulated';
-      sharedChannelCount = result.sharedChannels;
-    } catch (error) {
-      if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
-      throw error;
-    }
   }
+  let connect: SlackConnectExchange;
+  try {
+    await guardConnectorFault(db, input.organizationId, 'slack');
+    connect = await connectSlackAccount(env, {
+      code: input.code,
+      redirectUri: input.redirectUri,
+    });
+  } catch (error) {
+    if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+    throw error;
+  }
+  if (!connect.ok) return { ok: false, reason: connect.reason };
+  const { botToken, teamName, sharedChannelCount } = connect;
 
   await upsertConnector(db, input.organizationId, 'slack', {
     state: 'connected',

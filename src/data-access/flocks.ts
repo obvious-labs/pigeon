@@ -4,6 +4,7 @@
  * construction, never by remembering (AGENTS.md, W-63).
  */
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
+import type { IssueStatus } from '@/core/shared/enums';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -340,7 +341,7 @@ export async function linkFlockIssue(
     flockId: string;
     repo: string;
     issueNumber: number;
-    issueStatus: string;
+    issueStatus: IssueStatus;
     linkedById: string;
   },
 ): Promise<typeof flockIssue.$inferSelect> {
@@ -672,7 +673,7 @@ export async function markFlockLanded(
 /** Update a linked issue's stored status (K-4's progress). */
 export async function updateFlockIssueStatus(
   db: AnyDb,
-  input: { organizationId: string; flockId: string; issueStatus: string },
+  input: { organizationId: string; flockId: string; issueStatus: IssueStatus },
 ): Promise<void> {
   await db
     .update(flockIssue)

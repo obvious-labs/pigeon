@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Button } from '../../../design/system/components/Button';
-import { Card } from '../../../design/system/components/Card';
-import { Chip, type ChipTone } from '../../../design/system/components/Chip';
-import { Field } from '../../../design/system/components/Field';
-import { Stat } from '../../../design/system/components/Stat';
-import { Switch } from '../../../design/system/components/Switch';
-import { Toast } from '../../../design/system/components/Toast';
+import { Button } from '@design/components/Button';
+import { Card } from '@design/components/Card';
+import { Chip, type ChipTone } from '@design/components/Chip';
+import { Field } from '@design/components/Field';
+import { Stat } from '@design/components/Stat';
+import { Switch } from '@design/components/Switch';
+import { Toast } from '@design/components/Toast';
 import { RULE_MAX_LENGTH } from '@/core/ami/settings';
 import './ami.css';
 

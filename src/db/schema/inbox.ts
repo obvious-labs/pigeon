@@ -15,6 +15,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import { type ConversationStatus, type DraftStatus } from '@/core/shared/enums';
 import { organization, user } from './auth';
 
 /** One connected-account fact the customer panel draws (W-16): "Stripe customer / 2 charges this month". */
@@ -111,7 +112,7 @@ export const conversation = pgTable(
       .notNull()
       .references(() => customer.id, { onDelete: 'restrict' }),
     subject: text('subject').notNull(),
-    status: text('status').notNull().default('needs_you'),
+    status: text('status').$type<ConversationStatus>().notNull().default('needs_you'),
     assignedToId: text('assigned_to_id').references(() => user.id, { onDelete: 'set null' }),
     /** Set while snoozed (W-17); the conversation leaves its queue until it passes. */
     snoozedUntil: timestamp('snoozed_until', { withTimezone: true }),
@@ -220,7 +221,7 @@ export const amiDraft = pgTable(
     /** The 10-second undo window (W-24, W-25). */
     undoDeadline: timestamp('undo_deadline', { withTimezone: true }),
     /** draft | pending_send (inside the undo window) | sent | failed | set_aside (W-27). */
-    status: text('status').notNull().default('draft'),
+    status: text('status').$type<DraftStatus>().notNull().default('draft'),
     failureMessage: text('failure_message'),
     editedById: text('edited_by_id').references(() => user.id, { onDelete: 'set null' }),
     /**

@@ -1,6 +1,6 @@
 import { CredentialModeError } from '../errors';
 import { type AdapterMode } from '../modes';
-import { createGithubDouble } from '@/test-support/github-double';
+import { createGithubDouble } from '@/emulated/github-double';
 import { createGithubApiConnector } from './api';
 import type { GithubConnector } from './types';
 
@@ -15,7 +15,7 @@ export interface GithubConnectorOptions {
 /**
  * Mode dispatch (decision 0008): emulated is the default everywhere but a
  * deployed environment. The emulated connector is the scripted double from
- * src/test-support — comment on issues and read pull requests in linked
+ * src/emulated — comment on issues and read pull requests in linked
  * repos, nothing else (W-56). The real connector is the GitHub REST adapter,
  * driven by the workspace's stored installation id: every call mints a fresh
  * short-lived installation token from the app's JWT, so a token never

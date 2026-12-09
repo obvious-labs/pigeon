@@ -5,6 +5,7 @@
  * Field names follow Better Auth's required model shape; columns are snake_case.
  */
 import { sql } from 'drizzle-orm';
+import { type InvitationStatus } from '@/core/shared/enums';
 import {
   boolean,
   index,
@@ -160,7 +161,7 @@ export const invitation = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     email: text('email').notNull(),
     role: text('role'),
-    status: text('status').notNull().default('pending'),
+    status: text('status').$type<InvitationStatus>().notNull().default('pending'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     inviterId: text('inviter_id').references(() => user.id, { onDelete: 'set null' }),
     // When the invite went out — the invitations card's "Sent just now" /

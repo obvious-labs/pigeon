@@ -9,7 +9,7 @@ import { createNotionConnector } from './notion';
 import { resolveAdapterMode } from './modes';
 import { createSlackConnector } from './slack';
 import { createStripeConnector } from './stripe';
-import { createGmailDouble } from '@/test-support/gmail-double';
+import { createGmailDouble } from '@/emulated/gmail-double';
 
 describe('resolveAdapterMode', () => {
   it('maps the environment matrix onto adapter modes', () => {

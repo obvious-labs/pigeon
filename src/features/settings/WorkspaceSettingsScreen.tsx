@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Button } from '../../../design/system/components/Button';
-import { Card } from '../../../design/system/components/Card';
-import { Field } from '../../../design/system/components/Field';
+import { Button } from '@design/components/Button';
+import { Card } from '@design/components/Card';
+import { Field } from '@design/components/Field';
 import { renameFormState } from './view';
 import './workspace-settings.css';
 

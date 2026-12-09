@@ -27,7 +27,7 @@ vi.mock('./actions', () => ({
 
 import { AnswerArea } from './AnswerArea';
 import type { AnswerAreaProps } from './AnswerArea';
-import { Composer } from '../../../design/system/patterns/inbox/composer/Composer';
+import { Composer } from '@design/patterns/inbox/composer/Composer';
 
 const base: AnswerAreaProps = {
   conversationId: 'cnv-viktor-renewal-terms',
