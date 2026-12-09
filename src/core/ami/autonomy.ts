@@ -7,15 +7,13 @@
 export type AutonomyLevel = 'draft_only' | 'ask_first' | 'send' | 'never' | 'no_reply';
 
 /** The tune prototype's exact pill words, level to label. */
-export const AUTONOMY_WORDS: Record<AutonomyLevel, string> = {
+const AUTONOMY_WORDS: Record<AutonomyLevel, string> = {
   draft_only: 'Draft only',
   ask_first: 'Ask first',
   send: 'Send',
   never: 'Never Ami',
   no_reply: 'No reply',
 };
-
-export const DEFAULT_AUTONOMY: AutonomyLevel = 'draft_only';
 
 /** Tolerates the schema default while refusing an unknown level loudly. */
 export function parseAutonomyLevel(value: string): AutonomyLevel {

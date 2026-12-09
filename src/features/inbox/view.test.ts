@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest';
 import type { ConversationDetail } from '@/core/conversations/detail';
 import type { ConversationRow } from '@/core/conversations/rows';
 
-import { toDraftCardView, toEvidenceView, toLowConfidenceView, toQueueRowView, toThreadMessageViews } from './view';
+import {
+  toDraftCardView,
+  toEvidenceView,
+  toLowConfidenceView,
+  toQueueRowView,
+  toThreadMessageViews,
+} from './view';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
 
@@ -156,6 +162,9 @@ describe('toDraftCardView across the answer states', () => {
           refundAmountCents: null,
           refundApproved: true,
           undoDeadline: new Date(Date.now() + 8 * 1000),
+          refundChargeId: null,
+          failureMessage: null,
+          approvedBy: null,
         },
       }) as unknown as ConversationDetail,
       'Wren Castellanos',
@@ -174,6 +183,9 @@ describe('toDraftCardView across the answer states', () => {
           refundAmountCents: 5800,
           refundApproved: true,
           undoDeadline: null,
+          refundChargeId: 'ch_1',
+          failureMessage: null,
+          approvedBy: null,
         },
       }) as unknown as ConversationDetail,
       'Wren Castellanos',
@@ -199,6 +211,8 @@ describe('toDraftCardView across the answer states', () => {
           refundApproved: false,
           undoDeadline: null,
           failureMessage: 'Gmail did not accept it',
+          refundChargeId: null,
+          approvedBy: null,
         },
       }) as unknown as ConversationDetail,
       'Wren Castellanos',
@@ -218,6 +232,9 @@ describe('toDraftCardView across the answer states', () => {
           refundAmountCents: null,
           refundApproved: false,
           undoDeadline: null,
+          refundChargeId: null,
+          failureMessage: null,
+          approvedBy: null,
         },
       }) as unknown as ConversationDetail,
       'Wren Castellanos',
@@ -250,6 +267,9 @@ describe('toDraftCardView across the answer states', () => {
           refundAmountCents: null,
           refundApproved: false,
           undoDeadline: null,
+          refundChargeId: null,
+          failureMessage: null,
+          approvedBy: null,
         },
       }) as unknown as ConversationDetail,
       'Wren Castellanos',

@@ -129,9 +129,9 @@ export function AnswerArea({
           onClick={() => {
             // The refund checkbox is the person's tick (W-29); read it at
             // click time from the draft card AmiDraft rendered.
-            const tick = document
-              .querySelector<HTMLInputElement>('[data-testid="draft-card"] input[type=checkbox]')
-              ?.checked;
+            const tick = document.querySelector<HTMLInputElement>(
+              '[data-testid="draft-card"] input[type=checkbox]',
+            )?.checked;
             void run(() => approveDraftAction({ draftId, refundApproved: tick ?? false }));
           }}
         >
@@ -240,7 +240,12 @@ export function AnswerArea({
             actions={draftActions(card.draftId, card.kind === 'failed')}
           />
           {editing ? (
-            <textarea ref={editBodyRef} className="pg-draft-edit" defaultValue={card.body} rows={6} />
+            <textarea
+              ref={editBodyRef}
+              className="pg-draft-edit"
+              defaultValue={card.body}
+              rows={6}
+            />
           ) : null}
         </div>
       ) : null}
@@ -294,10 +299,7 @@ export function AnswerArea({
       {showReplyBar ? (
         <div className="pg-reply-bar" role="status" data-testid="reply-bar">
           <Button onClick={() => setComposerOpen(true)}>{AMI_COPY.writeReplyAction}</Button>
-          <Button
-            tone="secondary"
-            onClick={() => void run(() => askAmiAction({ conversationId }))}
-          >
+          <Button tone="secondary" onClick={() => void run(() => askAmiAction({ conversationId }))}>
             {AMI_COPY.askStartingPointAction}
           </Button>
         </div>

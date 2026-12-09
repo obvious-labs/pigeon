@@ -1,9 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  answerConversation,
-  answerUnsortedConversations,
-} from './answer';
+import { answerConversation, answerUnsortedConversations } from './answer';
 import { createAmiDraft, listFactsForDraft } from '@/data-access/inbox';
 import {
   approveDraftForSend,
@@ -153,7 +150,10 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
   it('sorts, checks facts and drafts under Ask first (W-22, W-28)', async () => {
     const conv = await seedConversation({ sortConfidence: null });
     await seedIncomingGmailMessage(conv.id);
-    const result = await answerConversation(db, ami, { organizationId: orgId, conversationId: conv.id });
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
     expect(result).toEqual({ ok: true, outcome: 'drafted' });
 
     const draft = (await db.select().from(amiDraft).where(eq(amiDraft.conversationId, conv.id)))[0];
@@ -165,13 +165,19 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     // W-22: the looked-up fact is stored on the draft, linked to its source.
     const facts = await listFactsForDraft(db, reread.id);
     expect(facts).toHaveLength(1);
-    expect(facts[0]).toMatchObject({ source: 'stripe', text: 'Stripe shows two charges of $58.00 on November 3.' });
+    expect(facts[0]).toMatchObject({
+      source: 'stripe',
+      text: 'Stripe shows two charges of $58.00 on November 3.',
+    });
   });
 
   it('does not draft below the confidence floor (W-30)', async () => {
     const conv = await seedConversation({ sortConfidence: null });
     ami.setSorting({ pigeonholeId: holeId, confidence: 59 });
-    const result = await answerConversation(db, ami, { organizationId: orgId, conversationId: conv.id });
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
     expect(result).toEqual({ ok: true, outcome: 'no_draft' });
     expect(await db.select().from(amiDraft)).toHaveLength(0);
   });
@@ -199,19 +205,30 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       conversationId: neverConv.id,
     });
     expect(refused).toEqual({ ok: true, outcome: 'skipped' });
-    expect(await db.select().from(amiDraft).where(eq(amiDraft.conversationId, neverConv.id))).toHaveLength(0);
+    expect(
+      await db.select().from(amiDraft).where(eq(amiDraft.conversationId, neverConv.id)),
+    ).toHaveLength(0);
   });
 
   it('a handoff conversation is never drafted (W-29)', async () => {
-    const conv = await seedConversation({ sortConfidence: null, handoffReason: 'contract_question' });
-    const result = await answerConversation(db, ami, { organizationId: orgId, conversationId: conv.id });
+    const conv = await seedConversation({
+      sortConfidence: null,
+      handoffReason: 'contract_question',
+    });
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
     expect(result).toEqual({ ok: true, outcome: 'skipped' });
   });
 
   it('a model fault leaves the conversation unsorted and the cron catches up (W-33)', async () => {
     const conv = await seedConversation({ sortConfidence: null });
     ami.switches.failWith('down');
-    const down = await answerConversation(db, ami, { organizationId: orgId, conversationId: conv.id });
+    const down = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
     expect(down).toEqual({ ok: false, reason: 'model_down' });
     const still = await db.select().from(conversation).where(eq(conversation.id, conv.id));
     expect(must(still[0], 'conversation').sortConfidence).toBeNull();
@@ -245,19 +262,27 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
 
       // Inside the window the dispatch is not due.
       expect(
-        await dispatchDraft(db, { stripe, gmail }, {
-          organizationId: orgId,
-          draftId: draft.id,
-          now: new Date('2026-12-09T10:00:05.000Z'),
-        }),
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: draft.id,
+            now: new Date('2026-12-09T10:00:05.000Z'),
+          },
+        ),
       ).toBe('not_due');
 
       // Past the window it goes out exactly once, with the refund.
-      const dispatch = await dispatchDraft(db, { stripe, gmail }, {
-        organizationId: orgId,
-        draftId: draft.id,
-        now: new Date('2026-12-09T10:00:11.000Z'),
-      });
+      const dispatch = await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
       expect(dispatch).toBe('sent');
       expect(gmail.outbox).toHaveLength(1);
       expect(stripe.refunds).toHaveLength(1);
@@ -265,11 +290,15 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
 
       // A second dispatch cannot send twice (W-31's send-once lock).
       expect(
-        await dispatchDraft(db, { stripe, gmail }, {
-          organizationId: orgId,
-          draftId: draft.id,
-          now: new Date('2026-12-09T10:00:20.000Z'),
-        }),
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: draft.id,
+            now: new Date('2026-12-09T10:00:20.000Z'),
+          },
+        ),
       ).toBe('gone');
       expect(gmail.outbox).toHaveLength(1);
 
@@ -331,11 +360,15 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         now: new Date('2026-12-09T10:00:00.000Z'),
       });
       gmail.switches.failWith('refused');
-      const outcome = await dispatchDraft(db, { stripe, gmail }, {
-        organizationId: orgId,
-        draftId: draft.id,
-        now: new Date('2026-12-09T10:00:11.000Z'),
-      });
+      const outcome = await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
       expect(outcome).toBe('failed');
       expect(gmail.outbox).toHaveLength(0);
       const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
@@ -355,11 +388,15 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         }),
       ).toBe('pending');
       expect(
-        await dispatchDraft(db, { stripe, gmail }, {
-          organizationId: orgId,
-          draftId: draft.id,
-          now: new Date('2026-12-09T10:01:11.000Z'),
-        }),
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: draft.id,
+            now: new Date('2026-12-09T10:01:11.000Z'),
+          },
+        ),
       ).toBe('sent');
       expect(gmail.outbox).toHaveLength(1);
     });
@@ -412,11 +449,15 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         refundApproved: false,
         now: new Date('2026-12-09T10:00:00.000Z'),
       });
-      await dispatchDraft(db, { stripe, gmail }, {
-        organizationId: orgId,
-        draftId: draft.id,
-        now: new Date('2026-12-09T10:00:11.000Z'),
-      });
+      await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
       expect(gmail.outbox[0]?.text).toBe('Ami, but Wren-fixed.');
     });
 
@@ -447,11 +488,15 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         now: new Date('2026-12-09T10:00:00.000Z'),
       });
       expect(
-        await dispatchDraft(db, { stripe, gmail }, {
-          organizationId: orgId,
-          draftId: must(reply, 'composer draft').draftId,
-          now: new Date('2026-12-09T10:00:11.000Z'),
-        }),
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: must(reply, 'composer draft').draftId,
+            now: new Date('2026-12-09T10:00:11.000Z'),
+          },
+        ),
       ).toBe('sent');
       const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
       const outgoing = thread.find((row) => row.sentByType === 'user');
@@ -474,12 +519,19 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         senderType: 'ami',
       });
       const { markDraftSendAlone } = await import('@/data-access/inbox');
-      await markDraftSendAlone(db, { draftId: aloneDraft.id, now: new Date('2026-12-09T10:00:00.000Z') });
-      await dispatchDraft(db, { stripe, gmail }, {
-        organizationId: orgId,
+      await markDraftSendAlone(db, {
         draftId: aloneDraft.id,
-        now: new Date('2026-12-09T10:00:01.000Z'),
+        now: new Date('2026-12-09T10:00:00.000Z'),
       });
+      await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: aloneDraft.id,
+          now: new Date('2026-12-09T10:00:01.000Z'),
+        },
+      );
       expect(stripe.refunds).toHaveLength(0);
 
       // Over the cap the approval itself is refused loudly.

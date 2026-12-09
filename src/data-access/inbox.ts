@@ -473,10 +473,7 @@ export async function claimDueDraftForDispatch(
  * claimed ('sending') draft may complete, so the state can never go
  * backwards behind a second dispatcher's back.
  */
-export async function markDraftSent(
-  db: AnyDb,
-  input: { draftId: string },
-): Promise<void> {
+export async function markDraftSent(db: AnyDb, input: { draftId: string }): Promise<void> {
   await db
     .update(amiDraft)
     .set({ status: 'sent' })

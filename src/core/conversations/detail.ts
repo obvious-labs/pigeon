@@ -39,7 +39,12 @@ export interface ThreadMessage {
  * (W-23..W-27, W-31): the newest draft row, whatever its status, so the
  * conversation screen can render every answer state from one shape.
  */
-export interface DraftDetail {
+/**
+ * The conversation's newest draft in any state, with the send-machine
+ * fields the conversation screen's answer area reads. Internal to the
+ * detail module's shape; the UI reads it through ConversationDetail.
+ */
+interface DraftDetail {
   id: string;
   body: string;
   status: 'draft' | 'pending_send' | 'sending' | 'sent' | 'failed' | 'set_aside';
@@ -189,7 +194,8 @@ export async function getConversationDetail(
       ? {
           id: draftRow.id,
           body: draftRow.body,
-          status: draftRow.status as 'draft' | 'pending_send' | 'sending' | 'sent' | 'failed' | 'set_aside',
+          status: draftRow.status as
+            'draft' | 'pending_send' | 'sending' | 'sent' | 'failed' | 'set_aside',
           senderType: draftRow.senderType === 'user' ? 'user' : 'ami',
           refundAmountCents: draftRow.refundAmountCents,
           refundChargeId: draftRow.refundChargeId,

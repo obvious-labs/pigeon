@@ -15,7 +15,6 @@ import { resolveWorkspaceId } from '@/core/workspace';
 import { amiLiveConnectors } from '@/core/ami/connectors';
 import { flushDueDraftForConversation } from '@/core/ami/send';
 import { getDb } from '@/db';
-import { AnswerArea } from '@/features/inbox/AnswerArea';
 import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
 import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {

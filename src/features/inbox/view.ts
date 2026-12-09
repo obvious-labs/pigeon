@@ -166,7 +166,10 @@ export function toEvidenceView(facts: { source: string; text: string }[]): Evide
  * A person's composer reply in its undo window reads as the same sent/undo
  * banner (one pending-send mechanism, W-27).
  */
-export function toDraftCardView(detail: ConversationDetail, personName: string): DraftCardView | null {
+export function toDraftCardView(
+  detail: ConversationDetail,
+  personName: string,
+): DraftCardView | null {
   const draft = detail.draft;
   if (!draft) {
     return null;

@@ -133,6 +133,8 @@ describe('conversation detail (seeded PGlite)', () => {
       id: holeId,
       name: 'Billing',
       color: 'gray',
+      autonomy: 'draft_only',
+      confidenceThreshold: 60,
     });
     expect(detail.sortConfidence).toBe(98);
     expect(detail.assignedTo?.name).toBe('Wren Castellanos');

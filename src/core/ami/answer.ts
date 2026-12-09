@@ -23,7 +23,7 @@ import {
 import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
 
 /** W-30: below this confidence Ami does not draft. */
-export const CONFIDENCE_FLOOR = 60;
+const CONFIDENCE_FLOOR = 60;
 
 export type AnswerResult =
   | { ok: true; outcome: 'sorted' | 'drafted' | 'sent_alone' | 'no_draft' | 'skipped' }
@@ -96,7 +96,7 @@ export async function answerConversation(
   try {
     // Facts first (W-22): whatever the lookups return grounds the draft.
     const facts: Array<{ source: string; text: string }> = [];
-    for (const provider of (['stripe', 'github', 'notion'] as LookupProvider[])) {
+    for (const provider of ['stripe', 'github', 'notion'] as LookupProvider[]) {
       try {
         const found = await ami.lookup({
           provider,
@@ -115,7 +115,10 @@ export async function answerConversation(
     const draftOutcome = await ami.draft({
       conversationId: conversationRow.id,
       text: conversationRow.subject,
-      context: facts.map((fact) => ({ provider: fact.source as LookupProvider, summary: fact.text })),
+      context: facts.map((fact) => ({
+        provider: fact.source as LookupProvider,
+        summary: fact.text,
+      })),
     });
     const draft = await createAmiDraft(db, {
       organizationId: input.organizationId,

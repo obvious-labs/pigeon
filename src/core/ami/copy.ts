@@ -29,8 +29,7 @@ export const AMI_COPY = {
       : `You took this one. Ami's draft and the $${refundAmountUsd.toFixed(2)} refund are set aside.`,
 
   composerLabel: (firstName: string): string => `Your reply to ${firstName}`,
-  composerNote: (senderFirstName: string): string =>
-    `Sends from ${senderFirstName}, not from Ami.`,
+  composerNote: (senderFirstName: string): string => `Sends from ${senderFirstName}, not from Ami.`,
 
   notSentTitle: 'The reply was not sent',
   notSentWords: 'Gmail did not accept it. Try again.',
