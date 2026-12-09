@@ -12,7 +12,7 @@ import tseslint from 'typescript-eslint';
  *   handle as an argument and imports tables from @/db/schema.
  * - db: no imports from any other layer; opens no connection at import time.
  * - integrations: no app/ui/features; speaks to providers, not the database.
- * - ui: no core, db, auth or integrations; components take data as props.
+ * - ui: no core (except @/core/shared pure helpers), db, auth or integrations; components take data as props.
  * - Every file under src/ except src/env.ts is forbidden to read process.env.
  */
 const restricted = (...names: string[]) =>
@@ -150,20 +150,24 @@ export default tseslint.config(
       ],
     },
   },
-  // ui: presentational only.
+  // ui: presentational only. The one carve-out: @/core/shared holds
+  // layer-neutral pure helpers (no db, no providers, no state), which
+  // presentational code may format with. Gitignore-style negation inside
+  // one group is what carves it out — extglobs silently match nothing.
   {
     files: ['src/ui/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          patterns: restricted(
-            '@/core/*',
-            '@/db/*',
-            '@/auth/*',
-            '@/integrations/*',
-            '@/features/*',
-          ),
+          patterns: [
+            ...restricted('@/db/*', '@/auth/*', '@/integrations/*', '@/features/*'),
+            {
+              group: ['@/core/*', '!@/core/shared', '!@/core/shared/**'],
+              message:
+                'ui takes data as props; the only core exception is the pure helpers in @/core/shared. See AGENTS.md "Where things go".',
+            },
+          ],
         },
       ],
     },

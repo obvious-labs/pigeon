@@ -40,7 +40,7 @@ import {
 } from '@/data-access/setup';
 import { BUILTIN_PIGEONHOLES } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
-import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from './validation';
+import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
 import { sortRecentMail, type SortRead } from './read';
 
 export type { SortRead };

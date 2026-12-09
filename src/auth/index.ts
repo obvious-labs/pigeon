@@ -17,7 +17,7 @@ import { PIGEON_SENDER, SignInEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { getEnv, type Env } from '@/env';
 import { getDb } from '@/db';
-import { personDisplayName } from '@/core/setup/naming';
+import { personDisplayName } from '@/core/shared/names';
 import type { AnyDb } from '@/data-access/types';
 import * as schema from '@/db/schema';
 import { createEmailConnector, type EmailConnector } from '@/integrations/email';

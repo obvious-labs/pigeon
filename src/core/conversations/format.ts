@@ -5,6 +5,8 @@
  * a time. All calendar work is explicit UTC: the demo workspace's times
  * are UTC and determinism beats a viewer's zone for v1's fake clock.
  */
+import { shiftUtcDays, utcDateKey } from '@/core/shared/dates';
+import { DAY_MS } from '@/core/shared/time';
 import { isRawSlackUserId } from './slack-intake';
 const TIME = 'en-US';
 
@@ -18,24 +20,13 @@ const monthDayYear = formatter({ month: 'short', day: 'numeric', year: 'numeric'
 const weekday = formatter({ weekday: 'long' });
 const monthYear = formatter({ month: 'short', year: 'numeric' });
 
-/** UTC calendar date, as y-m-d, for same-day comparisons. */
-function utcDateKey(at: Date): string {
-  return at.toISOString().slice(0, 10);
-}
-
-function dayShift(at: Date, days: number): string {
-  const shifted = new Date(at);
-  shifted.setUTCDate(shifted.getUTCDate() + days);
-  return utcDateKey(shifted);
-}
-
 /** A row's time (W-15): a clock time today, "Yesterday", else a date. */
 export function formatRowTime(at: Date, now: Date): string {
   const key = utcDateKey(at);
   if (key === utcDateKey(now)) {
     return clock.format(at);
   }
-  if (key === dayShift(now, -1)) {
+  if (key === utcDateKey(shiftUtcDays(now, -1))) {
     return 'Yesterday';
   }
   if (at.getUTCFullYear() === now.getUTCFullYear()) {
@@ -69,10 +60,10 @@ export function formatSnoozedUntil(until: Date, now: Date): string {
   if (key === utcDateKey(now)) {
     return `today, ${time}`;
   }
-  if (key === dayShift(now, 1)) {
+  if (key === utcDateKey(shiftUtcDays(now, 1))) {
     return `tomorrow, ${time}`;
   }
-  if (until.getTime() - now.getTime() < 7 * 24 * 60 * 60 * 1000) {
+  if (until.getTime() - now.getTime() < 7 * DAY_MS) {
     return `${weekday.format(until)}, ${time}`;
   }
   return monthDayYear.format(until);

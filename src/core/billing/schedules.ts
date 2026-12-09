@@ -19,7 +19,8 @@ import { resolveAdapterMode } from '@/integrations/modes';
 import { renderEmail } from '@/emails/render';
 import { TrialEndingEmail } from '@/emails/pigeon';
 import { downgradeToFledgling, snapshotOf } from './service';
-import { flockTotalCents, formatUsd } from './plans';
+import { formatUsd } from '@/core/shared/money';
+import { flockTotalCents } from './plans';
 import { formatResetDate } from './conversations';
 import {
   hasCancellationRunOut,

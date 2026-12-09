@@ -5,7 +5,7 @@ import { requireAuthSession } from '@/auth/session';
 import { startTrial } from '@/core/billing/service';
 import { parseSignupIntent, SIGNUP_INTENT_COOKIE } from '@/core/billing/signup-intent';
 import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
-import { personDisplayName } from '@/core/setup/naming';
+import { personDisplayName } from '@/core/shared/names';
 import { getShellCounts } from '@/core/shell/counts';
 import { getDb } from '@/db';
 import { findMemberByEmail } from '@/data-access/team';

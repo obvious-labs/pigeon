@@ -44,6 +44,7 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 | Routes, pages, server actions, webhook handlers (thin edges)            | `src/app/`                     |
 | Feature components bound to data                                        | `src/features/<domain>/`       |
 | The domain: services, policies, Zod schemas, queries                    | `src/core/<domain>/`           |
+| Layer-neutral pure helpers (import only each other)                     | `src/core/shared/`             |
 | Background jobs and workflow steps (thin, each calls one core function) | `src/workflows/`               |
 | Drizzle schema, migrations, client, seed                                | `src/db/`                      |
 | Better Auth instance, session helpers (later package)                   | `src/auth/`                    |
@@ -53,7 +54,8 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 | Environment access — **the only file that reads `process.env`**         | `src/env.ts`                   |
 
 Import alias: `@/` for `src/`. Dependency direction: `app/features/workflows → core → db`,
-with `core` also calling `integrations`. `ui` imports none of them. The lint rules
+with `core` also calling `integrations`. `ui` imports none of them — except the
+pure helpers in `@/core/shared`. The lint rules
 in `eslint.config.ts` enforce every line of this, and
 `src/testing/boundaries.test.ts` proves they bite. If a rule blocks you, the code
 is in the wrong folder — do not disable the rule inline.
@@ -150,6 +152,11 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/testing/testDb.ts` — `testDb()`: migrated PGlite per test file.
 - `src/env.ts` — `getEnv()`: validated env with guards; `parseEnv(raw)` is the pure, testable form.
 - `src/integrations/signatures.ts` — `safeEqual(a, b)`: constant-time equality; `verifyTimestampedHmac({ secret, signedContent, providedSignature, encoding, timestamp, maxAgeSeconds, now? })`: the shared replay-window HMAC verify every webhook and signed state uses.
+- `src/core/shared/money.ts` — `formatUsd(cents)`: integer cents to "$145.00"; throws on non-integer or negative.
+- `src/core/shared/names.ts` — `firstNameOf`, `initialsOf` (up to two, `.filter(Boolean)`), `personDisplayName`, `splitEmailAddress`, `personNameFromLocalPart`.
+- `src/core/shared/text.ts` — `capitalize`; the shared email validator: `isValidSupportAddress`, `signInAddressError`, `SUPPORT_ADDRESS_ERROR`.
+- `src/core/shared/dates.ts` — UTC calendar primitives: `utcDateKey`, `shiftUtcDays`, `sameUtcDay`.
+- `src/core/shared/time.ts` — `DAY_MS`: one day in milliseconds, no magic numbers.
 
 ## Installed companion skills (2026-12-08)
 

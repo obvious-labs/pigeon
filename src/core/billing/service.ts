@@ -31,7 +31,8 @@ import { createEmailConnector } from '@/integrations/email';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { ReceiptEmail, PaymentFailedEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
-import { formatUsd, flockTotalCents } from './plans';
+import { formatUsd } from '@/core/shared/money';
+import { flockTotalCents } from './plans';
 import { shouldCountConversation } from './conversations';
 import {
   decideCancel,

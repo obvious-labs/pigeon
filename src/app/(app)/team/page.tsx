@@ -3,7 +3,7 @@ import { Avatar } from '../../../../design/system/components/Avatar';
 import { PersonRow } from '../../../../design/system/patterns/team/person-row/PersonRow';
 import { requireAuthSession } from '@/auth/session';
 import { resolveWorkspaceId } from '@/core/workspace';
-import { personDisplayName } from '@/core/setup/naming';
+import { initialsOf, personDisplayName } from '@/core/shared/names';
 import { invitationSentWords } from '@/core/team/service';
 import { listMembersWithUsers, listPendingInvitations } from '@/data-access/team';
 import { getDb } from '@/db';
@@ -31,14 +31,6 @@ const AVATAR_PALETTE = [
 function avatarFor(id: string): { fill: string; ink: string } {
   const hash = [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length] ?? AVATAR_PALETTE[0];
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
 }
 
 export default async function TeamPage() {

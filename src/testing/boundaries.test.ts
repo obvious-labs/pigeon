@@ -73,6 +73,22 @@ describe('lint boundary rules', () => {
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
   });
 
+  it('a ui file may import the shared pure helpers', async () => {
+    const result = await lintAt(
+      fixturePath('src/ui/shell/example.test-fixture.ts'),
+      `import { initialsOf } from '@/core/shared/names'\nexport const x = initialsOf\n`,
+    );
+    expect(result.errorCount).toBe(0);
+  });
+
+  it('a ui file may not import the rest of core', async () => {
+    const result = await lintAt(
+      fixturePath('src/ui/shell/example.test-fixture.ts'),
+      `import { formatUsd } from '@/core/billing/plans'\n`,
+    );
+    expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
+  });
+
   it('only src/env.ts reads process.env', async () => {
     const result = await lintAt(
       fixturePath('src/core/example.test-fixture.ts'),
