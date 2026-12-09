@@ -42,8 +42,9 @@ import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
 import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
 import { getOrganization } from '@/data-access/workspace';
 import { sortRecentMail, type SortRead } from './read';
+import { recentPreviewRows, type RecentMailPreviewRow } from './preview';
 
-export type { SortRead };
+export type { SortRead, RecentMailPreviewRow };
 
 /** The sentence step 2 shows when no usable mailbox is connected (W-8). */
 export const NO_MAILBOX_ERROR = 'Connect your support inbox first.';
@@ -511,6 +512,52 @@ export async function runSetupRead(
     // (the mailbox-read 500, 2026-12-09).
     return {
       error: error instanceof Error ? error.message : 'The read could not run. Try again.',
+    };
+  }
+}
+
+/**
+ * Step 1's past-mail preview (the hardcoded-samples defect, 2026-12-09):
+ * the connected branch of "Bring in past mail?" fetches the mailbox's real
+ * recent messages through the same connector the step-2 read uses — the
+ * one `fetchMessages` call, up to 50 INBOX messages — and returns a
+ * newest-first handful for the list. Nothing is persisted, no Ami sort
+ * runs. The same honest states as the read: no connector row is the
+ * empty-mailbox state, a connected row without its token is the broken
+ * connect's sentence, and every adapter failure comes back as a sentence,
+ * never a throw (the preview runs inside a server action).
+ */
+export type RecentMailPreviewResult =
+  { messages: RecentMailPreviewRow[] } | { error: string; notConnected?: true };
+
+export async function fetchRecentMailPreview(
+  db: AnyDb,
+  input: {
+    mode?: AdapterMode;
+    env: Pick<Env, 'appEnv'>;
+    organizationId: string;
+    gmailEmulated?: Parameters<typeof createGmailConnector>[1];
+  },
+): Promise<RecentMailPreviewResult> {
+  const gmail = await getConnector(db, { organizationId: input.organizationId, kind: 'gmail' });
+  const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
+  assertNotEmulatedOnDeployed({ appEnv: input.env.appEnv }, mode);
+  if (!gmail || gmail.state !== 'connected') {
+    return NOT_CONNECTED;
+  }
+  if (mode !== 'emulated' && !gmail.accessToken) {
+    return { error: MISSING_CONSENT_TOKEN_ERROR };
+  }
+  try {
+    const accessToken = await ensureFreshGmailToken(db, gmail);
+    const connector = createGmailConnector(mode, input.gmailEmulated, {
+      accessToken,
+    });
+    const messages = await connector.fetchMessages();
+    return { messages: recentPreviewRows(messages) };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : 'Your recent messages could not be read.',
     };
   }
 }

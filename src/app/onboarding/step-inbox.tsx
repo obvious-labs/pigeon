@@ -1,5 +1,9 @@
+import { useEffect, useState } from 'react';
+
 import { Button } from '@design/components/Button';
 import { Field } from '@design/components/Field';
+import { fetchRecentMailPreviewAction } from './actions';
+import { RecentMailPreview, type MailPreviewState } from './step-inbox-preview';
 import { StepEyebrow } from './setup-wizard';
 import type { PastMailChoice } from '@/core/setup/service';
 
@@ -39,6 +43,38 @@ interface StepInboxProps {
 }
 
 export function StepInbox(props: StepInboxProps) {
+  // The past-mail preview runs on demand, not in the page render (the same
+  // shape as step 2's read, the /onboarding 504, T7, 2026-12-08): when the
+  // step mounts connected, the action fetches the mailbox's real recent
+  // messages — never persisted — and the list shows them. Every outcome is
+  // an honest state: rows, empty, or a failure sentence (the hardcoded
+  // Bird Seed sample rows, 2026-12-09, are gone).
+  const [preview, setPreview] = useState<MailPreviewState>({ phase: 'loading' });
+  useEffect(() => {
+    if (!props.connected) return;
+    let cancelled = false;
+    fetchRecentMailPreviewAction()
+      .then((result) => {
+        if (cancelled) return;
+        if (result.ok) {
+          setPreview(
+            result.messages.length ? { phase: 'ready', rows: result.messages } : { phase: 'empty' },
+          );
+        } else {
+          setPreview({ phase: 'failed' });
+        }
+      })
+      .catch(() => {
+        // A thrown action (network drop, bug) is the failed state's
+        // sentence, never a crash and never a made-up row.
+        if (!cancelled) setPreview({ phase: 'failed' });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Run once per mount; `connected` decides whether anything runs.
+  }, []);
+
   return (
     <>
       <StepEyebrow n={1} />
@@ -98,22 +134,7 @@ export function StepInbox(props: StepInboxProps) {
           )}
           <section className="ob-history" aria-label="Your past mail">
             <p className="ob-history-heading">Bring in past mail?</p>
-            <ul className="ob-samples-list ob-history-preview">
-              <li className="ob-sample">
-                <span className="ob-sample-words">
-                  <b>Desmond Ijeoma</b>
-                  <span>Invoice export shows the wrong total</span>
-                </span>
-                <small className="pg-t-meta">Nov 12, 10:32 AM</small>
-              </li>
-              <li className="ob-sample">
-                <span className="ob-sample-words">
-                  <b>Nell Abara</b>
-                  <span>I was charged twice this month</span>
-                </span>
-                <small className="pg-t-meta">Nov 12, 10:31 AM</small>
-              </li>
-            </ul>
+            <RecentMailPreview state={preview} />
             <fieldset className="ob-choices">
               <legend className="pg-visually-hidden">Your past mail</legend>
               {PAST_MAIL_OPTIONS.map((option) => (

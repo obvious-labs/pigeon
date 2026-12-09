@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import {
   completeGmailConsent,
   ensureWorkspaceForUser,
+  fetchRecentMailPreview,
   getSetupState,
   goToSetupStep,
   isSetupIncomplete,
@@ -609,6 +610,125 @@ describe('setup service over PGlite with the scripted doubles', () => {
       const result = await runSetupRead(db, { env: REAL_ENV, organizationId: organization.id });
       expect('error' in result && typeof result.error === 'string').toBe(true);
       expect('notConnected' in result).toBe(false);
+    });
+  });
+
+  /**
+   * Step 1's past-mail preview (the hardcoded-samples defect, 2026-12-09):
+   * the connected branch's "Bring in past mail?" list used to render the
+   * prototype's placeholder rows as the user's own mail. The fetch behind
+   * the preview must return the connected mailbox's real messages — the
+   * scripted doubles here — or the honest states.
+   */
+  describe('step 1: the past-mail preview fetch (the hardcoded-samples defect, 2026-12-09)', () => {
+    it('returns the scripted inbox\u2019s real messages newest first, nothing persisted', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        code: 'emulated',
+        state: await emulatedStateFor(organization.id, 'support@acme.example'),
+      });
+      const gmail = createGmailDouble({
+        inbox: [
+          {
+            threadId: 'thread-older',
+            from: 'Nell Abara <nell@acme.example>',
+            to: 'support@birdseed.example',
+            subject: 'Dark mode, please',
+            body: 'Any chance of a dark theme?',
+            receivedAt: '2026-12-08T09:00:00.000Z',
+          },
+          {
+            threadId: 'thread-newer',
+            from: 'viktor.elmgren@tidewater.example',
+            to: 'support@birdseed.example',
+            subject: 'Changing our renewal terms',
+            body: 'Who should I speak to?',
+            receivedAt: '2026-12-08T10:05:00.000Z',
+          },
+        ],
+      });
+
+      const result = await fetchRecentMailPreview(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        gmailEmulated: gmail,
+      });
+      if ('error' in result) throw new Error(result.error);
+      expect(result.messages).toEqual([
+        {
+          id: 'thread-newer',
+          sender: 'viktor.elmgren@tidewater.example',
+          subject: 'Changing our renewal terms',
+          receivedAt: '2026-12-08T10:05:00.000Z',
+        },
+        {
+          id: 'thread-older',
+          sender: 'Nell Abara',
+          subject: 'Dark mode, please',
+          receivedAt: '2026-12-08T09:00:00.000Z',
+        },
+      ]);
+    });
+
+    it('returns no messages for a connected empty mailbox \u2014 the honest empty state', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        code: 'emulated',
+        state: await emulatedStateFor(organization.id, 'support@acme.example'),
+      });
+      const gmail = createGmailDouble({ inbox: [] });
+
+      const result = await fetchRecentMailPreview(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        gmailEmulated: gmail,
+      });
+      expect(result).toEqual({ messages: [] });
+    });
+
+    it('refuses to read before the support inbox is connected', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const result = await fetchRecentMailPreview(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+      });
+      expect(result).toEqual({ error: NO_MAILBOX_ERROR, notConnected: true });
+    });
+
+    it('says the failure when the mailbox read fails, never a throw or a made-up row', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await completeGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        code: 'emulated',
+        state: await emulatedStateFor(organization.id, 'support@acme.example'),
+      });
+      const gmail = createGmailDouble();
+      gmail.switches.failWith('down');
+
+      const result = await fetchRecentMailPreview(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        gmailEmulated: gmail,
+      });
+      expect('error' in result).toBe(true);
+      expect('messages' in result).toBe(false);
     });
   });
 
