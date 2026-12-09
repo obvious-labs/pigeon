@@ -48,11 +48,13 @@ export type StartTrialResult =
 /**
  * "Try Flock free for 14 days" (W-69): starts at once, no card, one trial
  * per workspace. Idempotent on the outcome: a second press cannot extend
- * or restart a trial.
+ * or restart a trial. The trial needs no card and makes no Stripe call,
+ * so the service touches no billing adapter — a fresh workspace starts
+ * the trial straight from the sign-up CTA (P-7), and the billing screens
+ * (W-69) call the same function.
  */
 export async function startTrial(
   db: AnyDb,
-  billing: BillingAdapter,
   organizationId: string,
   now: Date = new Date(),
 ): Promise<StartTrialResult> {

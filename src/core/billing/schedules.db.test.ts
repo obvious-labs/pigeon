@@ -88,7 +88,7 @@ describe('billing schedules over PGlite with the emulated providers', () => {
     beforeEach(async () => {
       // The trial starts through the real domain entry, over the emulated
       // adapter: a 14-day trial from December 1 ends December 15.
-      await startTrial(db, billing, orgId, DEC_1);
+      await startTrial(db, orgId, DEC_1);
     });
 
     it('says nothing a week out', async () => {
