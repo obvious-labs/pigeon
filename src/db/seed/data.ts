@@ -169,6 +169,9 @@ export interface ConversationSpec {
   status?: 'needs_you' | 'waiting_on_customer' | 'done';
   /** "Sorted by Ami, 98% sure" (W-16). */
   conf?: number;
+  /** The second hole Ami considered, for the low-confidence verdict's
+   * two-hole sentence (answer.html's Cedric unsure state). */
+  sortAlternative?: PigeonholeKey;
   draft?: { body: string; refundCents?: number };
   reply?: { by: 'ami' | 'wren'; at: string; body: string };
   /** The Gmail thread id an emulated send replies through; the Gmail
@@ -330,8 +333,11 @@ export const CONVERSATIONS: ConversationSpec[] = [
     subject: 'Different rates for weekends',
     body: 'We bill weekend work at a higher rate. Could the rate depend on the day?',
     at: '2026-12-08T10:20:00Z',
-    // Below the confidence threshold, so Ami did not draft (W-30).
+    // Below the confidence threshold, so Ami did not draft (W-30). The
+    // prototype's unsure state draws the two-hole verdict: How-to as the
+    // alternative (answer.html, Cedric Quennell).
     conf: 52,
+    sortAlternative: 'how_to',
   },
   {
     id: 'cnv-ines-calendar-events',
