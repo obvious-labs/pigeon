@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { signOutAction } from '../(app)/sign-out-action';
 import { Button } from '../../../design/system/components/Button';
@@ -10,6 +10,7 @@ import { Field } from '../../../design/system/components/Field';
 import {
   goToStepAction,
   releaseAction,
+  runSetupReadAction,
   savePastMailChoiceAction,
   setAutonomyAction,
   startConsentAction,
@@ -45,7 +46,12 @@ export interface SetupWizardProps {
     description: string;
     autonomy: AutonomyLevel;
   }[];
-  read: SortRead | null;
+  /**
+   * The step-2 read (W-8). The server no longer runs it in the render (the
+   * /onboarding 504, T7, 2026-12-08): step 2 asks for it on demand through
+   * runSetupReadAction and shows its progress while it runs.
+   */
+  read?: SortRead | null;
   readError?: string;
 }
 
@@ -315,7 +321,7 @@ export function SetupWizard(props: SetupWizardProps) {
           {props.step === 2 && (
             <StepPigeonholes
               holes={props.pigeonholes}
-              read={props.read}
+              read={props.read ?? null}
               readError={props.readError}
               connected={props.connected}
               pending={pending}
@@ -503,20 +509,59 @@ interface StepPigeonholesProps {
 }
 
 function StepPigeonholes(props: StepPigeonholesProps) {
+  // The read runs on demand, not in the page render (the /onboarding 504,
+  // T7, 2026-12-08): a real read is tens of seconds of model calls, so the
+  // card asks for it when the step mounts and shows its progress meanwhile.
+  // A failure is a sentence, not a crashed step; the read retries on the
+  // next mount.
+  const [read, setRead] = useState<SortRead | null>(null);
+  const [readError, setReadError] = useState<string | undefined>(props.readError);
+  const [reading, setReading] = useState(false);
+
+  useEffect(() => {
+    if (!props.connected || read || readError) return;
+    let cancelled = false;
+    setReading(true);
+    runSetupReadAction()
+      .then((result) => {
+        if (cancelled) return;
+        if (result.read) setRead(result.read);
+        else setReadError(result.error);
+      })
+      .catch(() => {
+        if (!cancelled) setReadError('The read could not run. Reload this step to try again.');
+      })
+      .finally(() => {
+        if (!cancelled) setReading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Run once per mount; the gates above decide whether anything runs.
+  }, []);
+
+  const shownRead = props.read ?? read;
   return (
     <>
       <StepEyebrow n={2} />
       <h1 className="pg-t-page ob-step-heading" tabIndex={-1}>
-        {props.read
-          ? `Ami read your last ${props.read.sorted} messages.`
+        {shownRead
+          ? `Ami read your last ${shownRead.sorted} messages.`
           : 'Ami sorts your mail into pigeonholes.'}
       </h1>
       <p className="pg-t-lead ob-onboard-lead">
         Here&rsquo;s how they sort. Rename, merge, or add pigeonholes whenever you like.
       </p>
-      {props.readError && (
+      {shownRead ? null : props.connected && !readError ? (
+        <p className="pg-t-meta" role="status">
+          {reading
+            ? 'Ami is reading your last messages — this can take half a minute.'
+            : 'Ami is about to read your last messages.'}
+        </p>
+      ) : null}
+      {readError && (
         <p className="ob-step-error" role="alert">
-          {props.readError}
+          {readError}
         </p>
       )}
       {!props.connected && (
@@ -524,15 +569,15 @@ function StepPigeonholes(props: StepPigeonholesProps) {
           Connect your support inbox in step 1 and Ami&rsquo;s read shows here.
         </p>
       )}
-      {props.read && (
+      {shownRead && (
         <div className="ob-scan">
-          {props.read.tallies.map((tally) => (
+          {shownRead.tallies.map((tally) => (
             <div className="ob-scan-row" key={tally.pigeonholeId}>
               <span className="pg-t-meta">{tally.pigeonholeName}</span>
               <span className="ob-scan-bar" aria-hidden="true">
                 <i
                   style={{
-                    width: `${Math.round((tally.count / Math.max(props.read?.sorted ?? 1, 1)) * 100)}%`,
+                    width: `${Math.round((tally.count / Math.max(shownRead.sorted, 1)) * 100)}%`,
                   }}
                 />
               </span>

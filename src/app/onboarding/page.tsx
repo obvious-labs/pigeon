@@ -9,11 +9,8 @@ import {
   isPastMailChoice,
   ensureWorkspaceForUser,
   getSetupState,
-  runSetupRead,
-  type SortRead,
 } from '@/core/setup/service';
 import { getDb } from '@/db';
-import { getEnv } from '@/env';
 import { SetupWizard } from './setup-wizard';
 
 /**
@@ -24,9 +21,10 @@ import { SetupWizard } from './setup-wizard';
  * menu's Replay setup) reopens the wizard without losing anything; a
  * finished workspace without it sees the "All set" screen.
  *
- * The step-2 read runs here when Gmail is connected (W-8): emulated mode is
- * instant through the scripted doubles; a deployed environment reads the
- * connected mailbox through the real adapters.
+ * The step-2 read does NOT run in this render (the /onboarding 504, T7,
+ * 2026-12-08): a deployed environment's read is tens of seconds of model
+ * calls, and awaiting it here blew Vercel's function budget. Step 2 asks
+ * for it on demand through runSetupReadAction and shows its own progress.
  */
 export default async function OnboardingPage({
   searchParams,
@@ -50,22 +48,11 @@ export default async function OnboardingPage({
   if (!state) redirect('/inbox/all');
 
   const connected = state.gmail?.state === 'connected';
-  // W-8 draws the read on step 2 only, and it is the one expensive thing
-  // this render can do — a real mailbox read is bounded, but it is still
-  // tens of seconds of model calls. Running it on every /onboarding GET
-  // (any step, even after connecting) is what hung the function into the
-  // production 504 (T7, 2026-12-08): only read when step 2 will show it.
+  // The setup read (W-8) is no longer awaited here: a real read is tens of
+  // seconds of model calls, and the render-time read hung the function
+  // into the production 504 (T7, 2026-12-08). Step 2 fetches it on demand
+  // through runSetupReadAction, which shows its own progress.
   const step = asSetupStep(state.organization.setupStep);
-  let read: SortRead | null = null;
-  let readError: string | undefined;
-  if (connected && !state.finished && step === 2) {
-    const result = await runSetupRead(db, { env: getEnv(), organizationId: organization.id });
-    if ('error' in result) {
-      readError = result.error;
-    } else {
-      read = result.read;
-    }
-  }
 
   const storedChoice = state.organization.setupPastMailChoices;
   return (
@@ -85,8 +72,6 @@ export default async function OnboardingPage({
         description: hole.description,
         autonomy: isAutonomyLevel(hole.autonomy) ? hole.autonomy : 'draft_only',
       }))}
-      read={read}
-      readError={readError}
     />
   );
 }

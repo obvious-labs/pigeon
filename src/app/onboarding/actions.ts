@@ -7,11 +7,13 @@ import {
   ensureWorkspaceForUser,
   goToSetupStep,
   releaseAmi,
+  runSetupRead,
   savePastMailChoice,
   setAutonomy,
   startGmailConsent,
   type AutonomyLevel,
   type PastMailChoice,
+  type SortRead,
 } from '@/core/setup/service';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
@@ -88,4 +90,22 @@ export async function releaseAction(): Promise<ActionResult> {
   await releaseAmi(db, organizationId);
   revalidatePath('/onboarding');
   return { ok: true };
+}
+
+/**
+ * Step 2's read (W-8), run on demand instead of in the render (the
+ * /onboarding 504, T7, 2026-12-08): a real read takes tens of seconds of
+ * model calls, and awaiting it in the page render blew Vercel's function
+ * budget. The wizard asks for it here — the card shows its progress while
+ * the bounded read runs — and hands back the tallies or the failure.
+ */
+export async function runSetupReadAction(): Promise<
+  { read: SortRead } | { read: null; error: string }
+> {
+  const { db, organizationId } = await workspace();
+  const result = await runSetupRead(db, { env: getEnv(), organizationId });
+  if ('error' in result) {
+    return { read: null, error: result.error };
+  }
+  return { read: result.read };
 }
