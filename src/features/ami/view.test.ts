@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { activityChip, activityContext, activityEvidence, activityHeadline } from './view';
+import {
+  activityChip,
+  activityContext,
+  activityEvidence,
+  activityHeadline,
+  settingsEditHeadline,
+} from './view';
 import type { ActivityRow } from '@/core/ami/data';
 
 function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
@@ -25,6 +31,7 @@ function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
     pigeonholeName: 'Billing',
     holeOwnerName: 'Wren Castellanos',
     draftRefundCents: null,
+    assigneeName: null,
     ...overrides,
   } as ActivityRow;
 }
@@ -84,6 +91,118 @@ describe('activityHeadline', () => {
         }),
       ),
     ).toContain('by Wren');
+  });
+
+  it('names the assignee, never the customer, on an assigned row (T6 re-walk)', () => {
+    // The re-walk reproduced the line reading "Assigned … to Slack user":
+    // the customer's name — a raw Slack id on the walked build — stood
+    // where the assignee belongs. The conversation screen simultaneously
+    // showed the true assignee ("Assigned to Marisol").
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'assigned', actorType: 'user', actorUserId: 'usr-wren' } as never,
+          actorName: 'Wren Castellanos',
+          subject: 'Does the Flock plan include a shared team inbox for three people?',
+          customerName: 'U-nellabara',
+          assigneeName: 'Marisol Achterberg',
+        }),
+      ),
+    ).toBe(
+      'Assigned "Does the Flock plan include a shared team inbox for three people?" to Marisol by Wren',
+    );
+  });
+
+  it('keeps the honest fallback when an assigned row has no assignee', () => {
+    expect(
+      activityHeadline(row({ entry: { action: 'assigned', actorType: 'user' } as never })),
+    ).toBe('Assigned "Invite a teammate" to a teammate');
+  });
+
+  it('headlines a pigeonhole edit with what was edited, from the stored detail (T6 re-walk)', () => {
+    // The re-walk: a pigeonhole edit was headlined "Edited a reply" while
+    // its evidence read "Pigeonhole Billing edited. Ami sorts new messages
+    // by the new description." A workspace edit has no conversation, so
+    // the detail's own words headline the row (Q-10).
+    expect(
+      activityHeadline(
+        row({
+          entry: {
+            action: 'edited',
+            actorType: 'user',
+            actorUserId: 'usr-wren',
+            detail: 'Pigeonhole Billing edited. Ami sorts new messages by the new description.',
+          } as never,
+          actorName: 'Wren Castellanos',
+          subject: null,
+          customerName: null,
+          pigeonholeName: null,
+        }),
+      ),
+    ).toBe('Pigeonhole Billing edited by Wren');
+  });
+
+  it('headlines an autonomy change with its own words too', () => {
+    expect(
+      activityHeadline(
+        row({
+          entry: {
+            action: 'edited',
+            actorType: 'user',
+            actorUserId: 'usr-wren',
+            detail: 'Autonomy for Billing set to Send.',
+          } as never,
+          actorName: 'Wren Castellanos',
+          subject: null,
+          customerName: null,
+          pigeonholeName: null,
+        }),
+      ),
+    ).toBe('Autonomy for Billing set to Send by Wren');
+  });
+
+  it('still reads a draft-body edit over its conversation subject', () => {
+    // The draft edit records its conversation; the subject form stays.
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'edited', actorType: 'user', actorUserId: 'usr-wren' } as never,
+          actorName: 'Wren Castellanos',
+        }),
+      ),
+    ).toBe('Edited "Invite a teammate" by Wren');
+  });
+
+  it('falls back to the honest setting words when the detail is missing', () => {
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'edited', actorType: 'user' } as never,
+          subject: null,
+          customerName: null,
+          pigeonholeName: null,
+        }),
+      ),
+    ).toBe('Edited a workspace setting');
+  });
+});
+
+describe('settingsEditHeadline', () => {
+  it('takes the first detail sentence without its period', () => {
+    expect(
+      settingsEditHeadline(
+        'Pigeonhole Billing edited. Ami sorts new messages by the new description.',
+      ),
+    ).toBe('Pigeonhole Billing edited');
+    expect(
+      settingsEditHeadline(
+        'Ami paused. Messages are still sorted, and nothing is drafted or sent.',
+      ),
+    ).toBe('Ami paused');
+  });
+
+  it('returns null when there is no detail', () => {
+    expect(settingsEditHeadline(null)).toBeNull();
   });
 });
 

@@ -304,7 +304,7 @@ export function PhoneFrame({
 
   return (
     <>
-      <div className="phone-bar">
+      <div className="phone-bar" role="banner">
         <span className="shell-brand-slot">
           <Brand href="/inbox/all" />
         </span>

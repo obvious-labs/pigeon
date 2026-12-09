@@ -9,6 +9,19 @@ import type { ActivityRow } from '@/core/ami/data';
 import { displayCustomerName } from '@/core/conversations/format';
 import { firstName } from '@/core/ami/settings';
 
+/**
+ * A settings edit's headline: the detail's first sentence, its trailing
+ * period dropped (headlines are not sentences). The stored detail is the
+ * domain's own words for what was edited — "Pigeonhole Billing edited.",
+ * "Autonomy for Billing set to Send.", "Ami paused." — so the headline
+ * says the same thing the evidence line says (Q-10), instead of the old
+ * misdescribed "Edited a reply" (the T6 re-walk's second copy defect).
+ */
+export function settingsEditHeadline(detail: string | null): string | null {
+  const firstSentence = detail?.match(/^.*?\.(?=\s|$)/)?.[0];
+  return firstSentence ? firstSentence.replace(/\.$/, '') : null;
+}
+
 /** The chip words and tone one activity action draws (W-41's log). */
 export interface ActivityChip {
   words: string;
@@ -61,6 +74,7 @@ export function activityHeadline(row: {
   customerName: string | null;
   pigeonholeName: string | null;
   draftRefundCents?: number | null;
+  assigneeName?: string | null;
 }): string {
   const headline = headlineFromAction(row);
   if (row.entry.actorType !== 'ami' && row.actorName) {
@@ -76,6 +90,7 @@ function headlineFromAction(row: {
   customerName: string | null;
   pigeonholeName: string | null;
   draftRefundCents?: number | null;
+  assigneeName?: string | null;
 }): string {
   const subject = row.subject ? `"${row.subject}"` : null;
   const who = row.customerName ? displayCustomerName(row.customerName) : null;
@@ -110,10 +125,24 @@ function headlineFromAction(row: {
       return `Reopened ${subject ?? 'a conversation'}`;
     case 'undone':
       return `Undid ${subject ?? 'the last step'}`;
-    case 'edited':
+    case 'edited': {
+      // A workspace-level edit (pigeonhole, rules, pause, rename) has no
+      // conversation: its headline is the domain's own words for what was
+      // edited, not "a reply". A draft-body edit keeps the subject form —
+      // it names the conversation whose reply changed.
+      if (!row.subject) {
+        return settingsEditHeadline(row.entry.detail) ?? 'Edited a workspace setting';
+      }
       return `Edited ${subject ?? 'a reply'}`;
+    }
     case 'assigned':
-      return `Assigned ${subject ?? 'a conversation'} to ${who ?? 'a teammate'}`;
+      // The assignee is the person the conversation went to (the T6
+      // re-walk: the line named the customer instead — "to Slack user"
+      // whenever the customer's stored name was a raw Slack id). The
+      // first-name form matches the header chip and the handoff chip.
+      return `Assigned ${subject ?? 'a conversation'} to ${
+        row.assigneeName ? firstName(row.assigneeName) : 'a teammate'
+      }`;
     default:
       return row.entry.action;
   }
