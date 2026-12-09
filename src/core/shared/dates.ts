@@ -24,3 +24,8 @@ export function sameUtcDay(a: Date, b: Date): boolean {
     a.getUTCDate() === b.getUTCDate()
   );
 }
+
+/** Midnight UTC on the 1st of the month `at` falls in — the billing month's start. */
+export function startOfUtcMonth(at: Date): Date {
+  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
+}

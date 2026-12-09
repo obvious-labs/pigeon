@@ -55,6 +55,12 @@ export interface QueueOptions {
   /** Exclude one pigeonhole (the main inbox excludes Shooed, W-13). */
   excludePigeonholeId?: string;
   filter?: QueueFilter;
+  /**
+   * The page size, pushed into SQL as LIMIT (OD10-05): "Show more" re-requests
+   * with a larger `?limit` instead of the server serializing every row.
+   * Omit for callers that need the full list.
+   */
+  limit?: number;
 }
 
 /** The SQL predicate for one filter pill (W-14). */
@@ -105,21 +111,26 @@ function queueOrder() {
 }
 
 export async function listQueueRows(db: AnyDb, options: QueueOptions): Promise<QueueRowRaw[]> {
-  return db
+  // LIMIT rides in the same SQL as the joins and predicate (OD10-05) —
+  // the page size is the database's job, never a client-side slice.
+  const query = db
     .select(queueSelection())
     .from(conversation)
     .innerJoin(customer, eq(customer.id, conversation.customerId))
     .where(queueWhere(options))
     .orderBy(...queueOrder());
+  return options.limit === undefined ? query : query.limit(options.limit);
 }
 
 export async function countQueueRows(db: AnyDb, options: QueueOptions): Promise<number> {
-  const rows = await db
-    .select({ id: conversation.id })
+  // count(*) in SQL (OD10-05): the row count is one scalar, never a
+  // full id column read into the process to take its length.
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
     .from(conversation)
     .innerJoin(customer, eq(customer.id, conversation.customerId))
     .where(queueWhere(options));
-  return rows.length;
+  return row?.total ?? 0;
 }
 
 /**
