@@ -36,7 +36,7 @@ describe('the Notion OAuth plumbing (decision 0019)', () => {
     );
     const parsed = new URL(url);
     expect(parsed.origin).toBe('https://api.notion.com');
-    expect(parsed.pathname).toBe('/v1/authorize');
+    expect(parsed.pathname).toBe('/v1/oauth/authorize');
     expect(parsed.searchParams.get('client_id')).toBe('client-1');
     expect(parsed.searchParams.get('response_type')).toBe('code');
     expect(parsed.searchParams.get('state')).toBe('state-1');

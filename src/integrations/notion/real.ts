@@ -15,7 +15,7 @@ export interface NotionOAuthConfig {
 }
 
 const NOTION_API_BASE = 'https://api.notion.com/v1';
-const NOTION_AUTHORIZE_BASE = 'https://api.notion.com/v1/authorize';
+const NOTION_AUTHORIZE_BASE = 'https://api.notion.com/v1/oauth/authorize';
 const NOTION_TIMEOUT_MS = 10_000;
 
 /**

@@ -100,7 +100,7 @@ describe('the Notion connect flow (W-55, decision 0019)', () => {
     if (start.mode !== 'redirect') return;
     const url = new URL(start.url);
     expect(url.origin).toBe('https://api.notion.com');
-    expect(url.pathname).toBe('/v1/authorize');
+    expect(url.pathname).toBe('/v1/oauth/authorize');
     expect(url.searchParams.get('redirect_uri')).toBe(
       'https://trypigeon.app/api/connectors/notion/callback',
     );
