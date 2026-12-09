@@ -122,9 +122,7 @@ describe('the email-capture panel spacing (padding PR #175 defect class)', () =>
   const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
 
   it('gives the email form the actions row’s symmetric vertical padding', () => {
-    expect(source).toMatch(
-      /padding:\s*'var\(--space-3\) var\(--space-4\) var\(--space-3\)'/,
-    );
+    expect(source).toMatch(/padding:\s*'var\(--space-3\) var\(--space-4\) var\(--space-3\)'/);
     // No zero-bottom-padding shape left anywhere in the file.
     expect(source).not.toMatch(/padding:\s*'[^']*\s0'/);
   });
