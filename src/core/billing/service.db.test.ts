@@ -27,7 +27,11 @@ import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
-import type { BillingAdapter } from '@/integrations/billing/types';
+import type {
+  BillingAdapter,
+  CheckoutSession,
+  CheckoutSessionRequest,
+} from '@/integrations/billing/types';
 import { createBillingDouble, type BillingDouble } from '@/emulated/billing-double';
 import { createEmailDouble, type EmailDouble } from '@/emulated/email-double';
 import { armBillingDecline, resetBillingDecline } from '@/emulated/shared-faults';
@@ -509,6 +513,69 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       expect(outcome).toEqual({ kind: 'hosted', url: 'https://checkout.stripe.test/c/pay_1' });
       expect((await getSubscription(db, orgId))?.plan).toBe('fledgling');
       expect(await listInvoices(db, orgId)).toEqual([]);
+      expect(email.outbox).toEqual([]);
+    });
+
+    it("a hosted 'Change card' asks the adapter for a card-change session, and the other variants do not (W-80)", async () => {
+      // Regression: the hosted branch ignored the variant, so every card
+      // path opened the same subscription checkout ("Subscribe to Flock") —
+      // a card change could never reach Stripe's setup mode, and the
+      // change could never land on Billing.
+      // The record keeps TypeScript from narrowing the holder across the
+      // adapter callback's assignments.
+      const holder: { captured: CheckoutSessionRequest | null } = { captured: null };
+      const hosting: BillingAdapter = {
+        ...billing,
+        async createCheckoutSession(request: CheckoutSessionRequest): Promise<CheckoutSession> {
+          holder.captured = request;
+          return {
+            url: 'https://checkout.stripe.test/c/pay_change',
+            sessionId: 'cs_double_capture',
+            display: {
+              planName: 'Flock',
+              seats: request.seats,
+              total: '$145.00',
+              firstPaymentDate: 'January 8',
+            },
+          };
+        },
+      };
+
+      const change = await startCheckoutForOwner(
+        db,
+        { billing: hosting, mode: 'development' },
+        orgId,
+        'change',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(change).toEqual({ kind: 'hosted', url: 'https://checkout.stripe.test/c/pay_change' });
+      expect(holder.captured?.isCardChange).toBe(true);
+
+      holder.captured = null as CheckoutSessionRequest | null;
+      await startCheckoutForOwner(
+        db,
+        { billing: hosting, mode: 'development' },
+        orgId,
+        'trial',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(holder.captured?.isCardChange).toBe(false);
+
+      holder.captured = null as CheckoutSessionRequest | null;
+      await startCheckoutForOwner(
+        db,
+        { billing: hosting, mode: 'development' },
+        orgId,
+        'restart',
+        OWNER,
+        TEST_CARD,
+        email,
+      );
+      expect(holder.captured?.isCardChange).toBe(false);
       expect(email.outbox).toEqual([]);
     });
 

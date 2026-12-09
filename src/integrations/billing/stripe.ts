@@ -22,7 +22,8 @@ import type {
 import { FLOCK_SEAT_PRICE_CENTS } from './types';
 
 /** Flock's recurring price in the Stripe test catalog ($29 per seat a month). */
-const FLOCK_TEST_PRICE_ID = 'price_1UkUDXDBNSI4qYQQVXbhMY45';
+// The Flock price the subscription checkout charges (test-mode catalog).
+export const FLOCK_TEST_PRICE_ID = 'price_1UkUDXDBNSI4qYQQVXbhMY45';
 
 /**
  * The hosted page's monthly total (W-70, W-77): the same "$145.00" words the
@@ -157,7 +158,9 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
         mode: isCardChange ? 'setup' : 'subscription',
         customer: customer.id,
         ...(isCardChange
-          ? {}
+          ? // A setup session binds its saved card to a currency up front —
+            // the subscription mode takes its currency from the price.
+            { currency: 'usd' }
           : {
               line_items: [{ price: FLOCK_TEST_PRICE_ID, quantity: request.seats }],
               subscription_data: {
@@ -276,7 +279,7 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
 
     async retrieveCheckoutSession(sessionId): Promise<CompletedCheckout | null> {
       const session = await stripe.checkout.sessions.retrieve(sessionId, {
-        expand: ['subscription.default_payment_method'],
+        expand: ['subscription.default_payment_method', 'setup_intent.payment_method'],
       });
       if (session.status !== 'complete') return null;
       const organizationId =
@@ -285,6 +288,31 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
         throw new StripeBillingError(
           `Checkout session ${sessionId} carries no workspace reference.`,
         );
+      }
+      // A completed setup session is a card change (W-80): the card it
+      // collected must become the customer's default — what the next
+      // invoice charges and what the Billing screen reads back. Stripe
+      // attaches the payment method but never sets the default itself,
+      // so the adapter applies it here, the same reconciliation seam the
+      // emulated double uses: reading a session back completes it,
+      // idempotently, whoever lands first (the /billing return or the
+      // webhook).
+      if (session.mode === 'setup') {
+        const setupIntent = session.setup_intent;
+        if (!setupIntent || typeof setupIntent === 'string') return null;
+        if (setupIntent.status !== 'succeeded') return null;
+        const paymentMethod = setupIntent.payment_method;
+        if (!paymentMethod || typeof paymentMethod === 'string') return null;
+        const card = cardOf(paymentMethod);
+        if (!card) return null;
+        const customer = await stripe.customers.retrieve(String(session.customer));
+        if (customer.deleted) return null;
+        if (customer.invoice_settings.default_payment_method !== paymentMethod.id) {
+          await stripe.customers.update(customer.id, {
+            invoice_settings: { default_payment_method: paymentMethod.id },
+          });
+        }
+        return { organizationId, card, subscription: null, invoice: null };
       }
       let card: CardOnFile | null = null;
       let subscription: AdapterSubscription | null = null;
