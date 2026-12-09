@@ -1,6 +1,6 @@
-import { Card } from '../../../../design/system/components/Card';
-import { Avatar } from '../../../../design/system/components/Avatar';
-import { PersonRow } from '../../../../design/system/patterns/team/person-row/PersonRow';
+import { Card } from '@design/components/Card';
+import { Avatar } from '@design/components/Avatar';
+import { PersonRow } from '@design/patterns/team/person-row/PersonRow';
 import { requireAuthSession } from '@/auth/session';
 import { resolveWorkspaceId } from '@/core/workspace';
 import { initialsOf, personDisplayName } from '@/core/shared/names';

@@ -6,6 +6,7 @@
  * state: connected | not_connected | needs_attention (W-58, W-59)
  */
 import { index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { ConnectorKind, FeedbackNoteStatus } from '@/core/shared/enums';
 import { organization, user } from './auth';
 
 /** gmail | slack | chat_widget | stripe | notion | github (W-50). */
@@ -16,7 +17,7 @@ export const connector = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
-    kind: text('kind').notNull(),
+    kind: text('kind').$type<ConnectorKind>().notNull(),
     state: text('state').notNull().default('not_connected'),
     /** What Pigeon may do there, as the card words it: "read, send" (W-51). */
     scopes: text('scopes'),
@@ -115,8 +116,8 @@ export const feedbackNote = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
     body: text('body').notNull(),
-    /** received | planned | fixed */
-    status: text('status').notNull().default('received'),
+    /** received | planned | fixed (W-81) */
+    status: text('status').$type<FeedbackNoteStatus>().notNull().default('received'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /**
      * Maker delivery (change order, woc_feedbackDeliv1): the note is saved

@@ -16,7 +16,7 @@ import {
   buildOrganization,
   buildPigeonhole,
 } from '@/testing/factories';
-import { createSlackDouble } from '@/test-support/slack-double';
+import { createSlackDouble } from '@/emulated/slack-double';
 import { testDb } from '@/testing/testDb';
 import {
   conversation,
@@ -414,7 +414,7 @@ describe('slack intake (PGlite, Slack connector double)', () => {
         pigeonholeId: holeId,
         customerId: must(customerRows[0], 'customer').id,
         subject: 'An email conversation',
-        status: 'open',
+        status: 'needs_you',
       });
       const sent = await postReplyToSlackThread(db, createSlackDouble(), {
         organizationId: orgId,

@@ -6,9 +6,9 @@ import { getOrCreateSubscription, getCard, listInvoices } from '@/data-access/bi
 import { listMembersWithUsers, getOrganization, findMemberByEmail } from '@/data-access/team';
 import { organizationIdForMemberUser } from '@/data-access/feedback';
 
-import { Card } from '../../../../design/system/components/Card';
-import { Chip } from '../../../../design/system/components/Chip';
-import { Stat } from '../../../../design/system/components/Stat';
+import { Card } from '@design/components/Card';
+import { Chip } from '@design/components/Chip';
+import { Stat } from '@design/components/Stat';
 
 import {
   billingView,

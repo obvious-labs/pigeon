@@ -4,7 +4,10 @@ import type { FaultKind } from '@/integrations/faults';
  * The checker-facing shared connector fault (decision 0010's W-59
  * mechanism row): a process-wide fault the connector connect flows
  * consult before touching an adapter, armed through the dev-only fault
- * route. Armed, the next connector flow's adapter call fails with the
+ * route. It lives in core — the connect flow reads it in-process — so the
+ * emulated adapters' folder (src/emulated) ships only doubles and core
+ * imports no emulated adapter directly. Armed, the next connector flow's
+ * adapter call fails with the
  * fault, the flow marks the connector `needs_attention`, and the card
  * shows the state with its prototype words — the path a checker walks
  * to prove W-59. The checker recipe lives in docs/BUILD-NOTES.md.

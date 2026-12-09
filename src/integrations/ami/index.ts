@@ -1,12 +1,12 @@
 import { type AdapterMode } from '../modes';
-import { createAmiDouble } from '@/test-support/ami-double';
+import { createAmiDouble } from '@/emulated/ami-double';
 import { createGatewayAmiModel } from './gateway';
 import type { AmiModel } from './types';
 
 /**
  * Mode dispatch (decision 0005): emulated is the default everywhere but a
  * production deploy. The emulated model is the scripted double from
- * src/test-support; the real model calls the Vercel AI Gateway (decision
+ * src/emulated; the real model calls the Vercel AI Gateway (decision
  * 0005), with the gateway key and model id passed in from validated env.
  */
 export function createAmiModel(

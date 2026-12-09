@@ -9,8 +9,8 @@
  * counts and rows follow on their own.
  */
 import { useEffect, useState } from 'react';
-import { Sheet } from '../../../design/system/components/Sheet';
-import '../../../design/system/components/dialog.css';
+import { Sheet } from '@design/components/Sheet';
+import '@design/components/dialog.css';
 import {
   assignConversationAction,
   markDoneAction,

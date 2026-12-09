@@ -24,7 +24,10 @@ export type BillingEventType =
   | 'customer.subscription.updated'
   | 'customer.subscription.deleted';
 
-export type PlanId = 'fledgling' | 'flock_trial' | 'flock' | 'airforce';
+/** The four plans (W-64), from the shared tuple. */
+import type { PlanId } from '@/core/shared/enums';
+
+export type { PlanId };
 
 export interface Plan {
   id: PlanId;

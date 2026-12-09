@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Avatar } from '../../../design/system/components/Avatar';
-import { AmiStatus } from '../../../design/system/components/AmiStatus';
-import { Brand } from '../../../design/system/components/Brand';
-import { Button } from '../../../design/system/components/Button';
-import { MenuItem } from '../../../design/system/components/Menu';
-import { Marker } from '../../../design/system/components/Marker';
+import { Avatar } from '@design/components/Avatar';
+import { AmiStatus } from '@design/components/AmiStatus';
+import { Brand } from '@design/components/Brand';
+import { Button } from '@design/components/Button';
+import { MenuItem } from '@design/components/Menu';
+import { Marker } from '@design/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';

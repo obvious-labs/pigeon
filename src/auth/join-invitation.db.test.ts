@@ -17,8 +17,8 @@ import { member, organization, session, user, verification } from '@/db/schema';
 import { getInvitationDetail } from '@/data-access/team';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { createEmailDouble } from '@/test-support/email-double';
-import type { EmailDouble } from '@/test-support/email-double';
+import { createEmailDouble } from '@/emulated/email-double';
+import type { EmailDouble } from '@/emulated/email-double';
 
 const BASE_URL = 'http://localhost:3000';
 const SECRET = 'test-secret-for-pigeon-auth-000000000000';

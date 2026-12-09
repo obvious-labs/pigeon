@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 
-import { ConversationRow } from '../../../design/system/patterns/inbox/conversation-row/ConversationRow';
+import { ConversationRow } from '@design/patterns/inbox/conversation-row/ConversationRow';
 import { Sidebar } from './Sidebar';
 
 /**

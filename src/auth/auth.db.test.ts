@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createAuth, SIGN_IN_LINK_TTL_SECONDS } from '@/auth';
-import { createEmailDouble } from '@/test-support/email-double';
+import { createEmailDouble } from '@/emulated/email-double';
 import { testDb } from '@/testing/testDb';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { PIGEON_SENDER } from '@/emails/pigeon';

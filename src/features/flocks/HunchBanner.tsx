@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Button } from '../../../design/system/components/Button';
-import { Notice } from '../../../design/system/components/Notice';
+import { Button } from '@design/components/Button';
+import { Notice } from '@design/components/Notice';
 import {
   HUNCH_DISMISS_LABEL,
   HUNCH_MAKE_LABEL,

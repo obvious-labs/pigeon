@@ -1,6 +1,7 @@
-# Test doubles: Ami and the six connectors
+# Emulated adapters: Ami and the six connectors
 
-Scripted doubles for the Ami model and every connector, used by unit tests and
+Scripted doubles for the Ami model and every connector — the adapters that run
+in emulated mode (`src/emulated/`). Used by unit tests and
 by anything that runs in emulated mode (CI, sandboxes, local dev). No double
 holds a credential; no test talks to a real service. Modes are decided in
 `src/integrations/modes.ts` (decision 0008): emulated in CI and sandboxes,
@@ -116,7 +117,7 @@ never import from here directly:
 
 ```ts
 import { createGmailConnector } from '@/integrations/gmail';
-import { createGmailDouble } from '@/test-support/gmail-double';
+import { createGmailDouble } from '@/emulated/gmail-double';
 
 const gmail = createGmailConnector('emulated', createGmailDouble());
 ```

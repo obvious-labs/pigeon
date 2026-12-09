@@ -8,8 +8,8 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { ChatWidgetFrame } from '../../../design/system/patterns/chat-widget/ChatWidgetFrame';
-import { buttonClass } from '../../../design/system/components/Button';
+import { ChatWidgetFrame } from '@design/patterns/chat-widget/ChatWidgetFrame';
+import { buttonClass } from '@design/components/Button';
 import type { VisitorRefusal } from '@/core/conversations/visitor';
 
 /** A chat message as the widget page receives it from the API. */

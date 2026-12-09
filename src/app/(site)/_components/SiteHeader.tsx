@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Brand } from '../../../../design/system/components/Brand';
-import { buttonClass } from '../../../../design/system/components/Button';
+import { Brand } from '@design/components/Brand';
+import { buttonClass } from '@design/components/Button';
 
 /**
  * The website header, drawn from visit.html's .site-header in both variants.

@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 
-import { Button } from '../../../design/system/components/Button';
-import { Field } from '../../../design/system/components/Field';
+import { Button } from '@design/components/Button';
+import { Field } from '@design/components/Field';
 import {
   SAID_SO_FAR_EXPLAINER,
   WRITE_UPDATE_LABEL,

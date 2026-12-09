@@ -1,7 +1,7 @@
 import { ConnectorActions } from './connector-buttons';
 import './connectors.css';
-import { Card } from '../../../../design/system/components/Card';
-import { Chip } from '../../../../design/system/components/Chip';
+import { Card } from '@design/components/Card';
+import { Chip } from '@design/components/Chip';
 import { requireAuthSession } from '@/auth/session';
 import { resolveWorkspaceId } from '@/core/workspace';
 import type { ConnectorKind } from '@/core/connectors/copy';

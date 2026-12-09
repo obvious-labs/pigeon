@@ -21,8 +21,8 @@ import { firstNameOf } from '@/core/shared/names';
 import { chipToneFor } from './chip-tone';
 import { HOLDING_REPLY_CONTEXT } from '@/core/conversations/copy';
 import { markerForHole } from './holes';
-import type { ChipTone } from '../../../design/system/components/Chip';
-import type { MarkerKind } from '../../../design/system/components/Marker';
+import type { ChipTone } from '@design/components/Chip';
+import type { MarkerKind } from '@design/components/Marker';
 
 /** One queue row, fully display-ready (W-15). */
 export interface QueueRowView {

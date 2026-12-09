@@ -5,17 +5,11 @@
  * never uses. Pure functions only; nothing here touches a provider.
  */
 
-/** gmail | slack | chat_widget | stripe | notion | github (W-50). */
-export type ConnectorKind = 'gmail' | 'slack' | 'chat_widget' | 'stripe' | 'notion' | 'github';
+/** gmail | slack | chat_widget | stripe | notion | github (W-50), from the shared tuple. */
+import { CONNECTOR_KINDS, type ConnectorKind } from '@/core/shared/enums';
 
-export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
-  'gmail',
-  'slack',
-  'chat_widget',
-  'stripe',
-  'notion',
-  'github',
-];
+export { CONNECTOR_KINDS };
+export type { ConnectorKind };
 
 export function isConnectorKind(value: string): value is ConnectorKind {
   return (CONNECTOR_KINDS as readonly string[]).includes(value);

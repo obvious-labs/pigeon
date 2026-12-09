@@ -4,7 +4,7 @@
  * person's reply reads neutral and the untouched default is the solid
  * Needs you.
  */
-import type { ChipTone } from '../../../design/system/components/Chip';
+import type { ChipTone } from '@design/components/Chip';
 import type { StatusChip } from '@/core/conversations/rows';
 
 const TONES: Record<StatusChip, ChipTone> = {

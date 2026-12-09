@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from 'react';
 
-import { Button } from '../../../../design/system/components/Button';
-import { Dialog, DialogScrim } from '../../../../design/system/components/Dialog';
-import { Chip } from '../../../../design/system/components/Chip';
+import { Button } from '@design/components/Button';
+import { Dialog, DialogScrim } from '@design/components/Dialog';
+import { Chip } from '@design/components/Chip';
 import type { BillingAction, BillingInvoiceView } from '@/core/billing/billing-view';
 import './billing.css';
 

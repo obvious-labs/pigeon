@@ -43,7 +43,7 @@ function liveInvitation() {
         organizationId: 'org-victim',
         email: 'owner@victim.example',
         role: null,
-        status: 'pending',
+        status: 'pending' as const,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         inviterId: 'inviter-1',
         createdAt: new Date(),

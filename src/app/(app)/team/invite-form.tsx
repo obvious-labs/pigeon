@@ -2,8 +2,8 @@
 
 import { useActionState } from 'react';
 
-import { buttonClass } from '../../../../design/system/components/Button';
-import { Field } from '../../../../design/system/components/Field';
+import { buttonClass } from '@design/components/Button';
+import { Field } from '@design/components/Field';
 
 export interface InviteFormState {
   /** The words under the field: a refusal, the seat quote, or the sent line. */

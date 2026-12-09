@@ -1,7 +1,7 @@
-import type { ChipTone } from '../../../../design/system/components/Chip';
-import { Card } from '../../../../design/system/components/Card';
-import { Chip } from '../../../../design/system/components/Chip';
-import { EmptyState } from '../../../../design/system/components/EmptyState';
+import type { ChipTone } from '@design/components/Chip';
+import { Card } from '@design/components/Card';
+import { Chip } from '@design/components/Chip';
+import { EmptyState } from '@design/components/EmptyState';
 import { requireAuthSession } from '@/auth/session';
 import { createFeedbackNoteAction } from './new-note-action';
 import {

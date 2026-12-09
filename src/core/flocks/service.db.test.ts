@@ -26,9 +26,9 @@ import {
   updateFlockIssueStatus,
 } from '@/data-access/flocks';
 import { listMessages } from '@/data-access/inbox';
-import { createEmailDouble } from '@/test-support/email-double';
-import { createGithubDouble } from '@/test-support/github-double';
-import { createSlackDouble } from '@/test-support/slack-double';
+import { createEmailDouble } from '@/emulated/email-double';
+import { createGithubDouble } from '@/emulated/github-double';
+import { createSlackDouble } from '@/emulated/slack-double';
 import {
   buildConversation,
   buildCustomer,

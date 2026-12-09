@@ -11,12 +11,13 @@ import {
   saveWidgetSites,
 } from './connect';
 import { needsAttentionLine } from './copy';
-import { armConnectorFault, resetConnectorFault } from '@/test-support/connector-faults';
+import { armConnectorFault, resetConnectorFault } from '@/core/connectors/connector-faults';
 import { loadConnectorsPageData } from './page';
 import { buildConnectorsView } from './view';
 import { intakeSlackMessage } from '@/core/conversations/slack-intake';
 import { and, eq } from 'drizzle-orm';
 import { connector, organization, pigeonhole, slackChannel, user } from '@/db/schema';
+import type { ConnectorKind } from '@/core/shared/enums';
 import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
@@ -29,7 +30,7 @@ const ALL_KINDS = ['gmail', 'slack', 'chat_widget', 'stripe', 'notion', 'github'
 async function seedConnectorRow(
   db: TestDb,
   organizationId: string,
-  kind: string,
+  kind: ConnectorKind,
   overrides: Partial<{
     state: string;
     scopes: string | null;

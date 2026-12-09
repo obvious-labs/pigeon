@@ -9,12 +9,12 @@
  */
 import { useRouter } from 'next/navigation';
 
-import { Chip } from '../../../design/system/components/Chip';
-import { ConversationRow } from '../../../design/system/patterns/inbox/conversation-row/ConversationRow';
-import { EmptyState } from '../../../design/system/components/EmptyState';
-import { Filter } from '../../../design/system/components/Filter';
-import { Marker } from '../../../design/system/components/Marker';
-import '../../../design/system/patterns/inbox/conversation-list/conversation-list.css';
+import { Chip } from '@design/components/Chip';
+import { ConversationRow } from '@design/patterns/inbox/conversation-row/ConversationRow';
+import { EmptyState } from '@design/components/EmptyState';
+import { Filter } from '@design/components/Filter';
+import { Marker } from '@design/components/Marker';
+import '@design/patterns/inbox/conversation-list/conversation-list.css';
 import type { QueueRowView } from './view';
 import './inbox.css';
 

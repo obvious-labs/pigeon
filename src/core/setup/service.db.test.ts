@@ -27,9 +27,9 @@ import { buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
 import { organization } from '@/db/schema';
-import { createAmiDouble } from '@/test-support/ami-double';
-import { createGmailDouble } from '@/test-support/gmail-double';
-import { createSignupAlertDouble } from '@/test-support/signup-alert-double';
+import { createAmiDouble } from '@/emulated/ami-double';
+import { createGmailDouble } from '@/emulated/gmail-double';
+import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
 
 /**
  * The setup domain over PGlite, with the scripted Gmail and Ami doubles

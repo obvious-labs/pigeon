@@ -3,14 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Button } from '../../../design/system/components/Button';
-import { Card } from '../../../design/system/components/Card';
-import { Chip } from '../../../design/system/components/Chip';
-import { Dialog, DialogScrim } from '../../../design/system/components/Dialog';
-import { Field } from '../../../design/system/components/Field';
-import { Marker, type MarkerKind } from '../../../design/system/components/Marker';
-import { Segmented } from '../../../design/system/components/Segmented';
-import { Select } from '../../../design/system/components/Select';
+import { Button } from '@design/components/Button';
+import { Card } from '@design/components/Card';
+import { Chip } from '@design/components/Chip';
+import { Dialog, DialogScrim } from '@design/components/Dialog';
+import { Field } from '@design/components/Field';
+import { Marker, type MarkerKind } from '@design/components/Marker';
+import { Segmented } from '@design/components/Segmented';
+import { Select } from '@design/components/Select';
 import {
   RULE_MAX_LENGTH,
   autonomyGuide,

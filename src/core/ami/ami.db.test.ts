@@ -22,11 +22,11 @@ import {
   takeOverDraft,
   undoDraftWithinWindow,
 } from './send';
-import { createAmiDouble } from '@/test-support/ami-double';
+import { createAmiDouble } from '@/emulated/ami-double';
 import { listWorkspaceActivity } from '@/data-access/ami';
-import { createGmailDouble } from '@/test-support/gmail-double';
-import { createSlackDouble } from '@/test-support/slack-double';
-import { createStripeDouble } from '@/test-support/stripe-double';
+import { createGmailDouble } from '@/emulated/gmail-double';
+import { createSlackDouble } from '@/emulated/slack-double';
+import { createStripeDouble } from '@/emulated/stripe-double';
 import {
   buildConversation,
   buildCustomer,

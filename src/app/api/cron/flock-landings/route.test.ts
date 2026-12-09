@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flockLandingsConnectors } from '@/core/flocks/connectors';
 import { checkAllFlockLandings } from '@/core/flocks/service';
 import { getDb } from '@/db';
-import { createGithubDouble } from '@/test-support/github-double';
+import { createGithubDouble } from '@/emulated/github-double';
 
 import { GET } from './route';
 

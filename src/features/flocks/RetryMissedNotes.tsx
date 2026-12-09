@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Button } from '../../../design/system/components/Button';
+import { Button } from '@design/components/Button';
 import { RETRY_MISSED_NOTES_LABEL } from '../../core/flocks/copy';
 
 /**

@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { SideFind } from '../../../design/system/patterns/app-shell/side-find/SideFind';
+import { SideFind } from '@design/patterns/app-shell/side-find/SideFind';
 import { NO_MATCHES } from '@/core/find/find';
 
 interface FindHit {

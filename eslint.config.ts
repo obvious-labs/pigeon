@@ -13,6 +13,9 @@ import tseslint from 'typescript-eslint';
  * - db: no imports from any other layer; opens no connection at import time.
  * - integrations: no app/ui/features; speaks to providers, not the database.
  * - ui: no core (except @/core/shared pure helpers), db, auth or integrations; components take data as props.
+ * - design/system: the design system, outside src/. Presentational only: react and
+ *   its own modules; it imports no app code, no database, no providers. src imports
+ *   it only through the @design/* alias (never a deep relative path).
  * - Every file under src/ except src/env.ts is forbidden to read process.env.
  */
 const restricted = (...names: string[]) =>
@@ -82,9 +85,13 @@ export default tseslint.config(
       ],
     },
   },
-  // Core: the domain. No framework, no driver, no layers above it.
+  // Core: the domain. No framework, no driver, no layers above it. The
+  // emulated-adapter ban does not reach core's test files: db tests build
+  // the doubles themselves — runtime code goes through the integrations'
+  // dispatch.
   {
     files: ['src/core/**'],
+    ignores: ['src/core/**/*.test.ts', 'src/core/**/*.test.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -101,29 +108,42 @@ export default tseslint.config(
             '@/workflows/*',
             '@/db/index',
             '@/db/migrate',
+            // The emulated adapters live behind the integrations' dispatch:
+            // core never imports src/emulated directly.
+            '@/emulated/*',
           ),
         },
       ],
     },
   },
-  // db: imports nothing from the other layers.
+  // db: imports nothing from the other layers. The one carve-out:
+  // @/core/shared holds layer-neutral pure modules (no db, no providers,
+  // no state) — the columns' value domains live there (see the ui zone
+  // for the same pattern). Gitignore-style negation inside one group is
+  // what carves it out — extglobs silently match nothing.
   {
     files: ['src/db/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          patterns: restricted(
-            'next',
-            'react',
-            'react-dom',
-            '@/app/*',
-            '@/features/*',
-            '@/core/*',
-            '@/ui/*',
-            '@/integrations/*',
-            '@/workflows/*',
-          ),
+          patterns: [
+            ...restricted(
+              'next',
+              'react',
+              'react-dom',
+              '@/app/*',
+              '@/features/*',
+              '@/ui/*',
+              '@/integrations/*',
+              '@/workflows/*',
+            ),
+            {
+              group: ['@/core/*', '!@/core/shared', '!@/core/shared/**'],
+              message:
+                'db imports nothing from core; the only exception is the layer-neutral pure modules in @/core/shared. See AGENTS.md "Where things go".',
+            },
+          ],
         },
       ],
     },
@@ -168,6 +188,39 @@ export default tseslint.config(
                 'ui takes data as props; the only core exception is the pure helpers in @/core/shared. See AGENTS.md "Where things go".',
             },
           ],
+        },
+      ],
+    },
+  },
+  // design/system: the design system, outside src/. Presentational only —
+  // react and its own modules; it imports no app code, no database, no
+  // providers, and nothing from src at all. Components take data as props.
+  {
+    files: ['design/system/**'],
+    // Storybook stories are dev tooling, not shipped components — they import
+    // storybook internals, which no shipped module may do.
+    ignores: ['design/system/stories/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: restricted(
+            'next',
+            'next/*',
+            'react-dom',
+            '@/app/*',
+            '@/features/*',
+            '@/workflows/*',
+            '@/core/*',
+            '@/data-access/*',
+            '@/db/*',
+            '@/auth/*',
+            '@/emails/*',
+            '@/emulated/*',
+            '@/integrations/*',
+            '@/testing/*',
+            '@/ui/*',
+          ),
         },
       ],
     },

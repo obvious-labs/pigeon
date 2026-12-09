@@ -9,9 +9,9 @@
  * holes Ami may not act in (W-28). Drawn in design/prototypes/answer.html.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AmiDraft } from '../../../design/system/patterns/inbox/ami-draft/AmiDraft';
-import { Composer } from '../../../design/system/patterns/inbox/composer/Composer';
-import { Button } from '../../../design/system/components/Button';
+import { AmiDraft } from '@design/patterns/inbox/ami-draft/AmiDraft';
+import { Composer } from '@design/patterns/inbox/composer/Composer';
+import { Button } from '@design/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
 import type { DraftCardView, EvidenceView, LoopInView } from './view';
 import type { HumanReplyView } from './view';

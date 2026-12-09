@@ -26,8 +26,8 @@ import {
   moveConversationState,
 } from '@/data-access/inbox';
 import { getSubscription, updateSubscription } from '@/data-access/billing';
-import { createAmiDouble } from '@/test-support/ami-double';
-import { createEmailDouble } from '@/test-support/email-double';
+import { createAmiDouble } from '@/emulated/ami-double';
+import { createEmailDouble } from '@/emulated/email-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import {

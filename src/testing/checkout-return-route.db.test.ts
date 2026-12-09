@@ -27,7 +27,7 @@ vi.mock('@/core/billing/connector', () => ({
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
-import { createBillingDouble } from '@/test-support/billing-double';
+import { createBillingDouble } from '@/emulated/billing-double';
 import { startCheckout } from '@/core/billing/service';
 import { getCard, listInvoices, getSubscription } from '@/data-access/billing';
 import { GET } from '@/app/api/billing/checkout-return/route';

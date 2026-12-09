@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
-import { Card } from '../../../../design/system/components/Card';
-import { Chip } from '../../../../design/system/components/Chip';
-import { EmptyState } from '../../../../design/system/components/EmptyState';
+import { Card } from '@design/components/Card';
+import { Chip } from '@design/components/Chip';
+import { EmptyState } from '@design/components/EmptyState';
 import { requireAuthSession } from '@/auth/session';
 import {
   IN_THE_AIR_LABEL,

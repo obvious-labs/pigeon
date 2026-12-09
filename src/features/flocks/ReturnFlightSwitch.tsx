@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Switch } from '../../../design/system/components/Switch';
+import { Switch } from '@design/components/Switch';
 import { RETURN_FLIGHT_SWITCH_OFF, RETURN_FLIGHT_SWITCH_ON } from '../../core/flocks/copy';
 
 /**

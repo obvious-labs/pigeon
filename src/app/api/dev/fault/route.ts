@@ -21,8 +21,8 @@ import {
   armConnectorFault,
   connectorFaultState,
   resetConnectorFault,
-} from '@/test-support/connector-faults';
-import { amiFaultState, armAmiFault, resetAmiFault } from '@/test-support/ami-faults';
+} from '@/core/connectors/connector-faults';
+import { amiFaultState, armAmiFault, resetAmiFault } from '@/emulated/ami-faults';
 import {
   armBillingDecline,
   armSharedFault,
@@ -31,7 +31,7 @@ import {
   resetSharedFault,
   sharedFaultDecision,
   sharedFaultState,
-} from '@/test-support/shared-faults';
+} from '@/emulated/shared-faults';
 
 const KINDS = ['down', 'refused', 'declined', 'revoked'] as const;
 

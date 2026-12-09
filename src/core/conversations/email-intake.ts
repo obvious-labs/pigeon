@@ -23,9 +23,7 @@ import {
   getOrganizationBySupportAddress,
   touchConversation,
 } from '@/data-access/email-intake';
-import { createEmailIntakeConnector } from '@/integrations/email/intake';
-import { createEmulatedEmailIntakeConnector } from '@/integrations/email/intake-emulated';
-import { resolveAdapterMode, type AdapterMode } from '@/integrations/modes';
+import { createEmailIntakeConnectorFor } from '@/integrations/email';
 import type { InboundEmailEvent } from '@/integrations/email/intake-types';
 import type { AmiModel } from '@/integrations/ami/types';
 import { answerOnArrival } from '@/core/ami/arrival';
@@ -279,13 +277,7 @@ export async function intakeEmailWebhook(
   if (!secret) {
     return { kind: 'secret_unconfigured' };
   }
-  const mode: AdapterMode = resolveAdapterMode(env);
-  const connector =
-    mode === 'emulated'
-      ? createEmulatedEmailIntakeConnector(secret)
-      : createEmailIntakeConnector(secret, mode, {
-          resendApiKey: env.resendApiKey,
-        });
+  const connector = createEmailIntakeConnectorFor(env);
 
   if (!connector.verifyEvent(headers, rawBody)) {
     return { kind: 'unauthorized' };

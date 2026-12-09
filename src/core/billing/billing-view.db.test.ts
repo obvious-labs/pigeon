@@ -21,8 +21,8 @@ import { testDb } from '@/testing/testDb';
 import { invoice, organization, subscription, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter } from '@/integrations/billing/types';
-import { createBillingDouble, type BillingDouble } from '@/test-support/billing-double';
-import { createEmailDouble } from '@/test-support/email-double';
+import { createBillingDouble, type BillingDouble } from '@/emulated/billing-double';
+import { createEmailDouble } from '@/emulated/email-double';
 import type { EmailConnector } from '@/integrations/email/types';
 
 /**

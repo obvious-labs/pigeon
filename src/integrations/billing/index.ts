@@ -1,6 +1,6 @@
 /**
  * The billing adapter (decision 0006): Pigeon's own Stripe Billing, test
- * mode only in v1. Emulated mode is the stateful double from src/test-support
+ * mode only in v1. Emulated mode is the stateful double from src/emulated
  * — the mode every test and CI run uses. Development (preview) and production
  * modes build the real test-mode adapter (src/integrations/billing/stripe.ts);
  * without a configured key, development falls back to the double loudly (the
@@ -9,7 +9,7 @@
 import { AdapterNotImplementedError } from '../errors';
 import { type AdapterMode } from '../modes';
 import { getEnv } from '@/env';
-import { sharedBillingDouble } from '@/test-support/billing-double';
+import { sharedBillingDouble } from '@/emulated/billing-double';
 import { createStripeBillingConnector } from './stripe';
 import type { BillingAdapter } from './types';
 
