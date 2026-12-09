@@ -67,6 +67,7 @@ export function seedDrawnConversations(ctx: SeedContext): void {
       at: arrival,
       status,
       conf: spec.conf ?? null,
+      sortAlternative: spec.sortAlternative ?? null,
       snoozedUntil: spec.snoozedUntil ? snoozeAt(spec.snoozedUntil, new Date()) : null,
       lastMessageAt,
       handoffReason: spec.handoff?.reason ?? null,

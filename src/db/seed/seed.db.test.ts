@@ -173,6 +173,35 @@ describe('Bird Seed workspace (Q-6)', () => {
     expect(malin.snoozedUntil!.toISOString().slice(11, 16)).toBe('09:00');
   });
 
+  test('W-30: the low-confidence conversation carries its alternative hole', async () => {
+    // Cedric Quennell sits under the confidence threshold, so Ami did not
+    // draft, and the conversation screen's unsure verdict reads the
+    // two-hole sentence: "It could be How-to or Feature request ..." and the
+    // alternative only renders when the row sets sort_alternative_id.
+    // answer.html draws the unsure state with How-to as the second hole.
+    const cedrics = await harness.db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, 'cnv-cedric-weekend-rates'));
+    expect(cedrics).toHaveLength(1);
+    const cedric = must(cedrics[0], 'Cedric Quennell');
+    expect(cedric.pigeonholeId).toBe('ph-feature_request');
+    expect(cedric.sortAlternativeId).toBe('ph-how_to');
+
+    // The unsure state is Cedric's alone: the prototypes draw exactly one
+    // low-confidence verdict, so no other row may carry an alternative.
+    const alternatives = await harness.db
+      .select({ id: conversation.id })
+      .from(conversation)
+      .where(
+        and(
+          eq(conversation.pigeonholeId, 'ph-feature_request'),
+          eq(conversation.sortAlternativeId, 'ph-how_to'),
+        ),
+      );
+    expect(alternatives.map((r) => r.id)).toEqual(['cnv-cedric-weekend-rates']);
+  });
+
   test('W-40: every handoff holds the customer with exactly one holding reply', async () => {
     // The class PR #82 closed for Paola: no conversation may land in
     // Needs a human without Ami's holding reply, sent exactly once. The

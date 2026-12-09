@@ -77,6 +77,8 @@ export interface SeedContext {
     at: Date;
     status: 'needs_you' | 'waiting_on_customer' | 'done';
     conf: number | null;
+    /** The second hole Ami considered; null when there was none. */
+    sortAlternative?: PigeonholeKey | null;
     snoozedUntil: Date | null;
     lastMessageAt: Date;
     handoffReason?: 'contract_question' | 'upset_twice' | 'legal_and_security' | null;
@@ -152,6 +154,8 @@ export function createSeedContext(): SeedContext {
     at: Date;
     status: 'needs_you' | 'waiting_on_customer' | 'done';
     conf: number | null;
+    /** The second hole Ami considered; null when there was none. */
+    sortAlternative?: PigeonholeKey | null;
     snoozedUntil: Date | null;
     lastMessageAt: Date;
     /** W-34's reason chip, set only on Needs a human conversations. */
@@ -171,6 +175,7 @@ export function createSeedContext(): SeedContext {
       id: input.id,
       organizationId: ORGANIZATION_ID,
       pigeonholeId: `ph-${input.hole}`,
+      sortAlternativeId: input.sortAlternative ? `ph-${input.sortAlternative}` : null,
       customerId: input.customerId,
       subject: input.subject,
       status: input.status,
