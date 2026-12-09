@@ -1,7 +1,12 @@
 'use server';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
-import { actionFail, actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import {
+  actionFail,
+  actionInputFail,
+  actionOk,
+  type ActionResult,
+} from '@/core/shared/action-result';
 import { setReturnFlight } from '@/core/flocks/service';
 import { z } from 'zod';
 

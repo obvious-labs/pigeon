@@ -82,9 +82,10 @@ const SnoozeChoiceInput = z.enum(['later_today', 'tomorrow_morning', 'next_monda
 /** The answer-work outcome (T4, W-23..W-27, W-31), as the client draws it. */
 export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
 
-export async function snoozeConversationAction(
-  input: { conversationId: string; choice: string },
-): Promise<ActionResult<null>> {
+export async function snoozeConversationAction(input: {
+  conversationId: string;
+  choice: string;
+}): Promise<ActionResult<null>> {
   const parsed = z
     .object({ conversationId: ConversationId, choice: SnoozeChoiceInput })
     .safeParse(input);
@@ -108,9 +109,9 @@ export async function snoozeConversationAction(
   return actionOk(null);
 }
 
-export async function markDoneAction(
-  input: { conversationId: string },
-): Promise<ActionResult<null>> {
+export async function markDoneAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<null>> {
   const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
@@ -124,9 +125,9 @@ export async function markDoneAction(
   return actionOk(null);
 }
 
-export async function reopenConversationAction(
-  input: { conversationId: string },
-): Promise<ActionResult<null>> {
+export async function reopenConversationAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<null>> {
   const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
@@ -140,9 +141,10 @@ export async function reopenConversationAction(
   return actionOk(null);
 }
 
-export async function assignConversationAction(
-  input: { conversationId: string; assignedToId: string },
-): Promise<ActionResult<null>> {
+export async function assignConversationAction(input: {
+  conversationId: string;
+  assignedToId: string;
+}): Promise<ActionResult<null>> {
   const parsed = z
     .object({ conversationId: ConversationId, assignedToId: ConversationId })
     .safeParse(input);
@@ -159,9 +161,10 @@ export async function assignConversationAction(
   return actionOk(null);
 }
 
-export async function moveConversationAction(
-  input: { conversationId: string; pigeonholeId: string },
-): Promise<ActionResult<null>> {
+export async function moveConversationAction(input: {
+  conversationId: string;
+  pigeonholeId: string;
+}): Promise<ActionResult<null>> {
   const parsed = z
     .object({ conversationId: ConversationId, pigeonholeId: ConversationId })
     .safeParse(input);
@@ -186,9 +189,10 @@ export async function moveConversationAction(
  * server-side and hands the outcome back, so the client's state card can
  * show the drawn conflict and too-late states instead of guessing.
  */
-export async function approveDraftAction(
-  input: { draftId: string; refundApproved: boolean },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function approveDraftAction(input: {
+  draftId: string;
+  refundApproved: boolean;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z
     .object({ draftId: ConversationId, refundApproved: z.boolean() })
     .safeParse(input);
@@ -204,9 +208,9 @@ export async function approveDraftAction(
   return actionOk(outcome === 'pending' ? 'ok' : outcome);
 }
 
-export async function undoDraftAction(
-  input: { draftId: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function undoDraftAction(input: {
+  draftId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z.object({ draftId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
@@ -219,9 +223,10 @@ export async function undoDraftAction(
   return actionOk(outcome === 'undone' ? 'ok' : outcome);
 }
 
-export async function editDraftAction(
-  input: { draftId: string; body: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function editDraftAction(input: {
+  draftId: string;
+  body: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z
     .object({ draftId: ConversationId, body: z.string().max(20_000) })
     .safeParse(input);
@@ -237,9 +242,9 @@ export async function editDraftAction(
   return actionOk(outcome === 'edited' ? 'ok' : outcome);
 }
 
-export async function takeOverAction(
-  input: { draftId: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function takeOverAction(input: {
+  draftId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z.object({ draftId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
@@ -252,9 +257,9 @@ export async function takeOverAction(
   return actionOk(outcome === 'taken' ? 'ok' : outcome);
 }
 
-export async function retryDraftAction(
-  input: { draftId: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function retryDraftAction(input: {
+  draftId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z.object({ draftId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId } = await writableContext();
@@ -268,9 +273,10 @@ export async function retryDraftAction(
 }
 
 /** The composer's send (W-27): the person's reply waits out the same undo window. */
-export async function sendReplyAction(
-  input: { conversationId: string; body: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function sendReplyAction(input: {
+  conversationId: string;
+  body: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z
     .object({ conversationId: ConversationId, body: z.string().min(1).max(20_000) })
     .safeParse(input);
@@ -297,9 +303,9 @@ export async function sendReplyAction(
  * The error path stays honest (W-44's checker note): a model outage is its
  * own outcome, never dressed up as "That can't be done now".
  */
-export async function askAmiAction(
-  input: { conversationId: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function askAmiAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId } = await requireWorkspaceContext();
@@ -316,9 +322,9 @@ export async function askAmiAction(
  * acting person; nobody is emailed. The teammate is Ami's suggestion from
  * the handoff note — the server reads it from the row, never the client.
  */
-export async function loopInTeammateAction(
-  input: { conversationId: string },
-): Promise<ActionResult<AnswerActionOutcome>> {
+export async function loopInTeammateAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
   const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
   if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();

@@ -112,9 +112,11 @@ describe('server-action contract (OD10-10)', () => {
     const files = await useServerFiles();
     expect(files.length).toBeGreaterThan(10);
 
-    const findings = (await Promise.all(
-      files.map(async (file) => checkSourceFile(await readFile(file, 'utf8'), file)),
-    )).flat();
+    const findings = (
+      await Promise.all(
+        files.map(async (file) => checkSourceFile(await readFile(file, 'utf8'), file)),
+      )
+    ).flat();
 
     const named = findings
       .map((f) => `  ${f.file.replace(ROOT + '/', '')} → ${f.action}: ${f.detail}`)
@@ -137,7 +139,8 @@ export async function brokenAction(input: { id: string }): Promise<{ ok: boolean
         file: 'fixture.ts',
         action: 'brokenAction',
         rule: 'action-result',
-        detail: 'returns `Promise<{ ok: boolean }>`, not ActionResult, and no exemption is written down',
+        detail:
+          'returns `Promise<{ ok: boolean }>`, not ActionResult, and no exemption is written down',
       },
       {
         file: 'fixture.ts',

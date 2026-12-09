@@ -5,7 +5,12 @@ import { z } from 'zod';
 
 import { requireAuthSession } from '@/auth/session';
 import { requireRole, requireWorkspaceContext } from '@/auth/workspace';
-import { actionFail, actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import {
+  actionFail,
+  actionInputFail,
+  actionOk,
+  type ActionResult,
+} from '@/core/shared/action-result';
 import {
   fetchRecentMailPreview,
   goToSetupStep,

@@ -63,13 +63,19 @@ describe('drawer menuitems sit inside a menu container (WCAG 1.3.1)', () => {
     name: 'Pages sheet',
     markup: () =>
       renderToStaticMarkup(
-        <PagesSheet counts={liveCounts} onResumeAmi={async () => actionOk(null)} onClose={() => {}} />,
+        <PagesSheet
+          counts={liveCounts}
+          onResumeAmi={async () => actionOk(null)}
+          onClose={() => {}}
+        />,
       ),
   };
   const pagesDemo = {
     name: 'Pages sheet (demo counts)',
     markup: () =>
-      renderToStaticMarkup(<PagesSheet onResumeAmi={async () => actionOk(null)} onClose={() => {}} />),
+      renderToStaticMarkup(
+        <PagesSheet onResumeAmi={async () => actionOk(null)} onClose={() => {}} />,
+      ),
   };
   const menuWithRename = {
     name: 'Menu sheet',
