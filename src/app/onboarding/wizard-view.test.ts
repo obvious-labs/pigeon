@@ -22,16 +22,43 @@ describe('isDoneScreen (W-9, Q-8: Replay must reach the release screen)', () => 
     expect(isDoneScreen({ finished: false, replay: true, released: true })).toBe(false);
   });
 
+  it('a consent refusal (?error=) never shows the release screen — even when finished', () => {
+    // The wrong-account refusal (2026-12-09): the callback redirected to
+    // /onboarding?error=…, but a finished workspace fast-forwarded to the
+    // "All set" screen and the sentence naming both addresses vanished. A
+    // refusal must always be readable, so it suppresses the done screen.
+    expect(
+      isDoneScreen({ finished: true, replay: false, released: false, consentError: 'refused' }),
+    ).toBe(false);
+    expect(
+      isDoneScreen({ finished: true, replay: false, released: true, consentError: 'refused' }),
+    ).toBe(false);
+    expect(
+      isDoneScreen({ finished: true, replay: true, released: true, consentError: 'refused' }),
+    ).toBe(false);
+    // No error → the old decision stands.
+    expect(isDoneScreen({ finished: true, replay: false, released: false })).toBe(true);
+  });
+
   it('the wizard renders on the shared decision and the release action navigates with the flag', () => {
     // Wiring guard: the render gate and the action must agree on the flag,
     // or the Replay release screen never appears (the bug this guards: the
     // gate read only `finished && !replay`, so Release Ami looked dead).
     const wizard = readFileSync(new URL('./setup-wizard.tsx', import.meta.url), 'utf8');
-    expect(wizard).toContain(
-      'isDoneScreen({ finished: props.finished, replay: props.replay, released: props.released })',
-    );
+    expect(wizard).toContain('released: props.released,');
+    expect(wizard).toContain('consentError: props.consentError,');
     const actions = readFileSync(new URL('./actions.ts', import.meta.url), 'utf8');
     expect(actions).toContain("url: '/onboarding?released=1'");
+  });
+
+  it('the page renders a consent error on step 1, whatever the persisted step says', () => {
+    // Wiring guard for the second drop point (the same 2026-12-09 refusal):
+    // the page must pin step 1 while an error rides the URL, and must keep
+    // passing the sentence down — otherwise StepInbox, the only renderer of
+    // consentError, never mounts on a workspace parked on step 2–4.
+    const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('consentError !== undefined ? 1 : asSetupStep');
+    expect(page).toContain('consentError={consentError}');
   });
 });
 

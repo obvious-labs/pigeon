@@ -12,13 +12,20 @@ import type { AutonomyLevel } from '@/core/setup/service';
  * action navigates to `/onboarding?released=1`, and `released` is what tells
  * the wizard the release just happened. A replay cannot infer it from
  * `finished`, which was already true when the replay began.
+ *
+ * A consent refusal (`?error=…` from the Gmail callback) suppresses the
+ * release screen: the wrong-account refusal (2026-12-09) landed here on a
+ * finished workspace and the "All set" screen swallowed the sentence naming
+ * both addresses. A refused consent must always be readable, so the wizard
+ * shows it on step 1 instead (the page pins the step for the same reason).
  */
 export function isDoneScreen(input: {
   finished: boolean;
   replay: boolean;
   released: boolean;
+  consentError?: string;
 }): boolean {
-  return input.finished && (!input.replay || input.released);
+  return input.finished && (!input.replay || input.released) && !input.consentError;
 }
 
 /**
