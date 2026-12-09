@@ -1,5 +1,5 @@
 /** Find against migrated PGlite: workspace scope, names, no matches (W-19). */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { findInWorkspace, NO_MATCHES } from './find';
 import { conversation, customer, message, organization, pigeonhole } from '@/db/schema';
@@ -10,6 +10,7 @@ import {
   buildOrganization,
   buildPigeonhole,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
 function must<T>(value: T | undefined, what: string): T {
@@ -27,10 +28,14 @@ describe('find (seeded PGlite)', () => {
   let billingId: string;
   let nellConversationId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgs = await db
       .insert(organization)
       .values([buildOrganization(), buildOrganization()])

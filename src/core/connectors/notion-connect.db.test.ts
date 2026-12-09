@@ -1,11 +1,12 @@
 import { and, eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { completeNotionConnect, connectNotion, startNotionConnect } from './connect';
 import { NOTION_NOT_AVAILABLE_COPY } from './copy';
 import { buildSignedState } from '@/integrations/signed-state';
 import { connector, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
 import type { Env } from '@/env';
@@ -48,13 +49,17 @@ async function notionRow(db: TestDb, organizationId: string) {
 describe('the Notion connect flow (W-55, decision 0019)', () => {
   let db: TestDb;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     db = await testDb();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db.db);
     vi.mocked(exchangeNotionCode).mockReset();
     vi.mocked(countSharedNotionPages).mockReset();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await db.client.close();
   });
 

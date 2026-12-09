@@ -1,5 +1,5 @@
 /** The conversation detail against migrated PGlite (W-16). */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { getConversationDetail } from './detail';
@@ -12,6 +12,7 @@ import {
   buildPigeonhole,
   buildUser,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
 function must<T>(value: T | undefined, what: string): T {
@@ -29,10 +30,14 @@ describe('conversation detail (seeded PGlite)', () => {
   let holeId: string;
   let conversationId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db
       .insert(user)
       .values([buildUser({ name: 'Wren Castellanos' }), buildUser({ name: 'Ami Handler' })])
