@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The widget Manage dialog's keyboard and label contract (W-59 checker
+ * findings, T7 tab): the Allowed-sites and Starter-prompts textareas carry
+ * visible labels, so those labels must reach the controls programmatically
+ * (axe's `label` rule flagged both when the Field's htmlFor pointed at an
+ * id no control held), and Escape must close the dialog with focus
+ * returned to its trigger (the STORYBOOK dialog contract; Q-3's keyboard
+ * rules). These assertions hold the wiring to that contract so it cannot
+ * silently regress.
+ */
+
+const buttons = readFileSync(path.join(import.meta.dirname, 'connector-buttons.tsx'), 'utf8');
+const dialog = readFileSync(
+  path.join(import.meta.dirname, '../../../../design/system/components/Dialog.tsx'),
+  'utf8',
+);
+
+describe('the widget Manage dialog label contract', () => {
+  it.each(['ob-widget-sites-input', 'ob-widget-prompts-input'])(
+    'labels the %s textarea programmatically',
+    (controlId) => {
+      // The Field's id IS the htmlFor; the control inside must hold it.
+      const fieldBlock = buttons.match(/<Field[\s\S]*?<\/Field>/g) ?? [];
+      const owning = fieldBlock.find((block) => block.includes(controlId));
+      expect(owning, `a Field wraps the ${controlId} textarea`).toBeTruthy();
+      // The Field's own id prop (what htmlFor renders) must be the
+      // control's id — not a bare variant no control holds.
+      const fieldId = owning!.match(/<Field[^>]*id="([^"]+)"/)?.[1];
+      expect(fieldId, 'the Field htmlFor targets the control').toBe(controlId);
+      // The control itself carries the same id.
+      const controlTag = owning!.includes('<textarea') ? 'textarea' : 'input';
+      expect(owning).toMatch(new RegExp(`<${controlTag}[\\s\\S]*id="${controlId}"`));
+    },
+  );
+});
+
+describe('the widget Manage dialog Escape contract', () => {
+  it('closes on Escape through the Dialog onClose wiring', () => {
+    // The Manage dialog passes its close handler to Dialog, which listens
+    // for Escape on the document when a non-alert dialog is closable.
+    const manage = buttons.match(/<Dialog[^>]*>/g) ?? [];
+    const manageDialog = manage.find((block) => block.includes('CONNECTOR_NAMES[card.kind]'));
+    expect(manageDialog, 'the Manage dialog renders a Dialog').toBeTruthy();
+    expect(manageDialog).toContain('onClose={onClose}');
+  });
+
+  it('listens for Escape only on closable, non-alert dialogs', () => {
+    expect(dialog).toContain("event.key === 'Escape'");
+    // An alertdialog holds for the decision; Escape must not close it.
+    expect(dialog).toMatch(/if \(alert \|\| !onClose\) return;/);
+  });
+
+  it('returns focus to the trigger on close', () => {
+    expect(dialog).toContain('previouslyFocused.current');
+    expect(dialog).toMatch(/opener\.focus\(\)/);
+  });
+});

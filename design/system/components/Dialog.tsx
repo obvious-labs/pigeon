@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import './dialog.css';
 
@@ -19,6 +19,11 @@ export interface DialogProps {
   describedBy?: string;
   /** The buttons, right-aligned; pass Button components here. */
   actions?: ReactNode;
+  /**
+   * Closes the dialog on Escape. Omitted for an alertdialog (it holds for
+   * the decision) or any dialog that closes only through its own buttons.
+   */
+  onClose?: () => void;
   children: ReactNode;
 }
 
@@ -32,13 +37,41 @@ export function Dialog({
   titleHidden = false,
   describedBy,
   actions,
+  onClose,
   children,
 }: DialogProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Where focus returns on close: the trigger that held it before the
+  // dialog opened (the STORYBOOK contract — focus moves in on open and
+  // returns on close).
+  const previouslyFocused = useRef<Element | null>(null);
+
+  useEffect(() => {
+    previouslyFocused.current = document.activeElement;
+    // The dialog is focusable itself (tabIndex=-1), so keyboard users land
+    // inside it; screen readers announce it via the labelled title.
+    dialogRef.current?.focus();
+    return () => {
+      const opener = previouslyFocused.current;
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (alert || !onClose) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [alert, onClose]);
+
   return (
     <div
       role={alert ? 'alertdialog' : 'dialog'}
       tabIndex={-1}
+      ref={dialogRef}
       className="pg-dialog"
       aria-labelledby={titleId}
       aria-describedby={describedBy}
