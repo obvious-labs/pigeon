@@ -18,6 +18,7 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
+import { listPigeonholeRows } from './queue';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
@@ -299,6 +300,16 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(handed.messages.at(-1)?.role).toBe('ami');
     expect(handed.messages.at(-1)?.body).toContain('Wren');
 
+    // A visitor tap is not an Ami step-back, so no step-back reason is
+    // recorded and no reason chip words on the Needs a human row (W-34).
+    const handedRow = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, before.conversationId));
+    expect(handedRow[0]?.handoffReason).toBeNull();
+    const queueRows = await listPigeonholeRows(db, orgId, needsHumanId, 'all');
+    expect(queueRows.find((row) => row.id === before.conversationId)?.reasonChip).toBeNull();
+
     // Wren replies through the shared conversation domain; the visitor's
     // poll sees it in the same thread.
     await addMessage(db, {
@@ -440,10 +451,12 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)?.body).not.toBe('Here is a starting point for your reply.');
     const row = await getConversation(db, orgId, before.conversationId);
-    expect(row?.handoffReason).not.toBeNull();
+    // A visitor tap is not an Ami step-back: no reason chip (build-owner
+    // decision on todo_iYQYLNRy, PR #199).
+    expect(row?.handoffReason).toBeNull();
   });
 
-  it('tags a handoff honestly from what the visitor wrote (W-2)', async () => {
+  it('a visitor-initiated handoff records no reason chip (W-2, PR #199)', async () => {
     const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
     const price = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
@@ -456,7 +469,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-price',
     });
     const priceRow = await getConversation(db, orgId, price.conversationId);
-    expect(priceRow?.handoffReason).toBe('contract_question');
+    expect(priceRow?.handoffReason).toBeNull();
 
     const plain = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
@@ -469,9 +482,9 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-plain',
     });
     const plainRow = await getConversation(db, orgId, plain.conversationId);
-    // No price/contract/legal trigger in the thread: the visitor asked for
-    // a person, and the tag says exactly that.
-    expect(plainRow?.handoffReason).toBe('asked_for_person');
+    // What the visitor asked plays no part: a visitor tap is not an Ami
+    // step-back, so no reason is recorded at all.
+    expect(plainRow?.handoffReason).toBeNull();
   });
 
   it('a draft that fails mid-chat holds with the standing line instead of a 503 (W-4)', async () => {

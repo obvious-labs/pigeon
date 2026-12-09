@@ -12,6 +12,14 @@ export interface ChannelMessage {
   channelId: string;
   threadId: string;
   /**
+   * Slack's envelope event_id (OD10-04): the delivery's unique identity,
+   * the intake idempotency key — Slack delivers at least once, and the
+   * message_intake_identity_idx unique index refuses a second row for one
+   * event id, so a replay or a racing re-delivery lands as one message.
+   * The emulated seam may omit it; those events dedupe on thread + text.
+   */
+  eventId?: string;
+  /**
    * The best display name the event offers: a real name from the sender's
    * profile when one was carried, else their raw provider user id.
    */

@@ -332,7 +332,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
   it('Ask Ami on a handoff drafts from the thread the person already answered (W-7)', async () => {
     const conv = await seedConversation({
       sortConfidence: 95,
-      handoffReason: 'asked_for_person',
+      handoffReason: 'contract_question',
     });
     // The person already replied in the thread — the production bug had
     // Ami promise a follow-up the team had already given.

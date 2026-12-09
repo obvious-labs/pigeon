@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { personDisplayName } from '@/core/shared/names';
 import {
   defaultEmailConnector,
@@ -28,7 +28,11 @@ export async function sendInviteAction(
   _prev: InviteFormState | undefined,
   formData: FormData,
 ): Promise<InviteFormState> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const context = await requireWorkspaceContext();
+  // The seat lockout's edge (W-71, OD10-01): inviting a teammate changes
+  // the workspace's seats — a locked-out seat may not.
+  await requireWritableSeat(context);
+  const { db, organizationId, userId } = context;
   // The invitation names its inviter — the session's name and address, the
   // two fields the workspace context deliberately does not carry.
   const { user } = await requireAuthSession();

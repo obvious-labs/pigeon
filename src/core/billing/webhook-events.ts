@@ -6,11 +6,20 @@
  * applyBillingEvent; this module owns the meaning of each event.
  */
 import type { AnyDb } from '@/data-access/types';
-import { recordInvoice, updateSubscription } from '@/data-access/billing';
+import {
+  hasWebhookEvent,
+  recordInvoice,
+  recordWebhookEvent,
+  updateSubscription,
+} from '@/data-access/billing';
 import { getEnv } from '@/env';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import type { BillingAdapter, BillingEventType } from '@/integrations/billing/types';
-import { ORGANIZATION_METADATA_KEY, readStripeWebhook } from '@/integrations/billing/stripe';
+import {
+  ORGANIZATION_METADATA_KEY,
+  isStripeSignatureError,
+  readStripeWebhook,
+} from '@/integrations/billing/stripe';
 import type { EmailConnector } from '@/integrations/email/types';
 import { createEmailConnector } from '@/integrations/email';
 import { resolveAdapterMode } from '@/integrations/modes';
@@ -45,23 +54,36 @@ export interface AppliedEvent {
 }
 
 /**
- * Applies one event. Amounts come from the event — what Stripe charged —
- * and are stored unchanged, to the cent (W-77). Invoice events are
- * idempotent on the Stripe invoice id; the subscription updates overwrite
- * the same fields, so a replay lands in the same state.
+ * The route's one classification of a failed delivery: a signature that
+ * does not verify (OD10-02). The predicate itself lives with the Stripe
+ * SDK in the integration layer; the route reaches it through core, the
+ * webhook's own front.
  */
-export async function applyBillingEvent(
-  db: AnyDb,
-  event: BillingEvent,
-  email?: EmailConnector,
-): Promise<AppliedEvent> {
+export { isStripeSignatureError };
+
+/** What one event's writes did inside the transaction, for the post-commit receipt. */
+interface EventOutcome {
+  applied: boolean;
+  /** invoice.paid created a new invoice row: the owner's receipt fires once, after the commit. */
+  invoiceCreated?: boolean;
+}
+
+/**
+ * Applies one event's state changes inside the caller's transaction —
+ * writes only. The receipt email is a provider call, so it fires after
+ * the commit, never inside the transaction. Amounts come from the event —
+ * what Stripe charged — and are stored unchanged, to the cent (W-77).
+ * Invoice events are idempotent on the Stripe invoice id; the subscription
+ * updates overwrite the same fields, so a replay lands in the same state.
+ */
+async function applyBillingEventWrites(tx: AnyDb, event: BillingEvent): Promise<EventOutcome> {
   switch (event.type) {
     case 'invoice.paid': {
       if (!event.stripeInvoiceId || event.amountCents === undefined) {
         throw new Error(`Event ${event.id} is an invoice.paid without an invoice`);
       }
-      const owner = await ownerOf(db, event.organizationId);
-      const { created } = await recordInvoice(db, event.organizationId, {
+      const owner = await ownerOf(tx, event.organizationId);
+      const { created } = await recordInvoice(tx, event.organizationId, {
         stripeInvoiceId: event.stripeInvoiceId,
         amountCents: event.amountCents,
         currency: event.currency ?? 'usd',
@@ -76,25 +98,18 @@ export async function applyBillingEvent(
         billedToUserId: owner?.userId ?? null,
       });
       // A paid invoice clears the failed-payment window (W-74).
-      await updateSubscription(db, event.organizationId, { paymentRetryUntil: null });
+      await updateSubscription(tx, event.organizationId, { paymentRetryUntil: null });
       // The owner's receipt (W-73): from Pigeon's own address (Q-10),
       // amount exactly what Stripe charged (W-77). It fires once per
       // invoice — a Stripe replay re-lands on the same invoice row, and
       // nobody wants the same receipt twice.
-      if (created && email) {
-        await sendOwnerReceipt(db, email, event.organizationId, {
-          amountCents: event.amountCents,
-          periodStart: new Date(event.periodStart ?? Date.now()),
-          seats: Math.max(1, event.seats ?? Math.round(event.amountCents / FLOCK_SEAT_PRICE_CENTS)),
-        });
-      }
-      return { eventId: event.id, applied: true };
+      return { applied: true, invoiceCreated: created };
     }
     case 'invoice.payment_failed': {
       if (!event.stripeInvoiceId || event.amountCents === undefined) {
         throw new Error(`Event ${event.id} is a payment_failed without an invoice`);
       }
-      await recordInvoice(db, event.organizationId, {
+      await recordInvoice(tx, event.organizationId, {
         stripeInvoiceId: event.stripeInvoiceId,
         amountCents: event.amountCents,
         currency: event.currency ?? 'usd',
@@ -104,11 +119,11 @@ export async function applyBillingEvent(
         periodStart: new Date(event.periodStart ?? Date.now()),
         paidAt: null,
       });
-      return { eventId: event.id, applied: true };
+      return { applied: true };
     }
     case 'customer.subscription.deleted': {
       // Stripe says the subscription is over: run the downgrade (W-71/W-75).
-      await updateSubscription(db, event.organizationId, {
+      await updateSubscription(tx, event.organizationId, {
         plan: 'fledgling',
         seatLimit: 2,
         conversationLimit: 100,
@@ -116,12 +131,12 @@ export async function applyBillingEvent(
         paymentRetryUntil: null,
         stripeSubscriptionId: null,
       });
-      return { eventId: event.id, applied: true };
+      return { applied: true };
     }
     case 'customer.subscription.updated': {
       // The card and plan screens read Pigeon's own tables; this event only
       // confirms state the service already wrote. Nothing to apply.
-      return { eventId: event.id, applied: false };
+      return { applied: false };
     }
     case 'checkout.session.completed': {
       // The hosted page's completion (W-70): the route reads the completed
@@ -129,7 +144,7 @@ export async function applyBillingEvent(
       // when the caller had no session body (an unresolvable event) beyond
       // confirming receipt.
       if (event.card || event.subscription) {
-        await applyCompletedCheckout(db, {
+        await applyCompletedCheckout(tx, {
           organizationId: event.organizationId,
           card: event.card ?? null,
           subscription: event.subscription
@@ -155,13 +170,48 @@ export async function applyBillingEvent(
               : null,
         });
       }
-      return { eventId: event.id, applied: true };
+      return { applied: true };
     }
     default: {
       // An event type the endpoint does not subscribe to: never swallow it.
       throw new Error(`Unhandled billing event type: ${String((event as { type: string }).type)}`);
     }
   }
+}
+
+/**
+ * Applies one event: the state changes and the event's record land in one
+ * db.transaction (OD10-02) — an existing record proves the event was fully
+ * applied, a failed apply leaves none, so Stripe's replay re-runs the whole
+ * event instead of resuming a half-applied one. The owner's receipt, if
+ * any, fires after the commit: a provider call never sits in the
+ * transaction.
+ */
+export async function applyBillingEvent(
+  db: AnyDb,
+  event: BillingEvent,
+  email?: EmailConnector,
+): Promise<AppliedEvent> {
+  const outcome = await db.transaction(async (tx) => {
+    const applied = await applyBillingEventWrites(tx, event);
+    await recordWebhookEvent(tx, {
+      id: event.id,
+      type: event.type,
+      organizationId: event.organizationId,
+    });
+    return applied;
+  });
+  if (outcome.invoiceCreated && email) {
+    await sendOwnerReceipt(db, email, event.organizationId, {
+      amountCents: event.amountCents ?? 0,
+      periodStart: new Date(event.periodStart ?? Date.now()),
+      seats: Math.max(
+        1,
+        event.seats ?? Math.round((event.amountCents ?? 0) / FLOCK_SEAT_PRICE_CENTS),
+      ),
+    });
+  }
+  return { eventId: event.id, applied: outcome.applied };
 }
 
 /** Stripe's invoice payload, the fields this mapping reads. */
@@ -198,9 +248,12 @@ function defaultEmailConnector(): EmailConnector {
 
 /**
  * Verifies the delivery's signature against STRIPE_WEBHOOK_SECRET and
- * applies the events the endpoint subscribes to. The checkout completion
- * is read back through the adapter, so the domain applies the same state
- * the /billing return path does — whoever lands first, never twice.
+ * applies the events the endpoint subscribes to. Every delivery gets a
+ * receipt row keyed by Stripe's event id (OD10-02): an existing row means
+ * the event was already applied and the delivery is a replay — confirmed
+ * without touching state again. The checkout completion is read back
+ * through the adapter, so the domain applies the same state the /billing
+ * return path does — whoever lands first, never twice.
  */
 export async function applyStripeWebhook(
   db: AnyDb,
@@ -216,16 +269,38 @@ export async function applyStripeWebhook(
     workspaceOf(body.subscription_details?.metadata) ?? workspaceOf(body.metadata);
   if (!organizationId) {
     // Not Pigeon's event (another integration's webhook on the same
-    // account): confirm receipt without applying anything.
+    // account): record the receipt, confirm without applying anything.
+    await recordWebhookEvent(db, { id: envelope.id, type: envelope.type, organizationId: null });
+    return { eventId: envelope.id, applied: false };
+  }
+  // The replay fast path: the record is written in the same transaction as
+  // the writes it reports, so an existing row means fully applied.
+  if (await hasWebhookEvent(db, envelope.id)) {
     return { eventId: envelope.id, applied: false };
   }
   switch (envelope.type) {
     case 'checkout.session.completed': {
       const session = body as { id?: string };
       if (!session.id) throw new Error(`Checkout event ${envelope.id} carries no session id`);
+      // The adapter read is a provider call and stays outside the
+      // transaction; the writes and the record land in one.
       const checkout = await billing.retrieveCheckoutSession(session.id);
-      if (!checkout) return { eventId: envelope.id, applied: false };
-      await applyCompletedCheckout(db, checkout);
+      if (!checkout) {
+        await recordWebhookEvent(db, {
+          id: envelope.id,
+          type: envelope.type,
+          organizationId,
+        });
+        return { eventId: envelope.id, applied: false };
+      }
+      await db.transaction(async (tx) => {
+        await applyCompletedCheckout(tx, checkout);
+        await recordWebhookEvent(tx, {
+          id: envelope.id,
+          type: envelope.type,
+          organizationId,
+        });
+      });
       return { eventId: envelope.id, applied: true };
     }
     case 'invoice.paid':

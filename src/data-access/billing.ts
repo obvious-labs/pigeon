@@ -4,16 +4,50 @@
  * `organizationId` and filters on it — scope by construction (AGENTS.md).
  * Amounts are cents, integers; what Stripe charged is the only source (W-77).
  */
-import { and, asc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { invoice, member, organization, paymentCard, subscription, user } from '@/db/schema';
+import { startOfUtcMonth } from '@/core/shared/dates';
+import {
+  invoice,
+  member,
+  organization,
+  paymentCard,
+  subscription,
+  user,
+  webhookEvent,
+} from '@/db/schema';
 import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
 export type SubscriptionRow = typeof subscription.$inferSelect;
 export type InvoiceRow = typeof invoice.$inferSelect;
 export type CardRow = typeof paymentCard.$inferSelect;
+export type WebhookEventRow = typeof webhookEvent.$inferSelect;
+
+/**
+ * The event receipt (OD10-02): insert the delivery's record and report
+ * whether it is new. A replay lands on the event id's primary key and
+ * inserts nothing, so "no row returned" means this exact event was
+ * already applied — the caller confirms receipt without applying twice.
+ */
+export async function recordWebhookEvent(
+  db: AnyDb,
+  event: Omit<WebhookEventRow, 'receivedAt'>,
+): Promise<boolean> {
+  const rows = await db.insert(webhookEvent).values(event).onConflictDoNothing().returning();
+  return rows.length > 0;
+}
+
+/** Whether the delivery has been processed before (the replay fast path). */
+export async function hasWebhookEvent(db: AnyDb, id: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: webhookEvent.id })
+    .from(webhookEvent)
+    .where(eq(webhookEvent.id, id))
+    .limit(1);
+  return rows.length > 0;
+}
 
 /**
  * Count one new conversation against the monthly meter (W-67): the count
@@ -172,15 +206,29 @@ export async function settleInvoice(
 
 /**
  * The monthly conversation-count reset (W-67): every workspace's meter
- * starts again at once, on the first of the month, UTC. Returns the
- * workspaces whose count moved — a second run resets nothing and reports
- * none, so the idempotency the cron needs is the update's own.
+ * starts again at once, on the first of the month, UTC. The guard is the
+ * billing month itself (OD10-03): only rows whose `conversationsResetAt`
+ * predates the current UTC month's start are touched, so a redelivered or
+ * manually re-run cron mid-month is a no-op instead of wiping real usage —
+ * the idempotency the docstring promised and the query now keeps. Returns
+ * the workspaces whose count moved — a second same-month run resets
+ * nothing and reports none.
  */
 export async function resetConversationCounts(db: AnyDb, now: Date): Promise<string[]> {
   const rows = await db
     .update(subscription)
     .set({ conversationsUsed: 0, conversationsResetAt: now })
-    .where(gt(subscription.conversationsUsed, 0))
+    .where(
+      and(
+        gt(subscription.conversationsUsed, 0),
+        // Never reset this month: a null stamp is a workspace the reset
+        // has not reached yet (or predates the guard).
+        or(
+          isNull(subscription.conversationsResetAt),
+          lt(subscription.conversationsResetAt, startOfUtcMonth(now)),
+        ),
+      ),
+    )
     .returning();
   return rows.map((row) => row.organizationId);
 }

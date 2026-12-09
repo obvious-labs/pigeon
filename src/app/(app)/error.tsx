@@ -2,8 +2,10 @@
  * The app route group's error boundary (W-63's render half, Q-11's words):
  * a render or data error in any (app) page lands here instead of the
  * framework's unstyled crash, inside the signed-in shell (the layout keeps
- * rendering around this boundary). The reset retries the segment; the
- * prototype's words and the one thing to do, never the digest or cause.
+ * rendering around this boundary). The retry re-runs the segment's data —
+ * Next 16's `retry()` refetches where `reset()` only re-rendered, so the
+ * button actually clears the failure (OD10-06). The prototype's words and
+ * the one thing to do, never the digest or cause.
  */
 'use client';
 
@@ -11,16 +13,16 @@ import { EmptyState } from '@design/components/EmptyState';
 import { Button } from '@design/components/Button';
 
 export default function AppError({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <EmptyState
       title="Something went wrong on our side"
       titleAs="h1"
-      actions={<Button onClick={() => reset()}>Refresh</Button>}
+      actions={<Button onClick={() => retry()}>Refresh</Button>}
     >
       Refresh to try again. Nothing you did was lost.
     </EmptyState>

@@ -54,7 +54,6 @@ import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
 import type { amiDraft, pigeonhole } from '@/db/schema';
-import { handoffReasonFor } from '@/core/shared/handoff';
 import { conversationText, gatherFacts } from '@/core/ami/answer';
 import type { LookupProvider } from '@/integrations/ami/types';
 import { findNeedsHumanHole } from './intake-handoff';
@@ -567,28 +566,15 @@ export async function handVisitorToPerson(
       )
     : await startVisitorHandoff(db, input.organizationId, input.visitorToken, hole);
   if (input.conversationId) {
-    // W-2: the tag comes from what the visitor actually wrote — the same
-    // price/contract/legal detector intake runs — never a hardcoded
-    // "contract_question" on every handoff. A thread with no trigger (or
-    // no visitor words at all) is a person the visitor asked for, so the
-    // reason names that instead of accusing the thread of asking about
-    // terms.
-    const latestIncoming = input.conversationId
-      ? (await listMessages(db, input.organizationId, conversationRow.id)).findLast(
-          (row) => row.direction === 'incoming',
-        )
-      : undefined;
-    const reason =
-      handoffReasonFor({
-        subject: conversationRow.subject,
-        latestIncomingBody: latestIncoming?.body ?? null,
-      }) ?? 'asked_for_person';
     await moveConversationState(db, {
       organizationId: input.organizationId,
       conversationId: conversationRow.id,
       pigeonholeId: hole.id,
       status: 'needs_you',
-      handoffReason: reason,
+      // A visitor tap is not an Ami step-back, so no step-back reason
+      // applies: record null and no reason chip renders (build-owner
+      // decision on todo_iYQYLNRy).
+      handoffReason: null,
     });
   }
   const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;

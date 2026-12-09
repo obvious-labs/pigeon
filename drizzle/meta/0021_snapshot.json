@@ -1,5 +1,5 @@
 {
-  "id": "21d8c323-0401-4033-9cb0-9ce0e4840aac",
+  "id": "8d7547f1-5e2d-4a50-bdb3-e2375b8b31b2",
   "prevId": "e46e814c-1262-44a3-ab8b-4fe36e73f964",
   "version": "7",
   "dialect": "postgresql",
@@ -1047,6 +1047,58 @@
         "subscription_organization_id_organization_id_fk": {
           "name": "subscription_organization_id_organization_id_fk",
           "tableFrom": "subscription",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.webhook_event": {
+      "name": "webhook_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_event_organization_id_organization_id_fk": {
+          "name": "webhook_event_organization_id_organization_id_fk",
+          "tableFrom": "webhook_event",
           "tableTo": "organization",
           "columnsFrom": [
             "organization_id"
@@ -3139,18 +3191,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "ami_taken_over_at": {
-          "name": "ami_taken_over_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ami_taken_over_by_id": {
-          "name": "ami_taken_over_by_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "visitor_token": {
           "name": "visitor_token",
           "type": "text",
@@ -3289,19 +3329,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "assigned_to_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "conversation_ami_taken_over_by_id_user_id_fk": {
-          "name": "conversation_ami_taken_over_by_id_user_id_fk",
-          "tableFrom": "conversation",
-          "tableTo": "user",
-          "columnsFrom": [
-            "ami_taken_over_by_id"
           ],
           "columnsTo": [
             "id"

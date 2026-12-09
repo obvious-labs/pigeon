@@ -9,16 +9,14 @@
  */
 
 /** The handoff reasons the schema holds (W-34); the words the chips render.
- *  W-2/W-3 added two values the detector never returns: a visitor who asked
- *  for a person with no price/contract/legal trigger in the thread is tagged
- *  honestly (`asked_for_person`), and a holding reply — Ami promising a
- *  person will answer — moves the thread with `ami_stepped_back` so the
- *  queue shows why a person owes the reply. */
+ *  W-3 added `ami_stepped_back` for a holding reply — Ami promising a
+ *  person will answer — so the queue shows why a person owes the reply.
+ *  A visitor-initiated tap is not an Ami step-back: it records null and
+ *  no chip renders (build-owner decision on todo_iYQYLNRy, PR #199). */
 export type HandoffReason =
   | 'contract_question'
   | 'upset_twice'
   | 'legal_and_security'
-  | 'asked_for_person'
   | 'ami_stepped_back';
 
 /**

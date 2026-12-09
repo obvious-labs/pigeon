@@ -10,14 +10,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/auth/workspace', () => ({
-  requireWorkspaceContext: async () => ({
-    db: {},
-    organizationId: 'org-1',
-    userId: 'user-1',
-    member: { role: 'owner' },
-  }),
-}));
+vi.mock('@/auth/workspace', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    requireWorkspaceContext: vi.fn(),
+    requireWritableSeat: vi.fn(),
+  };
+});
 vi.mock('@/core/connectors/page', () => ({
   loadSupportAddress: async () => 'support@birdseed.example',
 }));
@@ -30,7 +30,26 @@ vi.mock('@/core/setup/service', () => ({
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
 
 import { getEnv } from '@/env';
-import { connectGithubAction, connectGmailAction, connectSlackAction } from './connector-actions';
+import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import {
+  connectChatWidgetAction,
+  connectGithubAction,
+  connectGmailAction,
+  connectNotionAction,
+  connectSlackAction,
+  connectStripeAction,
+  disconnectAction,
+  revokeConnectorAction,
+  saveStarterPromptsAction,
+  saveWidgetSitesAction,
+} from './connector-actions';
+
+const ownerContext = {
+  db: {},
+  organizationId: 'org-1',
+  userId: 'user-1',
+  member: { role: 'owner' },
+} as unknown as Parameters<typeof requireWritableSeat>[0];
 
 vi.mocked(getEnv).mockReturnValue({
   appEnv: 'production',
@@ -43,6 +62,10 @@ vi.mocked(getEnv).mockReturnValue({
 describe('connect actions carry their redirect URL at the envelope top level (W-56)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The existing URL-envelope tests run the gated path: the seat gate
+    // allows the owner's context through.
+    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
+    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
     vi.mocked(getEnv).mockReturnValue({
       appEnv: 'production',
       appUrl: 'https://trypigeon.app',
@@ -94,4 +117,40 @@ describe('connect actions carry their redirect URL at the envelope top level (W-
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain('GitHub is not configured');
   });
+});
+
+describe('every connector action refuses a locked-out seat (OD10-01)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
+    // Locked out: the gate refuses before any core call or provider seam.
+    vi.mocked(requireWritableSeat).mockRejectedValue(new SeatLockedError());
+  });
+
+  const form = (fields: Record<string, string>): FormData => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(fields)) formData.set(key, value);
+    return formData;
+  };
+
+  const cases: Record<string, () => Promise<unknown>> = {
+    connectGmailAction: () => connectGmailAction(),
+    connectSlackAction: () => connectSlackAction(),
+    connectStripeAction: () => connectStripeAction(null, form({ key: 'sk_test_x' })),
+    connectNotionAction: () => connectNotionAction(),
+    connectGithubAction: () => connectGithubAction(),
+    connectChatWidgetAction: () => connectChatWidgetAction(),
+    disconnectAction: () => disconnectAction(form({ kind: 'gmail' })),
+    saveWidgetSitesAction: () => saveWidgetSitesAction(null, form({ sites: '' })),
+    saveStarterPromptsAction: () => saveStarterPromptsAction(null, form({ prompts: '' })),
+    revokeConnectorAction: () => revokeConnectorAction(form({ kind: 'gmail' })),
+  };
+
+  for (const [name, call] of Object.entries(cases)) {
+    it(`${name} refuses with the seat-locked error before any domain call`, async () => {
+      await expect(call()).rejects.toBeInstanceOf(SeatLockedError);
+      expect(requireWritableSeat).toHaveBeenCalledTimes(1);
+      expect(requireWritableSeat).toHaveBeenCalledWith(ownerContext);
+    });
+  }
 });
