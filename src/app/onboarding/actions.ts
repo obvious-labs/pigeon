@@ -1,10 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { requireAuthSession } from '@/auth/session';
 import { requireRole, requireWorkspaceContext } from '@/auth/workspace';
-import { actionOk, type ActionResult } from '@/core/shared/action-result';
+import { actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   fetchRecentMailPreview,
   goToSetupStep,
@@ -12,6 +13,7 @@ import {
   runSetupRead,
   savePastMailChoice,
   startGmailConsent,
+  PAST_MAIL_CHOICES,
   type AutonomyLevel,
   type PastMailChoice,
   type RecentMailPreviewRow,
@@ -19,6 +21,10 @@ import {
   type SortRead,
 } from '@/core/setup/service';
 import { ensureWorkspaceForUser } from '@/auth/workspace';
+// P4 (OD10-12) moves AUTONOMY_LEVELS into core/shared/enums.ts; until then
+// the one existing export lives in the Ami settings module.
+import { AUTONOMY_LEVELS } from '@/core/ami/settings';
+import { signInAddressError } from '@/core/shared/text';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
@@ -41,6 +47,12 @@ async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organization
   return { db, organizationId: organization.id };
 }
 
+/** The setup domain's own value domains, parsed at the edge (OD10-10). */
+const SupportAddressInput = z.string().email();
+const PastMailChoiceInput = z.enum(PAST_MAIL_CHOICES);
+const StepInput = z.number().int().min(1).max(9);
+const StartingAutonomyInput = z.enum(AUTONOMY_LEVELS);
+
 /**
  * Step 1's "Connect Gmail": validate the address and return the consent URL.
  * Emulated mode returns the local callback path; real mode returns Google's
@@ -48,6 +60,12 @@ async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organization
  * before anything opens (W-7).
  */
 export async function startConsentAction(supportAddress: string): Promise<ActionResult<null>> {
+  // Zod first (OD10-10): a malformed address is refused with the criteria's
+  // own words (W-7) before anything opens — the same sentence the service
+  // refuses, so the field error is identical whichever side caught it.
+  if (!SupportAddressInput.safeParse(supportAddress).success) {
+    return { ok: false, error: signInAddressError(supportAddress) };
+  }
   const { db, organizationId } = await workspace();
   const result = await startGmailConsent(db, {
     env: getEnv(),
@@ -64,6 +82,7 @@ export async function startConsentAction(supportAddress: string): Promise<Action
 export async function savePastMailChoiceAction(
   choice: PastMailChoice,
 ): Promise<ActionResult<null>> {
+  if (!PastMailChoiceInput.safeParse(choice).success) return actionInputFail();
   const { db, organizationId } = await workspace();
   // The window backfill reads the mode from the env inside the service (the
   // app layer carries no adapter-mode logic): emulated mode skips it — the
@@ -90,6 +109,7 @@ export async function savePastMailChoiceAction(
  * work any signed-in member of the workspace may do.
  */
 export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<ActionResult<null>> {
+  if (!StartingAutonomyInput.safeParse(startingAutonomy).success) return actionInputFail();
   const context = await requireWorkspaceContext();
   await requireRole(context, 'owner');
   await releaseAmi(context.db, context.organizationId, { startingAutonomy });
@@ -103,6 +123,7 @@ export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<Ac
 
 /** Back and the step rail: reopen any step the workspace has reached (W-6). */
 export async function goToStepAction(step: number): Promise<ActionResult<null>> {
+  if (!StepInput.safeParse(step).success) return actionInputFail();
   const { db, organizationId } = await workspace();
   await goToSetupStep(db, { organizationId, step });
   revalidatePath('/onboarding');
