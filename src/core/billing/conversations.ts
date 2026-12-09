@@ -73,7 +73,7 @@ export function conversationMeter(input: {
   }
   const limit = FLEDGLING_CONVERSATION_LIMIT;
   const resetsOn = formatResetDate(nextResetDate(now));
-  if (conversationsUsed > limit) {
+  if (conversationsUsed >= limit) {
     return {
       state: 'over_limit',
       used: conversationsUsed,
