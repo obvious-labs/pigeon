@@ -2,6 +2,7 @@
 
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
@@ -19,6 +20,11 @@ import { deliverTeamNote } from '@/core/feedback/delivery';
  * primitive — so a delivery failure can never break or slow the submission.
  */
 export async function createFeedbackNoteAction(body: string): Promise<ActionResult<null>> {
+  // Zod first (OD10-10): an empty note is the field error (Q-4) either way,
+  // and an oversized one is refused before the round trip.
+  if (!z.string().max(10_000).safeParse(body).success) {
+    return actionFail(EMPTY_NOTE_ERROR);
+  }
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const result = await createTeamNote(db, {
     organizationId,

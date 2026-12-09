@@ -1,8 +1,9 @@
 'use server';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
-import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import { actionFail, actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { setReturnFlight } from '@/core/flocks/service';
+import { z } from 'zod';
 
 /**
  * The Return flight card's switch action (K-7): arming or disarming is
@@ -12,11 +13,15 @@ export async function setReturnFlightAction(
   flockId: string,
   armed: boolean,
 ): Promise<ActionResult<null>> {
+  const parsed = z
+    .object({ flockId: z.string().min(1), armed: z.boolean() })
+    .safeParse({ flockId, armed });
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const result = await setReturnFlight(db, {
     organizationId,
-    flockId,
-    armed,
+    flockId: parsed.data.flockId,
+    armed: parsed.data.armed,
     actorUserId: userId,
   });
   if (!result.ok) {

@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { personDisplayName } from '@/core/shared/names';
@@ -17,6 +18,19 @@ import type { PlanId } from '@/core/billing/plans';
 import { requireAuthSession } from '@/auth/session';
 
 import type { InviteFormState } from './invite-form';
+
+/**
+ * The invite card's email field: any non-blank string reaches the service,
+ * which refuses a malformed address with the prototype's own sentence
+ * (NOT_AN_EMAIL) — the words the form draws, not a generic schema error.
+ *
+ * ActionResult exemption (OD10-10, the audit's own "write down the
+ * exemptions"): this action is a `useActionState` form edge — its return
+ * IS the form state (message, tone, email, boldLead) the card draws, a
+ * richer envelope than ActionResult's one error line. The input still
+ * parses with Zod below.
+ */
+const InviteEmailInput = z.string();
 
 /**
  * The "Send invite" server action (W-61, W-79): the app edge for one
@@ -42,10 +56,12 @@ export async function sendInviteAction(
     findMemberByEmail(db, organizationId, user.email),
   ]);
   const address = formData.get('email');
+  const parsed = InviteEmailInput.safeParse(address);
 
-  if (typeof address !== 'string' || address.trim() === '') {
+  if (!parsed.success || parsed.data.trim() === '') {
     return { message: NOT_AN_EMAIL, tone: 'error', email: '' };
   }
+  const checked = parsed.data;
 
   const result: SendInvitationResult = await sendInvitation(db, defaultEmailConnector(), {
     organizationId,
@@ -57,7 +73,7 @@ export async function sendInviteAction(
     inviterRole: membership?.jobTitle ?? 'a teammate',
     workspaceName: workspace?.name ?? 'the workspace',
     plan: (subscription?.plan ?? 'fledgling') as PlanId,
-    address,
+    address: checked,
   });
 
   if (!result.ok) {
@@ -72,7 +88,7 @@ export async function sendInviteAction(
       result.code === 'already_on_team'
         ? ' Check the address, or invite someone new.'
         : result.message;
-    return { message: rest, tone: 'error', email: address, boldLead };
+    return { message: rest, tone: 'error', email: checked, boldLead };
   }
 
   revalidatePath('/team');
