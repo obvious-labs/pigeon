@@ -51,10 +51,6 @@ export default tseslint.config(
       'test/fixtures/**',
       '.claude/**',
       '.agents/**',
-      // Design-system extraction working area: the skill's own script
-      // (ds.mjs) must not be hand-patched to satisfy lint, and gen.mjs /
-      // patterns.json are extraction state, not app code.
-      'ds-work/**',
     ],
   },
   ...tseslint.configs.recommended,

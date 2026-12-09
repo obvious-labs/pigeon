@@ -1,0 +1,57 @@
+# Build lessons that outlast the build diary
+
+The full build notes and the design-system extraction pipeline are preserved at
+git tag `archive/design-extraction` (the commit just before the repo cleanup).
+What follows are the lessons that keep applying to this repo.
+
+- **Prototype media queries are load-bearing when porting.** A collapse that only
+  applies at `min-width: 800px` must be ported with its media query, not
+  unconditionally — flattening it once defeated the shared 44px touch target at
+  every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop.
+- **No flexbox in email HTML — table layout only.** Gmail strips `display: flex`,
+  `gap` and CSS shorthands like `font`, so layouts built on them collapse in the
+  inbox even when previews and Storybook render fine.
+- **Never run `pnpm db:reset` against the production database.** It truncates every
+  table, and the shared Neon carries other live workspaces. Demo reseeds are
+  workspace-scoped, and re-run right before a demo walk: live intake re-drifts the
+  demo within minutes.
+- **Q-6's demo numbers are load-bearing everywhere** (inbox counts, pigeonhole
+  counts, daily numbers, invoice dates). Change nothing in the seed without
+  checking every count it feeds. The activity log is append-only with who and
+  what; treat any UPDATE or DELETE on it as a defect.
+- **Copy rules:** no em dashes and no banned words ("ticket", "tag", "label",
+  "chatbot", "AI assistant", "undefined") in visible text. The prototypes embed
+  the ban list themselves; grep hits on those arrays are not violations.
+- **ESLint `no-restricted-imports` groups are gitignore matchers:** a plain `*`
+  crosses `/`, so `@/core/*` bans nested paths; negation inside one group object
+  (`['@/core/*', '!@/core/shared/**']`) carves out exceptions; extglobs
+  (`@/core/!(shared)*`) silently match nothing.
+- **Verification mechanisms (test sign-in, clock override, fault switches) are
+  off-production only**, with stated boundaries the deploy-parity check proves
+  (decision 0010).
+- **Never put an unbounded lock-taking statement ahead of a streamed boundary's
+  first byte.** An unbounded `failStaleSendingDrafts` UPDATE before the detail
+  page's first chunk is how the pane reached a forever-Loading state; flush
+  under a short budget that logs and proceeds, and keep unbounded catch-up on
+  the scheduled sweep.
+- **A catch's `error instanceof Error ? error.message : <sentence>` ternary is
+  a leak, not a guard** — it only covers the non-Error branch, so provider
+  status lines sail through to query params. The failure sentence is a named
+  constant in `src/core/shared/text.ts`, the catch always takes it, and the
+  raw error goes to `console.error` first.
+- **When a loop's iteration is an upsert, its return belongs after the loop.**
+  A clustering pass that upserted and returned on its first threshold hit
+  always matched the already-live hunch, so no second distinct problem could
+  ever raise one.
+- **Drizzle migration numbers are a shared race.** Two branches generating
+  migrations from the same base both claim the next `NNNN_*.sql` slot; the
+  first to merge wins and the loser must renumber the SQL file, its
+  `meta/<n>_snapshot.json`, and the journal entry, repointing `prevId` at the
+  winner's snapshot.
+- **On a Node-20 machine the repo's Vitest default reporter crashes when
+  printing failures** (`Map.groupBy is not a function`) — the run is fine,
+  only the formatter dies; `--reporter=json --outputFile=…` shows the real
+  details. The repo pins Node 24; CI runs 24.
+- **Some runtimes' `FormData` constructor rejects entry iterables**
+  (`new FormData([['k','v']])` throws) — build test form data with
+  `new FormData()` plus `.set()`.

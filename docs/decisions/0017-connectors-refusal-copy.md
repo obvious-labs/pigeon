@@ -1,6 +1,6 @@
 # 0017: The connectors page's deployed-environment refusal copy
 
-**Status:** accepted 2026-12-09 (Ashley Tomblin (build owner), OD-8, blueprint art_YCvWB7N2)
+**Status:** accepted 2026-12-09 (the build owner, OD-8, blueprint art_YCvWB7N2)
 **Decision:** When a connect flow refuses on a deployed environment (decision 0016), the card's notice says exactly:
 
 - Slack: "Slack is not configured in this environment yet."

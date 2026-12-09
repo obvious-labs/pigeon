@@ -1,6 +1,6 @@
 # 0016: Connector connect flows must never fake a connection on a deployed environment
 
-**Status:** accepted 2026-12-09 (Ashley Tomblin (build owner), OD-8, blueprint art_YCvWB7N2)
+**Status:** accepted 2026-12-09 (the build owner, OD-8, blueprint art_YCvWB7N2)
 **Decision:** A connect flow running where `APP_ENV` is `preview` or `production` refuses honestly, with user-facing copy, whenever the live path for its provider is unavailable. It never lets an emulated double stand in for a real connection there, and it writes no connected row. Sandboxes and CI keep the emulated doubles unchanged (decision 0008's environment matrix).
 
 **The audit (od8-3):** every connect action and its production verdict, as of this record.
