@@ -16,6 +16,12 @@ export interface ChatWidgetFrameProps {
    * Content here never overdraws the log and never scrolls away with it.
    */
   panel?: ReactNode;
+  /**
+   * A transient status line (the reply toast), rendered outside the log
+   * with role="status" so screen readers announce it once. Never scrolls
+   * with the trail and never overdraws the log.
+   */
+  toast?: ReactNode;
   /** Extra buttons above the composer, e.g. "Talk to a person". */
   actions?: ReactNode;
   /** Label on the send button. */
@@ -36,6 +42,7 @@ export function ChatWidgetFrame({
   tagline,
   children,
   panel,
+  toast,
   actions,
   sendLabel = 'Send',
   label = 'Chat with Bird Seed',
@@ -75,6 +82,7 @@ export function ChatWidgetFrame({
         {children}
       </div>
       {panel}
+      {toast}
       {actions ? (
         <div
           style={{

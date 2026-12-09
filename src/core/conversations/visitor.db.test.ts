@@ -19,13 +19,19 @@ import {
   sendVisitorMessage,
 } from './visitor';
 import { saveWidgetSites } from '@/core/connectors/connect';
-import { addMessage, getConversation, moveConversationState } from '@/data-access/inbox';
+import {
+  addMessage,
+  createAmiDraft,
+  getConversation,
+  moveConversationState,
+} from '@/data-access/inbox';
 import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createEmailDouble } from '@/test-support/email-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import {
+  amiDraft,
   chatWidgetSite,
   connector,
   conversation,
@@ -227,7 +233,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.",
+      body: 'Hi, thanks for writing in. I\u2019ve passed your message to the team, and a person will follow up.',
     });
   });
 
@@ -259,7 +265,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.messages[1]).toMatchObject({
       role: 'ami',
-      body: "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.",
+      body: 'Hi, thanks for writing in. I\u2019ve passed your message to the team, and a person will follow up.',
     });
     // Ami did not sort: the chat waits unsorted in the default hole.
     expect(sorts).toEqual([]);
@@ -306,6 +312,53 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       role: 'person',
       body: 'Hi, Wren here — deleting your account now.',
     });
+    // A plain composer reply carries no draft, so the toast reads neutral.
+    expect(after.personReplyRefunded).toBe(false);
+  });
+
+  it('marks the poll state refunded only when the sent draft carried the approved refund (W-39)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const before = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-refund',
+      text: 'I was charged twice this month.',
+    });
+    const handed = await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: before.conversationId,
+      visitorToken: 'visitor-token-refund',
+    });
+    expect(handed.phase).toBe('person');
+
+    // The draft Wren approves offers the refund and carries the tick: the
+    // same three facts send.ts refunds on.
+    const draft = await createAmiDraft(db, {
+      organizationId: orgId,
+      conversationId: before.conversationId,
+      body: 'Refunding the duplicate now.',
+      refundAmountCents: 5800,
+      refundChargeId: 'ch-duplicate',
+      senderType: 'user',
+    });
+    await db
+      .update(amiDraft)
+      .set({ status: 'sent', refundApproved: true, sentAt: new Date() })
+      .where(eq(amiDraft.id, draft.id));
+
+    const after = await readVisitorChat(db, orgId, before.conversationId, 'visitor-token-refund');
+    expect(after.personReplyRefunded).toBe(true);
+
+    // The same draft without the person's tick reads neutral: an approved-
+    // without-refund send dispatches no refund (send.ts), so the widget
+    // never promises one.
+    await db.update(amiDraft).set({ refundApproved: false }).where(eq(amiDraft.id, draft.id));
+    const unapproved = await readVisitorChat(
+      db,
+      orgId,
+      before.conversationId,
+      'visitor-token-refund',
+    );
+    expect(unapproved.personReplyRefunded).toBe(false);
   });
 
   it('opens a thread in Needs a human when the visitor asks for a person before writing anything (C-8)', async () => {

@@ -6,7 +6,7 @@
  * exact: "Ami", "Bird Seed's AI agent. A person is one tap away.", the
  * three starters, "Talk to a person", "Thanks, that works".
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { ChatWidgetFrame } from '../../../design/system/patterns/chat-widget/ChatWidgetFrame';
 import { buttonClass } from '../../../design/system/components/Button';
@@ -25,6 +25,8 @@ interface ChatState {
   conversationId: string;
   phase: 'ami' | 'person';
   personName?: string;
+  /** Whether the conversation's sent reply carried the approved refund. */
+  personReplyRefunded: boolean;
   messages: ChatMessage[];
 }
 
@@ -35,12 +37,12 @@ export interface WidgetChatProps {
 
 const STARTERS = [
   'I have a question about billing',
-  "Something isn't working",
+  'Something isn’t working',
   'How do I get started?',
 ];
 
 /** One tap away: the tagline from the prototype's dark header. */
-const TAGLINE = "Bird Seed's AI agent. A person is one tap away.";
+const TAGLINE = 'Bird Seed’s AI agent. A person is one tap away.';
 /** The offer under an answer at Send (C-7). */
 const THANKS_COPY = 'Thanks, that works';
 const TALK_COPY = 'Talk to a person';
@@ -52,7 +54,22 @@ const EMAIL_PLACEHOLDER = 'you@company.example';
 const EMAIL_SAVE = 'Save my email';
 
 /** Ami's line when a send failed (Q-4: short, and says what to do next). */
-const ERROR_LINE = "That didn't go through. Try again in a moment.";
+const ERROR_LINE = 'That didn’t go through. Try again in a moment.';
+
+/**
+ * The reply toast (the checker's row H): when a person's reply arrives, a
+ * toast says so — the refund words only when the reply actually carried the
+ * refund the person approved (W-39's honesty rule at the widget), the
+ * neutral line otherwise. The email-save confirmation is a separate,
+ * standing line; this toast is transient.
+ */
+const REPLY_TOAST_COPY = 'Sent';
+const REPLY_TOAST_REFUND_COPY = 'Sent, and the refund is on its way';
+
+/** The toast words for a person reply's arrival (W-39's rule at the widget). */
+export function replyToastCopy(personReplyRefunded: boolean): string {
+  return personReplyRefunded ? REPLY_TOAST_REFUND_COPY : REPLY_TOAST_COPY;
+}
 
 /** The message the chat's Close button posts to the host page (C-6). */
 const CLOSE_MESSAGE = 'pigeon-widget:close';
@@ -66,7 +83,7 @@ const CLOSE_MESSAGE = 'pigeon-widget:close';
 const REFUSALS: Record<VisitorRefusal, { title: string; body: string }> = {
   not_set_up: {
     title: 'This chat is not set up',
-    body: "The site's chat cannot start right now. Try again later.",
+    body: 'The site’s chat cannot start right now. Try again later.',
   },
   not_allowed: {
     title: 'Chat is not available on this site',
@@ -90,6 +107,9 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
   const [phase, setPhase] = useState<'empty' | 'sending' | 'ami' | 'person'>('empty');
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [emailSaved, setEmailSaved] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const lastPersonReplyRef = useRef<string | undefined>(undefined);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // The embed script's launcher listens for this and returns; standing alone
   // (never embedded), the chat has no parent to tell.
@@ -120,6 +140,16 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
         if (response.ok) {
           const state = (await response.json()) as ChatState;
           setMessages(state.messages);
+          // The reply toast fires when a person's reply arrives — once per
+          // reply, keyed on the message id, never on the visitor's own
+          // sends (their response's last bubble is their own words).
+          const last = state.messages.at(-1);
+          if (last && last.role === 'person' && last.id !== lastPersonReplyRef.current) {
+            lastPersonReplyRef.current = last.id;
+            setToast(replyToastCopy(state.personReplyRefunded));
+            clearTimeout(toastTimer.current);
+            toastTimer.current = setTimeout(() => setToast(null), 4000);
+          }
         }
       } catch {
         // The next poll catches it; a missed poll is not an error to show.
@@ -130,6 +160,7 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
     return () => {
       alive = false;
       clearTimeout(timer);
+      clearTimeout(toastTimer.current);
     };
   }, [phase, conversationId]);
 
@@ -368,6 +399,29 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
               {EMAIL_SAVE}
             </button>
           </form>
+        ) : null
+      }
+      toast={
+        toast ? (
+          <div
+            role="status"
+            style={{
+              position: 'fixed',
+              left: '50%',
+              bottom: 'calc(var(--space-5) + env(safe-area-inset-bottom, 0px))',
+              transform: 'translateX(-50%)',
+              background: 'var(--ink)',
+              color: 'var(--ground)',
+              padding: 'var(--space-2h) var(--space-4h)',
+              borderRadius: 'var(--radius-pill)',
+              zIndex: 20,
+              maxWidth: 'calc(100% - 32px)',
+              fontSize: 14,
+              fontWeight: 600,
+            }}
+          >
+            {toast}
+          </div>
         ) : null
       }
     >
