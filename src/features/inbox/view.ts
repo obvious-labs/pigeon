@@ -123,18 +123,20 @@ export type DraftCardView =
   /** W-23: Ami's draft waits for approval. */
   | {
       kind: 'ready';
+      draftId: string;
       setting: string;
       body: string;
       refundOffer: string | null;
       approveChecked: boolean;
     }
   /** W-24/W-25: approved, holding the undo window — the banner reads sent. */
-  | { kind: 'sending'; body: string; undoSeconds: number | null }
+  | { kind: 'sending'; draftId: string; body: string; undoSeconds: number | null }
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
   | { kind: 'sent'; refundNotice: { title: string; words: string } | null }
   /** W-31: Gmail refused the send; the draft stays with a Try again action. */
   | {
       kind: 'failed';
+      draftId: string;
       setting: string;
       body: string;
       refundOffer: string | null;
@@ -184,6 +186,7 @@ export function toDraftCardView(detail: ConversationDetail, personName: string):
     }
     return {
       kind: draft.status === 'draft' ? 'ready' : 'failed',
+      draftId: draft.id,
       setting,
       body: draft.body,
       refundOffer,
@@ -194,7 +197,7 @@ export function toDraftCardView(detail: ConversationDetail, personName: string):
     const undoSeconds = draft.undoDeadline
       ? Math.max(0, Math.ceil((draft.undoDeadline.getTime() - Date.now()) / 1000))
       : null;
-    return { kind: 'sending', body: draft.body, undoSeconds };
+    return { kind: 'sending', draftId: draft.id, body: draft.body, undoSeconds };
   }
   if (draft.status === 'set_aside') {
     return {
