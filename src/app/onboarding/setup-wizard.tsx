@@ -280,7 +280,17 @@ export function SetupWizard(props: SetupWizardProps) {
     </aside>
   );
 
-  if (isDoneScreen({ finished: props.finished, replay: props.replay, released: props.released })) {
+  if (
+    isDoneScreen({
+      finished: props.finished,
+      replay: props.replay,
+      released: props.released,
+      // A consent refusal must never be swallowed by the release screen
+      // (the wrong-account refusal, 2026-12-09): when one rides the URL,
+      // the wizard renders step 1 and says it instead.
+      consentError: props.consentError,
+    })
+  ) {
     return (
       <div className="ob-wizard">
         {rail}
