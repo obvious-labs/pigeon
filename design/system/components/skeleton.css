@@ -1,0 +1,29 @@
+/* Skeleton — a quiet placeholder block, pulsed in place. The prototypes draw
+   no loading states, so this is authored from the tokens' calm register: the
+   soft line color, the quiet radius, no shimmer gradient. Raw values live
+   only in tokens.css. */
+
+.pg-skeleton {
+  display: block;
+  height: 16px; /* one line of body text at --leading-body */
+  border-radius: var(--radius-bar);
+  background: var(--line-soft);
+  animation: pg-skeleton-pulse var(--motion-cycle) ease-in-out infinite;
+}
+
+@keyframes pg-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-skeleton {
+    animation: none;
+    opacity: 0.6;
+  }
+}

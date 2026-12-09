@@ -3,7 +3,7 @@ import './brand.css';
 export type BrandSurface = 'on-ink' | 'on-paper';
 
 /** The pigeon mark, as drawn in every prototype shell. */
-function PigeonMark({ onInk }: { onInk: boolean }) {
+export function PigeonMark({ onInk }: { onInk: boolean }) {
   const body = onInk ? 'var(--ground)' : 'var(--ink)';
   return (
     <svg aria-hidden="true" viewBox="0 0 40 40" width="28" height="28" xmlns="http://www.w3.org/2000/svg">

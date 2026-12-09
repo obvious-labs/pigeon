@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { eq } from 'drizzle-orm';
 
@@ -7,24 +7,32 @@ import {
   alreadyOnTeamRefusal,
   invitationSentWords,
   INVITATION_TTL_DAYS,
+  INVITE_SEND_REFUSED,
   NOT_AN_EMAIL,
   sendInvitation,
 } from './service';
 import { getInvitationDetail, listPendingInvitations } from '@/data-access/team';
-import { member, organization, user } from '@/db/schema';
+import { getSubscription, updateSubscription } from '@/data-access/billing';
+import { invitation, member, organization, user } from '@/db/schema';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
+import { createBillingDouble } from '@/emulated/billing-double';
+import type { BillingDouble } from '@/emulated/billing-double';
 import { createEmailDouble } from '@/emulated/email-double';
 import type { EmailDouble } from '@/emulated/email-double';
 
 describe('team invitations (W-61, W-63, W-79)', () => {
   let db: TestDb;
   let email: EmailDouble;
+  // The billing double the accepts run against (B-6's sync seam) — a fresh
+  // one per file; tests that seed or break it build their own.
+  let billing: BillingDouble;
 
   beforeAll(async () => {
     db = await testDb();
     email = createEmailDouble();
+    billing = createBillingDouble();
   });
 
   afterAll(async () => {
@@ -131,7 +139,7 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       .returning();
     const dayAfterExpiry = new Date();
     dayAfterExpiry.setDate(dayAfterExpiry.getDate() + INVITATION_TTL_DAYS + 1);
-    const accepted = await acceptInvitation(db.db, {
+    const accepted = await acceptInvitation(db.db, billing, {
       invitationId: sent.invitation.id,
       actingEmail: invited[0]!.email,
       now: dayAfterExpiry,
@@ -161,7 +169,7 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       )
       .returning();
 
-    const first = await acceptInvitation(db.db, {
+    const first = await acceptInvitation(db.db, billing, {
       invitationId: sent.invitation.id,
       actingEmail: invitee[0]!.email,
     });
@@ -172,7 +180,7 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       workspaceName: org.name,
     });
 
-    const second = await acceptInvitation(db.db, {
+    const second = await acceptInvitation(db.db, billing, {
       invitationId: sent.invitation.id,
       actingEmail: invitee[0]!.email,
     });
@@ -205,7 +213,7 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       .insert(member)
       .values(buildMember({ organizationId: other.org.id, userId: outsider[0]!.id }));
 
-    const joined = await acceptInvitation(db.db, {
+    const joined = await acceptInvitation(db.db, billing, {
       invitationId: sent.invitation.id,
       actingEmail: outsider[0]!.email,
     });
@@ -231,7 +239,7 @@ describe('team invitations (W-61, W-63, W-79)', () => {
     expect(sent.ok).toBe(true);
     if (!sent.ok) return;
     const stranger = await db.db.insert(user).values(buildUser()).returning();
-    const accepted = await acceptInvitation(db.db, {
+    const accepted = await acceptInvitation(db.db, billing, {
       invitationId: sent.invitation.id,
       actingEmail: stranger[0]!.email,
     });
@@ -268,7 +276,7 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       .returning();
     expect(created[0]!.name).toBe('');
 
-    const accepted = await acceptInvitation(db.db, {
+    const accepted = await acceptInvitation(db.db, billing, {
       invitationId: sent.invitation.id,
       actingEmail: 'backfill@birdseed.example',
     });
@@ -327,5 +335,196 @@ describe('team invitations (W-61, W-63, W-79)', () => {
     const detail = await getInvitationDetail(db.db, sent.invitation.id);
     expect(detail?.inviterName).toBe('');
     expect(detail?.inviterEmail).toBe(inviter.email);
+  });
+
+  it('an expired invitation no longer blocks re-inviting (T-1, W-61)', async () => {
+    const { org, inviter } = await seedWorkspace();
+    const first = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'again@birdseed.example',
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    // Nothing in the codebase flips status to 'expired', so the row ages
+    // in place — exactly the deployed state the audit found.
+    await db.db
+      .update(invitation)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(invitation.id, first.invitation.id));
+
+    // The lapsed row is not a live invite: the list hides it…
+    expect(await listPendingInvitations(db.db, org.id)).toHaveLength(0);
+    // …and the same address can be invited again.
+    const second = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'again@birdseed.example',
+    });
+    expect(second.ok).toBe(true);
+    const rows = await db.db.select().from(invitation).where(eq(invitation.organizationId, org.id));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('a refused send leaves no invitation row behind and speaks the product’s words (T-2, Q-4)', async () => {
+    const { org, inviter } = await seedWorkspace();
+    // The transport the audit's failure is: the provider declines the send
+    // (resend.ts throws on a non-null error).
+    const refusing = {
+      send: async () => {
+        throw new Error('Resend declined the send: validation_error — bad address');
+      },
+    };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = await sendInvitation(db.db, refusing as never, {
+        organizationId: org.id,
+        inviterUserId: inviter.id,
+        inviterName: inviter.name,
+        inviterRole: 'Head of customers',
+        workspaceName: org.name,
+        plan: 'flock',
+        address: 'refused@birdseed.example',
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'email_failed',
+        message: INVITE_SEND_REFUSED,
+      });
+      // The refusal carries no raw provider words…
+      if (!result.ok) expect(result.message).not.toContain('Resend');
+      // …and no stranded pending row blocks this address forever.
+      const rows = await db.db
+        .select()
+        .from(invitation)
+        .where(eq(invitation.organizationId, org.id));
+      expect(rows).toHaveLength(0);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('a Flock invitation accepted after a downgrade is refused past the 2-seat cap (B-4, W-68)', async () => {
+    const { org, inviter } = await seedWorkspace();
+    // A second member: the workspace is at Fledgling's cap already.
+    const teammate = await db.db.insert(user).values(buildUser()).returning();
+    await db.db
+      .insert(member)
+      .values(buildMember({ organizationId: org.id, userId: teammate[0]!.id }));
+    const sent = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'late-to-downgrade@birdseed.example',
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    // The downgrade lands after the invite went out.
+    await updateSubscription(db.db, org.id, { plan: 'fledgling', seatLimit: 2 });
+    const invitee = await db.db
+      .insert(user)
+      .values(buildUser({ email: 'late-to-downgrade@birdseed.example' }))
+      .returning();
+
+    const accepted = await acceptInvitation(db.db, billing, {
+      invitationId: sent.invitation.id,
+      actingEmail: invitee[0]!.email,
+    });
+    expect(accepted).toEqual({ ok: false, outcome: 'over_seats' });
+
+    // The invitation is not spent: the person can join once a seat opens.
+    const detail = await getInvitationDetail(db.db, sent.invitation.id);
+    expect(detail?.invitation.status).toBe('pending');
+    const roster = await db.db.select().from(member).where(eq(member.organizationId, org.id));
+    expect(roster).toHaveLength(2);
+  });
+
+  it("a Flock join moves the seat count and Stripe's quantity (B-6, W-72)", async () => {
+    const { org, inviter } = await seedWorkspace();
+    await updateSubscription(db.db, org.id, { plan: 'flock', seatCount: 1 });
+    const joinBilling = createBillingDouble();
+    joinBilling.seedSubscription({
+      organizationId: org.id,
+      seats: 1,
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    const sent = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'joiner@birdseed.example',
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    const invitee = await db.db
+      .insert(user)
+      .values(buildUser({ email: 'joiner@birdseed.example' }))
+      .returning();
+
+    const accepted = await acceptInvitation(db.db, joinBilling, {
+      invitationId: sent.invitation.id,
+      actingEmail: invitee[0]!.email,
+    });
+    expect(accepted.ok).toBe(true);
+
+    // The row's count and Stripe's quantity moved together.
+    const sub = await getSubscription(db.db, org.id);
+    expect(sub?.seatCount).toBe(2);
+    const atStripe = await joinBilling.getSubscription(org.id);
+    expect(atStripe?.seats).toBe(2);
+  });
+
+  it('a refused Stripe quantity sync does not strand the join (B-6)', async () => {
+    const { org, inviter } = await seedWorkspace();
+    await updateSubscription(db.db, org.id, { plan: 'flock', seatCount: 1 });
+    const broken = {
+      updateQuantity: async () => {
+        throw new Error('Stripe is down');
+      },
+    };
+    const sent = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'resilient@birdseed.example',
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    const invitee = await db.db
+      .insert(user)
+      .values(buildUser({ email: 'resilient@birdseed.example' }))
+      .returning();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const accepted = await acceptInvitation(db.db, broken as never, {
+        invitationId: sent.invitation.id,
+        actingEmail: invitee[0]!.email,
+      });
+      // The join committed and the seat count moved; only the sync failed,
+      // loudly, in the log.
+      expect(accepted.ok).toBe(true);
+      const sub = await getSubscription(db.db, org.id);
+      expect(sub?.seatCount).toBe(2);
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
   });
 });

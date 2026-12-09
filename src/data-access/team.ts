@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 
 import { invitation, member, organization, user } from '@/db/schema';
 import { memberUserJoin } from './scoping';
@@ -48,10 +48,16 @@ export async function listMembersWithUsers(
   return rows;
 }
 
-/** Pending invitations, oldest first, with the inviter's name. */
+/**
+ * Pending invitations, oldest first, with the inviter's name. Pending means
+ * still pending AND unexpired (T-1): nothing flips a lapsed row's status,
+ * so an expired invitation must not count as live here — it would block
+ * re-inviting the address forever and hold a phantom seat.
+ */
 export async function listPendingInvitations(
   db: AnyDb,
   organizationId: string,
+  now: Date = new Date(),
 ): Promise<(Omit<InvitationRow, 'inviterId'> & { inviterName: string | null })[]> {
   const rows = await db
     .select({
@@ -66,7 +72,13 @@ export async function listPendingInvitations(
     })
     .from(invitation)
     .leftJoin(user, eq(invitation.inviterId, user.id))
-    .where(and(eq(invitation.organizationId, organizationId), eq(invitation.status, 'pending')))
+    .where(
+      and(
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, now),
+      ),
+    )
     .orderBy(desc(invitation.createdAt));
   return rows;
 }
@@ -200,13 +212,19 @@ export async function insertInviteeUser(db: AnyDb, email: string): Promise<strin
   return row.id;
 }
 
+/**
+ * The single-write invitation insert. The id is the caller's when given —
+ * the send-first flow mints it before the email so the link and the row
+ * name the same invitation (T-2).
+ */
 export async function insertInvitation(
   db: AnyDb,
-  input: Omit<NewInvitation, 'id'>,
+  input: Omit<NewInvitation, 'id'> & { id?: string },
 ): Promise<InvitationRow> {
+  const { id = randomUUID(), ...rest } = input;
   const inserted = await db
     .insert(invitation)
-    .values({ ...input, id: randomUUID() })
+    .values({ ...rest, id })
     .returning();
   const row = inserted[0];
   if (!row) {

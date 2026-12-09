@@ -48,8 +48,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // billing domain's rules (one trial, fledgling only), so a stale cookie
   // on an existing workspace is a no-op, and a sign-up without the mark
   // stays on Fledgling. The cookie is read-only here: a server component
-  // cannot clear it, and the expired mark changes nothing.
-  if (parseSignupIntent((await cookies()).get(SIGNUP_INTENT_COOKIE)?.value) === 'flock_trial') {
+  // cannot clear it, and the expired mark changes nothing. Only the
+  // workspace's owner starts the trial (W-76, B-10): the pricing cookie
+  // rides any browser, so a member's mark must never flip the plan.
+  const membership = await findMemberByEmail(db, organization.id, session.user.email);
+  if (
+    membership?.role === 'owner' &&
+    parseSignupIntent((await cookies()).get(SIGNUP_INTENT_COOKIE)?.value) === 'flock_trial'
+  ) {
     await startTrial(db, organization.id);
   }
   const state = await getSetupState(db, organization.id);
@@ -60,7 +66,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // The account menu draws the signed-in person, not the demo person
   // (Q-7's frame shows who is signed in): their name and job title from the
   // session user and their membership row, their role as the fallback.
-  const membership = await findMemberByEmail(db, organization.id, session.user.email);
   const person = accountPersonFor({
     id: session.user.id,
     // Magic-link rows created before the auth create-hook filled names at

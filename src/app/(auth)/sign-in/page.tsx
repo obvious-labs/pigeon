@@ -3,9 +3,10 @@ import { safeNextPath } from '@/core/shared/safe-path';
 
 /**
  * /sign-in — the first-run prototype's sign-in screen, word for word (W-1).
- * A thin edge: the screen component owns the three prototype states
- * (form, sent, expired); this page only accepts the ?intent=start and ?next
- * params the site's links carry.
+ * A thin edge: the screen component owns the four prototype states (form,
+ * sent, failed, expired — failed is woc_er1's honest send-failure state);
+ * this page only accepts the ?intent=start and ?next params the site's
+ * links carry.
  */
 export default async function SignInPage({
   searchParams,

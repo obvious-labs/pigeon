@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { getAuth } from '@/auth';
 import { readAuthSession } from '@/auth/session';
 import { acceptInvitation } from '@/core/team/service';
+import { defaultBillingConnector } from '@/core/billing/connector';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 import { getInvitationDetail } from '@/core/team/data';
@@ -26,12 +27,20 @@ export async function acceptInvitationAction(invitationId: string): Promise<void
     redirect(`/sign-in?next=${encodeURIComponent(`/join/${invitationId}`)}`);
   }
 
-  const result = await acceptInvitation(getDb(), {
+  // The billing adapter carries the join's Stripe seat sync (B-6) — the
+  // mode-resolved connector, the same seam the billing page's edges use.
+  const { billing } = await defaultBillingConnector();
+  const result = await acceptInvitation(getDb(), billing, {
     invitationId,
     actingEmail: session.user.email,
   });
   if (!result.ok) {
-    redirect(`/join/${invitationId}`);
+    // Out of seats (B-4): the link stays live — the invitation is still
+    // pending — so the screen names the fix instead of the generic
+    // used-or-expired words.
+    redirect(
+      result.outcome === 'over_seats' ? `/join/${invitationId}?full=1` : `/join/${invitationId}`,
+    );
   }
   redirect('/inbox/all');
 }

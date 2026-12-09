@@ -1,0 +1,9 @@
+/* Count badge — the mono count at the end of a sidebar row, exactly the
+   prototypes' .pg-side-count rules (answer.css), now its own primitive.
+   Raw values live only in tokens.css. */
+
+.pg-count {
+  font-family: var(--font-mono);
+  color: var(--dark-text-meta);
+  font-size: var(--text-xs);
+}

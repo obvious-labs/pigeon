@@ -724,7 +724,9 @@ describe('a member with two memberships (W-76)', () => {
   });
 
   it("reads the joined workspace's queue — the same workspace the sidebar counts", async () => {
-    // The joined workspace is older than the member's own auto-created one.
+    // The joined workspace's organization is the older one, but its
+    // membership is the newest — the invite they accepted last is where
+    // they land (OD-9 S-4, decision 0020).
     const orgs = await db
       .insert(organization)
       .values([
@@ -736,12 +738,20 @@ describe('a member with two memberships (W-76)', () => {
     const autoOrgId = must(orgs[1], 'organization').id;
     const users = await db.insert(user).values(buildUser()).returning();
     const memberUserId = must(users[0], 'user').id;
-    await db
-      .insert(member)
-      .values([
-        buildMember({ organizationId: joinedOrgId, userId: memberUserId, role: 'member' }),
-        buildMember({ organizationId: autoOrgId, userId: memberUserId, role: 'owner' }),
-      ]);
+    await db.insert(member).values([
+      buildMember({
+        organizationId: autoOrgId,
+        userId: memberUserId,
+        role: 'owner',
+        createdAt: new Date('2026-12-01'),
+      }),
+      buildMember({
+        organizationId: joinedOrgId,
+        userId: memberUserId,
+        role: 'member',
+        createdAt: new Date('2026-12-08'),
+      }),
+    ]);
     const holes = await db
       .insert(pigeonhole)
       .values(buildPigeonhole({ organizationId: joinedOrgId }))
@@ -763,8 +773,9 @@ describe('a member with two memberships (W-76)', () => {
       .returning();
     const seeded = must(conversations[0], 'conversation');
 
-    // Every resolver picks the joined workspace — oldest organization first —
-    // so the member's queue reads land where their sidebar counts do.
+    // Every resolver picks the joined workspace — newest membership first
+    // (decision 0020) — so the member's queue reads land where their
+    // sidebar counts do.
     const resolved = await getWorkspaceIdForUser(db, memberUserId);
     expect(resolved).toBe(joinedOrgId);
     const rows = await listQueue(db, joinedOrgId, joinedHoleId);

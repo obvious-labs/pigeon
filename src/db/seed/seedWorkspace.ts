@@ -102,6 +102,10 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       id: `ph-${h.key}`,
       organizationId: ORGANIZATION_ID,
       name: h.name,
+      // Hyphenated, like every reader of the built-ins (the visitor
+      // handoff's 'needs-a-human', Ami settings' 'how-to') and like
+      // ensureWorkspaceForUser's creation path (builtinPigeonholeNameKey,
+      // which this layer may not import — db imports nothing from core).
       nameKey: h.key.replace(/_/g, '-'),
       description: h.description,
       ownerId: h.owner ? `usr-${h.owner}` : null,

@@ -43,3 +43,22 @@
 .pg-toast :focus-visible {
   outline: var(--focus-ring-on-ink);
 }
+
+/* The failure variant (woc_er8): the send that did not go through. The
+   failure pill; the quiet line reads on it (--red-tint on --red, 4.6:1). */
+.pg-toast--failure {
+  background: var(--red);
+}
+
+.pg-toast--failure .pg-toast-line {
+  color: var(--red-tint);
+}
+
+.pg-toast--failure .pg-btn--quiet {
+  color: var(--red-tint);
+}
+
+.pg-toast--failure .pg-btn--quiet:hover {
+  background: none;
+  color: var(--ground);
+}

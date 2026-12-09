@@ -2,6 +2,8 @@
 
 import { useFormStatus } from 'react-dom';
 
+import { PigeonMark } from '@design/components/Brand';
+
 import { acceptInvitationAction, joinInvitationAction } from './accept-join-action';
 
 export type JoinScreenState =
@@ -13,6 +15,8 @@ export type JoinScreenState =
   | 'ready'
   /** Used, expired, or unknown id: the prototype's invite-expired screen. */
   | 'unusable'
+  /** The workspace has no open seat (B-4); the invitation stays live. */
+  | 'full'
   /** Signed in as someone other than the invited address. */
   | 'mismatch';
 
@@ -78,6 +82,26 @@ export function JoinScreen({
             <p className="join-signin-line">
               Already joined? <a href="/sign-in">Sign in</a>
             </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (state === 'full') {
+    return (
+      <main className="sign-in">
+        <div className="sign-in-card">
+          <Brand />
+          <div className="pg-card">
+            <div className="sign-in-outcome" role="status" aria-live="polite">
+              <h1 className="sign-in-title">This workspace is out of seats</h1>
+              <p className="sign-in-line">
+                {inviterName
+                  ? ` Ask ${inviterName}, who invited you, to open a seat, then come back.`
+                  : ' Ask the person who invited you to open a seat, then come back.'}
+              </p>
+            </div>
           </div>
         </div>
       </main>
@@ -161,18 +185,7 @@ function JoinButton({ label }: { label: string }) {
 function Brand() {
   return (
     <div className="sign-in-brand">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 40 40"
-        width={28}
-        height={28}
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <circle cx="18" cy="20" r="14" fill="var(--ink)" />
-        <path d="M30 16 L39 20 L30 24 Z" fill="var(--ink)" />
-        <circle cx="21" cy="17" r="4.5" fill="var(--orange)" />
-        <circle cx="21" cy="17" r="2" fill="var(--ink)" />
-      </svg>
+      <PigeonMark onInk={false} />
       <span className="pg-wordmark">pigeon</span>
     </div>
   );

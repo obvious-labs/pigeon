@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import {
   attachVisitorEmail,
@@ -19,6 +19,8 @@ import {
   sendVisitorMessage,
 } from './visitor';
 import { saveWidgetSites } from '@/core/connectors/connect';
+import { ensureWorkspaceForUser } from '@/core/setup/service';
+import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
 import {
   addMessage,
   createAmiDraft,
@@ -396,6 +398,44 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     await expect(
       readVisitorChat(db, orgId, state.conversationId, 'visitor-token-other'),
     ).rejects.toThrow();
+  });
+
+  it('hands off in a workspace created through real sign-up, whose built-in keys are hyphenated (T7)', async () => {
+    // `ensureWorkspaceForUser` (the sign-up path) once wrote the built-ins'
+    // nameKeys raw ('needs_a_human') while the handoff looks the hole up by
+    // the hyphenated key the seed writes — every production handoff then
+    // threw and the route answered 503. Build the workspace the way
+    // sign-in does and prove the handoff over it.
+    const signupAlert = createSignupAlertDouble();
+    const signedUp = await ensureWorkspaceForUser(
+      db,
+      (
+        await db
+          .insert(user)
+          .values(buildUser({ name: 'Nell Fields' }))
+          .returning()
+      )[0]!,
+      { signupAlertEmulated: signupAlert },
+    );
+
+    const handed = await handVisitorToPerson(db, {
+      organizationId: signedUp.id,
+      visitorToken: 'visitor-signup-handoff',
+    });
+    expect(handed.phase).toBe('person');
+
+    const rows = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, handed.conversationId));
+    const holeRows = await db
+      .select()
+      .from(pigeonhole)
+      .where(
+        and(eq(pigeonhole.organizationId, signedUp.id), eq(pigeonhole.nameKey, 'needs-a-human')),
+      );
+    expect(holeRows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ pigeonholeId: holeRows[0]!.id, status: 'needs_you' });
   });
 
   it('sends the email fallback once when the visitor left an address and closed the page (C-9)', async () => {

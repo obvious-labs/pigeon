@@ -1,0 +1,30 @@
+/* Textarea — the multiline field, drawn like the prototypes' composer and
+   draft textareas (answer.html): the soft surface, the hairline border, the
+   body font. Raw values live only in tokens.css. */
+
+.pg-textarea {
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--border-strong);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    var(--weight-regular) 15px
+    var(--font-body); /* 15px = --text-md-plus, no font shorthand token */
+  line-height: 1.5;
+  resize: vertical;
+  max-width: 100%;
+}
+
+.pg-textarea[aria-invalid='true'] {
+  border-width: 2.5px;
+}
+
+.pg-textarea-count {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  color: var(--text-meta);
+  font-size: var(--text-xs);
+}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CountBadge } from './CountBadge';
 import './side-item.css';
 
 export type SideItemKind = 'view' | 'pigeonhole';
@@ -41,11 +42,7 @@ export function SideItem({
       {marker}
       <span>{children}</span>
       {count !== undefined ? (
-        <span
-          className={`pg-side-count${kind === 'pigeonhole' ? ' pg-side-count--hole' : ''}`}
-        >
-          {count}
-        </span>
+        <CountBadge variant={kind === 'pigeonhole' ? 'hole' : 'default'}>{count}</CountBadge>
       ) : null}
     </a>
   );

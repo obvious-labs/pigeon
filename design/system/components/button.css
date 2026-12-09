@@ -66,6 +66,39 @@
   cursor: not-allowed;
 }
 
+/* Busy (woc_er8): the action shows progress on itself while its label stays,
+   as the Button contract's "show progress on the button itself" rule draws
+   it. The spinner draws from currentColor, so every tone and the disabled
+   wash keep working. The 0.6s cycle is criteria-driven (the prototypes draw
+   no spinner); slowed, not stopped, under reduced motion so progress still
+   reads. */
+.pg-btn--busy {
+  gap: var(--space-2);
+  cursor: progress;
+}
+
+.pg-btn--busy .pg-btn-spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  border: 2px solid currentColor;
+  border-top-color: rgba(0, 0, 0, 0);
+  animation: pg-btn-spin 0.6s linear infinite;
+}
+
+@keyframes pg-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-btn--busy .pg-btn-spinner {
+    animation-duration: 1.2s;
+  }
+}
+
 .pg-btn:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
