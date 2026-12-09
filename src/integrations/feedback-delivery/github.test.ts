@@ -1,11 +1,11 @@
-import { createVerify, generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
-import { appJwt, createGithubFeedbackIssueCreator } from './github';
+import { createGithubFeedbackIssueCreator } from './github';
 import type { FeedbackDeliveryNote } from './types';
 
 /** A throwaway keypair: the JWT test proves the signature it made. */
-const { privateKey, publicKey } = generateKeyPairSync('rsa', {
+const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
   privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
   publicKeyEncoding: { type: 'spki', format: 'pem' },
@@ -49,7 +49,7 @@ function githubStub(responses: {
       return jsonResponse(200, responses.installations ?? []);
     }
     if (path.startsWith('/app/installations/')) {
-      return jsonResponse(201, { token: responses.token });
+      return jsonResponse(201, { token: responses.token, expires_at: '2026-12-08T10:00:00Z' });
     }
     if (path.startsWith('/search/issues')) {
       return jsonResponse(200, responses.search ?? { total_count: 0, items: [] });
@@ -70,28 +70,6 @@ function githubStub(responses: {
   }) as typeof fetch;
   return { requests, fetchImpl };
 }
-
-describe('appJwt', () => {
-  it('signs an RS256 token naming the app id, verifiable with the public key', () => {
-    const now = Date.parse('2026-12-08T09:40:00Z');
-    const token = appJwt('12345', privateKey, now);
-    const [headerPart, payloadPart, signature] = token.split('.');
-    const header = JSON.parse(Buffer.from(headerPart!, 'base64url').toString());
-    const payload = JSON.parse(Buffer.from(payloadPart!, 'base64url').toString());
-    expect(header).toEqual({ alg: 'RS256', typ: 'JWT' });
-    expect(payload.iss).toBe('12345');
-    expect(payload.exp - payload.iat).toBe(600);
-    const verifier = createVerify('RSA-SHA256');
-    verifier.update(`${headerPart}.${payloadPart}`);
-    expect(verifier.verify(publicKey, Buffer.from(signature!, 'base64url'))).toBe(true);
-  });
-
-  it('normalizes a PEM handed through with escaped newlines', () => {
-    const pem = privateKey.replaceAll('\n', '\\n');
-    const token = appJwt('12345', pem);
-    expect(token.split('.')).toHaveLength(3);
-  });
-});
 
 describe('createGithubFeedbackIssueCreator', () => {
   it('skips when the App credentials are unset', async () => {

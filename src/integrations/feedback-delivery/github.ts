@@ -1,13 +1,15 @@
-import { createSign } from 'node:crypto';
-
+import { GITHUB_API_BASE, githubApiHeaders } from '../github/app-auth';
+import { listAppInstallations, mintInstallationToken } from '../github/real';
 import { FEEDBACK_ISSUE_REPO, feedbackIssueBody } from './message';
 import type { FeedbackDeliveryNote, FeedbackIssueResult } from './types';
 
 /**
  * The real GitHub half of the feedback delivery: one issue per note on
  * obvious-labs/pigeon, authenticated as the workspace's GitHub App
- * (woc_feedbackDeliv1). No SDK — the App token flow is two calls, and the
- * transport is injectable so tests run offline.
+ * (woc_feedbackDeliv1). No SDK — the App token flow is two calls, both of
+ * them `integrations/github`'s (the installation list and the token mint,
+ * each behind a deadline), and the transport is injectable so tests run
+ * offline.
  *
  * Guard against duplicates (change order: "a failed delivery never retries
  * into a duplicate issue without a guard"): the issue body carries the
@@ -16,8 +18,6 @@ import type { FeedbackDeliveryNote, FeedbackIssueResult } from './types';
  * this is the second, for a delivery retried after the claim was lost.
  */
 
-const API_ROOT = 'https://api.github.com';
-
 export interface GithubIssueCreatorOptions {
   /** The GitHub App id (the JWT issuer). */
   appId?: string;
@@ -25,10 +25,6 @@ export interface GithubIssueCreatorOptions {
   privateKey?: string;
   /** Injectable transport; defaults to the global fetch. */
   fetchImpl?: typeof fetch;
-}
-
-interface InstallationTokenResponse {
-  token: string;
 }
 
 interface IssueResponse {
@@ -41,36 +37,12 @@ interface SearchResponse {
   items: Array<{ html_url: string }>;
 }
 
-/** RS256 JSON Web Token for the GitHub App, good for ten minutes. */
-export function appJwt(appId: string, privateKey: string, now: number = Date.now()): string {
-  const header = { alg: 'RS256', typ: 'JWT' };
-  const payload = {
-    iat: Math.floor(now / 1000) - 60,
-    exp: Math.floor(now / 1000) + 540,
-    iss: appId,
-  };
-  const encode = (value: object): string =>
-    Buffer.from(JSON.stringify(value)).toString('base64url');
-  const input = `${encode(header)}.${encode(payload)}`;
-  const signer = createSign('RSA-SHA256');
-  signer.update(input);
-  // Secret stores commonly hand the PEM through with escaped newlines.
-  const pem = privateKey.replace(/\\n/g, '\n');
-  return `${input}.${signer.sign(pem).toString('base64url')}`;
-}
-
 async function getJson<T>(
   fetchImpl: typeof fetch,
   url: string,
   token: string,
 ): Promise<{ status: number; data: T | undefined }> {
-  const response = await fetchImpl(url, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept: 'application/vnd.github+json',
-      'x-github-api-version': '2022-11-28',
-    },
-  });
+  const response = await fetchImpl(url, { headers: githubApiHeaders(token) });
   const data = (await response.json().catch(() => undefined)) as T | undefined;
   return { status: response.status, data };
 }
@@ -91,37 +63,19 @@ export function createGithubFeedbackIssueCreator(
 
     let token: string;
     try {
-      const jwt = appJwt(appId, privateKey);
-      const installations = await getJson<Array<{ id: number; account: { login: string } | null }>>(
-        fetchImpl,
-        `${API_ROOT}/app/installations`,
-        jwt,
-      );
+      const config = { appId, privateKey };
+      const installations = await listAppInstallations(config, { fetchImpl });
       const installation =
-        installations.data?.find((entry) => entry.account?.login === 'obvious-labs') ??
-        installations.data?.[0];
+        installations.find((entry) => entry.account?.login === 'obvious-labs') ?? installations[0];
       if (!installation) {
         return { ok: false, reason: 'The GitHub App has no installation to mint a token from.' };
       }
-      const tokenResponse = await fetchImpl(
-        `${API_ROOT}/app/installations/${installation.id}/access_tokens`,
-        {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${jwt}`,
-            accept: 'application/vnd.github+json',
-          },
-        },
-      );
-      const tokenData = (await tokenResponse.json().catch(() => undefined)) as
-        InstallationTokenResponse | undefined;
-      if (!tokenResponse.ok || tokenData?.token === undefined) {
-        return {
-          ok: false,
-          reason: `Minting the App installation token failed with ${tokenResponse.status}.`,
-        };
-      }
-      token = tokenData.token;
+      token = (
+        await mintInstallationToken(config, {
+          installationId: String(installation.id),
+          fetchImpl,
+        })
+      ).token;
     } catch (error) {
       return { ok: false, reason: `The GitHub App authentication failed: ${String(error)}` };
     }
@@ -132,7 +86,7 @@ export function createGithubFeedbackIssueCreator(
       const marker = `feedback-note:${note.noteId}`;
       const search = await getJson<SearchResponse>(
         fetchImpl,
-        `${API_ROOT}/search/issues?q=${encodeURIComponent(`repo:${FEEDBACK_ISSUE_REPO} "${marker}" in:body`)}`,
+        `${GITHUB_API_BASE}/search/issues?q=${encodeURIComponent(`repo:${FEEDBACK_ISSUE_REPO} "${marker}" in:body`)}`,
         token,
       );
       if (search.status === 200 && (search.data?.total_count ?? 0) > 0) {
@@ -145,16 +99,15 @@ export function createGithubFeedbackIssueCreator(
       // The 'feedback' label goes on only when the repo has one.
       const label = await getJson<unknown>(
         fetchImpl,
-        `${API_ROOT}/repos/${FEEDBACK_ISSUE_REPO}/labels/feedback`,
+        `${GITHUB_API_BASE}/repos/${FEEDBACK_ISSUE_REPO}/labels/feedback`,
         token,
       );
       const labels = label.status === 200 ? ['feedback'] : undefined;
 
-      const response = await fetchImpl(`${API_ROOT}/repos/${FEEDBACK_ISSUE_REPO}/issues`, {
+      const response = await fetchImpl(`${GITHUB_API_BASE}/repos/${FEEDBACK_ISSUE_REPO}/issues`, {
         method: 'POST',
         headers: {
-          authorization: `Bearer ${token}`,
-          accept: 'application/vnd.github+json',
+          ...githubApiHeaders(token),
           'content-type': 'application/json',
         },
         body: JSON.stringify({

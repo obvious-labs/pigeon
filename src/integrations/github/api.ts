@@ -6,6 +6,7 @@
  * outlives the request. fetch is injected so tests run offline.
  */
 import { fetchWithDeadline } from '../deadline';
+import { GITHUB_API_BASE, githubApiHeaders } from './app-auth';
 import { mintInstallationToken, type GithubInstallationToken } from './real';
 import type {
   GithubConnector,
@@ -25,7 +26,6 @@ export interface GithubApiOptions {
   fetchImpl?: typeof fetch;
 }
 
-const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_TIMEOUT_MS = 10_000;
 
 /** `owner/repo` with each half encoded; the slash between them stays a slash. */
@@ -58,9 +58,7 @@ async function githubCall<T>(
     {
       ...init,
       headers: {
-        authorization: `Bearer ${token.token}`,
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
+        ...githubApiHeaders(token.token),
         ...init.headers,
       },
     },

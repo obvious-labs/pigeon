@@ -6,15 +6,14 @@
  * token arrives with its connection package; until then the scripted
  * double answers real modes (decision 0008).
  */
-import { appJwt } from '../feedback-delivery/github';
 import { fetchWithDeadline } from '../deadline';
+import { appJwt, GITHUB_API_BASE, githubApiHeaders } from './app-auth';
 
 export interface GithubAppConnectConfig {
   appId: string;
   privateKey: string;
 }
 
-const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_TIMEOUT_MS = 10_000;
 
 /**
@@ -31,6 +30,38 @@ export interface GithubInstallationToken {
   expiresAt: string;
 }
 
+export interface GithubAppInstallation {
+  id: number;
+  account: { login: string } | null;
+}
+
+/**
+ * The installations the App has, authenticated by the app JWT. Consumers
+ * pick the installation that belongs to them; minting a token for one is
+ * `mintInstallationToken`.
+ */
+export async function listAppInstallations(
+  config: GithubAppConnectConfig,
+  options: { fetchImpl?: typeof fetch } = {},
+): Promise<GithubAppInstallation[]> {
+  const response = await fetchWithDeadline(
+    options.fetchImpl ?? fetch,
+    `${GITHUB_API_BASE}/app/installations`,
+    { headers: githubApiHeaders(appJwt(config.appId, config.privateKey)) },
+    GITHUB_TIMEOUT_MS,
+    () => new Error('The GitHub installations request did not settle.'),
+  );
+  if (!response.ok) {
+    throw new Error(`GitHub refused the installation list (HTTP ${response.status}).`);
+  }
+  const data = (await response.json().catch(() => undefined)) as
+    GithubAppInstallation[] | undefined;
+  if (!Array.isArray(data)) {
+    throw new Error('GitHub returned no installations.');
+  }
+  return data;
+}
+
 /** Mints a short-lived installation token from the app's JWT. */
 export async function mintInstallationToken(
   config: GithubAppConnectConfig,
@@ -41,10 +72,7 @@ export async function mintInstallationToken(
     `${GITHUB_API_BASE}/app/installations/${encodeURIComponent(options.installationId)}/access_tokens`,
     {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${appJwt(config.appId, config.privateKey)}`,
-        Accept: 'application/vnd.github+json',
-      },
+      headers: githubApiHeaders(appJwt(config.appId, config.privateKey)),
     },
     GITHUB_TIMEOUT_MS,
     () => new Error('The GitHub token request did not settle.'),

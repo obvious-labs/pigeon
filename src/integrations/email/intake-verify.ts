@@ -5,9 +5,8 @@
  * `v1,<sig>` header), and the emulated sender signs the same way so the
  * two modes exercise identical verification. Pure and unit-provable.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
 import { CredentialModeError } from '../errors';
+import { verifyTimestampedHmac } from '../signatures';
 
 import type { InboundEmailEvent } from './intake-types';
 
@@ -107,24 +106,17 @@ export function verifyEmailIntakeSignature(
   rawBody: string,
 ): boolean {
   const id = headers.get('svix-id');
-  const timestamp = headers.get('svix-timestamp');
+  const timestampHeader = headers.get('svix-timestamp');
   const signature = headers.get('svix-signature');
-  if (!id || !timestamp || !signature) {
+  if (!id || !timestampHeader || !signature) {
     return false;
   }
-  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
-  if (!Number.isFinite(age) || age > SIGNATURE_MAX_AGE_SECONDS) {
-    return false;
-  }
-  const key = secretKeyBytes(secret);
-  const expected = createHmac('sha256', key)
-    .update(`${id}.${timestamp}.${rawBody}`)
-    .digest('base64');
-  const provided = signature.replace(SIGNATURE_PREFIX, '');
-  const expectedBytes = Buffer.from(expected, 'base64');
-  const providedBytes = Buffer.from(provided, 'base64');
-  if (expectedBytes.length !== providedBytes.length) {
-    return false;
-  }
-  return timingSafeEqual(expectedBytes, providedBytes);
+  return verifyTimestampedHmac({
+    secret: secretKeyBytes(secret),
+    signedContent: `${id}.${timestampHeader}.${rawBody}`,
+    providedSignature: signature.replace(SIGNATURE_PREFIX, ''),
+    encoding: 'base64',
+    timestamp: Number(timestampHeader),
+    maxAgeSeconds: SIGNATURE_MAX_AGE_SECONDS,
+  });
 }
