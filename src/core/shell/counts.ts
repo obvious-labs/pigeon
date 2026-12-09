@@ -5,6 +5,7 @@
  * only for previews that pass no counts at all.
  */
 import { getInboxSidebar } from '@/core/conversations/queue';
+import { amiMayDraft, parseAutonomyLevel } from '@/core/ami/autonomy';
 import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
 import { countFlocksInAir } from '@/data-access/flocks';
 import { countConnectors } from '@/data-access/setup';
@@ -13,7 +14,10 @@ import type { AnyDb } from '@/data-access/types';
 export interface ShellCounts {
   /** Open conversations in the whole workspace (the Inbox view's count). */
   inboxOpen: number;
-  holes: { id: string; name: string; slug: string; open: number }[];
+  // Kept field-for-field with the shell's ShellSidebarCounts (ui imports no
+  // other layer, so core cannot borrow the type): the per-hole Ami
+  // permission feeds the sidebar's paused status (T5 anomaly a).
+  holes: { id: string; name: string; slug: string; open: number; amiMayDraft: boolean }[];
   flocksInAir: number;
   amiDrafts: number;
   connectorsConnected: number;
@@ -49,6 +53,9 @@ export async function getShellCounts(
       name: hole.name,
       slug: hole.nameKey,
       open: hole.open,
+      // The sidebar's Ami status derives from the same autonomy row the
+      // conversation page reads — one source of truth (anomaly a, T5).
+      amiMayDraft: amiMayDraft(parseAutonomyLevel(hole.autonomy)),
     })),
     flocksInAir,
     amiDrafts,

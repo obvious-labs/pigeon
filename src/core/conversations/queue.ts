@@ -26,6 +26,8 @@ export interface PigeonholeSummary {
   nameKey: string;
   color: string;
   open: number;
+  /** The hole's raw autonomy level (never | no_reply | ask_first | ... ). */
+  autonomy: string;
 }
 
 /** The sidebar: the main inbox's open count plus every pigeonhole (W-12). */
@@ -93,6 +95,7 @@ export async function getInboxSidebar(db: AnyDb, organizationId: string): Promis
     nameKey: hole.nameKey,
     color: hole.color,
     open,
+    autonomy: hole.autonomy,
   }));
   const inboxOpen = pigeonholes
     .filter((hole) => hole.nameKey !== SHOOED_NAME_KEY)

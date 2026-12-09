@@ -19,7 +19,11 @@ export function RevisionPoller() {
     const poll = async () => {
       try {
         const res = await fetch('/api/inbox/revision');
-        if (!res.ok) {
+        // A 401 (a session that expired while the tab sat open) and any
+        // non-JSON answer are expected states, not errors — the poller
+        // stays quiet and retries on the next tick (T5 anomaly b).
+        const type = res.headers.get('content-type') ?? '';
+        if (!res.ok || !type.includes('application/json')) {
           return;
         }
         const data = (await res.json()) as { token?: string };
@@ -34,8 +38,9 @@ export function RevisionPoller() {
           tokenRef.current = data.token;
           router.refresh();
         }
-      } catch (error) {
-        console.error('revision poll failed', error);
+      } catch {
+        // A dropped poll is retried by the interval; logging each one
+        // filled the console (T5 anomaly b), so it stays silent here.
       }
     };
     const interval = setInterval(poll, 5000);

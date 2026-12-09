@@ -180,7 +180,17 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
     const counts = await getShellCounts(harness.db, freshOrgId, now);
     expect(counts).toEqual({
       inboxOpen: 1,
-      holes: [{ id: expect.any(String), name: 'Fresh hole', slug: 'fresh-hole', open: 1 }],
+      holes: [
+        {
+          id: expect.any(String),
+          name: 'Fresh hole',
+          slug: 'fresh-hole',
+          open: 1,
+          // A fresh hole defaults to an autonomy that lets Ami draft, so
+          // the sidebar's status line reads working (T5 anomaly a).
+          amiMayDraft: true,
+        },
+      ],
       flocksInAir: 0,
       amiDrafts: 0,
       connectorsConnected: 0,

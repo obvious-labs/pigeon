@@ -29,7 +29,7 @@ export interface NavView {
 export interface ShellSidebarCounts {
   /** Open conversations in the whole workspace (the Inbox view's count). */
   inboxOpen: number;
-  holes: { id: string; name: string; slug: string; open: number }[];
+  holes: { id: string; name: string; slug: string; open: number; amiMayDraft: boolean }[];
   flocksInAir: number;
   amiDrafts: number;
   connectorsConnected: number;
@@ -80,6 +80,15 @@ export function amiStatusDetail(counts: ShellSidebarCounts): string {
   const drafts = counts.amiDrafts;
   const waits = drafts === 1 ? 'draft waits' : 'drafts wait';
   return `${counts.amiAnsweredToday} answered alone today. ${drafts} ${waits} for you.`;
+}
+
+/**
+ * The Ami status line when the open hole pauses Ami (T5 anomaly a): the
+ * same words as AMI_COPY.sidebarPausedNote — duplicated because the ui
+ * layer imports no other layer, not because the meanings differ.
+ */
+export function sidebarAmiPaused(holeName: string): string {
+  return `Paused in ${holeName}.`;
 }
 
 export const NAV_VIEWS: NavView[] = [

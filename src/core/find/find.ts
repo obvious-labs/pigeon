@@ -39,6 +39,7 @@ export async function findInWorkspace(
       nameKey: hole.nameKey,
       color: hole.color,
       open: 0,
+      autonomy: hole.autonomy,
     })),
   };
 }
