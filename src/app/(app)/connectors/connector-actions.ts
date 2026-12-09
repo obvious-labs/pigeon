@@ -8,7 +8,7 @@
  */
 import { revalidatePath } from 'next/cache';
 
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   connectChatWidget,
@@ -41,9 +41,21 @@ export interface ConnectPayload {
   notice?: string;
 }
 
+/**
+ * The seat lockout's edge (W-71, OD10-01): every connector action checks
+ * the gate first — connecting, disconnecting and saving widget settings are
+ * workspace settings, and after a downgrade to Fledgling only the owner and
+ * the person who joined first may change them.
+ */
+async function writableContext() {
+  const context = await requireWorkspaceContext();
+  await requireWritableSeat(context);
+  return context;
+}
+
 /** W-52: Connect Gmail. Reuses the setup flow's consent start, unchanged. */
 export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const env = getEnv();
   const supportAddress = await loadSupportAddress(db, organizationId);
   if (!supportAddress) {
@@ -60,7 +72,7 @@ export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>
 
 /** W-53: Connect Slack. Redirects to the Slack app when configured; the double connects in place. */
 export async function connectSlackAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const env = getEnv();
   const start = startSlackConnect(env, organizationId);
   if (start.mode === 'redirect') return actionOk({}, { url: start.url });
@@ -82,7 +94,7 @@ export async function connectStripeAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const key = String(formData.get('key') ?? '');
   const result = await connectStripe(db, getEnv(), {
     organizationId,
@@ -99,7 +111,7 @@ export async function connectStripeAction(
  * and sandboxes, and a deployed environment without credentials refuses
  * with the decision 0017 words. */
 export async function connectNotionAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const env = getEnv();
   const start = startNotionConnect(env, organizationId);
   if (start.mode === 'redirect') return actionOk({}, { url: start.url });
@@ -113,7 +125,7 @@ export async function connectNotionAction(): Promise<ActionResult<ConnectPayload
 /** W-56: Connect GitHub. Sends the workspace to the installed app's install
  * page with a signed, workspace-bound state for the callback to verify. */
 export async function connectGithubAction(): Promise<ActionResult<ConnectPayload>> {
-  const { organizationId } = await requireWorkspaceContext();
+  const { organizationId } = await writableContext();
   const start = startGithubConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return actionFail(start.reason);
   return actionOk({}, { url: start.url });
@@ -121,7 +133,7 @@ export async function connectGithubAction(): Promise<ActionResult<ConnectPayload
 
 /** W-57: Connect the chat widget, generating its snippet key. */
 export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   await connectChatWidget(db, { organizationId, connectedById: userId });
   revalidatePath('/connectors');
   return actionOk({});
@@ -129,7 +141,7 @@ export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPay
 
 /** W-58: Disconnect. Every dialog passes the kind; unknown kinds are refused. */
 export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
   if (!isConnectorKind(kind)) return actionFail('Unknown connector.');
   await disconnectConnector(db, { organizationId, kind });
@@ -142,7 +154,7 @@ export async function saveWidgetSitesAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<{ notice?: string }>> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const text = String(formData.get('sites') ?? '');
   const result = await saveWidgetSites(db, { organizationId, text });
   revalidatePath('/connectors');
@@ -155,7 +167,7 @@ export async function saveStarterPromptsAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<{ notice?: string }>> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const text = String(formData.get('prompts') ?? '');
   const result = await saveStarterPrompts(db, { organizationId, text });
   revalidatePath('/connectors');
@@ -176,7 +188,7 @@ export async function saveStarterPromptsAction(
 export async function revokeConnectorAction(
   formData: FormData,
 ): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
   if (!isConnectorKind(kind)) return actionFail('Unknown connector.');
   await markConnectorNeedsAttention(db, { organizationId, kind });
