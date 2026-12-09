@@ -176,7 +176,12 @@ export function AnswerArea({
   }
 
   return (
-    <div className="pg-answer-area" aria-label="Ami's answer work" aria-busy={pending}>
+    <div
+      className="pg-answer-area"
+      role="region"
+      aria-label="Ami's answer work"
+      aria-busy={pending}
+    >
       {evidence ? (
         <div className="pg-card pg-card--evidence" data-testid="evidence-card">
           <p className="pg-checked-title">{evidence.title}</p>

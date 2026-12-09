@@ -1,10 +1,12 @@
 /**
- * The person-driven conversation actions (W-17, W-18): snooze, mark done,
- * reopen and move. The data-access layer owns the SQL and already writes
+ * The person-driven conversation actions (W-16, W-17, W-18): snooze, mark
+ * done, reopen, move and assign. The data-access layer owns the SQL and
+ * already writes
  * the activity log line; these wrappers are the core vocabulary the edges
  * call, so no page reaches into data-access itself.
  */
 import {
+  assignConversation,
   markConversationDone,
   moveConversation,
   reopenConversation,
@@ -67,6 +69,24 @@ export async function move(
     conversationId: input.conversationId,
     pigeonholeId: input.pigeonholeId,
     movedById: input.userId,
+  });
+  return row ? 'done' : 'not_found';
+}
+
+export async function assign(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    assignedToId: string;
+    userId: string;
+  },
+): Promise<ActionResult> {
+  const row = await assignConversation(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    assignedToId: input.assignedToId,
+    assignedById: input.userId,
   });
   return row ? 'done' : 'not_found';
 }

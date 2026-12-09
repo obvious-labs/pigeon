@@ -8,6 +8,7 @@ import type { ConversationDetail } from '@/core/conversations/detail';
 import type { ConversationRow } from '@/core/conversations/rows';
 
 import {
+  assigneeChipOf,
   toDraftCardView,
   toEvidenceView,
   toLowConfidenceView,
@@ -312,5 +313,15 @@ describe('toLowConfidenceView (W-25)', () => {
     );
     expect(toLowConfidenceView(answerDetail({ sortConfidence: 98 }))).toBeNull();
     expect(toLowConfidenceView(answerDetail({ sortConfidence: null }))).toBeNull();
+  });
+});
+
+describe('assigneeChipOf (W-16)', () => {
+  it('names the assignee by first name, as the prototype draws it', () => {
+    expect(assigneeChipOf('Wren Castellanos')).toBe('Assigned to Wren');
+  });
+
+  it('is null when no one is assigned', () => {
+    expect(assigneeChipOf(null)).toBe(null);
   });
 });

@@ -237,6 +237,14 @@ export function firstNameOf(name: string): string {
   return name.split(/\s+/)[0] ?? name;
 }
 
+/**
+ * The header's assignee chip (W-16): "Assigned to <first name>", the
+ * prototype's exact words, or null when no one is assigned.
+ */
+export function assigneeChipOf(assigneeName: string | null): string | null {
+  return assigneeName ? `Assigned to ${firstNameOf(assigneeName)}` : null;
+}
+
 function firstName(name: string): string {
   return firstNameOf(name);
 }
