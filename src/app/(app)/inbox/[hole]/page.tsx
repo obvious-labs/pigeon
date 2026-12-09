@@ -18,6 +18,9 @@ import {
   listPigeonholeRows,
 } from '@/core/conversations/queue';
 import { resolveWorkspaceId } from '@/core/workspace';
+import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversations';
+import { getOrCreateSubscription } from '@/data-access/billing';
+import type { PlanId } from '@/core/billing/plans';
 import { listConversationSubjects, listOpenHunches } from '@/data-access/flocks';
 import { getDb } from '@/db';
 import { EmptyState } from '../../../../../design/system/components/EmptyState';
@@ -75,14 +78,25 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   }
   const holeView = holeSummary ?? { id: '', name: 'Inbox', nameKey: 'all', color: '', open: 0 };
 
-  const [rows, count] = await Promise.all([
+  const [rows, count, subscription] = await Promise.all([
     isAll
       ? listInboxRows(db, organizationId, filter)
       : listPigeonholeRows(db, organizationId, holeSummary!.id, filter),
     isAll
       ? countInboxRows(db, organizationId, filter)
       : countPigeonholeRows(db, organizationId, holeSummary!.id, filter),
+    getOrCreateSubscription(db, organizationId),
   ]);
+
+  // The over-limit notice (W-67): messages keep arriving, but Ami stops
+  // sorting and drafting past Fledgling's limit. It rides the main inbox
+  // only, like the hunch banner — a workspace-wide state, so a filtered
+  // queue does not announce it where the rows can hide.
+  const meter = conversationMeter({
+    plan: subscription.plan as PlanId,
+    conversationsUsed: subscription.conversationsUsed,
+  });
+  const overLimit = isAll ? (overLimitInboxNotice(meter) ?? undefined) : undefined;
 
   // Queue rows carry a pigeonhole id; the sidebar's hole list turns that
   // into each row's own queue address (W-15's marker and link).
@@ -155,6 +169,7 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
           rows={views}
           empty={empty}
           showMoreHref={showMoreHref}
+          notice={overLimit}
         />
       </div>
       {rows.length === 0 ? (

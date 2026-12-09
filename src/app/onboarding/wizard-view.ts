@@ -1,3 +1,5 @@
+import type { AutonomyLevel } from '@/core/setup/service';
+
 /**
  * Which view the setup wizard renders (W-9): the four steps, or the "All
  * set" release screen. Extracted pure so the wizard's render and the tests
@@ -18,3 +20,46 @@ export function isDoneScreen(input: {
 }): boolean {
   return input.finished && (!input.replay || input.released);
 }
+
+/**
+ * The "All set" screen's leash sentence (W-9, Q-5 copy honesty): it must
+ * tell the truth about the levels actually chosen, never a fixed claim the
+ * selections contradict. The prototype (first-run.html) draws "Every
+ * pigeonhole starts on 'Draft only'" for its all-one-level scenario, so a
+ * uniform selection keeps that shape; a mixed selection says so instead of
+ * borrowing the "Every" claim from whichever hole happens to sort first.
+ */
+export function leashSentence(levels: AutonomyLevel[]): string {
+  if (levels.length === 0) {
+    return 'Every pigeonhole starts on “Draft only”';
+  }
+  const allSame = levels.every((level) => level === levels[0]);
+  const first = levels[0];
+  if (allSame && first !== undefined) {
+    return `Every pigeonhole starts on “${LEVEL_LABELS[first]}”`;
+  }
+  const counts = new Map<AutonomyLevel, number>();
+  for (const level of levels) {
+    counts.set(level, (counts.get(level) ?? 0) + 1);
+  }
+  const parts = [...counts.entries()]
+    // Lead with the most-chosen level, ties broken by the fixed level order,
+    // so the sentence is stable regardless of how the holes sort.
+    .sort((a, b) => b[1] - a[1] || AUTONOMY_ORDER.indexOf(a[0]) - AUTONOMY_ORDER.indexOf(b[0]))
+    .map(([level, n]) => `${n} on “${LEVEL_LABELS[level]}”`);
+  const head = parts.slice(0, -1).join(', ');
+  const tail = parts[parts.length - 1] ?? '';
+  return head
+    ? `Pigeonholes start where you set them: ${head} and ${tail}`
+    : `Pigeonholes start where you set them: ${tail}`;
+}
+
+/** The three leash levels, labeled exactly as the step-4 segmented rows do. */
+const LEVEL_LABELS: Record<AutonomyLevel, string> = {
+  draft_only: 'Draft only',
+  ask_first: 'Ask first',
+  send: 'Send',
+};
+
+/** The display order of the leash levels, matching LEASH_LEVELS in the wizard. */
+const AUTONOMY_ORDER: AutonomyLevel[] = ['draft_only', 'ask_first', 'send'];

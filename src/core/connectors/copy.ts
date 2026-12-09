@@ -1,0 +1,288 @@
+/**
+ * The connectors page's every word (W-50..W-59), as the connect prototype
+ * draws it. Copy is data so the Q-bar check can read exactly what renders
+ * (Q-4): American English, no em dashes, none of the words the product
+ * never uses. Pure functions only; nothing here touches a provider.
+ */
+
+/** gmail | slack | chat_widget | stripe | notion | github (W-50). */
+export type ConnectorKind = 'gmail' | 'slack' | 'chat_widget' | 'stripe' | 'notion' | 'github';
+
+export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
+  'gmail',
+  'slack',
+  'chat_widget',
+  'stripe',
+  'notion',
+  'github',
+];
+
+export function isConnectorKind(value: string): value is ConnectorKind {
+  return (CONNECTOR_KINDS as readonly string[]).includes(value);
+}
+
+export const CONNECTOR_NAMES: Record<ConnectorKind, string> = {
+  gmail: 'Gmail',
+  slack: 'Slack',
+  chat_widget: 'Chat widget',
+  stripe: 'Stripe',
+  notion: 'Notion',
+  github: 'GitHub',
+};
+
+/** The page itself (W-50). */
+export const CONNECTORS_TITLE = 'Connectors';
+export const CONNECTORS_BLURB =
+  'Everything Ami can see and touch. Each connector says exactly what it allows, and you can pull any of them at any time.';
+export const CONNECTED_COUNT = 'connected';
+
+/** Card states beyond the connected default (W-58, W-59). */
+export type ConnectorCardState = 'connected' | 'not_connected' | 'needs_attention' | 'refused';
+
+/** What a not-connected card asks for, under its description (W-50). */
+export const NOT_CONNECTED_ASK: Record<ConnectorKind, string> = {
+  gmail: 'Asks for: read, send',
+  slack: 'Asks for: read, post',
+  chat_widget: 'Asks for: a snippet on your site',
+  stripe: 'Asks for: a restricted test key',
+  notion: 'Asks for: read only',
+  github: 'Asks for: issues, pull requests',
+};
+
+/** The card's description, the same words connected or not (W-50). */
+export const CARD_DESCRIPTION: Record<ConnectorKind, string> = {
+  gmail: 'Your support address. Every email arrives here and replies go out from it.',
+  slack: 'Shared customer channels become conversations. The team gets pinged in #support.',
+  chat_widget: 'The Pigeon chat bubble inside your product. Ami answers there first.',
+  stripe: 'Charges, plans, and invoices, so billing answers are right the first time.',
+  notion: 'Your help pages and internal notes. Ami quotes them and links the source.',
+  github: 'When the fix merges and deploys, Return flight tells everyone who asked.',
+};
+
+/** W-59: a revoked or expired connector. The prototype draws Stripe's. */
+export function needsAttentionLine(kind: ConnectorKind): string {
+  const where = kind === 'chat_widget' ? 'the widget' : CONNECTOR_NAMES[kind];
+  return `Access was revoked in ${where} / nothing is read until you connect again`;
+}
+
+export const CONNECT_LABEL = (kind: ConnectorKind) => `Connect ${CONNECTOR_NAMES[kind]}`;
+export const MANAGE_LABEL = 'Manage';
+
+/** W-53: the notice when the person says no on Slack's page. */
+export const SLACK_DECLINED_COPY = 'Slack was not connected. Nothing was read.';
+
+/** The "Still in the nest" section (W-50). */
+export const NEST_TITLE = 'Still in the nest';
+export const NEST_BLURB = 'Not built yet. Vote, and the most wanted one ships next.';
+export const NEST_ITEMS: readonly { name: string; votes: number; description: string }[] = [
+  { name: 'Jira', votes: 23, description: 'Link flocks to Jira issues, for teams not on Linear.' },
+  {
+    name: 'PagerDuty',
+    votes: 17,
+    description: 'Page whoever is on call when something lands in Urgent.',
+  },
+  {
+    name: 'HubSpot',
+    votes: 12,
+    description: 'See what an account is worth next to the conversation.',
+  },
+  {
+    name: 'Zendesk import',
+    votes: 9,
+    description: 'Bring your history over and switch in an afternoon.',
+  },
+];
+export const NEST_VOTE_LABEL = 'I want this';
+
+/** The coming-soon cards (W-50): named in the sheet, not connected in v1. */
+export const COMING_SOON_CARDS: readonly {
+  group: 'context' | 'issues';
+  name: string;
+  description: string;
+}[] = [
+  {
+    group: 'context',
+    name: 'Sentry',
+    description: 'Match error spikes to flocks, so every bug report arrives with its stack trace.',
+  },
+  {
+    group: 'issues',
+    name: 'Linear',
+    description: 'A flock becomes an issue, and the status of the issue drives the flock.',
+  },
+];
+export const COMING_SOON_LABEL = 'Coming soon';
+
+/** Manage dialog bodies (W-51): what Ami reads, what Pigeon does. */
+export const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
+  gmail: ['Mail sent to the support address, and the conversations it belongs to'],
+  slack: [
+    'Messages in the channels you invite Pigeon to',
+    'Channel and people names, and email addresses, to tell your team from customers',
+  ],
+  chat_widget: ['What a visitor types in the chat'],
+  stripe: ["A customer's charges, plan, seats and invoices"],
+  notion: ['The pages you share with Pigeon: titles, text and addresses'],
+  github: [
+    'Issues in one repository: number, title, state, assignees and address',
+    'Pull requests in that repository: number, title, branch, state and reviewer',
+  ],
+};
+
+export const MANAGE_DOES: Record<ConnectorKind, readonly string[]> = {
+  gmail: [
+    'Sends replies, holding replies, flock updates and Return flight notes from the support address',
+  ],
+  slack: [
+    "Posts replies in the customer's thread",
+    'Posts one line in #support for each new conversation, and each Kind words message in #wins',
+  ],
+  chat_widget: [
+    "Shows replies from Ami and your team in the chat, and a Return flight note on the visitor's next visit",
+  ],
+  stripe: ['Refunds one charge, up to $200'],
+  notion: ['Nothing. It only reads.'],
+  github: [
+    "Opens an issue from a flock, and adds one comment holding the flock's address to an issue you link",
+  ],
+};
+
+/** Extra one-liners some manage dialogs carry, under the connected meta. */
+export const MANAGE_NOTES: Partial<Record<ConnectorKind, readonly string[]>> = {
+  slack: [
+    'Invite Pigeon to a channel in Slack and its messages arrive here. Invite it to #support and #wins so it can post there.',
+  ],
+  github: ['GitHub keeps this connection in its own settings until you remove it there.'],
+  notion: ['Notion keeps this connection in its own settings until you remove it there.'],
+};
+
+export const DISCONNECT_LABEL = 'Disconnect';
+export const CLOSE_LABEL = 'Close';
+
+/** W-58: the disconnect dialog. */
+export function disconnectTitle(kind: ConnectorKind): string {
+  return `Disconnect ${CONNECTOR_NAMES[kind]}?`;
+}
+
+export function disconnectLead(kind: ConnectorKind, account: string | null): string {
+  const what = account ?? `the ${CONNECTOR_NAMES[kind]} connection`;
+  return `Pigeon stops using ${what}.`;
+}
+
+/** What stops, per kind; the prototype draws Gmail's list. */
+export const DISCONNECT_STOPS: Record<ConnectorKind, readonly string[]> = {
+  gmail: [
+    'New mail to the support address no longer arrives in Pigeon',
+    'Replies, holding replies, flock updates and Return flight notes can no longer go out from it',
+  ],
+  slack: [
+    'Messages in your shared customer channels no longer arrive in Pigeon',
+    'Replies and #support one-liners can no longer be posted',
+  ],
+  chat_widget: ['The chat disappears from your sites, and visitors can no longer reach Ami there'],
+  stripe: ['Billing answers lose their source, and no refund can be made'],
+  notion: ['Ami loses the pages it quotes in replies'],
+  github: ['Flocks can no longer open issues, and Return flight notes stop'],
+};
+
+export const DISCONNECT_STAYS_TITLE = 'What stays';
+export const DISCONNECT_STOPS_TITLE = 'What stops';
+export const DISCONNECT_STAYS = (kind: ConnectorKind): readonly string[] => [
+  'Every past conversation, fact and log line stays.',
+  `You can connect ${CONNECTOR_NAMES[kind]} again at any time.`,
+];
+
+/** W-54: the Stripe permission dialog, exactly as the prototype draws it. */
+export const STRIPE_DIALOG_TITLE = 'Connect Stripe';
+export const STRIPE_WILL_ASK_TITLE = 'Pigeon will ask Stripe for:';
+export const STRIPE_WILL_ASK: readonly string[] = [
+  "Read a customer's charges, plan, seats and invoices",
+  'Refund one charge, up to $200',
+];
+export const STRIPE_WILL_NEVER_TITLE = 'Pigeon will never:';
+export const STRIPE_WILL_NEVER: readonly string[] = ['Charge a card or change a plan'];
+export const STRIPE_STEPS: readonly string[] = [
+  'In Stripe, open Developers, then API keys, and start a new key: Create restricted key, or Create secret key when that is the only button.',
+  'When Stripe asks you to assign permissions, choose Custom permissions. Not a template, and never Full access.',
+  'Set Customers, Charges, Invoices and Subscriptions to Read, and Refunds to Write. Leave everything else at None.',
+  'Name the key Pigeon, create it, and paste it here.',
+];
+export const STRIPE_KEY_HINT =
+  'Use a key starting rk_test_, which reads test data only. Pigeon refuses a live key, and a key starting sk_, which can do far more than Pigeon needs.';
+export const STRIPE_KEY_LABEL = 'Restricted key';
+export const CANCEL_LABEL = 'Cancel';
+
+/** W-56: the GitHub permission dialog. */
+export const GITHUB_DIALOG_TITLE = 'Connect GitHub';
+export const GITHUB_WILL_ASK_TITLE = 'Pigeon will ask GitHub for:';
+export const GITHUB_WILL_ASK: readonly string[] = [
+  'Read issues and pull requests in one repository you choose',
+  'Open an issue from a flock, and comment on an issue you link',
+];
+export const GITHUB_CONTINUE_LABEL = 'Continue to GitHub';
+
+/** W-57: the chat widget's manage dialog. */
+export const WIDGET_SNIPPET_LEAD =
+  'Paste this at the end of every page where the chat should appear.';
+export const WIDGET_SNIPPET_LABEL = 'HTML';
+export const WIDGET_COPY_SNIPPET = 'Copy snippet';
+export const WIDGET_COPIED = 'Copied';
+export const WIDGET_COPIED_NOTICE = 'Snippet copied';
+export const WIDGET_SNIPPET_HINT =
+  'To tell Ami who is chatting, add data-name and data-email to this line.';
+export const WIDGET_SITES_TITLE = 'Allowed sites';
+export const WIDGET_SITES_LEAD =
+  'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow {origin} only.';
+export const WIDGET_SITES_LABEL = 'Allowed sites';
+export const WIDGET_SITES_SAVE = 'Save sites';
+export const WIDGET_PROMPTS_TITLE = 'Starter prompts';
+export const WIDGET_PROMPTS_LEAD =
+  'The words your chat offers before anyone writes. One per line, three at most, 80 characters or fewer each. Leave them empty for the defaults.';
+export const WIDGET_PROMPTS_LABEL = 'Starter prompts';
+export const WIDGET_PROMPTS_SAVE = 'Save prompts';
+export const WIDGET_PROMPTS_TOO_MANY = 'Three starter prompts at most.';
+const WIDGET_PROMPTS_TOO_LONG = 'A starter prompt is at most 80 characters.';
+
+/** The exact line the snippet renders (W-57, C-10). */
+export function buildWidgetSnippet(widgetJsUrl: string, widgetKey: string): string {
+  return `<script src="${widgetJsUrl}" data-key="${widgetKey}" async></script>`;
+}
+
+/** One typed site line to a bare origin ("https://a.example/x" -> "a.example"). */
+export function normalizeSiteOrigin(line: string): string | null {
+  let value = line.trim().toLowerCase();
+  if (value === '') return null;
+  value = value.replace(/^https?:\/\//, '');
+  value = (value.split('/')[0] ?? '').trim();
+  value = value.replace(/:\d+$/, '');
+  // A bare "localhost" or an empty host has no place on a public allow list.
+  if (value === '' || !value.includes('.')) return null;
+  return value;
+}
+
+/** The textarea's lines to the site list, dropping blanks and bad lines. */
+export function parseSiteList(text: string): { sites: string[]; invalid: string[] } {
+  const sites: string[] = [];
+  const invalid: string[] = [];
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue;
+    const site = normalizeSiteOrigin(line);
+    if (site === null) invalid.push(line.trim());
+    else if (!sites.includes(site)) sites.push(site);
+  }
+  return { sites, invalid };
+}
+
+export type StarterPromptsResult = { ok: true; prompts: string[] } | { ok: false; error: string };
+
+/** The starter prompts' rules: three at most, 80 characters or fewer each. */
+export function parseStarterPrompts(text: string): StarterPromptsResult {
+  const prompts = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+  if (prompts.length > 3) return { ok: false, error: WIDGET_PROMPTS_TOO_MANY };
+  if (prompts.some((prompt) => prompt.length > 80))
+    return { ok: false, error: WIDGET_PROMPTS_TOO_LONG };
+  return { ok: true, prompts };
+}

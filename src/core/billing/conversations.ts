@@ -56,6 +56,10 @@ export function formatResetDate(resetAt: Date): string {
  * The meter for a workspace (W-66, W-67). Flock and the trial have no
  * limit; Fledgling counts, warns at 80, and stops Ami — not the inbox —
  * past 100.
+ *
+ * Note: `notice.text` on the over-limit state is the billing page's own
+ * wording; the inbox draws the prototype's #inbox-limit-reached words via
+ * `overLimitInboxNotice`.
  */
 export function conversationMeter(input: {
   plan: PlanId;
@@ -89,6 +93,31 @@ export function conversationMeter(input: {
     };
   }
   return { state: 'ok', used: conversationsUsed, limit, notice: null };
+}
+
+/** The over-limit inbox notice (W-67), drawn the way #inbox-limit-reached does. */
+export interface OverLimitNotice {
+  head: string;
+  line: string;
+  /** Where the upgrade lives, and its words. */
+  href: string;
+  action: string;
+}
+
+/**
+ * The over-limit inbox notice (W-67): what stopped, the promise that
+ * messages still arrive, the day the count starts again, and the way
+ * out — the prototype's words, not a paraphrase. Null for every other
+ * meter state.
+ */
+export function overLimitInboxNotice(meter: ConversationMeter): OverLimitNotice | null {
+  if (meter.state !== 'over_limit') return null;
+  return {
+    head: `This month's ${meter.limit} conversations are used.`,
+    line: `New messages still arrive. Ami sorts and drafts them again on ${meter.notice.resetsOn}.`,
+    href: '/billing',
+    action: 'Try Flock free for 14 days',
+  };
 }
 
 /**

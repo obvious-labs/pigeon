@@ -31,6 +31,13 @@ const envSchema = z.object({
    * intake still works (CI, previews) but production refuses the route.
    */
   slackSigningSecret: z.string().min(1).optional(),
+  /**
+   * Optional signing secret for the inbound-email intake webhook (C-1). The
+   * provider's connection package mints it when the endpoint is registered;
+   * the emulated sender script signs with the same value. When unset the
+   * intake route refuses the request (503), never an unauthenticated write.
+   */
+  emailIntakeWebhookSecret: z.string().min(1).optional(),
   // The real Ami model's gateway credentials (decision 0005). Optional so
   // builds and emulated environments need nothing; the real adapter refuses
   // to run while either is unset.
@@ -44,6 +51,11 @@ const envSchema = z.object({
    */
   githubAppId: z.string().min(1).optional(),
   githubPrivateKey: z.string().min(1).optional(),
+  /** Optional slug of the installed GitHub App (the connectors page's install URL, W-56). */
+  githubAppSlug: z.string().min(1).optional(),
+  /** Optional Slack app credentials for the connectors page's OAuth flow (W-53). */
+  slackClientId: z.string().min(1).optional(),
+  slackClientSecret: z.string().min(1).optional(),
   /** Optional #feedback-bugs incoming webhook for the feedback delivery. */
   slackFeedbackWebhookUrl: z.string().url().optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
@@ -51,6 +63,21 @@ const envSchema = z.object({
   // build and every other feature work without it; the routes refuse to
   // run while it is unset, so an unauthenticated cron is impossible.
   cronSecret: z.string().min(1).optional(),
+  /**
+   * Pigeon's own Stripe Billing key (decision 0006). Test mode only, in
+   * every environment including production — no real card is ever charged
+   * (W-77). Optional so builds, CI and emulated runs need nothing; the
+   * billing adapter refuses to construct without it outside emulated mode.
+   */
+  stripeSecretKey: z
+    .string()
+    .min(1)
+    .refine((key) => key.startsWith('sk_test_'), {
+      message: 'Pigeon billing runs Stripe test mode only (decision 0006); sk_live_ is refused.',
+    })
+    .optional(),
+  /** The signing secret Stripe sends with billing webhook deliveries. Optional; the route refuses to run while it is unset. */
+  stripeWebhookSecret: z.string().min(1).optional(),
   // Dev-only checker mechanism (decision 0010): the test-sign-in route
   // serves only when this is set AND the environment is not deployed.
   allowTestSignIn: z.boolean(),
@@ -107,6 +134,10 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     }
     for (const prefix of TEST_CREDENTIAL_PREFIXES) {
       for (const [name, value] of Object.entries(raw)) {
+        // Decision 0006: Pigeon's own billing runs Stripe test mode everywhere
+        // in v1, so the billing key's sk_test_ value in production is correct,
+        // not a misconfiguration. Every other test credential stays refused.
+        if (name === 'STRIPE_SECRET_KEY' || name === 'SECRET_STRIPE_TEST_SECRET_KEY') continue;
         if (value !== undefined && value.startsWith(prefix)) {
           throw new EnvError(`Test credential ${name} (prefix ${prefix}) is set in production`);
         }
@@ -164,6 +195,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,
     slackSigningSecret: raw.SLACK_SIGNING_SECRET,
+    emailIntakeWebhookSecret: raw.EMAIL_INTAKE_WEBHOOK_SECRET,
     aiGatewayApiKey: raw.AI_GATEWAY_API_KEY,
     aiGatewayModel: raw.AI_GATEWAY_MODEL,
     /**
@@ -172,9 +204,16 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
      */
     githubAppId: raw.GITHUB_APP_ID ?? raw.SECRET_GITHUB_APP_ID,
     githubPrivateKey: raw.GITHUB_PRIVATE_KEY ?? raw.SECRET_GITHUB_PRIVATE_KEY,
+    githubAppSlug: raw.GITHUB_APP_SLUG ?? raw.SECRET_GITHUB_APP_SLUG,
+    slackClientId: raw.SLACK_CLIENT_ID ?? raw.SECRET_SLACK_CLIENT_ID,
+    slackClientSecret: raw.SLACK_CLIENT_SECRET ?? raw.SECRET_SLACK_CLIENT_SECRET,
     slackFeedbackWebhookUrl:
       raw.SLACK_FEEDBACK_WEBHOOK_URL ?? raw.SECRET_SLACK_FEEDBACK_WEBHOOK_URL,
     cronSecret: raw.CRON_SECRET,
+    // The workspace secret store injects its names with a SECRET_ prefix,
+    // so both spellings are accepted and the plain one wins.
+    stripeSecretKey: raw.STRIPE_SECRET_KEY ?? raw.SECRET_STRIPE_TEST_SECRET_KEY,
+    stripeWebhookSecret: raw.STRIPE_WEBHOOK_SECRET ?? raw.SECRET_STRIPE_WEBHOOK_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
   });
   if (!parsed.success) {

@@ -31,6 +31,10 @@ export const connector = pgTable(
     accessToken: text('access_token'),
     /** Chat widget only: the snippet key (C-10). */
     widgetKey: text('widget_key'),
+    /** Chat widget only: the words the chat offers before anyone writes (W-57). */
+    starterPrompts: text('starter_prompts').array(),
+    /** Who connected it, for the card's "Connected … by …." line (W-51). */
+    connectedById: text('connected_by_id').references(() => user.id, { onDelete: 'set null' }),
     lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

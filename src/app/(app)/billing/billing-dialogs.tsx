@@ -30,6 +30,10 @@ export interface BillingActionsProps {
   startCheckout: (variant: 'trial' | 'change' | 'restart') => Promise<void>;
   cancelFlock: () => Promise<void>;
   resumeFlock: () => Promise<void>;
+  /** The workspace's own name (W-75): the cancel dialog never hardcodes one. */
+  workspaceName?: string;
+  /** The day already paid for, shown in the cancel dialog when a paid period exists. */
+  runsUntil?: string | null;
 }
 
 /**
@@ -43,6 +47,8 @@ export function BillingActions({
   startCheckout,
   cancelFlock,
   resumeFlock,
+  workspaceName,
+  runsUntil,
 }: BillingActionsProps) {
   return (
     <div className="bl-actions">
@@ -62,7 +68,14 @@ export function BillingActions({
           );
         }
         if (action.kind === 'cancel') {
-          return <CancelFlockDialog key={action.kind} cancelFlock={cancelFlock} />;
+          return (
+            <CancelFlockDialog
+              key={action.kind}
+              cancelFlock={cancelFlock}
+              workspaceName={workspaceName}
+              runsUntil={runsUntil}
+            />
+          );
         }
         const variant = CHECKOUT_VARIANT[action.kind];
         if (!variant) return null;
@@ -76,7 +89,15 @@ export function BillingActions({
   );
 }
 
-function CancelFlockDialog({ cancelFlock }: { cancelFlock: () => Promise<void> }) {
+function CancelFlockDialog({
+  cancelFlock,
+  workspaceName,
+  runsUntil,
+}: {
+  cancelFlock: () => Promise<void>;
+  workspaceName?: string;
+  runsUntil?: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -114,8 +135,9 @@ function CancelFlockDialog({ cancelFlock }: { cancelFlock: () => Promise<void> }
         }
       >
         <p className="bl-dialog-line">
-          Flock runs until the day already paid for. After that, Bird Seed moves to Fledgling: 100
-          conversations a month and 2 seats. Nothing is deleted.
+          Flock runs until {runsUntil ?? 'the day already paid for'}. After that,{' '}
+          {workspaceName ?? 'your workspace'} moves to Fledgling: 100 conversations a month and 2
+          seats. Nothing is deleted.
         </p>
       </Dialog>
     </>

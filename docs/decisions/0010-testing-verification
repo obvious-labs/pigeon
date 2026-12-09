@@ -12,6 +12,7 @@
 | Data (W-12 counts, W-22 facts, W-41 numbers, K-1 flocks) | Bird Seed seed exactly matching the prototypes | F3 seed and reset |
 | Time (W-2 15 min, W-24 undo 10s, W-17 snooze, W-71 trial, W-74 retries) | Clock override honored only off production; on-demand schedule triggers | F6 verification mechanisms |
 | Clean slate | Seed reset restores any workspace in under 20 seconds (Q-6); checkers reset after each walk; release candidate deployed from a fresh seed | F3 seed and reset |
+| Customer email arrives (C-1, C-4) | Email intake off production: the emulated sender script delivers a signed `email.received` event to the intake webhook, which routes it by support address into the right workspace's inbox; recipe in the repo | Inbound-email intake package |
 **Consequences:** Mechanisms are production code with a stated boundary (absent from the production build); the deploy-parity check proves the boundary. Criterion dependencies order the checks: foundations before tracks; track 2 before anything signed-in.
 **Confirmation:** No criterion reaches "verified" without a mechanism-backed walk on the combined build.
 **Revisit when:** A criterion's mechanism proves impossible to keep out of production.

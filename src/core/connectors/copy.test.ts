@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildWidgetSnippet,
+  CARD_DESCRIPTION,
+  COMING_SOON_CARDS,
+  CONNECTOR_KINDS,
+  CONNECTOR_NAMES,
+  normalizeSiteOrigin,
+  NEST_ITEMS,
+  NOT_CONNECTED_ASK,
+  parseSiteList,
+  parseStarterPrompts,
+  STRIPE_KEY_HINT,
+  STRIPE_WILL_ASK,
+  STRIPE_WILL_NEVER,
+  WIDGET_PROMPTS_TOO_MANY,
+} from './copy';
+
+describe('connector copy (W-50)', () => {
+  it('names all six connectors with a not-connected ask line each', () => {
+    expect(CONNECTOR_KINDS).toHaveLength(6);
+    for (const kind of CONNECTOR_KINDS) {
+      expect(CONNECTOR_NAMES[kind].length).toBeGreaterThan(0);
+      expect(NOT_CONNECTED_ASK[kind].startsWith('Asks for:')).toBe(true);
+      expect(CARD_DESCRIPTION[kind].length).toBeGreaterThan(0);
+    }
+  });
+
+  it('lists Sentry and Linear as coming soon, not nest items', () => {
+    expect(COMING_SOON_CARDS.map((card) => card.name).sort()).toEqual(['Linear', 'Sentry']);
+    expect(NEST_ITEMS.map((item) => item.name).sort()).toEqual([
+      'HubSpot',
+      'Jira',
+      'PagerDuty',
+      'Zendesk import',
+    ]);
+  });
+});
+
+describe('the Stripe permission dialog (W-54)', () => {
+  it('says what Pigeon will ask and never do', () => {
+    expect(STRIPE_WILL_ASK).toHaveLength(2);
+    expect(STRIPE_WILL_NEVER).toEqual(['Charge a card or change a plan']);
+  });
+
+  it('tells the reader to prefer rk_test_ over sk_', () => {
+    expect(STRIPE_KEY_HINT).toContain('rk_test_');
+    expect(STRIPE_KEY_HINT).toContain('sk_');
+  });
+});
+
+describe('normalizeSiteOrigin (W-57)', () => {
+  it('strips scheme, path, port and case', () => {
+    expect(normalizeSiteOrigin('https://app.birdseed.example/chat?x=1')).toBe(
+      'app.birdseed.example',
+    );
+    expect(normalizeSiteOrigin('http://Docs.BirdSeed.example:3000')).toBe('docs.birdseed.example');
+    expect(normalizeSiteOrigin('docs.birdseed.example')).toBe('docs.birdseed.example');
+  });
+
+  it('refuses lines without a dot and blank lines', () => {
+    expect(normalizeSiteOrigin('localhost')).toBeNull();
+    expect(normalizeSiteOrigin('   ')).toBeNull();
+  });
+});
+
+describe('parseSiteList (W-57)', () => {
+  it('collects unique origins and reports bad lines', () => {
+    const parsed = parseSiteList('a.example\n\nhttps://b.example/\nlocalhost\na.example');
+    expect(parsed.sites).toEqual(['a.example', 'b.example']);
+    expect(parsed.invalid).toEqual(['localhost']);
+  });
+});
+
+describe('parseStarterPrompts (W-57)', () => {
+  it('keeps up to three short prompts', () => {
+    expect(parseStarterPrompts('Where is my order?\n\nReset my password')).toEqual({
+      ok: true,
+      prompts: ['Where is my order?', 'Reset my password'],
+    });
+  });
+
+  it('refuses more than three', () => {
+    const parsed = parseStarterPrompts('1\n2\n3\n4');
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.error).toBe(WIDGET_PROMPTS_TOO_MANY);
+  });
+
+  it('refuses a prompt over 80 characters', () => {
+    const parsed = parseStarterPrompts('x'.repeat(81));
+    expect(parsed.ok).toBe(false);
+  });
+});
+
+describe('buildWidgetSnippet (W-57)', () => {
+  it('renders the script tag with the key', () => {
+    expect(buildWidgetSnippet('https://app.example/widget.js', 'key123')).toBe(
+      '<script src="https://app.example/widget.js" data-key="key123" async></script>',
+    );
+  });
+});

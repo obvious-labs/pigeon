@@ -1,0 +1,230 @@
+/* The Connectors page (track 7), cut from design/prototypes/connect.html
+   (#connectors). Raw values live in the design system's tokens; nothing
+   here invents one. */
+
+.connectors-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--content-max);
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+.connectors-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.connectors-title {
+  margin: 0;
+}
+
+.connectors-blurb {
+  margin: 4px 0 0;
+  color: var(--text-meta);
+  max-width: 60ch;
+}
+
+.connectors-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border: var(--border);
+  border-radius: 10px;
+  color: var(--text-body);
+}
+
+.connectors-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.connectors-group-title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.connectors-group-blurb {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.connectors-cards,
+.connectors-nest-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-3);
+}
+
+.connector-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+}
+
+.connector-card--coming {
+  opacity: 0.72;
+}
+
+.connector-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.connector-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  flex: none;
+}
+
+.connector-card-name {
+  margin: 0;
+  font-size: 15px;
+  flex: 999 1 auto;
+}
+
+.connector-card-head .pg-chip {
+  flex: none;
+}
+
+.connector-card-description {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.connector-card-scope,
+.connector-card-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-meta);
+}
+
+.connector-card-ask {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-meta);
+}
+
+.ob-connector-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ob-connector-attention,
+.ob-connector-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-body);
+}
+
+.ob-connector-error {
+  color: #b3261e;
+}
+
+.connector-nest-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px;
+}
+
+/* The dialogs' shared body rules. */
+
+.ob-connector-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 60vh;
+}
+
+.ob-connector-dialog-body p,
+.ob-connector-dialog-body li {
+  font-size: 13px;
+}
+
+.ob-connector-dialog-body ul,
+.ob-connector-dialog-body ol {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ob-connector-section {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+
+.ob-connector-meta {
+  color: var(--text-meta);
+  margin: 0;
+}
+
+.ob-connector-note {
+  color: var(--text-meta);
+  margin: 0;
+}
+
+.ob-connector-steps {
+  padding-left: 18px;
+}
+
+.ob-widget-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: var(--border);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+.ob-widget-snippet {
+  margin: 0;
+  padding: 10px 12px;
+  border: var(--border);
+  border-radius: 10px;
+  background: var(--surface-sunk, rgba(0, 0, 0, 0.03));
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.ob-widget-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ob-widget-sites,
+.ob-widget-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.ob-widget-sites textarea,
+.ob-widget-prompts textarea {
+  width: 100%;
+  resize: vertical;
+}

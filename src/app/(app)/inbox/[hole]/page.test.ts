@@ -27,6 +27,11 @@ vi.mock('@/data-access/flocks', () => ({
   listOpenHunches: vi.fn(),
   listConversationSubjects: vi.fn(),
 }));
+// The over-limit notice (W-67) reads the workspace's meter; a Fledgling
+// subscription far under the limit keeps the notice out of these renders.
+vi.mock('@/data-access/billing', () => ({
+  getOrCreateSubscription: async () => ({ plan: 'fledgling', conversationsUsed: 0 }),
+}));
 
 /**
  * Renders the /inbox/all queue page through React's static prerender, the

@@ -591,3 +591,36 @@ function planCardFor(d: Derived, input: BillingViewInput): BillingPlanCard {
   }
   return fledglingCard(d, input.members.length);
 }
+
+/** The billing mutations a provider failure can come from (W-70, W-75). */
+export type BillingFailureKind = 'checkout_failed' | 'cancel_failed' | 'resume_failed';
+
+/** "November 18" — the day format the page's dialogs and banners share. */
+export function formatBillingDay(date: Date): string {
+  return formatDay(date);
+}
+
+/**
+ * The plain-language banner a provider failure draws (W-70, W-74, W-80):
+ * what happened in Pigeon's words, what is and is not true, and the next
+ * step — never a silent 500.
+ */
+export function billingFailureBanner(kind: BillingFailureKind): { title: string; line: string } {
+  switch (kind) {
+    case 'checkout_failed':
+      return {
+        title: 'We could not reach the payment provider',
+        line: 'Nothing was charged and your plan is unchanged. Try again in a moment; if it keeps failing, write to us and we will sort it.',
+      };
+    case 'cancel_failed':
+      return {
+        title: 'We could not reach the payment provider',
+        line: 'Your cancellation did not go through, and nothing was changed. Flock carries on as it was. Try again in a moment.',
+      };
+    case 'resume_failed':
+      return {
+        title: 'We could not reach the payment provider',
+        line: 'Flock is still set to cancel at the day already paid for — nothing was changed. Try again in a moment.',
+      };
+  }
+}

@@ -6,8 +6,9 @@
 import { desc, eq, and, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { feedbackNote, member, organization, user } from '@/db/schema';
+import { feedbackNote, organization, user } from '@/db/schema';
 import type { AnyDb } from './types';
+import { getWorkspaceIdForUser } from './workspace';
 
 /** One note with its author's name, as the list draws it. */
 export interface FeedbackNoteRow {
@@ -132,19 +133,16 @@ export async function organizationNameById(
 }
 
 /**
- * The workspace a signed-in user belongs to. v1 gives every user exactly
- * one member row (the workspace is made with them, W-5); a user with none
- * has no workspace yet, so the page renders an empty list rather than
- * guessing an organization.
+ * The workspace a signed-in user belongs to. Delegates to
+ * `getWorkspaceIdForUser` (W-76): every resolver must pick the same
+ * workspace — oldest organization first, the shell's rule — or a member
+ * reads billing data and conversations for the wrong one. A user with no
+ * member row has no workspace yet, so the page renders an empty list
+ * rather than guessing an organization.
  */
 export async function organizationIdForMemberUser(
   db: AnyDb,
   userId: string,
 ): Promise<string | undefined> {
-  const rows = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1);
-  return rows[0]?.organizationId;
+  return getWorkspaceIdForUser(db, userId);
 }

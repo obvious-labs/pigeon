@@ -5,6 +5,7 @@ import type {
   CardOnFile,
   CheckoutSession,
   CheckoutSessionRequest,
+  CompletedCheckout,
 } from '@/integrations/billing/types';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
@@ -184,6 +185,13 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
       if (!state.subscription) throw new Error('No subscription to resume.');
       state.subscription = { ...state.subscription, cancelAt: null };
       return { ...state.subscription };
+    },
+
+    async retrieveCheckoutSession(): Promise<CompletedCheckout | null> {
+      await gate();
+      // The emulated checkout completes in-process (no hosted page to come
+      // back from), so no session is ever read back on the emulated walk.
+      return null;
     },
   };
 }
