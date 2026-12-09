@@ -37,7 +37,7 @@ export async function reseedDemoWorkspace(db: Parameters<typeof seedWorkspace>[0
   const orgRows = await db.execute(
     sql`select id, slug from organization where id = ${DEMO_ORGANIZATION_ID}`,
   );
-  const org = (await rowsOfResult(orgRows) as Array<{ id: string; slug: string }>)[0];
+  const org = ((await rowsOfResult(orgRows)) as Array<{ id: string; slug: string }>)[0];
   if (!org || org.slug !== DEMO_SLUG) {
     throw new Error(
       `preflight failed: organization ${DEMO_ORGANIZATION_ID} not found (or slug mismatch) — refusing to run`,
@@ -48,7 +48,7 @@ export async function reseedDemoWorkspace(db: Parameters<typeof seedWorkspace>[0
         and exists (select 1 from "member" other
                     where other.user_id = m.user_id and other.organization_id <> ${DEMO_ORGANIZATION_ID})`,
   );
-  const strayCount = (await rowsOfResult(strayResult) as Array<{ n: number }>)[0]?.n ?? -1;
+  const strayCount = ((await rowsOfResult(strayResult)) as Array<{ n: number }>)[0]?.n ?? -1;
   if (strayCount !== 0) {
     throw new Error(
       `preflight failed: ${strayCount} seed user(s) also belong to another workspace — refusing to run`,
@@ -69,9 +69,7 @@ export async function reseedDemoWorkspace(db: Parameters<typeof seedWorkspace>[0
     // the conversations go first and cascade their own children (messages,
     // drafts, facts, decisions, handoffs, loop-ins, flock members, and the
     // per-conversation activity entries).
-    await tx.execute(
-      sql`delete from conversation where organization_id = ${DEMO_ORGANIZATION_ID}`,
-    );
+    await tx.execute(sql`delete from conversation where organization_id = ${DEMO_ORGANIZATION_ID}`);
     await tx.execute(sql`delete from organization where id = ${DEMO_ORGANIZATION_ID}`);
     return seedWorkspace(tx);
   });
