@@ -89,7 +89,10 @@ export function ChatWidgetFrame({
             display: 'flex',
             flexWrap: 'wrap',
             gap: 'var(--space-2)',
-            padding: 'var(--space-3) var(--space-4) 0',
+            // Bottom padding matches the row's own top padding (space-3):
+            // without it the action buttons sit flush on the composer's
+            // border-top, which read as cramped against the panel edge.
+            padding: 'var(--space-3) var(--space-4) var(--space-3)',
           }}
         >
           {actions}
