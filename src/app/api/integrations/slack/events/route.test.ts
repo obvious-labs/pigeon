@@ -22,7 +22,7 @@ function signedHeaders(
     .digest('hex');
   return new Headers({
     'x-slack-signature': `v0=${signature}`,
-    'x-slack-timestamp': String(timestampSeconds),
+    'x-slack-request-timestamp': String(timestampSeconds),
   });
 }
 
