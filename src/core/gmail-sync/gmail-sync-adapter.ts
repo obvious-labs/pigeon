@@ -8,6 +8,7 @@ import {
   fetchGmailMessageFull,
   getProfileHistoryId,
   listGmailHistory,
+  listGmailWindow,
   type GmailApiOptions,
 } from '@/integrations/gmail/api';
 
@@ -18,6 +19,11 @@ export interface GmailSyncAdapter {
   listSince(
     startHistoryId: string,
   ): Promise<{ messageIds: string[]; nextHistoryId: string | undefined }>;
+  /**
+   * Message ids added within the last `days` days (OD-5 P2) — the
+   * backfill's window, which runs before any cursor exists.
+   */
+  listWindow(days: number): Promise<string[]>;
   /** One message at format=full; null when it has no sender (a draft). */
   fetchFull(id: string): Promise<{
     id: string;
@@ -37,6 +43,9 @@ export function createGmailSyncAdapter(options: GmailApiOptions): GmailSyncAdapt
     },
     async listSince(startHistoryId) {
       return listGmailHistory(options, startHistoryId);
+    },
+    async listWindow(days) {
+      return listGmailWindow(options, days);
     },
     async fetchFull(id) {
       return fetchGmailMessageFull(options, id);
