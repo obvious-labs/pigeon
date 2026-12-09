@@ -14,9 +14,11 @@ import {
   getPigeonholeById,
   getUserById,
   getLatestDraftForConversation,
+  listCustomerEarlierConversations,
   listFactsForDraft,
   listLoopInsForConversation,
   listMessages,
+  type CustomerEarlierConversation,
 } from '@/data-access/inbox';
 import { displayCustomerName } from './format';
 
@@ -67,8 +69,15 @@ export interface CustomerSummary {
   id: string;
   name: string;
   email: string | null;
+  /** The company name, for the "at Fieldnote Studio" byline and the panel. */
   company: string | null;
   plan: string | null;
+  /** The plan's seat count, for the "Studio, 2 seats" plan line. */
+  seats: number | null;
+  /** The newest rating word, for the "Last rating" row ("Great", "None yet"). */
+  lastRating: string | null;
+  /** The connected-account facts the panel lists, in seed order. */
+  connectedAccounts: { label: string; value: string }[];
   customerSince: Date | null;
   /** Every conversation this customer has with the workspace, any state. */
   conversationCount: number;
@@ -120,6 +129,8 @@ export interface ConversationDetail {
   /** What Ami checked on the latest draft, for the evidence card (W-22). */
   facts: { source: string; text: string }[];
   customer: CustomerSummary;
+  /** The customer panel's Earlier rows: the customer's other conversations. */
+  earlier: CustomerEarlierConversation[];
 }
 
 /** A missing intermediate row makes the whole detail undefined. */
@@ -141,7 +152,7 @@ export async function getConversationDetail(
     throw new Error(`conversation ${conversationId} names a missing customer`);
   }
 
-  const [assignee, messageRows, conversationCount, draftRow, handoffRow, loopInRows] =
+  const [assignee, messageRows, conversationCount, draftRow, handoffRow, loopInRows, earlier] =
     await Promise.all([
       conversationRow.assignedToId
         ? getUserById(db, conversationRow.assignedToId)
@@ -151,6 +162,12 @@ export async function getConversationDetail(
       getLatestDraftForConversation(db, organizationId, conversationId),
       getHandoffForConversation(db, organizationId, conversationId),
       listLoopInsForConversation(db, organizationId, conversationId),
+      listCustomerEarlierConversations(
+        db,
+        organizationId,
+        conversationRow.customerId,
+        conversationId,
+      ),
     ]);
 
   // The facts ride on the draft: no draft, no evidence card (W-22).
@@ -258,8 +275,12 @@ export async function getConversationDetail(
       email: customerRow.email,
       company: customerRow.company,
       plan: customerRow.plan,
+      seats: customerRow.seats,
+      lastRating: customerRow.lastRating,
+      connectedAccounts: customerRow.connectedAccounts,
       customerSince: customerRow.customerSince,
       conversationCount,
     },
+    earlier,
   };
 }

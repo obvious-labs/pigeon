@@ -193,6 +193,10 @@ export interface ConversationSpec {
   seats?: number;
   since?: string;
   renews?: string;
+  /** The newest rating word, for the "Last rating" row (answer.html). */
+  rating?: string;
+  /** The customer panel's Connected rows (answer.html), in its order. */
+  connected?: { label: string; value: string }[];
 }
 
 const REPLY = (first: string, text: string) => `Hi ${first}, ${text}`;
@@ -212,6 +216,13 @@ export const CONVERSATIONS: ConversationSpec[] = [
     plan: 'studio',
     seats: 2,
     since: '2025-03-01',
+    // The customer panel (answer.html): four conversations, the last
+    // rating, and the connected-account facts.
+    rating: 'Great',
+    connected: [
+      { label: 'Stripe customer', value: '2 charges this month' },
+      { label: 'Slack channel', value: '#fieldnote-studio' },
+    ],
     subject: 'I was charged twice this month',
     body: 'Hi, I just looked at our card statement and Bird Seed charged us twice on November 3rd. Same amount both times. Can you check and refund one of them? Thanks!',
     at: '2026-12-08T10:31:00Z',
@@ -959,7 +970,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     name: 'Viktor Elmgren',
     company: 'Tidewater Partners',
     email: 'viktor.elmgren@tidewater.example',
-    plan: 'Studio, 12 seats',
+    plan: 'studio',
     seats: 12,
     since: '2025-01-01',
     renews: '2026-12-01',
@@ -1121,7 +1132,9 @@ export const FLOCKS = [
     landedAt: null,
     issue: null,
     returnFlight: null,
-    quotedMembers: [],
+    // Nell Abara is member 1, so the customer panel's Earlier rows can
+    // link her dark-mode report into the flock (answer.html).
+    quotedMembers: [{ name: 'Nell Abara', body: 'Dark mode, please' }],
     memberCount: 9,
     allAnswered: true,
   },

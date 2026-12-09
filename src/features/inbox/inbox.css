@@ -151,6 +151,52 @@
   display: flex;
 }
 
+/* The customer panel's Connected and Earlier sections (answer.html):
+   the mono uppercase label over its rows. */
+.pg-t-label {
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-meta);
+  font-size: 11px;
+}
+
+.conv-connected-row {
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2h) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: var(--border);
+  font-size: 13px;
+  display: flex;
+}
+.conv-connected-row > span:first-child {
+  font-weight: 500;
+}
+.conv-connected-row > span:last-child {
+  color: var(--text-meta);
+  text-align: right;
+}
+
+.pg-earlier-row {
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.45;
+  display: flex;
+}
+.pg-earlier-row > a:first-child {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.pg-earlier-row > :last-child {
+  color: var(--text-meta);
+}
+.pg-earlier-row > a {
+  min-height: 0px;
+}
+
 /* The Needs-a-human queue's line under its count (#inbox-done-reopen),
    drawn with the answer prototype's own .pg-queue-sub rule. */
 .pg-queue-sub {

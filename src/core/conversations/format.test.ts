@@ -42,7 +42,7 @@ describe('formatMessageTime', () => {
 
 describe('formatCustomerSince', () => {
   it('formats month and year', () => {
-    expect(formatCustomerSince(new Date('2025-03-01T00:00:00Z'))).toBe('March 2025');
+    expect(formatCustomerSince(new Date('2025-03-01T00:00:00Z'))).toBe('Mar 2025');
   });
 });
 

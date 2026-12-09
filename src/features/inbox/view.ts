@@ -10,9 +10,11 @@ import {
   channelLabel,
   formatCustomerSince,
   formatMessageTime,
+  formatMonthDay,
   formatRowTime,
   formatSnoozedUntil,
 } from '@/core/conversations/format';
+import type { CustomerEarlierConversation } from '@/data-access/inbox';
 import type { ConversationRow } from '@/core/conversations/rows';
 
 import { chipToneFor } from './chip-tone';
@@ -88,9 +90,12 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
     const time = formatMessageTime(message.createdAt);
     const via = `via ${channelLabel(message.channel)}`;
     // The message table stores 'incoming'/'outgoing'.
+    // The prototype words the byline "Nell Abara at Fieldnote Studio"
+    // (answer.html inbox): the company rides as muted context.
     if (message.direction !== 'outgoing') {
       return {
         who: detail.customer.name,
+        context: detail.customer.company ? `at ${detail.customer.company}` : undefined,
         time: `${time} ${via}`,
         body: message.body,
         from: 'person',
@@ -293,11 +298,23 @@ export function toLowConfidenceView(detail: ConversationDetail): { words: string
   };
 }
 
-/** The customer panel's facts, with the prototype's "Not checked yet" rows (W-16). */
+/** The plan line the prototype words: "Studio, 2 seats" (answer.html). */
+function planLine(plan: string | null, seats: number | null): string {
+  if (!plan) {
+    return 'Not checked yet';
+  }
+  const named = plan.charAt(0).toUpperCase() + plan.slice(1);
+  return seats === null ? named : `${named}, ${seats} seats`;
+}
+
+/**
+ * The customer panel's facts, worded as answer.html draws them: the plan
+ * with its seats, customer since, the conversation count, and the last
+ * rating. The company shows in the person block, not here.
+ */
 export function customerFactRows(customer: CustomerSummary): { label: string; value: string }[] {
   return [
-    { label: 'Company', value: customer.company ?? 'Not checked yet' },
-    { label: 'Plan', value: customer.plan ?? 'Not checked yet' },
+    { label: 'Plan', value: planLine(customer.plan, customer.seats) },
     {
       label: 'Customer since',
       value: customer.customerSince
@@ -305,7 +322,44 @@ export function customerFactRows(customer: CustomerSummary): { label: string; va
         : 'Not checked yet',
     },
     { label: 'Conversations', value: String(customer.conversationCount) },
+    { label: 'Last rating', value: customer.lastRating ?? 'None yet' },
   ];
+}
+
+/** The panel's Connected section; null when the customer shows no accounts. */
+export function toConnectedView(
+  customer: CustomerSummary,
+): { rows: { label: string; value: string }[] } | null {
+  return customer.connectedAccounts.length === 0 ? null : { rows: customer.connectedAccounts };
+}
+
+/** One Earlier row: the conversation link plus its flock or answering line. */
+export interface EarlierRowView {
+  conversationHref: string;
+  subject: string;
+  /** The flock line, linked to the flock: "In a flock of 9, Sep 30". */
+  flock: { href: string; words: string } | null;
+  /** The answering line, plain words: "Answered by Ami, Oct 12". */
+  answeredBy: string | null;
+}
+
+/** The panel's Earlier rows from the customer's other conversations. */
+export function toEarlierView(earlier: CustomerEarlierConversation[]): EarlierRowView[] {
+  return earlier.map((row) => ({
+    conversationHref: `/inbox/all/${row.id}`,
+    subject: row.subject,
+    flock: row.flock
+      ? {
+          href: `/flocks/${row.flock.id}`,
+          words: `In a flock of ${row.flock.memberCount}, ${formatMonthDay(row.flock.startedAt)}`,
+        }
+      : null,
+    answeredBy: row.answeredBy
+      ? `Answered by ${
+          row.answeredBy === 'ami' ? 'Ami' : firstNameOf(row.answeredByName ?? 'a teammate')
+        }, ${formatMonthDay(row.answeredAt ?? row.lastMessageAt)}`
+      : null,
+  }));
 }
 
 export function initialsOf(name: string): string {

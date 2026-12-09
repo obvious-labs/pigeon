@@ -29,6 +29,8 @@ import {
   toLoopInView,
   toLowConfidenceView,
   toQueueRowView,
+  toConnectedView,
+  toEarlierView,
   toThreadMessageViews,
   toWhosOnItView,
 } from '@/features/inbox/view';
@@ -184,7 +186,10 @@ export default async function ConversationPage({ params }: ConversationPageProps
       details={{
         name: detail.customer.name,
         email: detail.customer.email,
+        company: detail.customer.company,
         facts: customerFactRows(detail.customer),
+        connected: toConnectedView(detail.customer),
+        earlier: toEarlierView(detail.earlier),
         whosOnIt: toWhosOnItView(detail),
       }}
     />
