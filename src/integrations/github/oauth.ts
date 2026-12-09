@@ -16,6 +16,11 @@ export interface GithubUserAuthConfig {
 }
 
 const GITHUB_API_BASE = 'https://api.github.com';
+// The OAuth code exchange lives on github.com, not the API host: the
+// api.github.com/applications/{client_id}/token route checks or resets an
+// existing token, so posting a user code there only yields 422
+// "code is not a permitted key" (red team audit follow-up, 2026-12-09).
+const GITHUB_OAUTH_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const GITHUB_TIMEOUT_MS = 10_000;
 
 /** Exchanges the user authorization code for the user's access token. */
@@ -25,27 +30,31 @@ export async function exchangeGithubUserCode(
 ): Promise<{ userToken: string }> {
   const response = await fetchWithDeadline(
     request.fetchImpl ?? fetch,
-    `${GITHUB_API_BASE}/applications/${encodeURIComponent(config.clientId)}/token`,
+    GITHUB_OAUTH_TOKEN_URL,
     {
       method: 'POST',
       headers: {
-        // GitHub authenticates this exchange with HTTP Basic auth over the
-        // app's OAuth client credentials, not with the app JWT.
-        authorization: `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`,
-        accept: 'application/vnd.github+json',
+        // The web-application-flow exchange takes the client credentials in
+        // the body; HTTP Basic auth is only for the api.github.com
+        // check/reset-token route.
+        accept: 'application/json',
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ code: request.code }),
+      body: JSON.stringify({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        code: request.code,
+      }),
     },
     GITHUB_TIMEOUT_MS,
     () => new Error('The GitHub user-authorization exchange did not settle.'),
   );
   const data = (await response.json().catch(() => undefined)) as
-    { access_token?: string; error_description?: string } | undefined;
+    { access_token?: string; error?: string; error_description?: string } | undefined;
   if (!response.ok || !data?.access_token) {
     throw new Error(
-      data?.error_description
-        ? `GitHub refused the user authorization: ${data.error_description}`
+      data?.error_description || data?.error
+        ? `GitHub refused the user authorization: ${data?.error_description ?? data?.error}`
         : 'GitHub refused the user authorization.',
     );
   }
