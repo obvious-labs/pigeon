@@ -32,6 +32,12 @@ export interface SetupWizardProps {
   finished: boolean;
   /** The account menu's Replay setup opens the wizard on what it saved. */
   replay: boolean;
+  /**
+   * Set by ?resumed=1: a move a replay made after it landed (CK-2). The
+   * menu's own ?replay=1 without it is the replay's ENTRY — the page resets
+   * the view to step 1 there; the moves after it render the step they saved.
+   */
+  resumed: boolean;
   /** Set by ?released=1: the release just landed (see wizard-view.ts). */
   released: boolean;
   connected: boolean;
@@ -97,7 +103,18 @@ export function SetupWizard(props: SetupWizardProps) {
         if ('url' in result && result.url) {
           // Both consent flavors navigate whole-page: emulated mode to the local
           // callback, real mode to Google. The callback lands back here.
-          window.location.href = result.url;
+          // CK-2 (2026-12-09): a replay's moves keep the replay on the
+          // address — a bare /onboarding would drop a finished workspace onto
+          // the "All set" screen mid-replay, and the entry pin (page.tsx,
+          // replayEntryStep) must fire once, on the menu's own ?replay=1, not
+          // on every move. ?resumed=1 says "this move already happened".
+          // The consent URL is Google's or the callback's, never ours, so it
+          // rides untouched.
+          const target =
+            props.replay && result.url === '/onboarding'
+              ? '/onboarding?replay=1&resumed=1'
+              : result.url;
+          window.location.href = target;
         }
       })
       .catch((error: unknown) => {
@@ -113,6 +130,21 @@ export function SetupWizard(props: SetupWizardProps) {
   }
 
   const goTo = (step: number) => run(() => goToStepAction(step));
+
+  // The done-screen decision, hoisted so the rail reads it too: on the "All
+  // set" screen no rail item is the current step; on a replayed wizard the
+  // current step is marked even though the workspace is finished (CK-2: the
+  // old !props.finished guard left every rail item unmarked exactly on the
+  // screen the finding came from).
+  const done = isDoneScreen({
+    finished: props.finished,
+    replay: props.replay,
+    released: props.released,
+    // A consent refusal must never be swallowed by the release screen
+    // (the wrong-account refusal, 2026-12-09): when one rides the URL,
+    // the wizard renders step 1 and says it instead.
+    consentError: props.consentError,
+  });
 
   const rail = (
     <aside className="ob-onboard-side">
@@ -195,7 +227,7 @@ export function SetupWizard(props: SetupWizardProps) {
           {SETUP_STEPS.map((label, index) => {
             const n = index + 1;
             const reached = props.finished || n <= props.step;
-            const state = n === props.step && !props.finished ? 'step' : 'next';
+            const state = !done && n === props.step ? 'step' : 'next';
             return (
               <li
                 key={label}
@@ -221,6 +253,15 @@ export function SetupWizard(props: SetupWizardProps) {
           <p className="ob-onboard-note">
             Takes about four minutes. Ami won&rsquo;t send a single reply until you say so.
           </p>
+          {/* CK-2 (2026-12-09): a replayed setup needs a way back to the app
+              — until now the screen offered only Sign out. First-run has no
+              inbox to return to (the app redirects here while setup owes),
+              so the link shows on a replay only. */}
+          {props.replay && (
+            <Button tone="secondary" size="lg" className="ob-back-to-inbox" onClick={backToInbox}>
+              Back to the inbox
+            </Button>
+          )}
           <Button
             tone="quiet"
             size="lg"
@@ -240,23 +281,18 @@ export function SetupWizard(props: SetupWizardProps) {
     // .ob-onboard-phonefoot is display:none above 799px, where the rail's
     // own Sign out shows instead).
     <div className="ob-onboard-phonefoot">
+      {props.replay && (
+        <Button tone="secondary" size="lg" onClick={backToInbox}>
+          Back to the inbox
+        </Button>
+      )}
       <Button tone="quiet" size="lg" onClick={signOut}>
         Sign out
       </Button>
     </div>
   );
 
-  if (
-    isDoneScreen({
-      finished: props.finished,
-      replay: props.replay,
-      released: props.released,
-      // A consent refusal must never be swallowed by the release screen
-      // (the wrong-account refusal, 2026-12-09): when one rides the URL,
-      // the wizard renders step 1 and says it instead.
-      consentError: props.consentError,
-    })
-  ) {
+  if (done) {
     return (
       <div className="ob-wizard">
         {rail}
@@ -347,6 +383,14 @@ export function SetupWizard(props: SetupWizardProps) {
             <StepLeash
               chosen={leash}
               pending={pending}
+              // CK-2 (2026-12-09): a replayed step 4 shows the levels the
+              // pigeonholes carry today and warns before the click — the
+              // release must never quietly rewrite them again.
+              replay={props.replay}
+              currentLevels={props.pigeonholes.map((hole) => ({
+                name: hole.name,
+                autonomy: hole.autonomy,
+              }))}
               onBack={() => run(() => goToStepAction(3))}
               onRelease={() => run(() => releaseAction(leash))}
               onChoose={(level) => setLeash(level)}
@@ -367,6 +411,12 @@ function signOut(): void {
   void signOutAction().then(() => {
     window.location.assign('/sign-in');
   });
+}
+
+function backToInbox(): void {
+  // CK-2 (2026-12-09): the replayed setup screen's way back to the app.
+  // Whole-page like every other exit here, so no wizard state survives it.
+  window.location.assign('/inbox/all');
 }
 
 export function StepEyebrow({ n }: { n: number }) {
