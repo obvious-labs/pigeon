@@ -104,9 +104,12 @@ export interface VisitorChatState {
   messages: VisitorChatMessage[];
 }
 
-/** Authorized, or the refusal copy the widget shows (C-10). */
+/** Why the widget refuses a chat — each kind gets its own words (C-10). */
+export type VisitorRefusal = 'not_set_up' | 'not_allowed';
+
+/** Authorized, or the refusal the widget screen shows (C-10). */
 export type VisitorAuthorization =
-  { ok: true; organizationId: string } | { ok: false; reason: string };
+  { ok: true; organizationId: string } | { ok: false; reason: VisitorRefusal };
 
 /**
  * The site check behind C-10: the workspace's connected chat-widget
@@ -119,12 +122,12 @@ export async function authorizeVisitorSite(
   input: { widgetKey: string | undefined; origin: string | undefined },
 ): Promise<VisitorAuthorization> {
   if (input.widgetKey === undefined || input.widgetKey === '') {
-    return { ok: false, reason: NOT_SET_UP_COPY };
+    return { ok: false, reason: 'not_set_up' };
   }
   // The key names the workspace: exactly one connector carries it.
   const connectorRow = await getConnectorByWidgetKey(db, input.widgetKey);
   if (!connectorRow || connectorRow.state !== 'connected') {
-    return { ok: false, reason: NOT_SET_UP_COPY };
+    return { ok: false, reason: 'not_set_up' };
   }
   // The allow-list rows hold what saveWidgetSites stored — bare hosts
   // ("app.example.com"), the Connectors page's normalization, with the
@@ -133,11 +136,11 @@ export async function authorizeVisitorSite(
   // matched nothing the UI saved and refused every visitor (T9 walk).
   const requestedSite = normalizeSiteOrigin(input.origin ?? '');
   if (!requestedSite) {
-    return { ok: false, reason: NOT_SET_UP_COPY };
+    return { ok: false, reason: 'not_allowed' };
   }
   const allowed = await listAllowedWidgetSites(db, connectorRow.id);
   if (!allowed.some((site) => normalizeSiteOrigin(site) === requestedSite)) {
-    return { ok: false, reason: NOT_SET_UP_COPY };
+    return { ok: false, reason: 'not_allowed' };
   }
   return { ok: true, organizationId: connectorRow.organizationId };
 }
@@ -306,32 +309,68 @@ function handoffChatLine(personFirstName: string | undefined): string {
 }
 
 /**
+ * The subject of a thread a visitor opens by choosing "Talk to a person"
+ * before writing anything: the tapped control is the visitor's only
+ * utterance, and it is what the team should see the thread about.
+ */
+const EMPTY_HANDOFF_SUBJECT = 'Talk to a person';
+
+/**
+ * The empty-state handoff (customer.html: "Choose Talk to a person at any
+ * time"): the thread opens directly in Needs a human, owned by the
+ * visitor's token, with no visitor message and no Ami sort to run.
+ */
+async function startVisitorHandoff(
+  db: AnyDb,
+  organizationId: string,
+  visitorToken: string,
+  hole: typeof pigeonhole.$inferSelect,
+): Promise<typeof conversation.$inferSelect> {
+  const customerRow = await upsertVisitorCustomer(db, organizationId, visitorToken);
+  return createConversation(db, {
+    id: randomUUID(),
+    organizationId,
+    pigeonholeId: hole.id,
+    customerId: customerRow.id,
+    subject: EMPTY_HANDOFF_SUBJECT,
+    status: 'needs_you',
+    visitorToken,
+  });
+}
+
+/**
  * "Talk to a person" (C-8): the conversation moves to Needs a human by its
  * name key, the handoff is logged, and Ami's chat-side line promises a
- * person's answer. The visitor keeps polling the same thread; a person's
- * reply through the conversation domain arrives in it.
+ * person's answer. With no conversation yet (the visitor has not sent
+ * anything), the thread opens in Needs a human instead. The visitor keeps
+ * polling the same thread; a person's reply through the conversation
+ * domain arrives in it.
  */
 export async function handVisitorToPerson(
   db: AnyDb,
-  input: { organizationId: string; conversationId: string; visitorToken: string },
+  input: { organizationId: string; visitorToken: string; conversationId?: string },
 ): Promise<VisitorChatState> {
-  const conversationRow = await mustGetVisitorConversation(
-    db,
-    input.organizationId,
-    input.conversationId,
-    input.visitorToken,
-  );
   const hole = await getPigeonholeByNameKey(db, input.organizationId, HANDOFF_HOLE_NAME_KEY);
   if (!hole) {
     throw new Error(`no ${HANDOFF_HOLE_NAME_KEY} pigeonhole in workspace ${input.organizationId}`);
   }
-  await moveConversationState(db, {
-    organizationId: input.organizationId,
-    conversationId: conversationRow.id,
-    pigeonholeId: hole.id,
-    status: 'needs_you',
-    handoffReason: 'contract_question',
-  });
+  const conversationRow = input.conversationId
+    ? await mustGetVisitorConversation(
+        db,
+        input.organizationId,
+        input.conversationId,
+        input.visitorToken,
+      )
+    : await startVisitorHandoff(db, input.organizationId, input.visitorToken, hole);
+  if (input.conversationId) {
+    await moveConversationState(db, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      pigeonholeId: hole.id,
+      status: 'needs_you',
+      handoffReason: 'contract_question',
+    });
+  }
   const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;
   const personName = owner?.name.split(' ')[0] ?? undefined;
   await addMessage(db, {

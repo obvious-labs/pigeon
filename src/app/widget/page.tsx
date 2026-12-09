@@ -20,7 +20,8 @@ export const dynamic = 'force-dynamic';
  * page's Referer rides on an iframe document request, so this server
  * component holds the authoritative C-10 check: the connector key from the
  * query and the origin from the header decide between the chat and the
- * "This chat is not set up" screen. Nothing here reads the signed-in app.
+ * refusal screens ("This chat is not set up", or "Chat is not available on
+ * this site"). Nothing here reads the signed-in app.
  */
 export default async function WidgetPage({
   searchParams,

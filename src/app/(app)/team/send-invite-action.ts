@@ -67,12 +67,8 @@ export async function sendInviteAction(
   }
 
   revalidatePath('/team');
-  const quote = result.seatQuote;
   return {
-    message:
-      quote !== null
-        ? `Invitation sent to ${result.invitation.email}. Their seat starts when they join: ${quote.increase} a month more, ${quote.newTotal} a month in all.`
-        : `Invitation sent to ${result.invitation.email}. Their seat starts when they join.`,
+    message: `Invitation sent to ${result.invitation.email}. Their seat starts when they join.`,
     tone: 'success',
     email: '',
   };

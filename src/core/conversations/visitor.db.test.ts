@@ -17,7 +17,6 @@ import {
   handVisitorToPerson,
   readVisitorChat,
   sendVisitorMessage,
-  NOT_SET_UP_COPY,
 } from './visitor';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { addMessage, moveConversationState } from '@/data-access/inbox';
@@ -25,7 +24,15 @@ import { createAmiDouble } from '@/test-support/ami-double';
 import { createEmailDouble } from '@/test-support/email-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { chatWidgetSite, connector, member, organization, pigeonhole, user } from '@/db/schema';
+import {
+  chatWidgetSite,
+  connector,
+  conversation,
+  member,
+  organization,
+  pigeonhole,
+  user,
+} from '@/db/schema';
 
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) {
@@ -120,21 +127,21 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     await client?.close();
   });
 
-  it('refuses anything not on the allow-list with the C-10 copy', async () => {
+  it('refuses anything not on the allow-list with the C-10 refusal for its cause', async () => {
     const noKey = await authorizeVisitorSite(db, {
       widgetKey: undefined,
       origin: 'https://docs.birdseed.example',
     });
-    expect(noKey).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+    expect(noKey).toEqual({ ok: false, reason: 'not_set_up' });
 
     const unknownKey = await authorizeVisitorSite(db, {
       widgetKey: 'wk-nope',
       origin: 'https://docs.birdseed.example',
     });
-    expect(unknownKey).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+    expect(unknownKey).toEqual({ ok: false, reason: 'not_set_up' });
 
     const unallowed = await authorizeVisitorSite(db, { widgetKey, origin: 'https://evil.example' });
-    expect(unallowed).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+    expect(unallowed).toEqual({ ok: false, reason: 'not_allowed' });
 
     const allowed = await authorizeVisitorSite(db, {
       widgetKey,
@@ -163,7 +170,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(withSlash).toEqual({ ok: true, organizationId: orgId });
 
     const refused = await authorizeVisitorSite(db, { widgetKey, origin: 'https://evil.example' });
-    expect(refused).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+    expect(refused).toEqual({ ok: false, reason: 'not_allowed' });
   });
 
   it('applies an allowed-site edit to the next visitor with no stale cache (T12)', async () => {
@@ -179,7 +186,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       widgetKey,
       origin: 'https://fresh.birdseed.example',
     });
-    expect(removed).toEqual({ ok: false, reason: NOT_SET_UP_COPY });
+    expect(removed).toEqual({ ok: false, reason: 'not_allowed' });
   });
 
   it('files the first message in the sorted hole and answers at once at Send (C-6, C-7)', async () => {
@@ -258,6 +265,31 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(after.messages.at(-1)).toMatchObject({
       role: 'person',
       body: 'Hi, Wren here — deleting your account now.',
+    });
+  });
+
+  it('opens a thread in Needs a human when the visitor asks for a person before writing anything (C-8)', async () => {
+    // customer.html: "Choose Talk to a person at any time." With no
+    // conversation yet, the handoff opens the thread instead of refusing.
+    const handed = await handVisitorToPerson(db, {
+      organizationId: orgId,
+      visitorToken: 'visitor-empty-handoff',
+    });
+    expect(handed.phase).toBe('person');
+    expect(handed.conversationId).toBeTruthy();
+    // The only visitor act is the tap; the chat shows Ami's handoff line.
+    expect(handed.messages).toHaveLength(1);
+    expect(handed.messages[0]).toMatchObject({ role: 'ami' });
+
+    const rows = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, handed.conversationId));
+    expect(rows[0]).toMatchObject({
+      subject: 'Talk to a person',
+      pigeonholeId: needsHumanId,
+      status: 'needs_you',
+      visitorToken: 'visitor-empty-handoff',
     });
   });
 

@@ -10,6 +10,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { ChatWidgetFrame } from '../../../design/system/patterns/chat-widget/ChatWidgetFrame';
 import { buttonClass } from '../../../design/system/components/Button';
+import type { VisitorRefusal } from '@/core/conversations/visitor';
 
 /** A chat message as the widget page receives it from the API. */
 interface ChatMessage {
@@ -28,7 +29,7 @@ interface ChatState {
 }
 
 export interface WidgetChatProps {
-  authorization: { allowed: true } | { allowed: false; reason: string };
+  authorization: { allowed: true } | { allowed: false; reason: VisitorRefusal };
   widgetKey: string;
 }
 
@@ -55,6 +56,23 @@ const ERROR_LINE = "That didn't go through. Try again in a moment.";
 
 /** The message the chat's Close button posts to the host page (C-6). */
 const CLOSE_MESSAGE = 'pigeon-widget:close';
+
+/**
+ * The refusal screens, word for word from customer.html (C-10): a request
+ * without the connector's key is a chat that is not set up; a request from
+ * a site the team has not allowed tells the visitor to reach the team
+ * another way.
+ */
+const REFUSALS: Record<VisitorRefusal, { title: string; body: string }> = {
+  not_set_up: {
+    title: 'This chat is not set up',
+    body: "The site's chat cannot start right now. Try again later.",
+  },
+  not_allowed: {
+    title: 'Chat is not available on this site',
+    body: 'Contact the team another way.',
+  },
+};
 
 /** The visitor token names the thread; it lives in sessionStorage. */
 function visitorToken(): string {
@@ -128,6 +146,9 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
   }, [conversationId, emailSaved]);
 
   if (!authorization.allowed) {
+    // The record is total over VisitorRefusal; the fallback only satisfies
+    // the indexed-access check.
+    const refusal = REFUSALS[authorization.reason] ?? REFUSALS.not_set_up;
     return (
       <section
         className="pg-widget"
@@ -148,10 +169,8 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
           style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
         >
           <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
-            <b style={{ display: 'block', fontSize: 16 }}>This chat is not set up</b>
-            <span style={{ color: 'var(--text-secondary)', display: 'block' }}>
-              The site&apos;s chat cannot start right now. Try again later.
-            </span>
+            <b style={{ display: 'block', fontSize: 16 }}>{refusal.title}</b>
+            <span style={{ color: 'var(--text-secondary)', display: 'block' }}>{refusal.body}</span>
           </div>
         </div>
       </section>
@@ -199,7 +218,10 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
   };
 
   const handToPerson = async () => {
-    if (!conversationId || phase === 'sending') return;
+    if (phase === 'sending') return;
+    // No conversationId yet (the open-empty state) is fine: the handoff
+    // opens the thread in Needs a human — "Choose Talk to a person at any
+    // time" (customer.html).
     setPhase('sending');
     try {
       const state = await readBody(
@@ -210,6 +232,7 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
         }),
       );
       setMessages(state.messages);
+      setConversationId(state.conversationId);
       setPhase('person');
     } catch {
       setMessages((current) => [
@@ -297,7 +320,7 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
               className={buttonClass('secondary', 'sm')}
               type="button"
               onClick={() => void handToPerson()}
-              disabled={phase === 'sending' || !conversationId}
+              disabled={phase === 'sending'}
             >
               {TALK_COPY}
             </button>
