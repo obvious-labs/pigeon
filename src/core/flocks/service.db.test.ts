@@ -55,6 +55,7 @@ async function seedConversation(
     channel: string;
     body: string;
     externalThreadId?: string;
+    externalChannelId?: string;
   },
 ): Promise<string> {
   const customerRow = await t.db
@@ -86,6 +87,7 @@ async function seedConversation(
       channel: input.channel,
       body: input.body,
       externalThreadId: input.externalThreadId ?? null,
+      externalChannelId: input.externalChannelId ?? null,
     }),
   );
   return conversationRow[0]!.id;
@@ -291,6 +293,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       channel: 'slack',
       body: 'dark mode please',
       externalThreadId: 'T1.thread1',
+      externalChannelId: 'C-flocks',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,
@@ -400,6 +403,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       channel: 'slack',
       body: 'webhooks retry forever',
       externalThreadId: 'T1.thread2',
+      externalChannelId: 'C-flocks',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,
@@ -638,6 +642,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       channel: 'slack',
       body: 'search returns stale results',
       externalThreadId: 'T1.thread3',
+      externalChannelId: 'C-flocks',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,

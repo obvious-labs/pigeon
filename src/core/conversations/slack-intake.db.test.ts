@@ -297,6 +297,7 @@ describe('slack intake (PGlite, Slack connector double)', () => {
       }
       expect(slack.outbox).toEqual([
         {
+          channelId: 'C-fieldnote-studio',
           threadId: '1728732000.000100',
           text: 'Open Settings → Team and pick Invite.',
           postedAt: sent.postedAt,

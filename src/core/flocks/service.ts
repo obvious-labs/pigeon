@@ -37,7 +37,7 @@ import {
   getHunch,
   listConversationSubjects,
 } from '@/data-access/flocks';
-import { findSlackThreadIdForConversation } from '@/data-access/slack-intake';
+import { findSlackThreadForConversation } from '@/data-access/slack-intake';
 import { addMessage } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
@@ -97,6 +97,7 @@ async function deliverNote(
     channel: string | null;
     customerEmail: string | null;
     slackThreadId: string | null;
+    slackChannelId: string | null;
     subject: string;
     body: string;
   },
@@ -106,7 +107,11 @@ async function deliverNote(
       if (!connectors.slack || !input.slackThreadId) {
         return { delivered: false, reason: 'the Slack thread was not found' };
       }
-      const posted = await connectors.slack.postReply(input.slackThreadId, input.body);
+      const posted = await connectors.slack.postReply({
+        channelId: input.slackChannelId,
+        threadId: input.slackThreadId,
+        text: input.body,
+      });
       return posted.ok
         ? { delivered: true }
         : { delivered: false, reason: 'Slack refused the reply' };
@@ -194,18 +199,15 @@ export async function landFlock(
       flockTitle: current.title,
       firstMessage: member.firstMessageBody ?? member.subject,
     });
-    const slackThreadId =
+    const slackRoute =
       member.channel === 'slack'
-        ? ((await findSlackThreadIdForConversation(
-            db,
-            input.organizationId,
-            member.conversationId,
-          )) ?? null)
-        : null;
+        ? await findSlackThreadForConversation(db, input.organizationId, member.conversationId)
+        : undefined;
     const delivery = await deliverNote(connectors, {
       channel: member.channel,
       customerEmail: member.customerEmail,
-      slackThreadId,
+      slackThreadId: slackRoute?.threadId ?? null,
+      slackChannelId: slackRoute?.channelId ?? null,
       subject: note.subject,
       body: note.body,
     });
@@ -279,18 +281,15 @@ export async function retryMissedReturnFlightNotes(
       flockTitle: currentFlock.title,
       firstMessage: member.firstMessageBody ?? member.subject,
     });
-    const slackThreadId =
+    const slackRoute =
       member.channel === 'slack'
-        ? ((await findSlackThreadIdForConversation(
-            db,
-            input.organizationId,
-            member.conversationId,
-          )) ?? null)
-        : null;
+        ? await findSlackThreadForConversation(db, input.organizationId, member.conversationId)
+        : undefined;
     const delivery = await deliverNote(connectors, {
       channel: member.channel,
       customerEmail: member.customerEmail,
-      slackThreadId,
+      slackThreadId: slackRoute?.threadId ?? null,
+      slackChannelId: slackRoute?.channelId ?? null,
       subject: personal.subject,
       body: personal.body,
     });
@@ -606,18 +605,15 @@ export async function sendFlockUpdate(
     // The prototype's preview body: "Hi Nell, the fix for Safari exports
     // is in review now." The sender is named in the subject, not the body.
     const body = `Hi ${firstName}, ${input.body}`;
-    const slackThreadId =
+    const slackRoute =
       member.channel === 'slack'
-        ? ((await findSlackThreadIdForConversation(
-            db,
-            input.organizationId,
-            member.conversationId,
-          )) ?? null)
-        : null;
+        ? await findSlackThreadForConversation(db, input.organizationId, member.conversationId)
+        : undefined;
     const delivery = await deliverNote(connectors, {
       channel: member.channel,
       customerEmail: member.customerEmail,
-      slackThreadId,
+      slackThreadId: slackRoute?.threadId ?? null,
+      slackChannelId: slackRoute?.channelId ?? null,
       subject: `Update about ${currentFlock.title}`,
       body,
     });

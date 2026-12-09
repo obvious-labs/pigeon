@@ -155,6 +155,15 @@ export const message = pgTable(
       onDelete: 'set null',
     }),
     externalThreadId: text('external_thread_id'),
+    /**
+     * The provider channel the message lives in, when the channel needs
+     * naming on the way back (C-11): Slack's chat.postMessage takes the
+     * channel id and the thread ts together, and a ts alone cannot be
+     * resolved back to a channel — so Slack intake stores both. Null for
+     * providers whose thread id is self-sufficient (Gmail) or that have no
+     * external channel (the chat widget).
+     */
+    externalChannelId: text('external_channel_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

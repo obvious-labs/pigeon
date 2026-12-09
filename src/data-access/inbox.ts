@@ -882,9 +882,17 @@ export async function getFirstIncomingRoute(
   db: AnyDb,
   organizationId: string,
   conversationId: string,
-): Promise<{ channel: string; externalThreadId: string | null }> {
+): Promise<{
+  channel: string;
+  externalThreadId: string | null;
+  externalChannelId: string | null;
+}> {
   const rows = await db
-    .select({ channel: message.channel, externalThreadId: message.externalThreadId })
+    .select({
+      channel: message.channel,
+      externalThreadId: message.externalThreadId,
+      externalChannelId: message.externalChannelId,
+    })
     .from(message)
     .where(
       and(
@@ -897,7 +905,7 @@ export async function getFirstIncomingRoute(
     .limit(1);
   const row = rows[0];
   if (!row) {
-    return { channel: 'gmail', externalThreadId: null };
+    return { channel: 'gmail', externalThreadId: null, externalChannelId: null };
   }
   return row;
 }

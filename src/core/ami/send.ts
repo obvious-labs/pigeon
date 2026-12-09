@@ -47,6 +47,23 @@ export interface AmiSendConnectors {
 export type ApproveOutcome = 'pending' | 'not_found' | 'cant_be_done';
 
 /**
+ * The connectors a sweep dispatches through: a fixed set (tests, one
+ * workspace's flush) or a per-organization builder (the catch-all cron,
+ * which serves every workspace's own stored tokens — Gmail's consent token
+ * W-39, Slack's bot token C-11).
+ */
+export type AmiSendConnectorsProvider =
+  AmiSendConnectors | ((db: AnyDb, organizationId: string) => Promise<AmiSendConnectors>);
+
+async function connectorsFor(
+  provider: AmiSendConnectorsProvider,
+  db: AnyDb,
+  organizationId: string,
+): Promise<AmiSendConnectors> {
+  return typeof provider === 'function' ? provider(db, organizationId) : provider;
+}
+
+/**
  * Approve a draft (W-24): it holds pending through the undo window, then
  * dispatches. The refund checkbox is the person's tick (W-23); a refund
  * over the connector cap is refused loudly — Ami may never offer one past
@@ -170,7 +187,14 @@ export async function dispatchDraft(
       if (!connectors.slack) {
         providerFailure = 'No Slack connection to send through.';
       } else if (route.externalThreadId) {
-        const result = await connectors.slack.postReply(route.externalThreadId, claimed.body);
+        // C-11: the reply carries its channel and thread with it — Slack's
+        // chat.postMessage takes both, and a thread ts alone cannot be
+        // resolved back to a channel.
+        const result = await connectors.slack.postReply({
+          channelId: route.externalChannelId,
+          threadId: route.externalThreadId,
+          text: claimed.body,
+        });
         if (result.ok) {
           externalThreadId = route.externalThreadId;
         } else {
@@ -205,6 +229,7 @@ export async function dispatchDraft(
     sentByUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
     approvedByUserId: claimed.senderType === 'ami' ? claimed.approvedById : null,
     externalThreadId: externalThreadId ?? null,
+    externalChannelId: route.externalChannelId,
     createdAt: now,
   });
   await recordActivity(db, {
@@ -244,7 +269,7 @@ export async function dispatchDraft(
 /** Sweep every due pending send (the catch-up cron's flush, W-24/W-27). */
 export async function dispatchDueDrafts(
   db: AnyDb,
-  connectors: AmiSendConnectors,
+  connectors: AmiSendConnectorsProvider,
   now?: Date,
 ): Promise<{ sent: number; failed: number }> {
   const at = now ?? new Date();
@@ -252,11 +277,15 @@ export async function dispatchDueDrafts(
   let sent = 0;
   let failed = 0;
   for (const { draft, conversation: conversationRow } of due) {
-    const outcome = await dispatchDraft(db, connectors, {
-      organizationId: conversationRow.organizationId,
-      draftId: draft.id,
-      now: at,
-    });
+    const outcome = await dispatchDraft(
+      db,
+      await connectorsFor(connectors, db, conversationRow.organizationId),
+      {
+        organizationId: conversationRow.organizationId,
+        draftId: draft.id,
+        now: at,
+      },
+    );
     if (outcome === 'sent') sent += 1;
     if (outcome === 'failed') failed += 1;
   }
@@ -266,7 +295,7 @@ export async function dispatchDueDrafts(
 /** Flush any due pending send on one conversation before its screen renders. */
 export async function flushDueDraftForConversation(
   db: AnyDb,
-  connectors: AmiSendConnectors,
+  connectors: AmiSendConnectorsProvider,
   input: { organizationId: string; conversationId: string; now?: Date },
 ): Promise<void> {
   const at = input.now ?? new Date();
@@ -274,7 +303,7 @@ export async function flushDueDraftForConversation(
   for (const { draft, conversation: conversationRow } of due) {
     if (draft.conversationId !== input.conversationId) continue;
     if (conversationRow.organizationId !== input.organizationId) continue;
-    await dispatchDraft(db, connectors, {
+    await dispatchDraft(db, await connectorsFor(connectors, db, input.organizationId), {
       organizationId: input.organizationId,
       draftId: draft.id,
       now: at,

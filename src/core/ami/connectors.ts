@@ -4,6 +4,7 @@
  * actions free of provider imports. Tests pass their own doubles instead.
  */
 import { getEnv } from '@/env';
+import { getConnector } from '@/data-access/setup';
 import { createAmiModel } from '@/integrations/ami';
 import { createGmailConnector } from '@/integrations/gmail';
 import { createSlackConnector } from '@/integrations/slack';
@@ -39,8 +40,11 @@ function optionalConnector<T>(provider: string, build: () => T): T | undefined {
   }
 }
 
-/** The connectors a signed-in edge or cron uses against the live providers. */
-export function amiLiveConnectors(gmailAccessToken?: string): AmiLiveConnectors {
+/** The connectors a signed-in edge uses against the live providers. */
+export function amiLiveConnectors(options?: {
+  gmailAccessToken?: string;
+  slackBotToken?: string;
+}): AmiLiveConnectors {
   const mode = resolveAdapterMode(getEnv());
   // W-39: in a real mode the Gmail connector rides the consent token the
   // callback stored. Without one there is no connection — the send path
@@ -49,16 +53,46 @@ export function amiLiveConnectors(gmailAccessToken?: string): AmiLiveConnectors 
   const gmail =
     mode === 'emulated'
       ? createGmailConnector(mode)
-      : gmailAccessToken
+      : options?.gmailAccessToken
         ? optionalConnector('gmail', () =>
-            createGmailConnector(mode, undefined, { accessToken: gmailAccessToken }),
+            createGmailConnector(mode, undefined, { accessToken: options.gmailAccessToken }),
+          )
+        : undefined;
+  // C-11: the Slack connector rides the bot token the connect flow stored,
+  // the same seam as Gmail's consent token.
+  const slack =
+    mode === 'emulated'
+      ? createSlackConnector(mode)
+      : options?.slackBotToken
+        ? optionalConnector('slack', () =>
+            createSlackConnector(mode, undefined, { botToken: options.slackBotToken }),
           )
         : undefined;
   return {
     stripe: optionalConnector('stripe', () => createStripeConnector(mode)),
     gmail,
-    slack: optionalConnector('slack', () => createSlackConnector(mode)),
+    slack,
   };
+}
+
+/**
+ * The live connectors for one organization's send, built from the tokens
+ * its connector rows hold (Gmail's consent token W-39, Slack's bot token
+ * C-11). The catch-all cron dispatches drafts across organizations, so it
+ * cannot pass one fixed set — each draft's send builds its own.
+ */
+export async function amiLiveConnectorsForOrganization(
+  db: Parameters<typeof getConnector>[0],
+  organizationId: string,
+): Promise<AmiLiveConnectors> {
+  const [gmailConnection, slackConnection] = await Promise.all([
+    getConnector(db, { organizationId, kind: 'gmail' }),
+    getConnector(db, { organizationId, kind: 'slack' }),
+  ]);
+  return amiLiveConnectors({
+    gmailAccessToken: gmailConnection?.accessToken ?? undefined,
+    slackBotToken: slackConnection?.accessToken ?? undefined,
+  });
 }
 
 /** The Ami model the edges answer with (decision 0005: mode dispatch). */

@@ -111,7 +111,20 @@ describe('ConversationPage under the production adapter set', () => {
     expect(flush.calls).toHaveLength(1);
     const call = flush.calls[0];
     expect(call).toBeDefined();
-    const connectors = call![1];
+    // The page passes the per-organization builder now: resolving it with
+    // the mocked (connectionless) db yields the production set — the real
+    // Stripe connector (#74), with Slack and Gmail absent for want of a
+    // stored token (W-39, C-11) — never a throw into the render path.
+    const connectors = await (
+      call![1] as (
+        db: unknown,
+        orgId: string,
+      ) => Promise<{
+        stripe?: unknown;
+        gmail?: unknown;
+        slack?: unknown;
+      }>
+    )({}, 'org-1');
     expect(connectors.stripe).toBeDefined();
     expect(connectors.gmail).toBeUndefined();
     expect(connectors.slack).toBeUndefined();
