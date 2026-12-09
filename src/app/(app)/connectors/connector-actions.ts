@@ -20,6 +20,7 @@ import {
   saveStarterPrompts,
   saveWidgetSites,
   startGithubConnect,
+  startNotionConnect,
   startSlackConnect,
 } from '@/core/connectors/connect';
 import { isConnectorKind } from '@/core/connectors/copy';
@@ -93,10 +94,17 @@ export async function connectStripeAction(
   return actionOk(null);
 }
 
-/** W-55: Connect Notion through its read-only double; deployed environments refuse (decision 0016). */
+/** W-55: Connect Notion. Redirects to Notion's OAuth page when the app's
+ * credentials are set (decision 0019); the double connects in place on CI
+ * and sandboxes, and a deployed environment without credentials refuses
+ * with the decision 0017 words. */
 export async function connectNotionAction(): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  const result = await connectNotion(db, getEnv(), { organizationId, connectedById: userId });
+  const env = getEnv();
+  const start = startNotionConnect(env, organizationId);
+  if (start.mode === 'redirect') return actionOk({}, { url: start.url });
+  if (start.mode === 'unconfigured') return actionFail(start.reason);
+  const result = await connectNotion(db, env, { organizationId, connectedById: userId });
   if (!result.ok) return actionFail(result.reason);
   revalidatePath('/connectors');
   return actionOk({});

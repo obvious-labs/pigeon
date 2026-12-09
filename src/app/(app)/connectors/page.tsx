@@ -28,6 +28,7 @@ import { getEnv } from '@/env';
 const CONNECT_FLAGS: Record<string, string> = {
   'slack-failed': 'Slack could not be connected just now. Try again from its card.',
   'github-failed': 'GitHub could not be connected just now. Try again from its card.',
+  'notion-failed': 'Notion could not be connected just now. Try again from its card.',
 };
 
 /**
