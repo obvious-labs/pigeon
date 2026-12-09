@@ -119,7 +119,7 @@ export function Sidebar({
             {hole.name}
           </SideItem>
         ))}
-        <SideItem kind="pigeonhole" href="/pigeonhole-settings?new=1">
+        <SideItem kind="pigeonhole" new href="/pigeonhole-settings?new=1">
           <span className="side-new-mark" aria-hidden="true">
             +
           </span>

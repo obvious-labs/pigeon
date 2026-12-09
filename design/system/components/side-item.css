@@ -22,6 +22,15 @@
   color: var(--ground);
 }
 
+/* The new-pigeonhole row reads muted and brightens on hover. */
+.pg-side-item--new {
+  color: var(--dark-text-meta);
+}
+
+.pg-side-item--new:hover {
+  color: var(--ground);
+}
+
 .pg-side-item[aria-current='page'] {
   background: var(--raised);
   font-weight: var(--weight-semibold);
