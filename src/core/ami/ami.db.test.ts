@@ -25,6 +25,7 @@ import {
 } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import {
+  activityLog,
   amiDraft,
   conversation,
   customer,
@@ -550,6 +551,47 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         }),
       ).rejects.toThrow(/over the connector cap/);
       expect(stripe.refunds).toHaveLength(0);
+    });
+
+    it('a refund tick with no Stripe connection sends the reply and records the refund as not run (regression: the production 500, PR #61)', async () => {
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'A refund with no Stripe connector.',
+        refundAmountCents: 5800,
+        refundChargeId: 'ch-duplicate',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: draft.id,
+        approvedById: userId,
+        refundApproved: true,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+
+      // The degraded connector set an edge builds when the production
+      // Stripe adapter is unimplemented (decision 0008): the reply still
+      // goes out and the refund is recorded as not run, never thrown.
+      const outcome = await dispatchDraft(
+        db,
+        { gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+      expect(outcome).toBe('sent');
+      expect(gmail.outbox).toHaveLength(1);
+      expect(stripe.refunds).toHaveLength(0);
+      const logged = await db
+        .select()
+        .from(activityLog)
+        .where(eq(activityLog.conversationId, conv.id));
+      const refundEntry = logged.find((row) => row.action === 'refunded');
+      expect(refundEntry?.detail).toBe('Stripe did not refund: no Stripe connection');
     });
   });
 });

@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Regression (PR #61, the conversation-detail 500): the page eagerly built
+ * the live connectors in the render path, and in production mode the
+ * unimplemented Stripe adapter threw AdapterNotImplementedError before the
+ * page could render or fall back to notFound. The page must render with
+ * the production-mode adapter set — an unimplemented connector degrades
+ * the connector-derived evidence gracefully (decision 0008).
+ */
+
+const flush = vi.hoisted(() => ({
+  calls: [] as Array<[unknown, { stripe?: unknown; gmail?: unknown; slack?: unknown }, unknown]>,
+}));
+
+vi.mock('@/env', () => ({
+  getEnv: () => ({
+    appEnv: 'production',
+    appUrl: 'https://www.trypigeon.app',
+    envId: 'production',
+    databaseUrl: 'postgres://db.example.com:5432/pigeon',
+    allowTestSignIn: false,
+  }),
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+
+vi.mock('@/auth/session', () => ({
+  requireAuthSession: async () => ({ user: { id: 'user-1', name: 'Wren Tomblin' } }),
+}));
+
+vi.mock('@/db', () => ({
+  getDb: () => ({}),
+}));
+
+vi.mock('@/core/workspace', () => ({
+  resolveWorkspaceId: async () => 'org-1',
+}));
+
+vi.mock('@/core/ami/send', () => ({
+  flushDueDraftForConversation: async (...args: (typeof flush.calls)[number]) => {
+    flush.calls.push(args);
+  },
+}));
+
+vi.mock('@/core/conversations/detail', () => ({
+  getConversationDetail: async () => ({
+    id: 'conv-1',
+    subject: 'A question about Bird Seed',
+    status: 'open',
+    sortConfidence: 95,
+    snoozedUntil: null,
+    holdingReplySentAt: null,
+    assignedTo: null,
+    customer: { name: 'Kaya Kimura', email: 'kaya@example.com' },
+    pigeonhole: { id: 'hole-1', name: 'Billing', nameKey: 'billing', autonomy: 'ask_first' },
+    facts: [],
+  }),
+}));
+
+vi.mock('@/core/conversations/queue', () => ({
+  getInboxSidebar: async () => ({ pigeonholes: [] }),
+  listInboxRows: async () => [],
+  listPigeonholeRows: async () => [],
+}));
+
+vi.mock('@/features/inbox/view', () => ({
+  customerFactRows: () => [],
+  firstNameOf: (name: string) => name.split(' ')[0] ?? name,
+  toDraftCardView: () => null,
+  toEvidenceView: () => [],
+  toLowConfidenceView: () => null,
+  toQueueRowView: () => ({}),
+  toThreadMessageViews: () => [],
+}));
+
+describe('ConversationPage under the production adapter set', () => {
+  beforeEach(() => {
+    flush.calls.length = 0;
+  });
+
+  it('renders with the production adapter set, degrading the unimplemented connectors', async () => {
+    const page = (await import('./page')).default;
+    const element = await page({
+      params: Promise.resolve({ hole: 'all', conversationId: 'conv-1' }),
+    });
+    expect(element).toBeTruthy();
+
+    // The flush ran against the production adapter set: the real Stripe
+    // connector (#74), with Slack (unimplemented) and Gmail (no consent
+    // token) present as absent — never as a throw into the render path.
+    expect(flush.calls).toHaveLength(1);
+    const call = flush.calls[0];
+    expect(call).toBeDefined();
+    const connectors = call![1];
+    expect(connectors.stripe).toBeDefined();
+    expect(connectors.gmail).toBeUndefined();
+    expect(connectors.slack).toBeUndefined();
+  });
+});
