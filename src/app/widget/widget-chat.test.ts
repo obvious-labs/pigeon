@@ -39,6 +39,22 @@ describe('the widget refusal screens (C-10)', () => {
     expect(html).not.toContain('This chat is not set up');
     expect(html).not.toContain('Try again later');
   });
+
+  // The host launcher hides itself while the panel is open, so without a
+  // close control a refused visitor could only reload the page. The close
+  // control is a build-owner-directed divergence from customer.html's C-10
+  // states, which draw none.
+  it('renders the same Close as the chat on the no-key screen', () => {
+    const html = render({ allowed: false, reason: 'not_set_up' });
+    expect(html).toContain('class="pg-widget-close"');
+    expect(html).toContain('aria-label="Close chat"');
+  });
+
+  it('renders the same Close as the chat on the not-allowed screen', () => {
+    const html = render({ allowed: false, reason: 'not_allowed' });
+    expect(html).toContain('class="pg-widget-close"');
+    expect(html).toContain('aria-label="Close chat"');
+  });
 });
 
 describe('"Talk to a person" (C-8)', () => {
