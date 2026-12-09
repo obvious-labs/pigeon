@@ -13,7 +13,11 @@ import { createGmailConnector } from '@/integrations/gmail';
 import { createSignupAlertSender } from '@/integrations/signup-alert';
 import type { SignupAlertSender } from '@/integrations/signup-alert/types';
 import { createAmiModel } from '@/integrations/ami';
-import { resolveAdapterMode, type AdapterMode } from '@/integrations/modes';
+import {
+  resolveAdapterMode,
+  assertNotEmulatedOnDeployed,
+  type AdapterMode,
+} from '@/integrations/modes';
 import { getEnv, type Env } from '@/env';
 import type { AnyDb } from '@/data-access/types';
 import {
@@ -330,6 +334,9 @@ export async function runSetupRead(
   if (!organization) return { error: 'Workspace not found.' };
   const gmail = await getConnector(db, { organizationId: input.organizationId, kind: 'gmail' });
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
+  // Decision 0008's guard: a deployed environment never reads mail through
+  // the emulated double, however the mode was chosen.
+  assertNotEmulatedOnDeployed({ appEnv: input.env.appEnv }, mode);
   // Emulated mode needs no consent token (the scripted double reads a
   // scripted inbox); a real mode reads the real Gmail, so connected means
   // the callback stored its token.

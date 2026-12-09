@@ -284,6 +284,40 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(result).toEqual({ error: NO_MAILBOX_ERROR, notConnected: true });
     });
 
+    /**
+     * The demo-mailbox verdict (todo_O780tOC1, 2026-12-09): the emulated
+     * double must be unreachable for a mailbox read in a deployed
+     * environment, even when a caller forces the mode past
+     * resolveAdapterMode. Without the guard this test fails — the read
+     * served the scripted inbox to a production env (decision 0008, the
+     * reverse direction of the startup guard).
+     */
+    it('refuses the emulated adapter for a mailbox read in a deployed environment, even when the mode is forced', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await upsertConnector(db, {
+        organizationId: organization.id,
+        kind: 'gmail',
+        state: 'connected',
+        scopes: 'read,send',
+        externalAccount: 'support@example.com',
+      });
+      const holes = await listPigeonholes(db, organization.id);
+      const billing = holes.find((hole) => hole.nameKey === 'billing');
+      expect(billing).toBeDefined();
+      await expect(
+        runSetupRead(db, {
+          env: REAL_ENV,
+          mode: 'emulated',
+          organizationId: organization.id,
+          gmailEmulated: createGmailDouble(),
+          amiEmulated: createAmiDouble({ sorting: { pigeonholeId: billing!.id, confidence: 95 } }),
+        }),
+      ).rejects.toThrow(/emulated adapter cannot serve a mailbox read/);
+    });
+
     it('returns a sentence, not a throw, when a real-mode adapter cannot run', async () => {
       const organization = await ensureWorkspaceForUser(db, {
         id: userId,
