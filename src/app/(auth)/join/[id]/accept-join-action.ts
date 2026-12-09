@@ -1,19 +1,14 @@
 'use server';
 
-import { randomBytes } from 'node:crypto';
-
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { getAuth, SIGN_IN_LINK_TTL_SECONDS } from '@/auth';
+import { getAuth } from '@/auth';
 import { readAuthSession } from '@/auth/session';
-import { personDisplayName } from '@/core/setup/naming';
 import { acceptInvitation } from '@/core/team/service';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 import { getInvitationDetail } from '@/data-access/team';
-import { insertMagicLinkVerification } from '@/data-access/setup';
-import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
 
 /**
  * The "Join <workspace>" server action (W-61, W-79): the app edge for one
@@ -42,17 +37,14 @@ export async function acceptInvitationAction(invitationId: string): Promise<void
 }
 
 /**
- * The signed-out half of one-click join (W-61): the invitation email already
- * proved the address — the link was sent to it and nothing else can produce
- * it — so the click signs the person in and accepts in the same action. No
- * second email, no verification step: "Press the button and you're in."
- *
- * The sign-in itself goes through Better Auth's real magic-link verify
- * endpoint, driven server-side: the same single-use verification row the
- * emailed link would carry, the same session creation, the same cookies —
- * copied onto this action's response. A forged POST to this action without
- * the invitation's id joins nothing; a valid id still only ever joins the
- * address the invitation was sent to.
+ * The signed-out half of one-click join (W-61). The invitation id is the
+ * only credential this action sees — and an id leaks (the inviter chooses
+ * the address, and the inviter's own team screen carries the id in its
+ * payload) — so the id may spend an email, never mint a session: the action
+ * asks Better Auth's real magic-link sign-in endpoint to email the invited
+ * address and lands the person back on the link. The emailed link stays the
+ * only proof of the address; its click signs the recipient in (single use,
+ * 15 minutes) and the acceptance runs against that session.
  */
 export async function joinInvitationAction(invitationId: string): Promise<void> {
   const existing = await readAuthSession();
@@ -62,8 +54,7 @@ export async function joinInvitationAction(invitationId: string): Promise<void> 
     await acceptInvitationAction(invitationId);
   }
 
-  const db = getDb();
-  const detail = await getInvitationDetail(db, invitationId);
+  const detail = await getInvitationDetail(getDb(), invitationId);
   const invitation = detail?.invitation;
   if (
     !detail ||
@@ -76,50 +67,26 @@ export async function joinInvitationAction(invitationId: string): Promise<void> 
     redirect(`/join/${invitationId}`);
   }
 
-  const token = randomBytes(24).toString('hex');
-  await insertMagicLinkVerification(db, {
-    token,
-    email: invitation.email,
-    name: personDisplayName(null, invitation.email),
-    expiresAt: new Date(Date.now() + SIGN_IN_LINK_TTL_SECONDS * 1000),
-  });
-
-  // Verify server-side: the endpoint creates the user (the auth create-hook
-  // fills the name), the session, and the cookies on its response.
+  // Same-origin POST to the real sign-in endpoint, carrying the action
+  // request's own headers — Better Auth's origin check reads them.
   const requestHeaders = await headers();
   const origin = requestHeaders.get('origin') ?? getEnv().appUrl;
-  const verifyUrl = new URL('/api/auth/magic-link/verify', origin);
-  verifyUrl.searchParams.set('token', token);
-  // A relative callback keeps the person on this origin; Better Auth allows
-  // relative paths for callback URLs.
-  verifyUrl.searchParams.set('callbackURL', `/join/${invitationId}`);
-  const verified = await getAuth().handler(
-    new Request(verifyUrl, { redirect: 'manual', headers: requestHeaders }),
+  const requested = await getAuth().handler(
+    new Request(new URL('/api/auth/sign-in/magic-link', origin), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify({
+        email: invitation.email,
+        callbackURL: `/join/${invitationId}`,
+        errorCallbackURL: `/join/${invitationId}`,
+      }),
+    }),
   );
-  const setCookies = verified.headers.getSetCookie();
-  if (setCookies.length === 0 || !verified.headers.get('location')) {
-    // The verify refused (unknown token, rate limit): back to the link page,
-    // which still renders the live invitation.
+  if (!requested.ok) {
+    // The send was refused (an email fault, a rate limit): back to the link
+    // page, where the person can press Join again.
     redirect(`/join/${invitationId}`);
   }
-
-  // Copy the session cookies onto this action's response — the same writes
-  // the nextCookies plugin makes for Better Auth's own routes.
-  const cookieStore = await cookies();
-  for (const setCookie of setCookies) {
-    parseSetCookieHeader(setCookie).forEach((value, key) => {
-      if (!key) return;
-      cookieStore.set(key, value.value, toCookieOptions(value));
-    });
-  }
-
-  const result = await acceptInvitation(db, {
-    invitationId,
-    actingEmail: invitation.email,
-  });
-  if (!result.ok) {
-    // Lost a race — another tab accepted first. The link page says so.
-    redirect(`/join/${invitationId}`);
-  }
-  redirect('/inbox/all');
+  // The sign-in link is on its way to the invited address; the page says so.
+  redirect(`/join/${invitationId}?sent=1`);
 }
