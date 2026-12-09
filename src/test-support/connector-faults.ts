@@ -14,8 +14,37 @@ import type { FaultKind } from '@/integrations/faults';
  * the 404 is the whole defense.
  */
 
+/**
+ * The armed fault is stored on `globalThis`, not in module scope. Next.js
+ * bundles each server entry separately, so this module exists once per
+ * bundle (the route handler's copy, the connectors page's copy, the email
+ * send path's copy — seen in the build output as distinct chunks). A
+ * module-level `let armed` would therefore be a different state per bundle:
+ * a fault armed through the route never reached the connect flows (the T7
+ * finding). `globalThis` is process-wide, so every copy reads the same
+ * state.
+ */
+
 /** The armed connector fault, or undefined when connects pass through. */
-let armed: { target?: string; kind: FaultKind; message?: string } | undefined;
+interface ArmedFault {
+  target?: string;
+  kind: FaultKind;
+  message?: string;
+}
+
+/** Where the process-wide state lives, shared by every bundle copy. */
+const STORE_KEY = '__pigeon_connectorFault';
+
+function globalStore(): { armed?: ArmedFault } {
+  const host = globalThis as typeof globalThis & { [STORE_KEY]?: { armed?: ArmedFault } };
+  host[STORE_KEY] ??= {};
+  return host[STORE_KEY];
+}
+
+/** The armed connector fault, or undefined when connects pass through. */
+function readArmed(): ArmedFault | undefined {
+  return globalStore().armed;
+}
 
 /**
  * Arm the connector fault. `target` scopes it to one connector kind
@@ -27,18 +56,17 @@ export function armConnectorFault(
   kind: FaultKind,
   message?: string,
 ): void {
-  armed = { target, kind, message };
+  globalStore().armed = { target, kind, message };
 }
 
 /** Back to healthy connects. */
 export function resetConnectorFault(): void {
-  armed = undefined;
+  globalStore().armed = undefined;
 }
 
 /** The armed fault as a plain record for the route's response, or undefined. */
-export function connectorFaultState():
-  { target?: string; kind: FaultKind; message?: string } | undefined {
-  return armed;
+export function connectorFaultState(): ArmedFault | undefined {
+  return readArmed();
 }
 
 /**
@@ -48,7 +76,7 @@ export function connectorFaultState():
 export function takeConnectorFault(
   target: string,
 ): { kind: FaultKind; message: string } | undefined {
-  const fault = armed;
+  const fault = readArmed();
   if (!fault) return undefined;
   if (fault.target && fault.target !== target) return undefined;
   return {

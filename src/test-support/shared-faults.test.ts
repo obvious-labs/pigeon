@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   armSharedFault,
@@ -45,5 +45,26 @@ describe('the shared fault state', () => {
     expect(sharedFaultState()).toEqual({ kind: 'down', message: 'the provider is down' });
     resetSharedFault();
     expect(sharedFaultState()).toBeUndefined();
+  });
+
+  /**
+   * The bundle split itself: re-import the module into a fresh registry
+   * (what Next.js's per-entry bundles do to this file — the fault route's
+   * copy and the email send path's copy are different instances) and arm
+   * through one copy, consult through the other. A module-scope `armed`
+   * fails this — globalThis passes it.
+   */
+  it('shares the armed fault between separately-loaded copies', async () => {
+    const routeCopy = await import('./shared-faults');
+    routeCopy.armSharedFault('down');
+
+    vi.resetModules();
+    const sendCopy = await import('./shared-faults');
+
+    expect(sendCopy.sharedFaultState()).toEqual({ kind: 'down', message: undefined });
+    expect(sendCopy.takeSharedFault()?.kind).toBe('down');
+
+    sendCopy.resetSharedFault();
+    expect(routeCopy.sharedFaultState()).toBeUndefined();
   });
 });
