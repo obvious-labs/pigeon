@@ -91,4 +91,23 @@ describe('WidgetChat email form placement (C-8 overlap regression)', () => {
     const wrapper = source.match(/flexDirection: 'column',[\s\S]{0,200}/)?.[0] ?? '';
     expect(wrapper, 'the log wrapper must not set minHeight: 0').not.toContain('minHeight: 0');
   });
+
+  it('keeps the reply poll alive when no message changes (C-8)', () => {
+    // The poll must reschedule itself for as long as the person phase
+    // lasts. Keying the effect on messages.length let the chain die after
+    // one empty poll, and a person's reply landing minutes later never
+    // reached the chat until the visitor typed again.
+    const effect =
+      source.match(
+        /useEffect\(\(\) => \{[\s\S]{0,900}?person[\s\S]{0,900}?\}, \[[^\]]*\]\)/,
+      )?.[0] ?? '';
+    expect(effect, 'the poll effect must be found').not.toBe('');
+    expect(
+      effect,
+      'the poll effect must not depend on messages.length (a dormant chain)',
+    ).not.toMatch(/messages\.length\]\)/);
+    expect(effect, 'the poll must reschedule itself even when it brings nothing new').toMatch(
+      /setTimeout\(poll, 4000\)/,
+    );
+  });
 });

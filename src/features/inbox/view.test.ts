@@ -168,7 +168,56 @@ describe('toDraftCardView across the answer states', () => {
       }) as unknown as ConversationDetail,
       'Wren Castellanos',
     );
-    expect(view).toMatchObject({ kind: 'sending', draftId: 'dft-2', undoSeconds: 8 });
+    expect(view).toMatchObject({
+      kind: 'sending',
+      draftId: 'dft-2',
+      undoSeconds: 8,
+      title: 'Sent',
+    });
+  });
+
+  it('keeps the refund words on a pending send that actually refunds (W-39)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-2b',
+          body: 'Sorry about the double charge — the refund is on its way.',
+          status: 'pending_send',
+          senderType: 'ami',
+          refundAmountCents: 5800,
+          refundApproved: true,
+          undoDeadline: null,
+          refundChargeId: 'ch_1',
+          failureMessage: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view).toMatchObject({ kind: 'sending', title: 'Sent, and the refund is on its way' });
+  });
+
+  it('drops the refund words when the send was approved without the refund box (W-39)', () => {
+    // The dispatch refunds only when refundApproved is true (send.ts), so
+    // the toast must not promise one for an approved-without-refund send.
+    const view = toDraftCardView(
+      answerDetail({
+        draft: {
+          id: 'dft-2c',
+          body: 'Sorry about the double charge.',
+          status: 'pending_send',
+          senderType: 'ami',
+          refundAmountCents: 5800,
+          refundApproved: false,
+          undoDeadline: null,
+          refundChargeId: 'ch_1',
+          failureMessage: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view).toMatchObject({ kind: 'sending', title: 'Sent' });
   });
 
   it('maps a sent draft to the refund-done notice (#inbox-sent)', () => {

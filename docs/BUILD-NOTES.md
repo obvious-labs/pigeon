@@ -388,3 +388,8 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - Step 3 no longer draws a Gmail row (the prototype's connector list is Stripe, Notion, Sentry, Linear, GitHub); the connected count reads "1 of 3 connected." when Gmail consented in step 1.
 - Sign-in's title renders at the prototype's h1 size (28px bold); Tailwind preflight had stripped the heading defaults.
 
+### Learned by the carried T14 fixes (reply poll, honest toast, todo_FznXRsVH, 2026-12-09)
+
+- **The visitor reply poll must reschedule itself, not ride `messages.length`.** The poll effect keyed its re-run on `messages.length`, so the 4-second chain died after the first poll that brought nothing new — and a person's reply lands minutes after the handoff, when no message has changed in between. The chat then showed the holding line forever; the reply only surfaced if the visitor typed again. The chain now re-arms every 4 seconds for as long as the person phase lasts (`src/app/widget/WidgetChat.tsx`), and `widget-chat-layout.test.ts` pins the contract: no `messages.length` dep, a self-rescheduling poll.
+- **The sent/undo toast reads the refund words only when a refund actually rides the send.** The view picked `AMI_COPY.sentBanner` off `refundAmountCents` alone, while the dispatch (send.ts) refunds only `refundApproved` sends — so an approved-without-refund draft toasted "Sent, and the refund is on its way" with nothing going out, and the T14 walk saw the same words on a plain no-refund Wren reply. `toDraftCardView` now requires `refundApproved` for the refund words; pinned in `view.test.ts` for all three cases (person reply, refunding send, approved-without-refund).
+>>>>>>> c4af73e (docs(build-notes): record the reply-poll and toast-copy lessons)

@@ -104,11 +104,15 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
   const api = (path: string) => `/api/widget/${path}?key=${encodeURIComponent(widgetKey)}`;
 
   // While a person holds the thread, poll so their reply arrives in the
-  // same chat (C-8). The effect re-runs on each message change, spacing
-  // the next poll 4 seconds behind the last.
+  // same chat (C-8). The chain reschedules every 4 seconds for as long as
+  // the person phase lasts — keying it on messages.length would stop after
+  // one empty poll, and a person's reply can land minutes after the
+  // handoff, when no message has changed in between.
   useEffect(() => {
     if (phase !== 'person' || !conversationId) return;
-    const timer = setTimeout(async () => {
+    let timer: ReturnType<typeof setTimeout>;
+    let alive = true;
+    const poll = async () => {
       try {
         const response = await fetch(
           `${api('messages')}&conversationId=${encodeURIComponent(conversationId)}&visitorToken=${encodeURIComponent(visitorToken())}`,
@@ -120,9 +124,14 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
       } catch {
         // The next poll catches it; a missed poll is not an error to show.
       }
-    }, 4000);
-    return () => clearTimeout(timer);
-  }, [phase, conversationId, messages.length]);
+      if (alive) timer = setTimeout(poll, 4000);
+    };
+    timer = setTimeout(poll, 4000);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [phase, conversationId]);
 
   // C-9: the visitor closed the page with an address on file after a
   // person's reply went unseen. A keepalive beacon survives the unload;

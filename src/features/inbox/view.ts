@@ -224,12 +224,14 @@ export function toDraftCardView(
       ? Math.max(0, Math.ceil((draft.undoDeadline.getTime() - Date.now()) / 1000))
       : null;
     // W-39: the banner reflects what is actually going out — the refund
-    // words only when a refund rides this send.
+    // words only when a refund rides this send. An approved-without-refund
+    // draft (box unticked) dispatches no refund (send.ts), so it reads the
+    // neutral line, never the refund words.
     return {
       kind: 'sending',
       draftId: draft.id,
       body: draft.body,
-      title: refundOffer ? AMI_COPY.sentBanner : AMI_COPY.sentReplyBanner,
+      title: refundOffer && draft.refundApproved ? AMI_COPY.sentBanner : AMI_COPY.sentReplyBanner,
       undoSeconds,
     };
   }
