@@ -1,8 +1,9 @@
 /**
- * The app route group's error boundary (W-63's render half): a render or
- * data error in any (app) page lands here instead of the framework's
- * unstyled crash, inside the signed-in shell. The reset retries the
- * segment; the prototype's kind voice, not an alarm.
+ * The app route group's error boundary (W-63's render half, Q-11's words):
+ * a render or data error in any (app) page lands here instead of the
+ * framework's unstyled crash, inside the signed-in shell (the layout keeps
+ * rendering around this boundary). The reset retries the segment; the
+ * prototype's words and the one thing to do, never the digest or cause.
  */
 'use client';
 
@@ -17,11 +18,11 @@ export default function AppError({
 }) {
   return (
     <EmptyState
-      title="Something went wrong"
+      title="Something went wrong on our side"
       titleAs="h1"
-      actions={<Button onClick={() => reset()}>Try again</Button>}
+      actions={<Button onClick={() => reset()}>Refresh</Button>}
     >
-      The screen did not load. Nothing was changed. Try again.
+      Refresh to try again. Nothing you did was lost.
     </EmptyState>
   );
 }
