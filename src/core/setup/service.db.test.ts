@@ -927,6 +927,29 @@ describe('setup service over PGlite with the scripted doubles', () => {
       const after = await listPigeonholes(db, organization.id);
       expect(after.find((hole) => hole.id === urgent.id)?.autonomy).toBe('send');
     });
+
+    it('A-11: the release sweep never rewrites the reserved holes', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+
+      await releaseAmi(
+        db,
+        organization.id,
+        { startingAutonomy: 'send' },
+        new Date('2026-12-08T12:00:00Z'),
+      );
+
+      const after = await listPigeonholes(db, organization.id);
+      // Shooed and Needs a human are the product's word that Ami never
+      // drafts or sends there; the starting choice applies to the holes
+      // Ami works in, never to these two.
+      expect(after.find((hole) => hole.nameKey === 'shooed')?.autonomy).toBe('no_reply');
+      expect(after.find((hole) => hole.nameKey === 'needs-a-human')?.autonomy).toBe('never');
+      // The sweep still reaches the holes Ami works in.
+      expect(after.find((hole) => hole.nameKey === 'billing')?.autonomy).toBe('send');
+    });
   });
 
   describe('step navigation (W-6)', () => {
