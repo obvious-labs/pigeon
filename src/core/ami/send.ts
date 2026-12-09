@@ -340,7 +340,10 @@ export async function takeOverDraft(
   if (!draft) {
     return 'not_found';
   }
-  const taken = await setDraftAside(db, input.draftId);
+  const taken = await setDraftAside(db, {
+    organizationId: input.organizationId,
+    draftId: input.draftId,
+  });
   if (taken) {
     await recordActivity(db, {
       organizationId: input.organizationId,
@@ -399,6 +402,14 @@ export async function sendComposerReply(
   },
 ): Promise<{ draftId: string } | undefined> {
   const now = input.now ?? new Date();
+  // The conversation id is client-supplied (W-27's composer); a reply may
+  // only land on a conversation the caller's workspace owns. Without this,
+  // a foreign id sends to another workspace's customer and discards its
+  // pending draft.
+  const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
+  if (!conversationRow) {
+    return undefined;
+  }
   const draft = await createAmiDraft(db, {
     organizationId: input.organizationId,
     conversationId: input.conversationId,
@@ -438,6 +449,7 @@ export async function retryFailedDraft(
     return 'not_found';
   }
   const retried = await retryDraftForSend(db, {
+    organizationId: input.organizationId,
     draftId: input.draftId,
     undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
   });

@@ -55,7 +55,16 @@ export async function listWorkspaceActivity(
     })
     .from(activityLog)
     .leftJoin(user, eq(activityLog.actorUserId, user.id))
-    .leftJoin(conversation, eq(activityLog.conversationId, conversation.id))
+    // The conversation join stays inside the workspace: a row written with a
+    // foreign conversation id must not surface that conversation's subject,
+    // customer or pigeonhole through this feed (W-63).
+    .leftJoin(
+      conversation,
+      and(
+        eq(activityLog.conversationId, conversation.id),
+        eq(conversation.organizationId, activityLog.organizationId),
+      ),
+    )
     .leftJoin(customer, eq(conversation.customerId, customer.id))
     .leftJoin(pigeonhole, eq(conversation.pigeonholeId, pigeonhole.id))
     .where(eq(activityLog.organizationId, organizationId))

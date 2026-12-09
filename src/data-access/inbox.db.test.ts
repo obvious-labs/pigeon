@@ -14,6 +14,11 @@ import {
   recordActivity,
   reopenConversation,
   snoozeConversation,
+  setDraftAside,
+  editDraft,
+  retryDraftForSend,
+  getLatestDraft,
+  listFactsForDraft,
   undoDraftSend,
 } from './inbox';
 import { findConversationRows } from './queue';
@@ -58,6 +63,7 @@ describe('inbox data access (seeded PGlite)', () => {
   let otherHoleId: string;
   let userId: string;
   let otherUserId: string;
+  let otherCustomerId: string;
 
   beforeEach(async () => {
     const opened = await testDb();
@@ -81,6 +87,11 @@ describe('inbox data access (seeded PGlite)', () => {
     otherOrgId = must(orgs[1], 'organization').id;
     holeId = must(holes[0], 'pigeonhole').id;
     otherHoleId = must(holes[1], 'pigeonhole').id;
+    const otherCustomers = await db
+      .insert(customer)
+      .values(buildCustomer({ organizationId: otherOrgId }))
+      .returning();
+    otherCustomerId = must(otherCustomers[0], 'customer').id;
   });
 
   afterAll(async () => {
@@ -228,7 +239,9 @@ describe('inbox data access (seeded PGlite)', () => {
         conversationId: conv.id,
         body: 'second',
       });
-      expect((await getActiveDraft(db, conv.id))?.id).toBe('draft-2');
+      expect(
+        (await getActiveDraft(db, { organizationId: orgId, conversationId: conv.id }))?.id,
+      ).toBe('draft-2');
       const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, first.id));
       expect(must(rereads[0], 'draft').status).toBe('set_aside');
     });
@@ -318,6 +331,192 @@ describe('inbox data access (seeded PGlite)', () => {
       });
       const log = await listActivity(db, orgId, conv.id);
       expect(log.map((e) => e.action)).toEqual(['approved']);
+    });
+  });
+
+  describe('drafts never cross workspaces (audit finding 2)', () => {
+    /** A conversation the other workspace owns, with its own customer and hole. */
+    async function seedForeignConversation() {
+      const rows = await db
+        .insert(conversation)
+        .values(
+          buildConversation({
+            organizationId: otherOrgId,
+            pigeonholeId: otherHoleId,
+            customerId: otherCustomerId,
+          }),
+        )
+        .returning();
+      return must(rows[0], 'conversation');
+    }
+
+    it('createAmiDraft leaves a foreign conversation\u2019s drafts alone', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      // The attacker's workspace calls with the victim conversation's id.
+      await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: foreign.id,
+        body: 'mine',
+      });
+
+      // The victim's active draft was not set aside by the foreign call.
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').status).toBe('draft');
+    });
+
+    it('approveDraft does nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      const approved = await approveDraft(db, {
+        organizationId: orgId,
+        draftId: 'foreign-1',
+        approvedById: userId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
+      });
+      expect(approved).toBeUndefined();
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').status).toBe('draft');
+    });
+
+    it('undoDraftSend does nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+      await approveDraft(db, {
+        organizationId: otherOrgId,
+        draftId: 'foreign-1',
+        approvedById: otherUserId,
+        refundApproved: false,
+        undoDeadline: new Date(Date.now() + 10_000),
+      });
+
+      const undone = await undoDraftSend(db, {
+        organizationId: orgId,
+        draftId: 'foreign-1',
+        undoneById: userId,
+      });
+      expect(undone).toBeUndefined();
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').status).toBe('pending_send');
+    });
+
+    it('setDraftAside does nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      expect(await setDraftAside(db, { organizationId: orgId, draftId: 'foreign-1' })).toBe(false);
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').status).toBe('draft');
+    });
+
+    it('editDraft does nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      const edited = await editDraft(db, {
+        organizationId: orgId,
+        draftId: 'foreign-1',
+        body: 'attacker text',
+        editedById: userId,
+      });
+      expect(edited).toBeUndefined();
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').body).toBe('theirs');
+    });
+
+    it('retryDraftForSend does nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+      await db
+        .update(amiDraft)
+        .set({ status: 'failed', failureMessage: 'provider refused' })
+        .where(eq(amiDraft.id, 'foreign-1'));
+
+      const retried = await retryDraftForSend(db, {
+        organizationId: orgId,
+        draftId: 'foreign-1',
+        undoDeadline: new Date(Date.now() + 10_000),
+      });
+      expect(retried).toBeUndefined();
+      const rereads = await db.select().from(amiDraft).where(eq(amiDraft.id, 'foreign-1'));
+      expect(must(rereads[0], 'draft').status).toBe('failed');
+    });
+
+    it('getActiveDraft and getLatestDraft read nothing from another workspace\u2019s conversation', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      expect(
+        await getActiveDraft(db, { organizationId: orgId, conversationId: foreign.id }),
+      ).toBeUndefined();
+      expect(
+        await getLatestDraft(db, { organizationId: orgId, conversationId: foreign.id }),
+      ).toBeUndefined();
+      // The caller's own workspace still reads its drafts.
+      const mine = await seedConversation();
+      await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: mine.id,
+        body: 'mine',
+      });
+      expect(
+        (await getActiveDraft(db, { organizationId: orgId, conversationId: mine.id }))?.body,
+      ).toBe('mine');
+      expect(
+        (await getLatestDraft(db, { organizationId: orgId, conversationId: mine.id }))?.body,
+      ).toBe('mine');
+    });
+
+    it('listFactsForDraft returns nothing for another workspace\u2019s draft id', async () => {
+      const foreign = await seedForeignConversation();
+      await createAmiDraft(db, {
+        id: 'foreign-1',
+        organizationId: otherOrgId,
+        conversationId: foreign.id,
+        body: 'theirs',
+      });
+
+      expect(await listFactsForDraft(db, { organizationId: orgId, draftId: 'foreign-1' })).toEqual(
+        [],
+      );
     });
   });
 
