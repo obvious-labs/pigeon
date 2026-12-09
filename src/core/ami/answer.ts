@@ -7,6 +7,9 @@
  */
 import type { AnyDb } from '@/data-access/types';
 import type { AmiModel, LookupProvider } from '@/integrations/ami/types';
+import type { PlanId } from '@/integrations/billing/types';
+import { canAmiWork } from '@/core/billing/conversations';
+import { getOrCreateSubscription } from '@/data-access/billing';
 import {
   createAmiDecision,
   createAmiDraft,
@@ -26,7 +29,7 @@ import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
 const CONFIDENCE_FLOOR = 60;
 
 export type AnswerResult =
-  | { ok: true; outcome: 'sorted' | 'drafted' | 'sent_alone' | 'no_draft' | 'skipped' }
+  | { ok: true; outcome: 'sorted' | 'drafted' | 'sent_alone' | 'no_draft' | 'skipped' | 'paused' }
   | { ok: false; reason: 'model_down' | 'missing' };
 
 /**
@@ -57,6 +60,18 @@ export async function answerConversation(
   const org = await getOrganization(db, input.organizationId);
   if (!org?.setupFinishedAt) {
     return { ok: true, outcome: 'skipped' };
+  }
+  // W-67: past Fledgling's limit Ami pauses — the message arrived, and
+  // the conversation stays unsorted for the catch-up path to re-run when
+  // the count starts again or the workspace moves to Flock.
+  const billingRow = await getOrCreateSubscription(db, input.organizationId);
+  if (
+    !canAmiWork({
+      plan: billingRow.plan as PlanId,
+      conversationsUsed: billingRow.conversationsUsed,
+    })
+  ) {
+    return { ok: true, outcome: 'paused' };
   }
 
   let confidence: number;
@@ -171,9 +186,10 @@ export async function answerUnsortedConversations(
   ami: AmiModel,
   organizationId: string,
   now?: Date,
-): Promise<{ sorted: number; failed: number }> {
+): Promise<{ sorted: number; skipped: number; failed: number }> {
   const unsorted = await listUnsorted(db, organizationId);
   let sorted = 0;
+  let skipped = 0;
   let failed = 0;
   for (const conversationRow of unsorted) {
     const result = await answerConversation(db, ami, {
@@ -181,8 +197,9 @@ export async function answerUnsortedConversations(
       conversationId: conversationRow.id,
       now,
     });
-    if (result.ok) sorted += 1;
+    if (result.ok && result.outcome !== 'paused') sorted += 1;
+    else if (result.ok) skipped += 1;
     else failed += 1;
   }
-  return { sorted, failed };
+  return { sorted, skipped, failed };
 }

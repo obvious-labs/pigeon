@@ -184,7 +184,7 @@ describe('the Billing page view over the driven billing domain (PGlite)', () => 
     await startTrial(db, orgId, NOW);
     await completeCardCheckout(db, billing, orgId, TEST_CARD);
     double.declineNextPayment();
-    await recordPaymentFailure(db, billing, email, orgId, CHECKOUT_CONTEXT, null, NOW);
+    await recordPaymentFailure(db, email, orgId, CHECKOUT_CONTEXT, null, NOW);
     const v = await view();
     expect(v.kind).toBe('owner');
     if (v.kind !== 'owner' || !v.banner) return;

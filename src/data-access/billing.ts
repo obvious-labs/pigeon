@@ -4,7 +4,7 @@
  * `organizationId` and filters on it — scope by construction (AGENTS.md).
  * Amounts are cents, integers; what Stripe charged is the only source (W-77).
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { invoice, paymentCard, subscription } from '@/db/schema';
@@ -13,6 +13,20 @@ import type { AnyDb } from './types';
 export type SubscriptionRow = typeof subscription.$inferSelect;
 export type InvoiceRow = typeof invoice.$inferSelect;
 export type CardRow = typeof paymentCard.$inferSelect;
+
+/**
+ * Count one new conversation against the monthly meter (W-67): the count
+ * advances on every new conversation while Fledgling — messages keep
+ * arriving past the limit, and the counter tells the truth about it.
+ * The caller checks `shouldCountConversation` first.
+ */
+export async function countConversation(db: AnyDb, organizationId: string): Promise<void> {
+  await getOrCreateSubscription(db, organizationId);
+  await db
+    .update(subscription)
+    .set({ conversationsUsed: sql`${subscription.conversationsUsed} + 1` })
+    .where(eq(subscription.organizationId, organizationId));
+}
 
 /** The one subscription row per workspace; created on first read (W-65). */
 export async function getOrCreateSubscription(

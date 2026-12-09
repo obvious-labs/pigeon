@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { getConversation, getCustomer } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
+import { recordConversationStarted } from '@/core/billing/service';
 import {
   createCustomer,
   createIntakeConversation,
@@ -256,6 +257,15 @@ export async function intakeSlackMessage(
   });
   if (!created) {
     await touchConversation(db, organizationId, conversationId, sentAt);
+  }
+  if (created) {
+    // W-67: the meter counts every new conversation while Fledgling. A
+    // counting failure is visible, never an intake failure.
+    try {
+      await recordConversationStarted(db, organizationId);
+    } catch (error) {
+      console.error('conversation counting failed.', error);
+    }
   }
   return { ok: true, organizationId, conversationId, created };
 }

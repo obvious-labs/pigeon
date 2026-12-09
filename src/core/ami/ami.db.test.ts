@@ -1,7 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { answerConversation, answerUnsortedConversations } from './answer';
-import { createAmiDraft, claimDueDraftForDispatch, listFactsForDraft } from '@/data-access/inbox';
+import {
+  createAmiDraft,
+  claimDueDraftForDispatch,
+  getConversation,
+  listFactsForDraft,
+} from '@/data-access/inbox';
+import { updateSubscription } from '@/data-access/billing';
 import {
   approveDraftForSend,
   dispatchDraft,
@@ -198,6 +204,22 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     });
     expect(result).toEqual({ ok: true, outcome: 'no_draft' });
     expect(await db.select().from(amiDraft)).toHaveLength(0);
+  });
+
+  it('pauses at the Fledgling limit — no sort, no draft (W-67)', async () => {
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    await updateSubscription(db, orgId, { conversationsUsed: 101 });
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'paused' });
+    expect(await db.select().from(amiDraft)).toHaveLength(0);
+    // The conversation is left unsorted for the catch-up path to pick up
+    // when the count resets or the workspace moves to Flock.
+    const reread = await getConversation(db, orgId, conv.id);
+    expect(reread?.sortConfidence).toBeNull();
   });
 
   it('sends alone at Send autonomy and not at all at Never Ami (W-28, W-29)', async () => {

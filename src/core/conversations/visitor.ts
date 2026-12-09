@@ -32,6 +32,10 @@ import {
   upsertVisitorCustomer,
 } from '@/data-access/inbox';
 import { listPigeonholes } from '@/data-access/setup';
+import { getOrCreateSubscription } from '@/data-access/billing';
+import { recordConversationStarted } from '@/core/billing/service';
+import { canAmiWork } from '@/core/billing/conversations';
+import type { PlanId } from '@/integrations/billing/types';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
@@ -180,7 +184,9 @@ function firstLine(text: string): string {
 /**
  * A visitor message sent from the widget: the first message sorts the chat
  * with Ami and files it in the sorted hole; the reply follows the hole's
- * leash (C-7 at Send, the holding line otherwise).
+ * leash (C-7 at Send, the holding line otherwise). At Fledgling's limit
+ * (W-67) the chat still arrives — but lands unsorted and gets the holding
+ * line instead of a draft, until the count starts again.
  */
 export async function sendVisitorMessage(
   db: AnyDb,
@@ -193,7 +199,14 @@ export async function sendVisitorMessage(
     input.organizationId,
     input.visitorToken,
   );
-  const conversationRow = existing ?? (await startVisitorConversation(db, model, input));
+  // W-67: the meter, not the widget, decides whether Ami works this send.
+  const billingRow = await getOrCreateSubscription(db, input.organizationId);
+  const paused = !canAmiWork({
+    plan: billingRow.plan as PlanId,
+    conversationsUsed: billingRow.conversationsUsed,
+  });
+  const conversationRow =
+    existing ?? (await startVisitorConversation(db, model, input, { paused }));
 
   await addMessage(db, {
     id: randomUUID(),
@@ -230,33 +243,60 @@ export async function sendVisitorMessage(
     conversationId: conversationRow.id,
     text: input.text,
     autonomy: hole.autonomy,
+    paused,
   });
 
   return readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken);
 }
 
-/** The first message: a visitor customer, Ami's sort, the conversation row. */
+/** The first message: a visitor customer, Ami's sort — unless the meter
+ *  pauses Ami (W-67), in which case the chat lands unsorted in the
+ *  default hole — then the conversation row, counted on the meter. */
 async function startVisitorConversation(
   db: AnyDb,
   ami: AmiModel,
   input: { organizationId: string; visitorToken: string; text: string },
+  opts: { paused: boolean },
 ): Promise<typeof conversation.$inferSelect> {
   const customerRow = await upsertVisitorCustomer(db, input.organizationId, input.visitorToken);
-  const outcome = await ami.sort({ conversationId: 'new-visitor-chat', text: input.text });
-  const hole = await resolveSortedHole(db, input.organizationId, outcome.pigeonholeId);
-  return createConversation(db, {
+  let sortConfidence: number | undefined;
+  let holeId: string;
+  if (opts.paused) {
+    // W-67: no Ami work past the limit — the chat waits unsorted in the
+    // default hole for the catch-up path when the count starts again.
+    const fallback = await getPigeonholeByNameKey(db, input.organizationId, DEFAULT_HOLE_NAME_KEY);
+    if (!fallback) {
+      throw new Error(
+        `no ${DEFAULT_HOLE_NAME_KEY} pigeonhole in workspace ${input.organizationId}`,
+      );
+    }
+    holeId = fallback.id;
+  } else {
+    const outcome = await ami.sort({ conversationId: 'new-visitor-chat', text: input.text });
+    const hole = await resolveSortedHole(db, input.organizationId, outcome.pigeonholeId);
+    holeId = hole.id;
+    sortConfidence = outcome.confidence;
+  }
+  const created = await createConversation(db, {
     id: randomUUID(),
     organizationId: input.organizationId,
-    pigeonholeId: hole.id,
+    pigeonholeId: holeId,
     customerId: customerRow.id,
     subject: firstLine(input.text),
     status: 'needs_you',
-    sortConfidence: outcome.confidence,
+    sortConfidence,
     visitorToken: input.visitorToken,
   });
+  try {
+    await recordConversationStarted(db, input.organizationId);
+  } catch (error) {
+    console.error('conversation counting failed.', error);
+  }
+  return created;
 }
 
-/** Ami's answer follows the hole's leash: Send answers at once (C-7). */
+/** Ami's answer follows the hole's leash: Send answers at once (C-7) —
+ *  but never past the meter's limit (W-67), where the holding line stands. */
 async function replyWithinLeash(
   db: AnyDb,
   ami: AmiModel,
@@ -265,9 +305,10 @@ async function replyWithinLeash(
     conversationId: string;
     text: string;
     autonomy: string;
+    paused?: boolean;
   },
 ): Promise<void> {
-  if (input.autonomy !== 'send') {
+  if (input.paused || input.autonomy !== 'send') {
     await addMessage(db, {
       id: randomUUID(),
       conversationId: input.conversationId,

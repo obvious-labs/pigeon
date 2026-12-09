@@ -19,7 +19,8 @@ import {
   sendVisitorMessage,
 } from './visitor';
 import { saveWidgetSites } from '@/core/connectors/connect';
-import { addMessage, moveConversationState } from '@/data-access/inbox';
+import { addMessage, getConversation, moveConversationState } from '@/data-access/inbox';
+import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/test-support/ami-double';
 import { createEmailDouble } from '@/test-support/email-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
@@ -228,6 +229,43 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       role: 'ami',
       body: "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.",
     });
+  });
+
+  it('at the Fledgling limit the chat still arrives — unsorted, held, and counted (W-67)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const sorts: unknown[] = [];
+    const innerSort = ami.sort.bind(ami);
+    ami.sort = async (request) => {
+      sorts.push(request);
+      return innerSort(request);
+    };
+
+    // Past the limit: the notice is showing and the walk found the counter
+    // stuck at 101 while a new conversation still auto-sorted at 95.
+    await updateSubscription(db, orgId, { conversationsUsed: 101 });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-limit',
+      text: 'The export button is missing',
+    });
+
+    // The message arrived and got the holding line, never a draft.
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages[0]).toMatchObject({
+      role: 'visitor',
+      body: 'The export button is missing',
+    });
+    expect(state.messages[1]).toMatchObject({
+      role: 'ami',
+      body: "Hi, thanks for writing in. I've passed your message to the team, and a person will follow up.",
+    });
+    // Ami did not sort: the chat waits unsorted in the default hole.
+    expect(sorts).toEqual([]);
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(howToId);
+    expect(row?.sortConfidence).toBeNull();
+    // And the meter tells the truth about the arrival: 101 → 102.
+    expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(102);
   });
 
   it('hands off to Needs a human and a person reply lands in the same thread (C-8)', async () => {

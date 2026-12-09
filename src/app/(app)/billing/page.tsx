@@ -21,6 +21,7 @@ import {
 } from '@/core/billing/billing-view';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { completeCheckoutFromReturn } from '@/core/billing/service';
+import { getEnv } from '@/env';
 import { BillingActions, ReceiptDialog } from './billing-dialogs';
 import {
   startTrialAction,
@@ -286,7 +287,17 @@ export default async function BillingPage({
       let returnTarget: string | null = null;
       try {
         const { billing } = await defaultBillingConnector();
-        const event = await completeCheckoutFromReturn(db, billing, organizationId, sessionId);
+        // The owner context lets the completed checkout fire its emails
+        // (W-73 receipt, W-74 failure) on the same idempotent gates the
+        // webhook applies — whoever lands first, never twice.
+        const event = await completeCheckoutFromReturn(db, billing, organizationId, sessionId, {
+          context: {
+            ownerEmail: self.email,
+            ownerName: self.name,
+            workspaceName: workspace.name,
+            returnUrl: `${getEnv().appUrl}/billing`,
+          },
+        });
         if (event) {
           revalidatePath('/billing');
           returnTarget = `/billing?event=${event}`;

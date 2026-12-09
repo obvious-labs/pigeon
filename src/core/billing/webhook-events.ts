@@ -6,7 +6,7 @@
  * applyBillingEvent; this module owns the meaning of each event.
  */
 import type { AnyDb } from '@/data-access/types';
-import { getCard, recordInvoice, updateSubscription } from '@/data-access/billing';
+import { recordInvoice, updateSubscription } from '@/data-access/billing';
 import { getEnv } from '@/env';
 import { FLOCK_SEAT_PRICE_CENTS } from '@/integrations/billing/types';
 import type { BillingAdapter, BillingEventType } from '@/integrations/billing/types';
@@ -14,10 +14,7 @@ import { ORGANIZATION_METADATA_KEY, readStripeWebhook } from '@/integrations/bil
 import type { EmailConnector } from '@/integrations/email/types';
 import { createEmailConnector } from '@/integrations/email';
 import { resolveAdapterMode } from '@/integrations/modes';
-import { ReceiptEmail } from '@/emails/pigeon';
-import { renderEmail } from '@/emails/render';
-import { formatUsd } from './plans';
-import { applyCompletedCheckout, ownerOf } from './service';
+import { applyCompletedCheckout, ownerOf, sendOwnerReceipt } from './service';
 
 export interface BillingEvent {
   /** Stripe's event id; replays carry the same id. */
@@ -165,41 +162,6 @@ export async function applyBillingEvent(
       throw new Error(`Unhandled billing event type: ${String((event as { type: string }).type)}`);
     }
   }
-}
-
-/** The owner's receipt email (W-73): "Your Pigeon receipt for <date>", from Pigeon's own address (Q-10), amount exactly what Stripe charged (W-77). */
-async function sendOwnerReceipt(
-  db: AnyDb,
-  email: EmailConnector,
-  organizationId: string,
-  invoice: { amountCents: number; periodStart: Date; seats: number },
-): Promise<void> {
-  const owner = await ownerOf(db, organizationId);
-  if (!owner) return;
-  const card = await getCard(db, organizationId);
-  const day = invoice.periodStart.toLocaleDateString('en-US', { timeZone: 'UTC' });
-  const rendered = await renderEmail(
-    ReceiptEmail({
-      date: day,
-      workspaceName: owner.workspaceName,
-      planName: 'Flock',
-      seats: invoice.seats,
-      seatPrice: formatUsd(2900),
-      cardBrand: card?.brand ?? 'card',
-      cardLast4: card?.last4 ?? '····',
-      total: formatUsd(invoice.amountCents),
-      nextPaymentAmount: formatUsd(invoice.amountCents),
-      nextPaymentDate: 'in a month',
-      receiptUrl: '',
-    }),
-  );
-  await email.send({
-    from: 'Pigeon <hello@trypigeon.app>',
-    to: owner.email,
-    subject: `Your Pigeon receipt for ${day}`,
-    html: rendered.html,
-    text: rendered.text,
-  });
 }
 
 /** Stripe's invoice payload, the fields this mapping reads. */

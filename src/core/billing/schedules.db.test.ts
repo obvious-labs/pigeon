@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { expirePaymentRetries, resetMonthlyConversations, sendTrialReminders } from './schedules';
 import { completeCardCheckout, recordPaymentFailure, startTrial } from './service';
-import { getCard, getSubscription, updateSubscription } from '@/data-access/billing';
+import { getCard, getSubscription, putCard, updateSubscription } from '@/data-access/billing';
 import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter } from '@/integrations/billing/types';
@@ -143,15 +143,7 @@ describe('billing schedules over PGlite with the emulated providers', () => {
         brand: 'Visa',
         last4: '4242',
       });
-      await recordPaymentFailure(
-        db,
-        billing,
-        email,
-        orgId,
-        OWNER,
-        null,
-        new Date('2026-11-24T12:00:00Z'),
-      );
+      await recordPaymentFailure(db, email, orgId, OWNER, null, new Date('2026-11-24T12:00:00Z'));
       // The failure email below is PR #18's flow; this job sends nothing,
       // so the retry tests assert the outbox stays at exactly that one.
     });
@@ -181,6 +173,47 @@ describe('billing schedules over PGlite with the emulated providers', () => {
       const again = await expirePaymentRetries(db, new Date('2026-12-09T12:00:00Z'));
       expect(again.downgraded).toEqual([]);
       expect(email.outbox).toHaveLength(1);
+    });
+  });
+
+  describe('the cancelled-Flock expiry (W-75)', () => {
+    // A cancelled Flock whose paid-through day is November 20, left in place
+    // by the cancellation — the way W-75's walk found past-dated cancelled
+    // workspaces stuck on Flock forever.
+    beforeEach(async () => {
+      double.seedSubscription({
+        organizationId: orgId,
+        seats: 3,
+        currentPeriodEnd: '2026-11-20T12:00:00Z',
+      });
+      await updateSubscription(db, orgId, {
+        plan: 'flock',
+        seatCount: 3,
+        cancelAt: new Date('2026-11-20T12:00:00Z'),
+      });
+      await putCard(db, orgId, {
+        stripePaymentMethodId: 'pm_double_visa',
+        brand: 'Visa',
+        last4: '4242',
+      });
+    });
+
+    it('leaves a cancelled Flock alone until its paid-through day has passed', async () => {
+      const result = await expirePaymentRetries(db, new Date('2026-11-20T06:00:00Z'));
+      expect(result.downgraded).toEqual([]);
+      expect((await getSubscription(db, orgId))?.plan).toBe('flock');
+    });
+
+    it('returns to Fledgling on the paid-through day — nothing deleted, card kept', async () => {
+      const result = await expirePaymentRetries(db, new Date('2026-11-21T06:00:00Z'));
+      expect(result.downgraded).toEqual([orgId]);
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('fledgling');
+      expect(row?.cancelAt).toBeNull();
+      expect(row?.seatLimit).toBe(2);
+      // The card row is kept for "Start Flock again" (W-75).
+      expect((await getCard(db, orgId))?.last4).toBe('4242');
+      expect(email.outbox).toHaveLength(0); // the downgrade itself sends nothing
     });
   });
 
