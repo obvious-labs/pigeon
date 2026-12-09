@@ -5,6 +5,7 @@
  */
 export {
   getConnectorByWidgetKey,
+  getConversation,
   getHandoffForConversation,
   getPigeonholeById,
 } from '@/data-access/inbox';

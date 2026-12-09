@@ -118,15 +118,30 @@ const REFUSALS: Record<VisitorRefusal, { title: string; body: string }> = {
   },
 };
 
-/** The visitor token names the thread; it lives in sessionStorage. */
+/**
+ * The visitor token names the thread; it lives in sessionStorage beside the
+ * conversation id it opened (W-1, W-5), so a reload or a navigation
+ * restores the same thread instead of the empty start screen.
+ */
+const VISITOR_TOKEN_KEY = 'pigeon-visitor-token';
+const CONVERSATION_ID_KEY = 'pigeon-conversation-id';
+
 function visitorToken(): string {
-  const KEY = 'pigeon-visitor-token';
-  let token = sessionStorage.getItem(KEY);
+  let token = sessionStorage.getItem(VISITOR_TOKEN_KEY);
   if (!token) {
     token = crypto.randomUUID();
-    sessionStorage.setItem(KEY, token);
+    sessionStorage.setItem(VISITOR_TOKEN_KEY, token);
   }
   return token;
+}
+
+/** The conversation id the visitor's last send or handoff opened, if any. */
+function rememberedConversationId(): string | undefined {
+  return sessionStorage.getItem(CONVERSATION_ID_KEY) ?? undefined;
+}
+
+function rememberConversationId(id: string): void {
+  sessionStorage.setItem(CONVERSATION_ID_KEY, id);
 }
 
 export function WidgetChat({
@@ -135,7 +150,7 @@ export function WidgetChat({
   organizationName = 'Bird Seed',
 }: WidgetChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [phase, setPhase] = useState<'empty' | 'sending' | 'ami' | 'person'>('empty');
+  const [phase, setPhase] = useState<'empty' | 'restoring' | 'sending' | 'ami' | 'person'>('empty');
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [emailSaved, setEmailSaved] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -171,6 +186,10 @@ export function WidgetChat({
         if (response.ok) {
           const state = (await response.json()) as ChatState;
           setMessages(state.messages);
+          // The phase rides the poll: if the thread's handoff state moves
+          // (a person takes over, or Ami resumes holding it), the widget
+          // follows instead of pinning the phase it started with.
+          setPhase(state.phase);
           // The reply toast fires when a person's reply arrives — once per
           // reply, keyed on the message id, never on the visitor's own
           // sends (their response's last bubble is their own words).
@@ -194,6 +213,41 @@ export function WidgetChat({
       clearTimeout(toastTimer.current);
     };
   }, [phase, conversationId]);
+
+  // The thread survives a reload or a navigation (W-1, W-5): the visitor
+  // token already lived in sessionStorage, but the conversation id rode
+  // only in React state, so reopening showed the empty start screen while
+  // the team still saw an open thread. The id now rides beside the token;
+  // a thread the token does not own (deleted, or another site's) is
+  // forgotten and the chat starts fresh.
+  useEffect(() => {
+    if (!authorization.allowed) return;
+    const saved = rememberedConversationId();
+    if (!saved) return;
+    let alive = true;
+    setPhase('restoring');
+    void (async () => {
+      try {
+        const response = await fetch(
+          `${api('messages')}&conversationId=${encodeURIComponent(saved)}&visitorToken=${encodeURIComponent(visitorToken())}`,
+        );
+        if (!response.ok) throw new Error(String(response.status));
+        const state = (await response.json()) as ChatState;
+        if (!alive) return;
+        setMessages(state.messages);
+        setConversationId(state.conversationId);
+        setPhase(state.phase);
+      } catch {
+        if (!alive) return;
+        sessionStorage.removeItem(CONVERSATION_ID_KEY);
+        setPhase('empty');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // The restore runs once per mount; the widget key is fixed for the page.
+  }, []);
 
   // C-9: the visitor closed the page with an address on file after a
   // person's reply went unseen. A keepalive beacon survives the unload;
@@ -267,7 +321,7 @@ export function WidgetChat({
   };
 
   const send = async (text: string) => {
-    if (!text.trim() || phase === 'sending') return;
+    if (!text.trim() || phase === 'sending' || phase === 'restoring') return;
     setPhase('sending');
     const optimistic: ChatMessage = {
       id: `local-${Date.now()}`,
@@ -286,6 +340,7 @@ export function WidgetChat({
       );
       setMessages(state.messages);
       setConversationId(state.conversationId);
+      rememberConversationId(state.conversationId);
       setPhase(state.phase);
     } catch {
       setMessages((current) => [
@@ -302,7 +357,7 @@ export function WidgetChat({
   };
 
   const handToPerson = async () => {
-    if (phase === 'sending') return;
+    if (phase === 'sending' || phase === 'restoring') return;
     // No conversationId yet (the open-empty state) is fine: the handoff
     // opens the thread in Needs a human — "Choose Talk to a person at any
     // time" (customer.html).
@@ -317,6 +372,7 @@ export function WidgetChat({
       );
       setMessages(state.messages);
       setConversationId(state.conversationId);
+      rememberConversationId(state.conversationId);
       setPhase('person');
     } catch {
       setMessages((current) => [
@@ -404,7 +460,7 @@ export function WidgetChat({
               className={buttonClass('secondary', 'sm')}
               type="button"
               onClick={() => void handToPerson()}
-              disabled={phase === 'sending'}
+              disabled={phase === 'sending' || phase === 'restoring'}
             >
               {TALK_COPY}
             </button>
@@ -484,24 +540,29 @@ export function WidgetChat({
         }}
       >
         {bubbles.length === 0 ? (
-          <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
-            <b style={{ display: 'block', fontSize: 16 }}>Ask a question</b>
-            <span style={{ color: 'var(--text-secondary)' }}>
-              Ami answers first. Choose Talk to a person at any time.
-            </span>
-            <div className="pg-widget-starters">
-              {STARTERS.map((starter) => (
-                <button
-                  key={starter}
-                  className={buttonClass('secondary', 'sm')}
-                  type="button"
-                  onClick={() => void send(starter)}
-                >
-                  {starter}
-                </button>
-              ))}
+          // Restoring shows neither the start screen nor a bubble yet — the
+          // thread's own trail is a fetch away, and flashing the empty
+          // start screen would invite a duplicate send.
+          phase === 'restoring' ? null : (
+            <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
+              <b style={{ display: 'block', fontSize: 16 }}>Ask a question</b>
+              <span style={{ color: 'var(--text-secondary)' }}>
+                Ami answers first. Choose Talk to a person at any time.
+              </span>
+              <div className="pg-widget-starters">
+                {STARTERS.map((starter) => (
+                  <button
+                    key={starter}
+                    className={buttonClass('secondary', 'sm')}
+                    type="button"
+                    onClick={() => void send(starter)}
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )
         ) : (
           bubbles
         )}
