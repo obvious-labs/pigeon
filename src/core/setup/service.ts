@@ -39,7 +39,14 @@ import {
 } from '@/data-access/setup';
 import { BUILTIN_PIGEONHOLES } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
-import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
+import {
+  isValidSupportAddress,
+  SUPPORT_ADDRESS_ERROR,
+  GMAIL_CONSENT_ERROR,
+  SETUP_READ_ERROR,
+  MAIL_PREVIEW_ERROR,
+} from '@/core/shared/text';
+import { SignedStateError } from '@/integrations/signed-state';
 import { getOrganization } from '@/data-access/workspace';
 import { sortRecentMail, type SortRead } from './read';
 import { recentPreviewRows, type RecentMailPreviewRow } from './preview';
@@ -439,11 +446,15 @@ export async function completeGmailConsent(
     if (isUniqueViolation(error)) {
       return { ok: false, redirectTo: step1, error: SUPPORT_ADDRESS_TAKEN_ERROR };
     }
-    return {
-      ok: false,
-      redirectTo: step1,
-      error: error instanceof Error ? error.message : 'The connection did not complete. Try again.',
-    };
+    // S-7 (OD-9): the raw exchange failure — a Google status line, a driver
+    // message — stays in the server log; the person reads the fixed sentence.
+    // A SignedStateError is our own designed copy (expired state, bad
+    // signature) and keeps saying what actually happened.
+    if (!(error instanceof SignedStateError)) {
+      console.error('gmail consent callback failed.', error);
+      return { ok: false, redirectTo: step1, error: GMAIL_CONSENT_ERROR };
+    }
+    return { ok: false, redirectTo: step1, error: error.message };
   }
 }
 
@@ -510,10 +521,10 @@ export async function runSetupRead(
     // The read runs inside a server action: an uncaught adapter failure
     // (missing consent token, Gmail API error, Ami sort failure) becomes an
     // HTTP 500. Every failure here is a sentence for step 2, never a 500
-    // (the mailbox-read 500, 2026-12-09).
-    return {
-      error: error instanceof Error ? error.message : 'The read could not run. Try again.',
-    };
+    // (the mailbox-read 500, 2026-12-09). S-7 (OD-9): the sentence is fixed
+    // — the raw provider or model error is logged, never surfaced.
+    console.error('setup mailbox read failed.', error);
+    return { error: SETUP_READ_ERROR };
   }
 }
 
@@ -557,9 +568,10 @@ export async function fetchRecentMailPreview(
     const messages = await connector.fetchMessages();
     return { messages: recentPreviewRows(messages) };
   } catch (error) {
-    return {
-      error: error instanceof Error ? error.message : 'Your recent messages could not be read.',
-    };
+    // S-7 (OD-9): a fixed sentence for the person; the raw provider error
+    // goes to the server log.
+    console.error('past-mail preview fetch failed.', error);
+    return { error: MAIL_PREVIEW_ERROR };
   }
 }
 

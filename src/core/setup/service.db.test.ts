@@ -13,7 +13,12 @@ import {
   setAutonomy,
   startGmailConsent,
 } from './service';
-import { SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
+import {
+  SUPPORT_ADDRESS_ERROR,
+  MAIL_PREVIEW_ERROR,
+  SETUP_READ_ERROR,
+  GMAIL_CONSENT_ERROR,
+} from '@/core/shared/text';
 import { MISSING_CONSENT_TOKEN_ERROR, NO_MAILBOX_ERROR } from './service';
 import { buildGmailState, verifyGmailState } from '@/integrations/gmail/oauth';
 import {
@@ -261,7 +266,50 @@ describe('setup service over PGlite with the scripted doubles', () => {
       });
       expect(result.ok).toBe(false);
       expect(result.redirectTo).toBe('/onboarding?step=1');
-      expect(result.error).toBeTypeOf('string');
+      // The SignedStateError is designed copy for the person, not a leak
+      // (OD-9 S-7): the exact words survive the catch.
+      expect(result.error).toBe('OAuth state signature mismatch.');
+    });
+
+    it('says the fixed sentence and logs the raw error when the token exchange fails (OD-9 S-7)', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      // A raw provider-shaped failure, the kind the ternary used to pass
+      // through to ?error= verbatim.
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockRejectedValue(new Error('getaddrinfo ENOTFOUND oauth2.googleapis.com'));
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const result = await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-7',
+          ),
+        });
+        expect(result).toEqual({
+          ok: false,
+          redirectTo: '/onboarding?step=1',
+          error: GMAIL_CONSENT_ERROR,
+        });
+        // The raw failure stays diagnosable server-side.
+        expect(logged).toHaveBeenCalled();
+        // And a failed exchange stores nothing.
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored).toBeUndefined();
+        const after = await getSetupState(db, organization.id);
+        expect(after?.organization.supportAddress ?? null).toBeNull();
+      } finally {
+        fetchSpy.mockRestore();
+        logged.mockRestore();
+      }
     });
 
     /**
@@ -606,10 +654,13 @@ describe('setup service over PGlite with the scripted doubles', () => {
       });
       // REAL_ENV carries no AI gateway key, so the real Ami adapter
       // refuses at construction — the same escape hatch that 500ed before
-      // the catch. The read returns the refusal as a sentence.
+      // the catch. The read returns the fixed sentence (OD-9 S-7), and the
+      // construction failure is logged, not surfaced.
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
       const result = await runSetupRead(db, { env: REAL_ENV, organizationId: organization.id });
-      expect('error' in result && typeof result.error === 'string').toBe(true);
-      expect('notConnected' in result).toBe(false);
+      expect(result).toEqual({ error: SETUP_READ_ERROR });
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
     });
   });
 
@@ -720,15 +771,20 @@ describe('setup service over PGlite with the scripted doubles', () => {
         state: await emulatedStateFor(organization.id, 'support@acme.example'),
       });
       const gmail = createGmailDouble();
-      gmail.switches.failWith('down');
+      // A deliberately raw provider detail: none of it may reach the result
+      // (OD-9 S-7) — the person reads the fixed sentence, the log keeps the
+      // detail.
+      gmail.switches.failWith('down', 'Gmail API 503: backendError trace-9931');
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const result = await fetchRecentMailPreview(db, {
         env: EMULATED_ENV,
         organizationId: organization.id,
         gmailEmulated: gmail,
       });
-      expect('error' in result).toBe(true);
-      expect('messages' in result).toBe(false);
+      expect(result).toEqual({ error: MAIL_PREVIEW_ERROR });
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
     });
   });
 

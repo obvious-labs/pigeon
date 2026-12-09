@@ -8,6 +8,22 @@
 export const SUPPORT_ADDRESS_ERROR = 'Enter an email address, like name@example.com';
 
 /**
+ * The setup flow's fixed failure sentences (OD-9, S-7): what a person reads
+ * when the thing behind the card fails. The raw error — a provider status
+ * line, a driver message — goes to the server log, never into `?error=` or
+ * an ActionResult.
+ */
+
+/** Step 1's consent callback, when the Google round-trip fails. */
+export const GMAIL_CONSENT_ERROR = 'The connection did not complete. Try again.';
+
+/** Step 2's on-demand read, when the mailbox fetch or the Ami sort fails. */
+export const SETUP_READ_ERROR = 'The read could not run. Try again.';
+
+/** Step 1's past-mail preview, when the mailbox fetch fails. */
+export const MAIL_PREVIEW_ERROR = 'Your recent messages could not be read.';
+
+/**
  * Deliberately plain: one @, a non-empty local part, a domain with at least
  * one dot. The consent screen and the provider itself re-check the rest.
  */
