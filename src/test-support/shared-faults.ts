@@ -69,28 +69,41 @@ export function takeSharedFault(): ArmedFault | undefined {
  * process-wide so a checker can arm it through the dev fault route and
  * then walk the declined state in the UI; it is consumed by the attempt,
  * so the retry after a card update goes through.
+ *
+ * The armed flag lives on `globalThis`, not module scope — the same bundle
+ * split the email fault documents above. A module-level `let` was the T9
+ * finding (W-74): the fault route's copy armed, the checkout path's copy
+ * stayed false, and the payment succeeded with the switch showing armed.
  */
 
-let billingDeclineArmed = false;
+/** Where the process-wide decline flag lives, shared by every bundle copy. */
+const BILLING_STORE_KEY = '__pigeon_billingDecline';
+
+function billingStore(): { armed?: true } {
+  const host = globalThis as typeof globalThis & { [BILLING_STORE_KEY]?: { armed?: true } };
+  host[BILLING_STORE_KEY] ??= {};
+  return host[BILLING_STORE_KEY];
+}
 
 /** Arm the decline: the billing double's next payment attempt fails. */
 export function armBillingDecline(): void {
-  billingDeclineArmed = true;
+  billingStore().armed = true;
 }
 
 /** Clear the decline (the fault route's reset clears both faults). */
 export function resetBillingDecline(): void {
-  billingDeclineArmed = false;
+  billingStore().armed = undefined;
 }
 
 /** Whether a decline is armed (the fault route's GET reports it). */
 export function billingDeclineArmedState(): boolean {
-  return billingDeclineArmed;
+  return billingStore().armed === true;
 }
 
 /** What the billing double consults before a payment attempt: consume once. */
 export function takeBillingDecline(): boolean {
-  const armed_ = billingDeclineArmed;
-  billingDeclineArmed = false;
+  const store = billingStore();
+  const armed_ = store.armed === true;
+  store.armed = undefined;
   return armed_;
 }
