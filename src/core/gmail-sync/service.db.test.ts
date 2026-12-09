@@ -9,11 +9,13 @@
  * the emulated double's do for the checker.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { syncGmailEverywhere, syncGmailWorkspace, toInboundEvent } from './service';
+import { runPastMailBackfill } from './backfill';
+import { savePastMailChoice } from '@/core/setup/service';
+import type { GmailSyncAdapter } from './gmail-sync-adapter';
 
 import { eq } from 'drizzle-orm';
 
-import { syncGmailEverywhere, syncGmailWorkspace, toInboundEvent } from './service';
-import type { GmailSyncAdapter } from './gmail-sync-adapter';
 import { intakeEmail } from '@/core/conversations/email-intake';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
@@ -41,11 +43,14 @@ function delivered(id: string, threadId: string, body: string) {
 
 /**
  * An in-memory Gmail mailbox: history entries accumulate as tests deliver
- * mail, listSince answers from a cursor, fetchFull answers the mail. The
- * fault switches mirror the emulated double's (failWith / reset) so a
- * checker's failure scenarios read the same.
+ * mail, listSince answers from a cursor, listWindow answers the backfill's
+ * `newer_than` query from the mails' received dates, fetchFull answers the
+ * mail. The fault switches mirror the emulated double's (failWith / reset)
+ * so a checker's failure scenarios read the same.
  */
 function fakeMailbox(initialHistoryId = '100') {
+  // The clock the window filter reads: the tests' fixed now.
+  const now = Date.parse('2026-12-09T12:00:00.000Z');
   const mails = new Map<string, { email: ReturnType<typeof delivered>; historyId: number }>();
   let historyId = Number(initialHistoryId);
   const log: string[] = [];
@@ -61,6 +66,13 @@ function fakeMailbox(initialHistoryId = '100') {
         .map(([id]) => id);
       return { messageIds, nextHistoryId: String(historyId) };
     },
+    async listWindow(days) {
+      log.push(`window:${days}`);
+      const cutoff = now - days * 86_400_000;
+      return [...mails.entries()]
+        .filter(([, entry]) => Date.parse(entry.email.receivedAt) >= cutoff)
+        .map(([id]) => id);
+    },
     async fetchFull(id) {
       log.push(`fetch:${id}`);
       return mails.get(id)?.email ?? null;
@@ -69,9 +81,11 @@ function fakeMailbox(initialHistoryId = '100') {
   return {
     adapter,
     log,
-    deliver(id: string, threadId: string, body: string) {
+    deliver(id: string, threadId: string, body: string, receivedAt?: string) {
       historyId += 1;
-      mails.set(id, { email: delivered(id, threadId, body), historyId });
+      const email = delivered(id, threadId, body);
+      if (receivedAt) email.receivedAt = receivedAt;
+      mails.set(id, { email, historyId });
       return String(historyId);
     },
     failListWith(error: Error) {
@@ -329,5 +343,241 @@ describe('gmail history sync (PGlite)', () => {
       .from(connector)
       .where(eq(connector.id, 'cnx-gmail-northwind'));
     expect(healthyRows[0]?.gmailHistoryId).toBe('101');
+  });
+
+  describe('the past-mail backfill (P2, C2)', () => {
+    it('backfills the chosen window into conversations and answers nothing (C2)', async () => {
+      const mailbox = fakeMailbox('700');
+      // In the 7-day window, and 19 days old (outside it).
+      mailbox.deliver(
+        'g-in-window',
+        'g-thread-in',
+        'Filed from the past.',
+        '2026-12-03T12:00:00.000Z',
+      );
+      mailbox.deliver(
+        'g-too-old',
+        'g-thread-old',
+        'Older than the window.',
+        '2026-11-20T12:00:00.000Z',
+      );
+
+      const result = await runPastMailBackfill(db, orgId, 'last_7_days', {
+        adapter: mailbox.adapter,
+      });
+
+      expect(result).toEqual({ ran: true, imported: 1, skipped: 0 });
+      expect(mailbox.log).toContain('window:7');
+      // The window query asked for the chosen days, nothing wider.
+      expect(mailbox.log).not.toContain('window:30');
+      const stored = await db.select().from(message);
+      expect(stored).toHaveLength(1);
+      expect(stored[0]).toMatchObject({
+        channel: 'gmail',
+        direction: 'incoming',
+        externalMessageId: 'g-in-window',
+      });
+      const conversations = await db.select().from(conversation);
+      expect(conversations).toHaveLength(1);
+      // Ami answered none of it: backfilled mail is history, not arrivals.
+      const replies = await db.select().from(message).where(eq(message.direction, 'outgoing'));
+      expect(replies).toHaveLength(0);
+      // The cursor initialized BEFORE the import — the split marker between
+      // the backfill's past and the sync's future.
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailHistoryId).toBe('702');
+    });
+
+    it('last_30_days takes the wider window (C2)', async () => {
+      const mailbox = fakeMailbox('700');
+      mailbox.deliver(
+        'g-in-window',
+        'g-thread-in',
+        'Filed from the past.',
+        '2026-12-03T12:00:00.000Z',
+      );
+      mailbox.deliver(
+        'g-nineteen-days',
+        'g-thread-19',
+        'Nineteen days old.',
+        '2026-11-20T12:00:00.000Z',
+      );
+
+      const result = await runPastMailBackfill(db, orgId, 'last_30_days', {
+        adapter: mailbox.adapter,
+      });
+
+      expect(result).toEqual({ ran: true, imported: 2, skipped: 0 });
+      expect(mailbox.log).toContain('window:30');
+      expect((await db.select().from(message)).length).toBe(2);
+    });
+
+    it('from_now_on imports nothing and owns no cursor (C2)', async () => {
+      const mailbox = fakeMailbox('700');
+      mailbox.deliver(
+        'g-in-window',
+        'g-thread-in',
+        'Within any window.',
+        '2026-12-03T12:00:00.000Z',
+      );
+
+      const result = await runPastMailBackfill(db, orgId, 'from_now_on', {
+        adapter: mailbox.adapter,
+      });
+
+      expect(result).toEqual({ ran: false, imported: 0, skipped: 0 });
+      expect((await db.select().from(message)).length).toBe(0);
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailHistoryId).toBeNull();
+      expect(mailbox.log).toEqual([]); // Gmail was never called.
+
+      // The continuous sync then initializes the cursor and reads FORWARD
+      // only — nothing historical is imported by "from now on" (C2).
+      const cycle = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter });
+      expect(cycle).toMatchObject({ stored: 0, initialized: true });
+      expect((await db.select().from(message)).length).toBe(0);
+    });
+
+    it('a re-run of the same window imports nothing twice (C2, C3)', async () => {
+      const mailbox = fakeMailbox('700');
+      mailbox.deliver('g-one', 'g-thread-one', 'First past mail.', '2026-12-03T12:00:00.000Z');
+      mailbox.deliver('g-two', 'g-thread-two', 'Second past mail.', '2026-12-05T12:00:00.000Z');
+
+      const first = await runPastMailBackfill(db, orgId, 'last_7_days', {
+        adapter: mailbox.adapter,
+      });
+      expect(first).toEqual({ ran: true, imported: 2, skipped: 0 });
+
+      // The re-callable action's second save (or a crashed first run's
+      // retry) re-lists the window; every id is already stored, so the
+      // intake dedup files them as replays (C3's backstop).
+      const second = await runPastMailBackfill(db, orgId, 'last_7_days', {
+        adapter: mailbox.adapter,
+      });
+      expect(second).toEqual({ ran: true, imported: 0, skipped: 2 });
+      expect((await db.select().from(message)).length).toBe(2);
+      expect((await db.select().from(conversation)).length).toBe(2);
+    });
+
+    it('backfill and continuous sync overlap without gaps or doubles (C2, C3)', async () => {
+      const mailbox = fakeMailbox('700');
+      mailbox.deliver(
+        'g-past-1',
+        'g-thread-1',
+        'Filed by the backfill.',
+        '2026-12-03T12:00:00.000Z',
+      );
+
+      const backfill = await runPastMailBackfill(db, orgId, 'last_7_days', {
+        adapter: mailbox.adapter,
+      });
+      expect(backfill).toEqual({ ran: true, imported: 1, skipped: 0 });
+      // The cursor initialized to the mailbox's current history id before
+      // the import, so mail arriving DURING the backfill is the sync's.
+      mailbox.deliver(
+        'g-during-backfill',
+        'g-thread-2',
+        'Arrived mid-backfill.',
+        '2026-12-09T11:59:00.000Z',
+      );
+
+      const cycle = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter });
+      expect(cycle).toMatchObject({ listed: 1, stored: 1 });
+
+      // The overlap itself: a backfill re-run now lists the mid-backfill
+      // mail too — both window mails are already stored, so both file as
+      // replays, not second rows.
+      const rerun = await runPastMailBackfill(db, orgId, 'last_7_days', {
+        adapter: mailbox.adapter,
+      });
+      expect(rerun).toEqual({ ran: true, imported: 0, skipped: 2 });
+      expect((await db.select().from(message)).length).toBe(2);
+
+      // And the two paths RACING on one id end as one row: the sync replays
+      // from its cursor while the backfill re-lists the same window.
+      mailbox.deliver(
+        'g-race',
+        'g-thread-3',
+        'Delivered to both paths.',
+        '2026-12-09T12:00:00.000Z',
+      );
+      await Promise.all([
+        runPastMailBackfill(db, orgId, 'last_7_days', { adapter: mailbox.adapter }),
+        syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter }),
+      ]);
+      const stored = await db.select().from(message);
+      expect(stored).toHaveLength(3);
+      const ids = stored.map((row) => row.externalMessageId).sort();
+      expect(ids).toEqual(['g-during-backfill', 'g-past-1', 'g-race']);
+    });
+
+    it('leaves an existing cursor standing — the sync owns where it stands', async () => {
+      const mailbox = fakeMailbox('700');
+      await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter }); // cursor init to '700'
+      mailbox.deliver(
+        'g-in-window',
+        'g-thread-in',
+        'Filed from the past.',
+        '2026-12-03T12:00:00.000Z',
+      );
+
+      await runPastMailBackfill(db, orgId, 'last_7_days', { adapter: mailbox.adapter });
+
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailHistoryId).toBe('700');
+      // The sync's next cycle replays the window mail from its own cursor
+      // and dedups it against the backfill's import.
+      const cycle = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter });
+      expect(cycle).toMatchObject({ listed: 1, stored: 0, skipped: 1 });
+      expect((await db.select().from(message)).length).toBe(1);
+    });
+
+    it('the trigger runs once on first save, skips an unchanged re-save, and re-runs on a changed choice', async () => {
+      const mailbox = fakeMailbox('700');
+      const backfill = vi
+        .fn<typeof runPastMailBackfill>()
+        .mockResolvedValue({ ran: true, imported: 0, skipped: 0 });
+
+      await savePastMailChoice(db, {
+        organizationId: orgId,
+        choice: 'last_7_days',
+        mode: 'production',
+        backfill,
+      });
+      expect(backfill).toHaveBeenCalledTimes(1);
+      expect(backfill).toHaveBeenCalledWith(db, orgId, 'last_7_days', { mode: 'production' });
+
+      // Unchanged re-save: already imported, nothing re-runs.
+      await savePastMailChoice(db, {
+        organizationId: orgId,
+        choice: 'last_7_days',
+        mode: 'production',
+        backfill,
+      });
+      expect(backfill).toHaveBeenCalledTimes(1);
+
+      // A changed choice re-runs for the new window.
+      await savePastMailChoice(db, {
+        organizationId: orgId,
+        choice: 'last_30_days',
+        mode: 'production',
+        backfill,
+      });
+      expect(backfill).toHaveBeenCalledTimes(2);
+
+      // From now on never backfills, and the choice still persists.
+      await savePastMailChoice(db, {
+        organizationId: orgId,
+        choice: 'from_now_on',
+        mode: 'production',
+        backfill,
+      });
+      expect(backfill).toHaveBeenCalledTimes(2);
+
+      const rows = await db.select().from(organization).where(eq(organization.id, orgId));
+      expect(rows[0]?.setupPastMailChoices).toBe('from_now_on');
+      expect(rows[0]?.setupStep).toBe(2);
+      expect(mailbox.log).toEqual([]); // the spy stood in; no adapter calls
+    });
   });
 });

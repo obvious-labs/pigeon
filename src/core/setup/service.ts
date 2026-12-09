@@ -43,6 +43,7 @@ import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text
 import { getOrganization } from '@/data-access/workspace';
 import { sortRecentMail, type SortRead } from './read';
 import { recentPreviewRows, type RecentMailPreviewRow } from './preview';
+import { isBackfillChoice, runPastMailBackfill } from '@/core/gmail-sync/backfill';
 
 export type { SortRead, RecentMailPreviewRow };
 
@@ -589,15 +590,38 @@ export function isPastMailChoice(value: string): value is PastMailChoice {
 }
 
 /**
- * The step-1 past-mail decision, recorded with the advance to step 2 (W-6).
- * Unknown choices are refused loudly — the UI only offers the three.
+ * The step-1 past-mail decision, recorded with the advance to step 2 (W-6),
+ * with the window backfill it selects (OD-5 P2): a last-7/30-days choice
+ * imports that window through the sync's intake path BEFORE the choice
+ * persists — a saved choice means the backfill ran, so a failure surfaces
+ * as the action's error and a re-click re-runs it, deduping on the provider
+ * message id. An unchanged re-save skips the backfill (already imported);
+ * a changed choice re-runs for the new window. Unknown choices are refused
+ * loudly — the UI only offers the three.
  */
 export async function savePastMailChoice(
   db: AnyDb,
-  input: { organizationId: string; choice: PastMailChoice },
+  input: {
+    organizationId: string;
+    choice: PastMailChoice;
+    /** The app env, for the mode the action runs under (like the reads). */
+    env?: Pick<Env, 'appEnv'>;
+    /** Test override of the resolved mode. */
+    mode?: AdapterMode;
+    /** Test override: stands in for the real backfill runner. */
+    backfill?: typeof runPastMailBackfill;
+  },
 ): Promise<void> {
   if (!isPastMailChoice(input.choice)) {
     throw new Error(`Unknown past-mail choice: ${input.choice}`);
+  }
+  const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env?.appEnv ?? 'production' });
+  if (isBackfillChoice(input.choice) && mode !== 'emulated') {
+    const organization = await getOrganization(db, input.organizationId);
+    if (organization && organization.setupPastMailChoices !== input.choice) {
+      const backfill = input.backfill ?? runPastMailBackfill;
+      await backfill(db, input.organizationId, input.choice, { mode });
+    }
   }
   await updateOrganization(db, input.organizationId, {
     setupPastMailChoices: input.choice,

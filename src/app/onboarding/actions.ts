@@ -64,7 +64,10 @@ export async function savePastMailChoiceAction(
   choice: PastMailChoice,
 ): Promise<ActionResult<null>> {
   const { db, organizationId } = await workspace();
-  await savePastMailChoice(db, { organizationId, choice });
+  // The window backfill reads the mode from the env inside the service (the
+  // app layer carries no adapter-mode logic): emulated mode skips it — the
+  // scripted double has no durable mailbox history (decision 0008).
+  await savePastMailChoice(db, { organizationId, choice, env: getEnv() });
   revalidatePath('/onboarding');
   // Same clean-URL navigation as goToStepAction (2026-12-09): this advance
   // must not leave a callback ?error= riding the address, or the revalidated
