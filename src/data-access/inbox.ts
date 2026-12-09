@@ -4,6 +4,7 @@
  * remembering (AGENTS.md, W-63).
  */
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -14,6 +15,7 @@ import {
   chatWidgetSite,
   connector,
   conversation,
+  conversationLoopIn,
   customer,
   handoff,
   member,
@@ -24,6 +26,10 @@ import {
 } from '@/db/schema';
 import type { ActivityLogEntry, NewActivityLogEntry } from '@/db/schema';
 import type { AnyDb } from './types';
+
+/** The user table joined twice for loop-ins: who was looped in, who acted. */
+const loopedInUser = alias(user, 'looped_in_user');
+const actorUser = alias(user, 'loop_in_actor');
 
 /** Queue membership: not done, and not snoozed into the future (W-14, W-17). */
 const inQueue = sql`(${conversation.status} <> 'done') and (
@@ -95,6 +101,84 @@ export async function getHandoffForConversation(
     )
     .limit(1);
   return rows[0];
+}
+
+/**
+ * The loop-ins recorded for one conversation (W-38), oldest first, with the
+ * looped-in person's and the actor's names for the display rows. The user
+ * table is joined twice under aliases — once for the person looped in, once
+ * for the actor who looped them.
+ */
+export async function listLoopInsForConversation(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<
+  {
+    id: string;
+    loopedInName: string;
+    actorName: string | null;
+    suggestedByAmi: boolean;
+    at: Date;
+  }[]
+> {
+  return db
+    .select({
+      id: conversationLoopIn.id,
+      loopedInName: loopedInUser.name,
+      actorName: actorUser.name,
+      suggestedByAmi: conversationLoopIn.suggestedByAmi,
+      at: conversationLoopIn.createdAt,
+    })
+    .from(conversationLoopIn)
+    .innerJoin(loopedInUser, eq(loopedInUser.id, conversationLoopIn.loopedInUserId))
+    .leftJoin(actorUser, eq(actorUser.id, conversationLoopIn.loopedInById))
+    .where(
+      and(
+        eq(conversationLoopIn.organizationId, organizationId),
+        eq(conversationLoopIn.conversationId, conversationId),
+      ),
+    )
+    .orderBy(conversationLoopIn.createdAt);
+}
+
+/**
+ * Loop a teammate in (W-38): record the act with who did it, and add the
+ * log line. Nobody is emailed — the record is the whole effect. An already
+ * looped-in teammate is a no-op returning 'already'.
+ */
+export async function createLoopIn(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    loopedInUserId: string;
+    actorUserId: string;
+  },
+): Promise<'created' | 'already'> {
+  const inserted = await db
+    .insert(conversationLoopIn)
+    .values({
+      id: randomUUID(),
+      organizationId: input.organizationId,
+      conversationId: input.conversationId,
+      loopedInUserId: input.loopedInUserId,
+      loopedInById: input.actorUserId,
+      suggestedByAmi: false,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted.length === 0) {
+    return 'already';
+  }
+  await recordActivity(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    action: 'looped_in',
+    actorType: input.actorUserId,
+    actorUserId: input.actorUserId,
+  });
+  return 'created';
 }
 
 export async function getCustomer(

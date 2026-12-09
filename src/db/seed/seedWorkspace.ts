@@ -42,7 +42,6 @@ import {
   amiDraft,
   amiFact,
   conversation,
-  conversationLoopIn,
   customer,
   handoff,
   message,
@@ -362,7 +361,6 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
   const factRows: (typeof amiFact.$inferInsert)[] = [];
   const decisionRows: (typeof amiDecision.$inferInsert)[] = [];
   const handoffRows: (typeof handoff.$inferInsert)[] = [];
-  const loopInRows: (typeof conversationLoopIn.$inferInsert)[] = [];
   const activityRows: (typeof activityLog.$inferInsert)[] = [];
   const flockMemberRows: (typeof flockMember.$inferInsert)[] = [];
 
@@ -533,6 +531,10 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
         worthKnowing: spec.handoff.worth ?? null,
         holdingReplySentAt: spec.handoff.holdingAt ? at(spec.handoff.holdingAt) : null,
         holdingReplyBody: spec.handoff.holdingBody ?? null,
+        // W-38: the suggested teammate rides the handoff note ("Marisol,
+        // suggested by Ami"); the loop-in act itself stays a person's move,
+        // so the seed leaves conversation_loop_in empty.
+        suggestedUserId: spec.loopIn ? `usr-${spec.loopIn}` : null,
         createdAt: arrival,
       });
       activityRows.push({
@@ -555,16 +557,6 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
           createdAt: at(spec.handoff.holdingAt),
         });
       }
-    }
-    if (spec.loopIn) {
-      loopInRows.push({
-        id: `loop-${spec.id}`,
-        conversationId: spec.id,
-        organizationId: ORGANIZATION_ID,
-        loopedInUserId: `usr-${spec.loopIn}`,
-        suggestedByAmi: true,
-        createdAt: arrival,
-      });
     }
   }
 
@@ -956,7 +948,6 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
   await db.insert(amiFact).values(factRows);
   await db.insert(amiDecision).values(decisionRows);
   await db.insert(handoff).values(handoffRows);
-  await db.insert(conversationLoopIn).values(loopInRows);
 
   // Flocks, issues, return flights (K-1, K-6, K-7).
   await db.insert(flock).values(
