@@ -19,6 +19,7 @@ import {
   flockUpdate,
   message,
   pigeonhole,
+  user,
 } from '@/db/schema';
 import type { AnyDb } from './types';
 
@@ -194,6 +195,35 @@ export async function listReturnFlightEvents(
       ),
     )
     .orderBy(flockReturnFlightEvent.createdAt);
+}
+
+/** The newest event of one Return flight, with its actor's name (K-7). */
+export async function getReturnFlightLastEvent(
+  db: AnyDb,
+  organizationId: string,
+  returnFlightId: string,
+): Promise<{
+  event: string;
+  actorName: string | null;
+  createdAt: Date;
+} | null> {
+  const rows = await db
+    .select({
+      event: flockReturnFlightEvent.event,
+      actorName: user.name,
+      createdAt: flockReturnFlightEvent.createdAt,
+    })
+    .from(flockReturnFlightEvent)
+    .leftJoin(user, eq(user.id, flockReturnFlightEvent.actorUserId))
+    .where(
+      and(
+        eq(flockReturnFlightEvent.organizationId, organizationId),
+        eq(flockReturnFlightEvent.returnFlightId, returnFlightId),
+      ),
+    )
+    .orderBy(desc(flockReturnFlightEvent.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 /** The notes one Return flight sent, with delivery state (K-9, K-11). */

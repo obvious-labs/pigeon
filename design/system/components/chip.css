@@ -34,3 +34,9 @@
   background: var(--ink);
   color: var(--ground);
 }
+
+/* The detail header's larger chips (flock.css: .pg-chip--lg). */
+.pg-chip--lg {
+  padding: 5px var(--space-3);
+  font-size: 13px;
+}

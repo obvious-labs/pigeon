@@ -226,6 +226,12 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - **Real mode (preview/production) stays inert without credentials.** Set `EMAIL_INTAKE_WEBHOOK_SECRET` (a `whsec_…` value minted when the webhook endpoint is registered with the provider) and `RESEND_API_KEY`; the endpoint is `<APP_URL>/api/integrations/email/events`. The real provider's webhook payload is metadata-only, so the adapter fetches the body through the Received Emails API with the event's `email_id`, deadline-bounded; a fetch failure surfaces as a 500 so the provider retries.
 - **Why signature verification lives in the adapter.** The route calls core (`intakeEmailWebhook`), which picks the mode, verifies the Svix envelope, parses the event, fetches the body when the payload is metadata-only, and files the mail; routes never import `@/integrations/*` directly. An unauthenticated write into every workspace's inbox is the one failure the adapter refuses to allow: no secret, no route.
 
+### Learned by the flocks-fidelity fix (fidelity row 6, todo_IG6Wgw8y, 2026-12-09)
+
+- **`flocks.css` must be imported by every route that renders its classes.** It was only imported by `HunchBanner.tsx`, so a direct load of the detail page (which renders no banner) rendered unstyled; both Flocks routes now import `@/features/flocks/flocks.css`. Symptom to recognize: styled after client-side navigation, unstyled on direct load.
+- **The seed writes provenance into generated flock-member bodies** (`${subject} It started on <date>.`, `src/db/seed/seedWorkspace.ts`), so member quotes on the detail page can carry that annotation. It is seed data, not a rendering defect; the quoted members' bodies are verbatim.
+- The detail header's teams chip omits itself when no member names a company (the prototype never draws a zero-teams chip); trend bars scale each day against the peak day (`miniBarHeights`), not fixed pixels.
+
 ## Open questions
 
 - Three screens no prototype draws; each will be designed from the design system and shown to the build owner before its package starts: the W-33 Ami-model-down state (nearest drawn: `answer.html#inbox-low-confidence`, `handoff.html#handoff-ami-cant`), the open Shooed queue (`answer.html` links `/inbox/shooed`, shows only `/inbox/billing` and Kind words), and the payment provider's hosted checkout page (`billing.html` shows only before/after states; provider renders its own page).
