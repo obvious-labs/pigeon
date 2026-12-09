@@ -8,14 +8,26 @@ import { signInAddressError } from '@/core/shared/text';
 const GOOGLE_MARK =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0Ij48cGF0aCBkPSJNMjIuNTYgMTIuMjVjMC0uNzgtLjA3LTEuNTMtLjItMi4yNUgxMnY0LjI2aDUuOTJjLS4yNiAxLjM3LTEuMDQgMi41My0yLjIxIDMuMzF2Mi43N2gzLjU3YzIuMDgtMS45MiAzLjI4LTQuNzQgMy4yOC04LjA5eiIgZmlsbD0iIzQyODVGNCIvPjxwYXRoIGQ9Ik0xMiAyM2MyLjk3IDAgNS40Ni0uOTggNy4yOC0yLjY2bC0zLjU3LTIuNzdjLS45OC42Ni0yLjIzIDEuMDYtMy43MSAxLjA2LTIuODYgMC01LjI5LTEuOTMtNi4xNi00LjUzSDIuMTh2Mi44NEMzLjk5IDIwLjUzIDcuNyAyMyAxMiAyM3oiIGZpbGw9IiMzNEE4NTMiLz48cGF0aCBkPSJNNS44NCAxNC4wOWMtLjIyLS42Ni0uMzUtMS4zNi0uMzUtMi4wOXMuMTMtMS40My4zNS0yLjA5VjcuMDdIMi4xOEMxLjQzIDguNTUgMSAxMC4yMiAxIDEycy40MyAzLjQ1IDEuMTggNC45M2wyLjg1LTIuMjIuODEtLjYyeiIgZmlsbD0iI0ZCQkMwNSIvPjxwYXRoIGQ9Ik0xMiA1LjM4YzEuNjIgMCAzLjA2LjU2IDQuMjEgMS42NGwzLjE1LTMuMTVDMTcuNDUgMi4wOSAxNC45NyAxIDEyIDEgNy43IDEgMy45OSAzLjQ3IDIuMTggNy4wN2wzLjY2IDIuODRjLjg3LTIuNiAzLjMtNC41MyA2LjE2LTQuNTN6IiBmaWxsPSIjRUE0MzM1Ii8+PHBhdGggZD0iTTEgMWgyMnYyMkgxeiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==';
 
-type Screen = 'form' | 'sent' | 'expired';
+type Screen = 'form' | 'sent' | 'failed' | 'expired';
 
 /**
- * The sign-in screen, the first-run prototype's three states word for word:
- * form ("Sign in to Pigeon"), sent ("Check your email"), and expired ("That
- * link has expired"). State lives here, not in the URL — an expired link
- * redirects back with ?error=INVALID_TOKEN, and that param is stripped from
- * the address bar the moment it has been read (W-3: it never lingers).
+ * woc_er1's routing rule, as a pure function so the test reads the decision
+ * and not just the markup: a send attempt that came back with an error lands
+ * on the failure screen; only a send that actually went out announces
+ * "Check your email". Better Auth writes the verification record before the
+ * send either way, but a link that never left must never be called sent.
+ */
+export function nextScreenAfterSend(error: unknown): 'sent' | 'failed' {
+  return error ? 'failed' : 'sent';
+}
+
+/**
+ * The sign-in screen's four states: form ("Sign in to Pigeon"), sent
+ * ("Check your email", only after a send that went out), failed (woc_er1 —
+ * a refused or declined send never borrows the success copy), and expired
+ * ("That link has expired"). State lives here, not in the URL — an expired
+ * link redirects back with ?error=INVALID_TOKEN, and that param is stripped
+ * from the address bar the moment it has been read (W-3: it never lingers).
  */
 export function SignInScreen({ next }: { next?: string }) {
   const [screen, setScreen] = useState<Screen>('form');
@@ -53,43 +65,20 @@ export function SignInScreen({ next }: { next?: string }) {
       errorCallbackURL: '/sign-in',
     });
     setPending(false);
-    if (error) {
-      // Same screen and email for every address (W-3): a refused send is
-      // still "Check your email" — the verification record exists either way,
-      // and the error path is logged server-side, never shown here.
-      setScreen('sent');
-      return;
-    }
-    setScreen('sent');
+    setScreen(nextScreenAfterSend(error));
   }
 
-  if (screen === 'sent') {
-    return (
-      <main className="sign-in">
-        <div className="sign-in-card">
-          <Brand />
-          <div className="pg-card">
-            <div className="sign-in-outcome" role="status" aria-live="polite">
-              <h1 className="sign-in-title">Check your email</h1>
-              <p className="sign-in-line">
-                We sent a link to {email}. It works once, for 15 minutes.
-              </p>
-            </div>
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                setEmail('');
-                setScreen('form');
-              }}
-            >
-              <button className="pg-btn pg-btn--quiet" type="submit">
-                Use a different email
-              </button>
-            </form>
-          </div>
-        </div>
-      </main>
+  if (screen === 'sent' || screen === 'failed') {
+    return screen === 'sent' ? (
+      <SignInSent
+        email={email}
+        onUseDifferentEmail={() => {
+          setEmail('');
+          setScreen('form');
+        }}
+      />
+    ) : (
+      <SignInFailed email={email} next={next} onRetry={() => setScreen('form')} />
     );
   }
 
@@ -156,6 +145,107 @@ export function SignInScreen({ next }: { next?: string }) {
               </button>
             </div>
           </form>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/**
+ * The success state, shown only after a send that actually went out (any
+ * address — known or not, the verification record exists and the user is
+ * created on verify). The prototype's words, unchanged.
+ */
+export function SignInSent({
+  email,
+  onUseDifferentEmail,
+}: {
+  email: string;
+  onUseDifferentEmail: () => void;
+}) {
+  return (
+    <main className="sign-in">
+      <div className="sign-in-card">
+        <Brand />
+        <div className="pg-card">
+          <div className="sign-in-outcome" role="status" aria-live="polite">
+            <h1 className="sign-in-title">Check your email</h1>
+            <p className="sign-in-line">
+              We sent a link to {email}. It works once, for 15 minutes.
+            </p>
+          </div>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              onUseDifferentEmail();
+            }}
+          >
+            <button className="pg-btn pg-btn--quiet" type="submit">
+              Use a different email
+            </button>
+          </form>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/**
+ * woc_er1's failure state: the send did not go out, so the screen says what
+ * happened, that nothing was lost, and offers one thing to do (retry) beside
+ * the Google option — never the success copy. The email stays in the form,
+ * so Try again is a genuine one-tap retry.
+ */
+export function SignInFailed({
+  email,
+  next,
+  onRetry,
+}: {
+  email: string;
+  next?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <main className="sign-in">
+      <div className="sign-in-card">
+        <Brand />
+        <div className="pg-card">
+          <div className="sign-in-outcome" role="status" aria-live="polite">
+            <h1 className="sign-in-title">We couldn&apos;t send the link</h1>
+            <p className="sign-in-line">
+              The email to {email} failed to send, so nothing went out. Nothing was lost — send the
+              link again.
+            </p>
+          </div>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              onRetry();
+            }}
+          >
+            <button className="pg-btn pg-btn--lg" type="submit">
+              Try again
+            </button>
+          </form>
+          <p className="sign-in-or" aria-hidden="true">
+            or
+          </p>
+          <a
+            className="pg-btn pg-btn--secondary pg-btn--lg sign-in-google"
+            href={next ? `/api/auth/google?next=${encodeURIComponent(next)}` : '/api/auth/google'}
+          >
+            <img
+              className="sign-in-google-mark"
+              src={GOOGLE_MARK}
+              alt=""
+              aria-hidden="true"
+              width={18}
+              height={18}
+            />
+            Continue with Google
+          </a>
         </div>
       </div>
     </main>

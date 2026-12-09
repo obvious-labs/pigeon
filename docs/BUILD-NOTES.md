@@ -1,4 +1,3 @@
-
 # Pigeon v1 build notes
 
 Decisions live in `docs/decisions/` (one record per area; the spec links there, it does not repeat them). Read the records before you start work; add what you learn below in the same pull request as your work.
@@ -514,3 +513,8 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 - **Next renders unknown top-level paths against the root not-found, not a route group's.** A `not-found.tsx` in `(app)` covers unmatched addresses under the app prefixes, but `/some-typo` never enters the group, so the signed-in visitor used to see the marketing 404. The root not-found now reads the session and, when it resolves, renders the `(app)` layout itself around the group's 404 screen: the layout is the one place the shell's data is already assembled, so the frame is real (sidebar, phone bar), not a lookalike. Signed out, the site's screen renders as before.
 - **`renderToStaticMarkup` cannot render the marketing 404 in tests**: `NotFoundScreen` sits in `DocPage`, whose footer's `FooterStatus` awaits `connection()`, a dynamic signal that suspends (and Node 20's vitest reporter then crashes on `Map.groupBy` while printing the failure). The site page tests' pattern is the one to copy: mock `next/server`'s `connection`, `@/auth/session`, and `@/db`, and render with `prerender` from `react-dom/static`.
+
+### Learned by the sign-in send-failure fix (woc_er1 · todo_KkGPwTIN, 2026-12-09)
+
+- **Better Auth writes the magic-link verification record before `sendMagicLink` runs, so a declined send still leaves a record — but a record is not a sent email.** The screen's old code treated error and success identically (`setScreen('sent')` both ways), so a Resend decline or adapter throw announced "Check your email". The honest split now lives in one pure function, `nextScreenAfterSend(error)` in `sign-in-screen.tsx`: any error → the failure card, null → the success copy — the routing decision, not just the markup, is what the regression test reads.
+- **woc_er7's pattern applied — what happened, nothing lost, one thing to do:** "We couldn't send the link / The email to {email} failed to send, so nothing went out. Nothing was lost — send the link again." Try again returns to the form with the email still in the field (one-tap retry), and Continue with Google stays on the card as the second way in. The unknown-address path is unchanged by design: Better Auth creates the verification record for any address (the user is made on verify), so unknown addresses land on the same success screen whenever the send goes out — the same copy a seeded address sees.
