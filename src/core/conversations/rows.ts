@@ -6,6 +6,8 @@
  */
 import type { QueueRowRaw } from '@/data-access/queue';
 
+import { displayCustomerName } from './format';
+
 /** The status chips of W-15, as the prototypes render them. */
 export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | 'Sent by Wren';
 
@@ -64,7 +66,7 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
   return {
     id: raw.conversation.id,
     pigeonholeId: raw.conversation.pigeonholeId,
-    customerName: raw.customerName,
+    customerName: displayCustomerName(raw.customerName),
     at: raw.conversation.lastMessageAt,
     subject: raw.conversation.subject,
     messageStart: raw.messageStart ?? '',

@@ -11,7 +11,15 @@ export interface SharedChannel {
 export interface ChannelMessage {
   channelId: string;
   threadId: string;
+  /**
+   * The best display name the event offers: a real name from the sender's
+   * profile when one was carried, else their raw provider user id.
+   */
   author: string;
+  /** The sender's raw provider user id, when the author came from a profile. */
+  authorId?: string;
+  /** The sender's email from the provider profile, when carried. */
+  authorEmail?: string;
   text: string;
   sentAt: string;
 }

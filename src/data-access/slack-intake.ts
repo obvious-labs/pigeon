@@ -75,7 +75,9 @@ export async function findIncomingSlackMessage(
   return rows[0];
 }
 
-/** A customer by exact name within the workspace; Slack authors have no email. */
+/**
+ * A customer by exact name within the workspace; Slack authors have no email.
+ */
 export async function findCustomerByName(
   db: AnyDb,
   organizationId: string,
@@ -89,9 +91,50 @@ export async function findCustomerByName(
   return rows[0];
 }
 
+/** A customer by email within the workspace (a profile email may name a known customer). */
+export async function findCustomerByEmail(
+  db: AnyDb,
+  organizationId: string,
+  email: string,
+): Promise<typeof customer.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(customer)
+    .where(and(eq(customer.organizationId, organizationId), eq(customer.email, email)))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * Heals an existing customer's identity when a later event carries what
+ * intake once missed: a display name for a row stored under a raw user
+ * id, or an email for a row stored without one. Nothing else changes.
+ */
+export async function healCustomerIdentity(
+  db: AnyDb,
+  organizationId: string,
+  customerId: string,
+  identity: { name?: string; email?: string },
+): Promise<void> {
+  const updates: { name?: string; email?: string } = {};
+  if (identity.name) {
+    updates.name = identity.name;
+  }
+  if (identity.email) {
+    updates.email = identity.email;
+  }
+  if (Object.keys(updates).length === 0) {
+    return;
+  }
+  await db
+    .update(customer)
+    .set(updates)
+    .where(and(eq(customer.organizationId, organizationId), eq(customer.id, customerId)));
+}
+
 export async function createCustomer(
   db: AnyDb,
-  input: { organizationId: string; name: string; company?: string | null },
+  input: { organizationId: string; name: string; email?: string; company?: string | null },
 ): Promise<typeof customer.$inferSelect> {
   const rows = await db
     .insert(customer)
@@ -99,6 +142,7 @@ export async function createCustomer(
       id: randomUUID(),
       organizationId: input.organizationId,
       name: input.name,
+      email: input.email ?? null,
       company: input.company ?? null,
     })
     .returning();
