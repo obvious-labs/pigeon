@@ -24,11 +24,10 @@ import type { InviteFormState } from './invite-form';
  * which refuses a malformed address with the prototype's own sentence
  * (NOT_AN_EMAIL) — the words the form draws, not a generic schema error.
  *
- * ActionResult exemption (OD10-10, the audit's own "write down the
- * exemptions"): this action is a `useActionState` form edge — its return
- * IS the form state (message, tone, email, boldLead) the card draws, a
- * richer envelope than ActionResult's one error line. The input still
- * parses with Zod below.
+ * ActionResult exemption (OD10-10, written down): this action is a
+ * `useActionState` form edge — its return IS the form state (message,
+ * tone, email, boldLead) the card draws, a richer envelope than
+ * ActionResult's one error line. The input still parses with Zod below.
  */
 const InviteEmailInput = z.string();
 
@@ -37,6 +36,10 @@ const InviteEmailInput = z.string();
  * invitation. The session names the inviter and their workspace — an ID in
  * the form body is never trusted; the seat quote comes back in the same
  * form-state as the refusals and the sent line.
+ *
+ * ActionResult exemption (OD10-10, written down): the return is the
+ * `useActionState` form state the card draws — a richer envelope than
+ * ActionResult's one error line. The input still parses with Zod below.
  */
 export async function sendInviteAction(
   _prev: InviteFormState | undefined,

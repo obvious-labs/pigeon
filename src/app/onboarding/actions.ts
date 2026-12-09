@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { requireAuthSession } from '@/auth/session';
 import { requireRole, requireWorkspaceContext } from '@/auth/workspace';
-import { actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import { actionFail, actionInputFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   fetchRecentMailPreview,
   goToSetupStep,
@@ -146,14 +146,14 @@ export async function goToStepAction(step: number): Promise<ActionResult<null>> 
  * sort runs. Every failure is a sentence, never an HTTP 500.
  */
 export async function fetchRecentMailPreviewAction(): Promise<
-  { ok: true; messages: RecentMailPreviewRow[] } | { ok: false; error: string }
+  ActionResult<{ messages: RecentMailPreviewRow[] }>
 > {
   const { db, organizationId } = await workspace();
   const result = await fetchRecentMailPreview(db, { env: getEnv(), organizationId });
   if ('error' in result) {
-    return { ok: false, error: result.error };
+    return actionFail(result.error);
   }
-  return { ok: true, messages: result.messages };
+  return actionOk({ messages: result.messages });
 }
 
 /**
@@ -165,6 +165,11 @@ export async function fetchRecentMailPreviewAction(): Promise<
  * The read never throws: a workspace with no usable mailbox comes back as
  * `notConnected` (step 2's empty-mailbox onboarding copy), any other
  * adapter failure as a sentence — never an HTTP 500 (2026-12-09).
+ */
+/**
+ * ActionResult exemption (OD10-10, written down): the failure carries a
+ * `notConnected` discriminator the one-error-line envelope has no room
+ * for — the wizard's step draws it to offer the reconnect path.
  */
 export async function runSetupReadAction(): Promise<
   { ok: true; read: SortRead } | { ok: false; read: null; error: string; notConnected?: true }

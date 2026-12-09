@@ -165,6 +165,12 @@ export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>
 }
 
 /** The sorting sandbox's live sort (W-48): the workspace's own Ami model. */
+/**
+ * ActionResult exemption (OD10-10, written down): the sandbox panel draws
+ * every failure — thrown or not — as its own retry sentence, and the
+ * verdict is a three-field read, not a mutation outcome. The Zod gate
+ * below still runs.
+ */
 export async function trySortingAction(
   text: string,
 ): Promise<{ holeName: string; why: string; next: string }> {

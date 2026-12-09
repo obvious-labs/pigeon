@@ -19,6 +19,9 @@ import { getInvitationDetail } from '@/core/team/data';
  * carry Next's origin check, which a bare POST route would not. Every
  * outcome lands on a page: success to the inbox, anything else back to the
  * link, which renders the prototype's used-or-expired words.
+ *
+ * ActionResult exemption (OD10-10, written down): every outcome is a
+ * whole-page redirect — no envelope for a client to draw.
  */
 export async function acceptInvitationAction(invitationId: string): Promise<void> {
   // Zod first (OD10-10): a hand-forged id never reaches the service. The
@@ -62,6 +65,9 @@ export async function acceptInvitationAction(invitationId: string): Promise<void
  * address and lands the person back on the link. The emailed link stays the
  * only proof of the address; its click signs the recipient in (single use,
  * 15 minutes) and the acceptance runs against that session.
+ *
+ * ActionResult exemption (OD10-10, written down): every outcome is a
+ * whole-page redirect — no envelope for a client to draw.
  */
 export async function joinInvitationAction(invitationId: string): Promise<void> {
   // Same Zod gate as the accept path (OD10-10): the id may spend an
