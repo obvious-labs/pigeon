@@ -61,6 +61,8 @@ export interface FeedbackNoteView {
   statusLabel: string;
   authorName: string | null;
   createdAt: Date;
+  /** The makers' GitHub issue once delivery landed (CK-14); null before. */
+  issueUrl: string | null;
 }
 
 export async function listTeamNotes(
@@ -75,5 +77,6 @@ export async function listTeamNotes(
     statusLabel: FEEDBACK_STATUS_LABELS[asFeedbackStatus(row.status)],
     authorName: row.authorName,
     createdAt: row.createdAt,
+    issueUrl: row.issueUrl,
   }));
 }

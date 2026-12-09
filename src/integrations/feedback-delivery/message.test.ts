@@ -19,24 +19,30 @@ const note: FeedbackDeliveryNote = {
 };
 
 describe('feedbackIssueTitle', () => {
-  it('uses the note’s first line', () => {
-    expect(feedbackIssueTitle(note.body)).toBe(
-      'Let us snooze a whole flock, not just one conversation.',
+  it('summarizes: who it is from, then the note’s first sentence (CK-14)', () => {
+    expect(feedbackIssueTitle(note.body, note.workspaceName)).toBe(
+      'Feedback from Bird Seed: Let us snooze a whole flock, not just one conversation.',
     );
   });
 
-  it('truncates a long first line on a word boundary with an ellipsis', () => {
+  it('caps a long first sentence at a word boundary, with no ellipsis', () => {
     const long = 'The composer loses my draft whenever I click away to check another conversation';
-    const title = feedbackIssueTitle(`${long} and that is the whole story`);
+    const title = feedbackIssueTitle(`${long} and that is the whole story`, 'Bird Seed');
     expect(title.length).toBeLessThanOrEqual(80);
-    expect(title.endsWith('…')).toBe(true);
-    expect(title).not.toContain('and');
+    expect(title.startsWith('Feedback from Bird Seed: ')).toBe(true);
+    expect(title.endsWith('…')).toBe(false);
+    expect(title).not.toContain('and that is the whole story');
   });
 
-  it('survives a first line with no spaces at all', () => {
-    const title = feedbackIssueTitle(`${'x'.repeat(120)}\nsecond line`);
+  it('survives a first sentence with no spaces at all', () => {
+    const title = feedbackIssueTitle(`${'x'.repeat(120)}\nsecond line`, 'Bird Seed');
     expect(title.length).toBe(80);
-    expect(title.endsWith('…')).toBe(true);
+    expect(title.endsWith('…')).toBe(false);
+  });
+
+  it('summarizes only the first sentence, not the whole note', () => {
+    const title = feedbackIssueTitle('Snooze is broken. Also the colors are nice.', 'Bird Seed');
+    expect(title).toBe('Feedback from Bird Seed: Snooze is broken.');
   });
 });
 

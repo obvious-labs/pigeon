@@ -10,6 +10,7 @@ import {
   needsAttentionLine,
   normalizeSiteOrigin,
   NEST_ITEMS,
+  nestLeaderLine,
   NOT_CONNECTED_ASK,
   parseSiteList,
   parseStarterPrompts,
@@ -38,6 +39,42 @@ describe('connector copy (W-50)', () => {
       'PagerDuty',
       'Zendesk import',
     ]);
+    // CK-3: the nest items carry no built-in vote counts — the counts the
+    // screens display come from the connector_vote rows alone.
+    expect(NEST_ITEMS.every((item) => !('votes' in item))).toBe(true);
+  });
+
+  describe('nestLeaderLine (CK-3)', () => {
+    it('admits an empty vote count instead of inventing a leader', () => {
+      const line = nestLeaderLine(NEST_ITEMS.map((item) => ({ name: item.name, votes: 0 })));
+      expect(line).toBe(
+        'No votes yet. The most wanted one ships next — vote from the Connectors page in your workspace.',
+      );
+    });
+
+    it('names the real leader with the real count', () => {
+      const line = nestLeaderLine([
+        { name: 'Jira', votes: 3 },
+        { name: 'PagerDuty', votes: 1 },
+        { name: 'HubSpot', votes: 0 },
+        { name: 'Zendesk import', votes: 0 },
+      ]);
+      expect(line).toBe(
+        'The Jira connector is ahead with 3 votes. Vote from the Connectors page in your workspace.',
+      );
+    });
+
+    it('names every tied connector honestly, with singular votes', () => {
+      const line = nestLeaderLine([
+        { name: 'Jira', votes: 1 },
+        { name: 'PagerDuty', votes: 1 },
+        { name: 'HubSpot', votes: 0 },
+        { name: 'Zendesk import', votes: 0 },
+      ]);
+      expect(line).toBe(
+        'Jira and PagerDuty are tied with 1 vote each. Vote from the Connectors page in your workspace.',
+      );
+    });
   });
 });
 
@@ -121,9 +158,11 @@ describe('the Allowed-sites helper (Q-10)', () => {
     expect(WIDGET_SITES_LEAD).not.toContain('{origin}');
   });
 
-  it("names the prototype's example domain", () => {
+  it('tells the truth about an empty allow-list (CK-3)', () => {
+    // The widget's own check refuses every visitor on an empty list — the
+    // hint must never say a made-up domain is allowed instead.
     expect(WIDGET_SITES_LEAD).toBe(
-      'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow birdseed.example only.',
+      'Only these domains, and their subdomains, can show your chat. One per line. An empty list lets no site show the chat.',
     );
   });
 });

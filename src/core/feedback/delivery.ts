@@ -29,7 +29,7 @@ import type {
 function toDeliveryNote(note: FeedbackNoteRow, workspaceName: string): FeedbackDeliveryNote {
   return {
     noteId: note.id,
-    title: feedbackIssueTitle(note.body),
+    title: feedbackIssueTitle(note.body, workspaceName),
     body: note.body,
     authorName: note.authorName,
     workspaceName,

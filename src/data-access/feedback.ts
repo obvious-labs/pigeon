@@ -18,6 +18,8 @@ export interface FeedbackNoteRow {
   status: string;
   createdAt: Date;
   authorName: string | null;
+  /** The makers' GitHub issue once delivery landed (CK-14); null before. */
+  issueUrl: string | null;
 }
 
 /** The workspace's notes, newest first (W-81). */
@@ -33,6 +35,7 @@ export async function listFeedbackNotes(
       status: feedbackNote.status,
       createdAt: feedbackNote.createdAt,
       authorName: user.name,
+      issueUrl: feedbackNote.deliveryIssueUrl,
     })
     .from(feedbackNote)
     .leftJoin(user, eq(user.id, feedbackNote.authorId))
@@ -68,6 +71,7 @@ export async function insertFeedbackNote(
     status: row.status,
     createdAt: row.createdAt,
     authorName: author[0]?.name ?? null,
+    issueUrl: row.deliveryIssueUrl,
   };
 }
 

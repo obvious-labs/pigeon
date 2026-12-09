@@ -79,28 +79,62 @@ export const SLACK_DECLINED_COPY = 'Slack was not connected. Nothing was read.';
 export const SLACK_NOT_CONFIGURED_COPY = 'Slack is not configured in this environment yet.';
 export const NOTION_NOT_AVAILABLE_COPY = 'Notion is not available in this environment yet.';
 
-/** The "Still in the nest" section (W-50). */
+/** The "Still in the nest" section (W-50). The vote counts are real votes
+ * (connector_vote, one per signed-in person per connector) read by the page
+ * loader and the changelog — never constants. CK-3. */
 export const NEST_TITLE = 'Still in the nest';
 export const NEST_BLURB = 'Not built yet. Vote, and the most wanted one ships next.';
-export const NEST_ITEMS: readonly { name: string; votes: number; description: string }[] = [
-  { name: 'Jira', votes: 23, description: 'Link flocks to Jira issues, for teams not on Linear.' },
+export type NestConnectorKey = 'jira' | 'pagerduty' | 'hubspot' | 'zendesk-import';
+export const NEST_ITEMS: readonly { key: NestConnectorKey; name: string; description: string }[] = [
   {
+    key: 'jira',
+    name: 'Jira',
+    description: 'Link flocks to Jira issues, for teams not on Linear.',
+  },
+  {
+    key: 'pagerduty',
     name: 'PagerDuty',
-    votes: 17,
     description: 'Page whoever is on call when something lands in Urgent.',
   },
   {
+    key: 'hubspot',
     name: 'HubSpot',
-    votes: 12,
     description: 'See what an account is worth next to the conversation.',
   },
   {
+    key: 'zendesk-import',
     name: 'Zendesk import',
-    votes: 9,
     description: 'Bring your history over and switch in an afternoon.',
   },
 ];
+export const NEST_KEYS: readonly NestConnectorKey[] = NEST_ITEMS.map((item) => item.key);
 export const NEST_VOTE_LABEL = 'I want this';
+/** The button's words once the signed-in person has voted (one vote each). */
+export const NEST_VOTED_LABEL = 'You want this';
+
+/**
+ * The changelog's "Next up" line (CK-3): the real vote counts decide who is
+ * ahead — a tie names the tied names, and an empty vote count admits it.
+ * Pure, so the changelog page and its test compose the exact same words.
+ */
+export function nestLeaderLine(entries: readonly { name: string; votes: number }[]): string {
+  const cast = entries.filter((entry) => entry.votes > 0);
+  if (cast.length === 0) {
+    return 'No votes yet. The most wanted one ships next — vote from the Connectors page in your workspace.';
+  }
+  const top = Math.max(...cast.map((entry) => entry.votes));
+  const ahead = cast.filter((entry) => entry.votes === top);
+  const unit = top === 1 ? 'vote' : 'votes';
+  if (ahead.length === 1) {
+    return `The ${ahead[0]!.name} connector is ahead with ${top} ${unit}. Vote from the Connectors page in your workspace.`;
+  }
+  const names = ahead.map((entry) => entry.name);
+  const listed =
+    names.length === 2
+      ? names.join(' and ')
+      : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+  return `${listed} are tied with ${top} ${unit} each. Vote from the Connectors page in your workspace.`;
+}
 
 /** The coming-soon cards (W-50): named in the sheet, not connected in v1. */
 export const COMING_SOON_CARDS: readonly {
@@ -272,7 +306,7 @@ export const WIDGET_SNIPPET_HINT =
   'To tell Ami who is chatting, add data-name and data-email to this line.';
 export const WIDGET_SITES_TITLE = 'Allowed sites';
 export const WIDGET_SITES_LEAD =
-  'Only these domains, and their subdomains, can show your chat. One per line. Leave it empty to allow birdseed.example only.';
+  'Only these domains, and their subdomains, can show your chat. One per line. An empty list lets no site show the chat.';
 export const WIDGET_SITES_LABEL = 'Allowed sites';
 export const WIDGET_SITES_SAVE = 'Save sites';
 export const WIDGET_PROMPTS_TITLE = 'Starter prompts';

@@ -12,8 +12,11 @@ import {
 } from './connect';
 import { needsAttentionLine } from './copy';
 import { armConnectorFault, resetConnectorFault } from '@/core/connectors/connector-faults';
-import { loadConnectorsPageData } from './page';
+import { loadConnectorsPageData, loadNestLeaderLine } from './page';
+import type { AnyDb } from '@/data-access/types';
 import { buildConnectorsView } from './view';
+import { addConnectorVote } from '@/data-access/connectors';
+import { countConnectors } from '@/data-access/setup';
 import { intakeSlackMessage } from '@/core/conversations/slack-intake';
 import { and, eq } from 'drizzle-orm';
 import { connector, organization, pigeonhole, slackChannel, user } from '@/db/schema';
@@ -71,7 +74,7 @@ describe('connectors page (W-50..W-59)', () => {
         externalAccount: kind === 'gmail' ? 'support@birdseed.example' : null,
       });
     }
-    const data = await loadConnectorsPageData(db.db, organizationId);
+    const data = await loadConnectorsPageData(db.db, organizationId, userId);
     const view = buildConnectorsView(data);
     expect(view.countConnected).toBe(6);
     expect(view.countTotal).toBe(6);
@@ -89,7 +92,7 @@ describe('connectors page (W-50..W-59)', () => {
 
   it('shows all six cards as not connected when a workspace has no rows', async () => {
     const org = await db.db.insert(organization).values(buildOrganization()).returning();
-    const data = await loadConnectorsPageData(db.db, org[0]!.id);
+    const data = await loadConnectorsPageData(db.db, org[0]!.id, userId);
     const view = buildConnectorsView(data);
     expect(view.countConnected).toBe(0);
     expect(view.groups.flatMap((group) => group.cards)).toHaveLength(6);
@@ -108,7 +111,7 @@ describe('connectors page (W-50..W-59)', () => {
       externalAccount: '3 pages',
       lastSyncedAt: syncedAt,
     });
-    const data = await loadConnectorsPageData(db.db, orgId);
+    const data = await loadConnectorsPageData(db.db, orgId, userId);
     expect(data.rows[0]!.lastSyncedAt).toEqual(syncedAt);
     const view = buildConnectorsView(data, new Date('2026-12-09T04:13:00.000Z'));
     const notion = view.groups[1]!.cards.find((card) => card.kind === 'notion');
@@ -216,7 +219,7 @@ describe('connectors page (W-50..W-59)', () => {
     );
     expect(row?.state).toBe('not_connected');
     expect(row?.widgetKey).toBeNull();
-    const data = await loadConnectorsPageData(db.db, orgId);
+    const data = await loadConnectorsPageData(db.db, orgId, userId);
     expect(data.widgetSites).toEqual([]);
   });
 
@@ -333,7 +336,7 @@ describe('connectors page (W-50..W-59)', () => {
     const orgId = org[0]!.id;
     await seedConnectorRow(db, orgId, 'stripe', { state: 'connected' });
     await markConnectorNeedsAttention(db.db, { organizationId: orgId, kind: 'stripe' });
-    const data = await loadConnectorsPageData(db.db, orgId);
+    const data = await loadConnectorsPageData(db.db, orgId, userId);
     const view = buildConnectorsView(data);
     const stripe = view.groups[1]!.cards.find((card) => card.kind === 'stripe');
     expect(stripe?.state).toBe('needs_attention');
@@ -362,7 +365,7 @@ describe('connectors page (W-50..W-59)', () => {
       expect(stripe?.state).toBe('needs_attention');
 
       // The card carries the state with its prototype words, and the count drops.
-      const data = await loadConnectorsPageData(db.db, orgId);
+      const data = await loadConnectorsPageData(db.db, orgId, userId);
       const view = buildConnectorsView(data);
       expect(view.countConnected).toBe(1);
       expect(view.countTotal).toBe(6);
@@ -414,5 +417,91 @@ describe('connectors page (W-50..W-59)', () => {
     } finally {
       resetConnectorFault();
     }
+  });
+
+  it('the nest counts real votes, one per person, and marks my own (CK-3)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    const other = await db.db.insert(user).values(buildUser()).returning();
+    const otherId = other[0]!.id;
+
+    // Nobody has voted: every count is zero, and nothing invents a number.
+    const before = buildConnectorsView(await loadConnectorsPageData(db.db, orgId, userId));
+    expect(before.nest.map((item) => item.votes)).toEqual([0, 0, 0, 0]);
+    expect(before.nest.every((item) => !item.votedByMe)).toBe(true);
+
+    // One vote per person per connector: a second vote by the same person
+    // is a no-op (the unique index), not a second count.
+    expect(await addConnectorVote(db.db, { personId: userId, connectorKey: 'jira' })).toBe(true);
+    expect(await addConnectorVote(db.db, { personId: userId, connectorKey: 'jira' })).toBe(false);
+    expect(await addConnectorVote(db.db, { personId: otherId, connectorKey: 'jira' })).toBe(true);
+
+    const after = buildConnectorsView(await loadConnectorsPageData(db.db, orgId, userId));
+    const jira = after.nest.find((item) => item.key === 'jira');
+    expect(jira?.votes).toBe(2);
+    expect(jira?.votedByMe).toBe(true);
+    expect(after.nest.find((item) => item.key === 'pagerduty')?.votes).toBe(0);
+
+    // The other person's view marks their own vote, not mine.
+    const theirs = buildConnectorsView(await loadConnectorsPageData(db.db, orgId, otherId));
+    expect(theirs.nest.find((item) => item.key === 'jira')?.votedByMe).toBe(true);
+    expect(theirs.nest.find((item) => item.key === 'pagerduty')?.votedByMe).toBe(false);
+  });
+
+  it('the changelog vote line stays honest when the database cannot answer (CK-3)', async () => {
+    // The public changelog prerenders, and the build has no database: a
+    // failed read must render the same no-votes line as zero rows, never a
+    // number nothing backs. The five-minute revalidate pass swaps in the
+    // real counts once a database can answer.
+    const unreachable = {
+      select: () => {
+        throw new Error('connect ECONNREFUSED 127.0.0.1:5432');
+      },
+    } as unknown as AnyDb;
+    await expect(loadNestLeaderLine(unreachable)).resolves.toBe(
+      'No votes yet. The most wanted one ships next — vote from the Connectors page in your workspace.',
+    );
+  });
+
+  it('the sidebar count and the page count are the same number (CK-8)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    await seedConnectorRow(db, orgId, 'gmail', { state: 'connected' });
+    await seedConnectorRow(db, orgId, 'chat_widget', { state: 'connected' });
+    await seedConnectorRow(db, orgId, 'stripe', { state: 'needs_attention' });
+
+    const counted = await countConnectors(db.db, orgId);
+    const view = buildConnectorsView(await loadConnectorsPageData(db.db, orgId, userId));
+    // The denominator is the page's six, not the saved rows (a naive count
+    // read "1 of 1"); the connected figure counts the same rows the page
+    // marks Connected.
+    expect(counted).toEqual({ connected: 2, total: 6 });
+    expect(counted.connected).toBe(view.countConnected);
+    expect(counted.total).toBe(view.countTotal);
+
+    // A fresh workspace with no rows still reads the page's denominator.
+    const fresh = await db.db.insert(organization).values(buildOrganization()).returning();
+    expect(await countConnectors(db.db, fresh[0]!.id)).toEqual({ connected: 0, total: 6 });
+  });
+
+  it('the widget card names the workspace’s real sites, honestly empty ones (CK-3)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    await connectChatWidget(db.db, { organizationId: orgId, connectedById: userId });
+    await saveWidgetSites(db.db, {
+      organizationId: orgId,
+      text: 'app.birdseed.example\ndocs.birdseed.example',
+    });
+
+    const withSites = buildConnectorsView(await loadConnectorsPageData(db.db, orgId, userId));
+    const widget = withSites.groups[0]!.cards.find((card) => card.kind === 'chat_widget');
+    expect(widget?.scopeLine).toBe('2 sites: app.birdseed.example, docs.birdseed.example');
+
+    // An empty allow-list refuses every visitor, so the card says the chat
+    // is closed — it never displays invented sites.
+    await saveWidgetSites(db.db, { organizationId: orgId, text: '' });
+    const withoutSites = buildConnectorsView(await loadConnectorsPageData(db.db, orgId, userId));
+    const closed = withoutSites.groups[0]!.cards.find((card) => card.kind === 'chat_widget');
+    expect(closed?.scopeLine).toBe('No allowed sites — no site can show the chat yet.');
   });
 });
