@@ -8,7 +8,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { eq } from 'drizzle-orm';
 
-import { intakeEmail, intakeEmailWebhook, subjectFromEmail, senderName } from './email-intake';
+import {
+  intakeEmail,
+  intakeEmailWebhook,
+  isUniqueViolation,
+  subjectFromEmail,
+  senderName,
+} from './email-intake';
+import { createEmailIntakeMessage } from '@/data-access/email-intake';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { conversation, connector, customer, message, organization, pigeonhole } from '@/db/schema';
@@ -216,6 +223,117 @@ describe('email intake (PGlite)', () => {
       .from(message)
       .where(eq(message.conversationId, first.conversationId));
     expect(messages).toHaveLength(1);
+  });
+
+  it('answers a replay by message id even when the delivered body differs', async () => {
+    // The C-1 re-walk defect (todo_9oneqsxj): the idempotency key is the
+    // provider message id, not the delivered content. A re-delivery whose
+    // body differs by a byte — a re-fetched body, a different quoting of
+    // the same mail — is still the same email, and must answer created:
+    // false without touching the existing conversation.
+    const event = {
+      from: 'Nell Abara <nell.abara@fieldnote.example>',
+      to: 'support@birdseed.example',
+      subject: 'Round trip',
+      body: "Viktor's myna is refusing to sing.",
+      messageId: 'm-replay-body',
+      threadId: 'th_replay',
+      receivedAt: new Date('2026-12-01T12:00:00Z').toISOString(),
+    };
+    const first = await intakeEmail(db, event);
+    expect(first).toMatchObject({ ok: true, created: true });
+    if (!first.ok) return;
+
+    const before = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, first.conversationId));
+
+    const second = await intakeEmail(db, {
+      ...event,
+      body: "Viktor's myna is refusing to sing. (re-fetched)",
+    });
+    expect(second).toEqual({
+      ok: true,
+      organizationId: orgId,
+      conversationId: first.conversationId,
+      created: false,
+    });
+
+    const messages = await db
+      .select()
+      .from(message)
+      .where(eq(message.conversationId, first.conversationId));
+    expect(messages).toHaveLength(1);
+    // Replay changes nothing: the existing conversation row is untouched.
+    expect(
+      await db.select().from(conversation).where(eq(conversation.id, first.conversationId)),
+    ).toEqual(before);
+  });
+
+  it('answers a replay by message id when the mail opens a thread (no thread id)', async () => {
+    // The BUILD-NOTES recipe's shape: the round trip sends one mail with a
+    // fixed --message-id and no --thread-id, twice.
+    const event = {
+      from: 'Viktor Lendvai <viktor.lendvai@larkspur.example>',
+      to: 'support@birdseed.example',
+      subject: 'Round trip',
+      body: 'Viktor’s myna is refusing to sing.',
+      messageId: 'roundtrip-001',
+      receivedAt: new Date('2026-12-01T12:00:00Z').toISOString(),
+    };
+    const first = await intakeEmail(db, event);
+    expect(first).toMatchObject({ ok: true, created: true });
+    if (!first.ok) return;
+
+    const second = await intakeEmail(db, { ...event, body: 'A differently-fetched body.' });
+    expect(second).toEqual({
+      ok: true,
+      organizationId: orgId,
+      conversationId: first.conversationId,
+      created: false,
+    });
+    expect(
+      await db.select().from(conversation).where(eq(conversation.organizationId, orgId)),
+    ).toHaveLength(1);
+  });
+
+  it('stores the provider message id and lets the unique index refuse a duplicate', async () => {
+    // The storage-layer arbiter: two deliveries of one message id cannot
+    // both store a row, however they race.
+    const event = {
+      from: 'Nell Abara <nell.abara@fieldnote.example>',
+      to: 'support@birdseed.example',
+      subject: 'Round trip',
+      body: 'One delivery.',
+      messageId: 'm-index',
+      threadId: 'th_index',
+      receivedAt: new Date('2026-12-01T12:00:00Z').toISOString(),
+    };
+    const first = await intakeEmail(db, event);
+    expect(first).toMatchObject({ ok: true, created: true });
+    if (!first.ok) return;
+
+    const messages = await db
+      .select()
+      .from(message)
+      .where(eq(message.conversationId, first.conversationId));
+    expect(messages[0]).toMatchObject({ externalMessageId: 'm-index' });
+
+    let conflict: unknown;
+    try {
+      await createEmailIntakeMessage(db, {
+        organizationId: orgId,
+        conversationId: first.conversationId,
+        body: 'The losing delivery.',
+        externalThreadId: 'th_index',
+        externalMessageId: 'm-index',
+        sentAt: new Date(),
+      });
+    } catch (error) {
+      conflict = error;
+    }
+    expect(isUniqueViolation(conflict)).toBe(true);
   });
 
   it('round-trips a signed webhook delivery end to end (C-1)', async () => {

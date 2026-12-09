@@ -19,6 +19,7 @@ import {
   findConversationIdByEmailThread,
   findCustomerByEmail,
   findIncomingEmailMessage,
+  findIncomingEmailMessageByIdentity,
   getOrganizationBySupportAddress,
   touchConversation,
 } from '@/data-access/email-intake';
@@ -68,9 +69,42 @@ export type EmailIntakeResult =
     };
 
 /**
- * One inbound email becomes (or joins) a conversation. Idempotent: the
- * provider delivers at least once, and a second delivery of the same
- * message id finds the message already stored and changes nothing.
+ * Postgres's unique-violation class, the error the intake-identity index
+ * raises when a second delivery of one message id loses the insert race
+ * against the first. The drivers surface it differently: postgres-js puts
+ * the 23505 code on the error, PGlite wraps the server error in a cause
+ * chain whose text is the spec's own message. Walk the chain for either
+ * signal; a bounded depth keeps a self-cause cycle from spinning.
+ */
+const UNIQUE_CONSTRAINT_MESSAGE = 'duplicate key value violates unique constraint';
+
+export function isUniqueViolation(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
+    const candidate = current as { code?: unknown; message?: unknown; cause?: unknown };
+    if (candidate.code === '23505') {
+      return true;
+    }
+    if (
+      typeof candidate.message === 'string' &&
+      candidate.message.includes(UNIQUE_CONSTRAINT_MESSAGE)
+    ) {
+      return true;
+    }
+    current = candidate.cause;
+  }
+  return false;
+}
+
+/**
+ * One inbound email becomes (or joins) a conversation. Idempotent on the
+ * provider message id: the provider delivers at least once, and a second
+ * delivery of the same message id finds the message already stored and
+ * changes nothing — whatever the delivered body. The storage enforces it
+ * too: the unique intake-identity index (migration 0017) refuses a second
+ * row for one message id, so even two deliveries that race (Resend
+ * retries a timed-out request while the first is still in flight) end as
+ * one message, the loser answering a replay.
  */
 export async function intakeEmail(
   db: AnyDb,
@@ -102,7 +136,13 @@ export async function intakeEmail(
       ? await findConversationIdByEmailThread(db, organizationId, event.threadId)
       : undefined;
 
-  const already = await findIncomingEmailMessage(db, organizationId, threadKey, event.body);
+  const already = await findIncomingEmailMessage(
+    db,
+    organizationId,
+    event.messageId,
+    threadKey,
+    event.body,
+  );
   if (already) {
     return { ok: true, organizationId, conversationId: already.conversationId, created: false };
   }
@@ -112,34 +152,64 @@ export async function intakeEmail(
   const receivedAt = new Date(event.receivedAt);
   const sentAt = Number.isNaN(receivedAt.getTime()) ? new Date() : receivedAt;
 
-  let conversationId = existingConversationId;
+  let conversationId: string;
   const created = !existingConversationId;
-  if (!conversationId) {
-    let customerId = (await findCustomerByEmail(db, organizationId, senderEmail))?.id;
-    customerId ??= (
-      await createEmailCustomer(db, {
+  // One delivery, one transaction: customer, conversation and message land
+  // together or not at all, and the unique intake-identity index is the
+  // arbiter — a delivery that loses the race to a concurrent one rolls back
+  // here and answers the winner's row as a replay.
+  try {
+    conversationId = await db.transaction(async (tx) => {
+      if (existingConversationId) {
+        await createEmailIntakeMessage(tx, {
+          organizationId,
+          conversationId: existingConversationId,
+          body: event.body,
+          externalThreadId: threadKey,
+          externalMessageId: event.messageId,
+          sentAt,
+        });
+        return existingConversationId;
+      }
+      let customerId = (await findCustomerByEmail(tx, organizationId, senderEmail))?.id;
+      customerId ??= (
+        await createEmailCustomer(tx, {
+          organizationId,
+          email: senderEmail,
+          name: sender.name,
+        })
+      ).id;
+      const opened = (
+        await createEmailIntakeConversation(tx, {
+          organizationId,
+          customerId,
+          subject: subjectFromEmail(event.subject),
+          receivedAt: sentAt,
+        })
+      ).id;
+      await createEmailIntakeMessage(tx, {
         organizationId,
-        email: senderEmail,
-        name: sender.name,
-      })
-    ).id;
-    conversationId = (
-      await createEmailIntakeConversation(db, {
-        organizationId,
-        customerId,
-        subject: subjectFromEmail(event.subject),
-        receivedAt: sentAt,
-      })
-    ).id;
+        conversationId: opened,
+        body: event.body,
+        externalThreadId: threadKey,
+        externalMessageId: event.messageId,
+        sentAt,
+      });
+      return opened;
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) {
+      throw error;
+    }
+    // A concurrent delivery of the same message id won the insert race:
+    // answer its row as a replay. No winner row means the conflict came
+    // from somewhere this id does not own — surface it, never swallow it.
+    const winner = await findIncomingEmailMessageByIdentity(db, organizationId, event.messageId);
+    if (!winner) {
+      throw error;
+    }
+    return { ok: true, organizationId, conversationId: winner.conversationId, created: false };
   }
-
-  await createEmailIntakeMessage(db, {
-    organizationId,
-    conversationId,
-    body: event.body,
-    externalThreadId: threadKey,
-    sentAt,
-  });
   if (!created) {
     await touchConversation(db, organizationId, conversationId, sentAt);
   }
