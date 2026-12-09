@@ -226,8 +226,12 @@ export function toDraftCardView(detail: ConversationDetail, personName: string):
   };
 }
 
-function firstName(name: string): string {
+export function firstNameOf(name: string): string {
   return name.split(/\s+/)[0] ?? name;
+}
+
+function firstName(name: string): string {
+  return firstNameOf(name);
 }
 
 /**

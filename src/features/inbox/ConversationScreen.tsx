@@ -4,16 +4,18 @@
  * The conversation screen (W-16, W-17): the queue column beside the open
  * thread and the customer details. W-16 asks for the thread, the customer
  * facts and the sort note; snooze, done and move come from
- * ConversationTools. Ami's draft renders read-only — the draft flows are
- * a later package (T4).
+ * ConversationTools. Ami's answer work (draft, evidence, approve, undo,
+ * take-over, failure, low-confidence, pause) renders under the thread
+ * from AnswerArea (T4).
  */
-import { AmiDraft } from '../../../design/system/patterns/inbox/ami-draft/AmiDraft';
 import { Avatar } from '../../../design/system/components/Avatar';
 import { Chip } from '../../../design/system/components/Chip';
 import { ThreadMessage } from '../../../design/system/patterns/inbox/thread-message/ThreadMessage';
 import { reopenConversationAction } from './actions';
 import type { QueueScreenProps } from './QueueScreen';
 import type { ConversationToolsProps } from './ConversationTools';
+import type { AnswerAreaProps } from './AnswerArea';
+import { AnswerArea } from './AnswerArea';
 import { QueueScreen } from './QueueScreen';
 import { ConversationTools } from './ConversationTools';
 import { initialsOf } from './view';
@@ -40,8 +42,9 @@ interface ConversationScreenData {
   /** "Promised a reply today", while Ami's holding reply stands. */
   promisedChip: string | null;
   messages: ThreadMessageView[];
-  draftBody: string | null;
   isDone: boolean;
+  /** The answer-work area under the thread (W-22..W-28, W-31). */
+  answer: AnswerAreaProps;
   /** The snoozed conversation's notice (#inbox-snoozed). */
   snoozedNotice: PlainNotice | null;
   /** The done conversation's notice, with Reopen (#inbox-done-reopen). */
@@ -104,9 +107,7 @@ export function ConversationScreen({
             />
           ))}
         </div>
-        {conversation.draftBody ? (
-          <AmiDraft status="Waiting for your review" body={conversation.draftBody} />
-        ) : null}
+        {conversation.isDone ? null : <AnswerArea {...conversation.answer} />}
         {conversation.snoozedNotice ? (
           <div className="pg-card pg-plain-notice">
             <b>{conversation.snoozedNotice.title}</b>
