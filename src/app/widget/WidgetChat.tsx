@@ -3,7 +3,8 @@
 /**
  * The visitor-facing chat (C-6, C-7, C-8, C-9): the states of the customer
  * prototype's chat-widget screens, driven by the widget API. Copy is
- * exact: "Ami", "Bird Seed's AI agent. A person is one tap away.", the
+ * exact words "Ami" and "A person is one tap away." (the tagline's workspace
+ * name rides on the connector's organization), the
  * three starters, "Talk to a person", "Thanks, that works".
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -33,6 +34,13 @@ interface ChatState {
 export interface WidgetChatProps {
   authorization: { allowed: true } | { allowed: false; reason: VisitorRefusal };
   widgetKey: string;
+  /**
+   * The widget key's workspace display name, for the header tagline. The
+   * page reads it from the connector's organization (the Bird Seed demo
+   * workspace's own widget keeps its name here); it defaults to the demo
+   * name only when the caller cannot supply one.
+   */
+  organizationName?: string;
 }
 
 const STARTERS = [
@@ -41,8 +49,27 @@ const STARTERS = [
   'How do I get started?',
 ];
 
-/** One tap away: the tagline from the prototype's dark header. */
-const TAGLINE = 'Bird Seed’s AI agent. A person is one tap away.';
+/**
+ * The tagline from the prototype's dark header: the workspace's name, then
+ * the fixed promise (Q-10: the words after the name are copy — keep them,
+ * and the curly apostrophe, exact). The name follows the widget key's
+ * connector organization, so the Trypigeon widget never greets a visitor
+ * with another workspace's name (checker finding B, art_96mJ47sc).
+ */
+export function widgetTagline(organizationName: string): string {
+  return `${organizationName}’s AI agent. A person is one tap away.`;
+}
+
+/**
+ * The section's accessible name: "Chat with {workspace}". It follows the
+ * widget key's connector organization like the tagline, so the a11y tree
+ * never names another workspace than the one on screen (the frame's
+ * prototype default is Bird Seed only because that prototype was cut
+ * there).
+ */
+export function widgetLabel(organizationName: string): string {
+  return `Chat with ${organizationName}`;
+}
 /** The offer under an answer at Send (C-7). */
 const THANKS_COPY = 'Thanks, that works';
 const TALK_COPY = 'Talk to a person';
@@ -102,7 +129,11 @@ function visitorToken(): string {
   return token;
 }
 
-export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
+export function WidgetChat({
+  authorization,
+  widgetKey,
+  organizationName = 'Bird Seed',
+}: WidgetChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [phase, setPhase] = useState<'empty' | 'sending' | 'ami' | 'person'>('empty');
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
@@ -350,8 +381,8 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
     <ChatWidgetFrame
       onClose={closeChat}
       title="Ami"
-      tagline={TAGLINE}
-      label="Chat with Bird Seed"
+      tagline={widgetTagline(organizationName)}
+      label={widgetLabel(organizationName)}
       onSubmit={onSubmit}
       actions={
         phase === 'person' ? (
@@ -392,7 +423,7 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
               display: 'flex',
               flexWrap: 'wrap',
               gap: 'var(--space-2)',
-              padding: 'var(--space-3) var(--space-4) 0',
+              padding: 'var(--space-3) var(--space-4) var(--space-3)',
               borderTop: '1px solid var(--line-soft)',
             }}
             onSubmit={(event) => void saveEmail(event)}

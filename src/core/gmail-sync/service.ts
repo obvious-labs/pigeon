@@ -16,13 +16,18 @@ import type { AmiModel } from '@/integrations/ami/types';
 import type { SyncedGmailMessage } from '@/integrations/gmail/api';
 import { GmailHistoryExpiredError } from '@/integrations/gmail/api';
 import {
+  claimGmailBackfill,
   getGmailHistoryCursor,
+  getOrganizationPastMailChoice,
   listGmailSyncWorkspaces,
+  releaseGmailBackfillClaim,
   setGmailHistoryCursor,
 } from '@/data-access/gmail-sync';
 import { getConnectorByKind } from '@/data-access/inbox';
+import { getOrganization } from '@/data-access/workspace';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import { createGmailSyncAdapter, type GmailSyncAdapter } from './gmail-sync-adapter';
+import { isBackfillChoice, runPastMailBackfill } from './backfill';
 
 /** What one workspace's cycle did. Counts are honest, not cumulative. */
 export interface GmailSyncResult {
@@ -83,7 +88,66 @@ export async function syncGmailWorkspace(
     deps.buildAdapter?.(organizationId) ??
     deps.adapter ??
     createGmailSyncAdapter({ accessToken, fetchImpl: deps.fetchImpl });
+  await maybeRerunConsumedBackfill(db, organizationId, connection, adapter, deps.now);
   return runSyncCycle(db, organizationId, adapter, deps.ami);
+}
+
+/**
+ * The C2 rerun (todo_1KGxAgII, 2026-12-09): a workspace whose past-mail
+ * choice was consumed BEFORE the backfill code deployed — the choice saved,
+ * setup finished, the cursor initialized by the first sync cycle, but the
+ * window never imported and no error surfaced. The old one-time re-save
+ * guard offers no re-run for a finished workspace, so the fix rides the
+ * path that already runs every minute for every connected workspace.
+ *
+ * The consumed shape is exactly: a stored backfillable choice, finished
+ * setup, and a null `gmail_backfill_ran_at` marker. New saves stamp the
+ * marker in `savePastMailChoice`, so the null marker + finished setup
+ * combination only exists for choices consumed pre-deploy. The rerun runs
+ * the same backfill P2's save runs — shared intake, provider-message-id
+ * dedup — and the claim (the marker flipped under a row lock, in a
+ * transaction) is taken BEFORE the window lists, so two concurrent poll
+ * cycles cannot double import: one claims, the other sees the claim and
+ * moves on. A failed rerun releases its claim, so the next cycle retries
+ * the window — at-least-once, like every sync failure (D4); whatever the
+ * failed run stored dedupes on the provider message id.
+ */
+async function maybeRerunConsumedBackfill(
+  db: AnyDb,
+  organizationId: string,
+  connection: NonNullable<Awaited<ReturnType<typeof getConnectorByKind>>>,
+  adapter: GmailSyncAdapter,
+  now?: Date,
+): Promise<void> {
+  if (connection.gmailBackfillRanAt !== null) return;
+
+  const [choice, organization] = await Promise.all([
+    getOrganizationPastMailChoice(db, organizationId),
+    getOrganization(db, organizationId),
+  ]);
+  if (!organization?.setupFinishedAt) return; // Setup still open: save owns the backfill.
+  if (!choice || !isBackfillChoice(choice)) return; // from_now_on, or never chosen.
+
+  const claimed = await claimGmailBackfill(db, organizationId, now ?? new Date());
+  if (!claimed) return; // A concurrent cycle holds the claim; not this cycle's window.
+
+  try {
+    const result = await runPastMailBackfill(db, organizationId, choice, {
+      adapter,
+      ...(now === undefined ? {} : { now }),
+    });
+    console.info(
+      `gmail sync: backfill rerun for workspace ${organizationId} ` +
+        `(choice ${choice} consumed before the backfill deployed): ` +
+        `imported ${result.imported}, skipped ${result.skipped}.`,
+    );
+  } catch (error) {
+    // A failed window import releases the claim: the next cycle retries,
+    // at-least-once like every other sync failure (D4). The provider
+    // message-id dedup makes the retry a no-op for whatever stored.
+    await releaseGmailBackfillClaim(db, organizationId);
+    throw error;
+  }
 }
 
 /**

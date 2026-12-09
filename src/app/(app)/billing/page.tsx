@@ -9,6 +9,7 @@ import { getOrganization } from '@/core/workspace';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { Stat } from '@design/components/Stat';
+import { Table, type TableColumn } from '@design/components/Table';
 
 import {
   billingView,
@@ -18,6 +19,7 @@ import {
   type BillingView,
   type BillingFailureKind,
 } from '@/core/billing/billing-view';
+import type { BillingInvoiceView } from '@/core/billing/copy';
 import { BillingActions, ReceiptDialog } from './billing-dialogs';
 import {
   startTrialAction,
@@ -173,23 +175,49 @@ function PlanCard({
 
 function Invoices({ view }: { view: Extract<BillingView, { kind: 'owner' }> }) {
   if (!view.invoices) return null;
+  if ('empty' in view.invoices) {
+    return (
+      <Card style={{ padding: 0 }}>
+        <div className="bl-invoices">
+          <h2 className="bl-head">Invoices</h2>
+          <p className="bl-empty">{view.invoices.empty}</p>
+        </div>
+      </Card>
+    );
+  }
+  // The invoice list renders through the design system's table (design-system
+  // change order rev 10); the row classes keep the prototype's text styles.
+  const columns: TableColumn<BillingInvoiceView>[] = [
+    { key: 'date', header: 'Date', width: '120px', cell: (row) => <span>{row.date}</span> },
+    {
+      key: 'what',
+      header: 'What',
+      cell: (row) => <span className="bl-invoice-what">{row.what}</span>,
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      cell: (row) => <b className="bl-invoice-amount">{row.amount}</b>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (row) => <Chip tone={row.chip.tone}>{row.chip.words}</Chip>,
+    },
+    { key: 'receipt', header: 'Receipt', cell: (row) => <ReceiptDialog invoice={row} /> },
+  ];
   return (
     <Card style={{ padding: 0 }}>
       <div className="bl-invoices">
         <h2 className="bl-head">Invoices</h2>
-        {'empty' in view.invoices ? (
-          <p className="bl-empty">{view.invoices.empty}</p>
-        ) : (
-          view.invoices.rows.map((row) => (
-            <div className="bl-invoice" key={row.id}>
-              <span className="bl-invoice-date">{row.date}</span>
-              <span className="bl-invoice-what">{row.what}</span>
-              <b className="bl-invoice-amount">{row.amount}</b>
-              <Chip tone={row.chip.tone}>{row.chip.words}</Chip>
-              <ReceiptDialog invoice={row} />
-            </div>
-          ))
-        )}
+        <Table
+          columns={columns}
+          rows={view.invoices.rows}
+          rowKey={(row) => row.id}
+          label="Invoices"
+          headerHidden
+          className="bl-invoice-table"
+        />
       </div>
     </Card>
   );

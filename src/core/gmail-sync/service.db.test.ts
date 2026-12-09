@@ -546,6 +546,13 @@ describe('gmail history sync (PGlite)', () => {
       });
       expect(backfill).toHaveBeenCalledTimes(1);
       expect(backfill).toHaveBeenCalledWith(db, orgId, 'last_7_days', { mode: 'production' });
+      // A run that happened stamps the marker: the sync cycle's rerun must
+      // not treat this workspace as consumed-without-backfill later.
+      const stamped = await db
+        .select()
+        .from(connector)
+        .where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(stamped[0]?.gmailBackfillRanAt).not.toBeNull();
 
       // Unchanged re-save: already imported, nothing re-runs.
       await savePastMailChoice(db, {
@@ -578,6 +585,185 @@ describe('gmail history sync (PGlite)', () => {
       expect(rows[0]?.setupPastMailChoices).toBe('from_now_on');
       expect(rows[0]?.setupStep).toBe(2);
       expect(mailbox.log).toEqual([]); // the spy stood in; no adapter calls
+    });
+  });
+
+  describe('the C2 rerun: a choice consumed before the backfill deployed (todo_1KGxAgII)', () => {
+    /** The consumed-without-backfill workspace: setup finished, choice stored, no marker. */
+    async function seedConsumedWorkspace(choice: string, now: Date): Promise<void> {
+      await db
+        .update(organization)
+        .set({ setupPastMailChoices: choice, setupFinishedAt: now })
+        .where(eq(organization.id, orgId));
+    }
+
+    it('a choice consumed with no marker gets its window imported exactly once on the next sync cycle (1)', async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      await seedConsumedWorkspace('last_7_days', now);
+      const mailbox = fakeMailbox('100');
+      mailbox.deliver(
+        'g-missed-1',
+        'g-thread-1',
+        'Missed: saved before the backfill deployed.',
+        '2026-12-03T12:00:00.000Z',
+      );
+      mailbox.deliver(
+        'g-missed-2',
+        'g-thread-2',
+        'Missed too: saved before the backfill deployed.',
+        '2026-12-05T12:00:00.000Z',
+      );
+
+      // The first post-deploy cycle: the rerun imports the window, then the
+      // cycle itself reads forward from the cursor.
+      const result = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+
+      expect(result).toMatchObject({ listed: 0, stored: 0 });
+      const stored = await db.select().from(message);
+      expect(stored).toHaveLength(2);
+      expect(stored.map((row) => row.externalMessageId).sort()).toEqual([
+        'g-missed-1',
+        'g-missed-2',
+      ]);
+      // Ami answered none of the backfilled history (P2's rule).
+      const replies = await db.select().from(message).where(eq(message.direction, 'outgoing'));
+      expect(replies).toHaveLength(0);
+      // The marker is set: no later cycle re-runs anything.
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailBackfillRanAt).not.toBeNull();
+      // The rerun for a finished workspace happens in EVERY cycle until the
+      // marker lands, and its backfill initializes the cursor to the
+      // mailbox's current id before importing (P2's contract) — '102' after
+      // the two delivers, the split marker between past and future.
+      expect(rows[0]?.gmailHistoryId).toBe('102');
+
+      // The next cycle imports nothing again: exactly once.
+      const second = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+      expect(second).toMatchObject({ listed: 0, stored: 0 });
+      expect((await db.select().from(message)).length).toBe(2);
+      // The window was listed once, by the rerun.
+      expect(mailbox.log.filter((entry) => entry === 'window:7')).toHaveLength(1);
+    });
+
+    it('a concurrent second poll cycle does not duplicate the import (2)', async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      await seedConsumedWorkspace('last_7_days', now);
+      const mailbox = fakeMailbox('100');
+      mailbox.deliver(
+        'g-rerun-1',
+        'g-thread-1',
+        'Two cycles race for this window.',
+        '2026-12-03T12:00:00.000Z',
+      );
+
+      // Two cycles start together, as two overlapping per-minute sweeps do
+      // on a redeploy: the claim (row lock on the marker) arbitrates, and
+      // the intake-identity dedup is the second backstop. Which call wins
+      // the claim is scheduling luck; the cycles' own `stored` counts stay
+      // 0 either way — the rerun's import does not flow through them — so
+      // the proof is the database: exactly one row for the raced window.
+      await Promise.all([
+        syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now }),
+        syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now }),
+      ]);
+      const stored = await db.select().from(message);
+      expect(stored).toHaveLength(1);
+      expect(stored[0]?.externalMessageId).toBe('g-rerun-1');
+      const conversations = await db.select().from(conversation);
+      expect(conversations).toHaveLength(1);
+      // The claim stamped the marker exactly once (a timestamp, not a
+      // double-write artifact).
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailBackfillRanAt).not.toBeNull();
+    });
+
+    it('an already-marked workspace is untouched — the rerun never looks (3)', async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      await seedConsumedWorkspace('last_7_days', now);
+      await db
+        .update(connector)
+        .set({ gmailBackfillRanAt: new Date('2026-12-09T00:00:00.000Z') })
+        .where(eq(connector.id, 'cnx-gmail-birdseed'));
+      const mailbox = fakeMailbox('100');
+      mailbox.deliver(
+        'g-window-1',
+        'g-thread-1',
+        'Sits in the window, never imported by the rerun.',
+        '2026-12-03T12:00:00.000Z',
+      );
+
+      const result = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+
+      expect(result).toMatchObject({ listed: 0, stored: 0, initialized: true });
+      expect((await db.select().from(message)).length).toBe(0);
+      // Gmail was called for the cursor init only — no window list, no fetch.
+      expect(mailbox.log).toEqual([]);
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailBackfillRanAt).toEqual(new Date('2026-12-09T00:00:00.000Z'));
+    });
+
+    it("an unfinished setup with a null marker stays the save handler's job — the sync cycle never reruns it", async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      // Choice saved (step 1's write) but setup still open, no marker.
+      await db
+        .update(organization)
+        .set({ setupPastMailChoices: 'last_7_days', setupFinishedAt: null })
+        .where(eq(organization.id, orgId));
+      const mailbox = fakeMailbox('100');
+      mailbox.deliver(
+        'g-setup-open',
+        'g-thread-1',
+        'Window mail while setup is open.',
+        '2026-12-03T12:00:00.000Z',
+      );
+
+      const result = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+      expect(result).toMatchObject({ listed: 0, stored: 0, initialized: true });
+      expect((await db.select().from(message)).length).toBe(0);
+      expect(mailbox.log).toEqual([]);
+    });
+
+    it('a failed rerun releases its claim and the next cycle retries the window (D4)', async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      await seedConsumedWorkspace('last_7_days', now);
+      const mailbox = fakeMailbox('100');
+      mailbox.deliver(
+        'g-crash-1',
+        'g-thread-1',
+        'The window import died mid-fetch.',
+        '2026-12-03T12:00:00.000Z',
+      );
+      // One message fails its full read (the fetch throws): the rerun's
+      // batch rejects, the cycle's error propagates (D4).
+      const originalFetch = mailbox.adapter.fetchFull;
+      mailbox.adapter.fetchFull = async (id: string) => {
+        if (id === 'g-crash-1') throw new Error('gmail full read failed');
+        return originalFetch(id);
+      };
+      await expect(
+        syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now }),
+      ).rejects.toThrow('gmail full read failed');
+      // The failed rerun released its claim — the next cycle may retry.
+      const released = await db
+        .select()
+        .from(connector)
+        .where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(released[0]?.gmailBackfillRanAt).toBeNull();
+      expect((await db.select().from(message)).length).toBe(0);
+
+      // Recovery: the fault clears (Gmail heals), the next cycle claims
+      // again and the window lands once.
+      mailbox.adapter.fetchFull = originalFetch;
+      const recovered = await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+      expect(recovered).toMatchObject({ listed: 0, stored: 0 });
+      const stored = await db.select().from(message);
+      expect(stored).toHaveLength(1);
+      expect(stored[0]?.externalMessageId).toBe('g-crash-1');
+      const marked = await db
+        .select()
+        .from(connector)
+        .where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(marked[0]?.gmailBackfillRanAt).not.toBeNull();
     });
   });
 });

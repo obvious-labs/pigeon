@@ -23,10 +23,11 @@ import AppLoading from './loading';
 const boom = Object.assign(new Error('render failed'), { digest: 'd1g3st' });
 
 describe('(app) error boundary', () => {
-  it('names the failure and offers Try again, without the digest or cause', () => {
+  it('names the failure with Q-11 words and offers Refresh, without the digest or cause', () => {
     const html = renderToStaticMarkup(<AppError error={boom} reset={() => {}} />);
-    expect(html).toContain('Something went wrong');
-    expect(html).toContain('Try again');
+    expect(html).toContain('Something went wrong on our side');
+    expect(html).toContain('Refresh to try again. Nothing you did was lost.');
+    expect(html).toContain('Refresh');
     expect(html).not.toContain('d1g3st');
     expect(html).not.toContain('render failed');
   });

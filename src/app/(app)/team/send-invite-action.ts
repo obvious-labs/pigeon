@@ -72,8 +72,15 @@ export async function sendInviteAction(
   }
 
   revalidatePath('/team');
+  // W-72 (B-7): on Flock the invite names the price increase and the new
+  // total; the quote is computed in the service, so the success state
+  // carries it instead of discarding it. A Fledgling invite (no quote)
+  // keeps the prototype's bare sent line.
+  const quote = result.seatQuote
+    ? ` The price goes up by ${result.seatQuote.increase} a month, to ${result.seatQuote.newTotal}.`
+    : '';
   return {
-    message: `Invitation sent to ${result.invitation.email}. Their seat starts when they join.`,
+    message: `Invitation sent to ${result.invitation.email}. Their seat starts when they join.${quote}`,
     tone: 'success',
     email: '',
   };

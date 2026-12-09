@@ -17,6 +17,7 @@ import { member, organization, session, user, verification } from '@/db/schema';
 import { getInvitationDetail } from '@/data-access/team';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
+import { createBillingDouble } from '@/emulated/billing-double';
 import { createEmailDouble } from '@/emulated/email-double';
 import type { EmailDouble } from '@/emulated/email-double';
 
@@ -159,7 +160,7 @@ describe('invitation join end to end (audit finding 1)', () => {
     // The session resolves to the invited address; the acceptance runs
     // against it (the acceptInvitationAction edge) and joins the invite's
     // workspace — the invitation's own, never the session's.
-    const accepted = await acceptInvitation(db, {
+    const accepted = await acceptInvitation(db, createBillingDouble(), {
       invitationId: invitation.id,
       actingEmail: VICTIM,
     });
@@ -177,7 +178,7 @@ describe('invitation join end to end (audit finding 1)', () => {
     const { org, inviter } = await seedWorkspace('Victim Co');
     const invitation = await invite(org.id, inviter.id, VICTIM);
 
-    const result = await acceptInvitation(db, {
+    const result = await acceptInvitation(db, createBillingDouble(), {
       invitationId: invitation.id,
       actingEmail: ATTACKER,
     });

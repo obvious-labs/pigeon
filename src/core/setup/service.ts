@@ -32,18 +32,29 @@ import {
   listPigeonholes,
   updateOrganization,
   updatePigeonholeAutonomy,
-  updatePigeonholeAutonomyForAll,
   upsertConnector,
   type ConnectorRow,
   type OrganizationRow,
 } from '@/data-access/setup';
-import { BUILTIN_PIGEONHOLES } from './builtin-pigeonholes';
+import {
+  BUILTIN_PIGEONHOLES,
+  builtinPigeonholeNameKey,
+  seedAutonomyFor,
+} from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
-import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
+import {
+  isValidSupportAddress,
+  SUPPORT_ADDRESS_ERROR,
+  GMAIL_CONSENT_ERROR,
+  SETUP_READ_ERROR,
+  MAIL_PREVIEW_ERROR,
+} from '@/core/shared/text';
+import { SignedStateError } from '@/integrations/signed-state';
 import { getOrganization } from '@/data-access/workspace';
 import { sortRecentMail, type SortRead } from './read';
 import { recentPreviewRows, type RecentMailPreviewRow } from './preview';
 import { isBackfillChoice, runPastMailBackfill } from '@/core/gmail-sync/backfill';
+import { stampGmailBackfillRan } from '@/data-access/gmail-sync';
 
 export type { SortRead, RecentMailPreviewRow };
 
@@ -182,7 +193,7 @@ export async function ensureWorkspaceForUser(
       created.id,
       BUILTIN_PIGEONHOLES.map((hole, index) => ({
         name: hole.name,
-        nameKey: hole.key,
+        nameKey: builtinPigeonholeNameKey(hole.key),
         description: hole.description,
         color: hole.color,
         autonomy: hole.defaultAutonomy,
@@ -439,11 +450,15 @@ export async function completeGmailConsent(
     if (isUniqueViolation(error)) {
       return { ok: false, redirectTo: step1, error: SUPPORT_ADDRESS_TAKEN_ERROR };
     }
-    return {
-      ok: false,
-      redirectTo: step1,
-      error: error instanceof Error ? error.message : 'The connection did not complete. Try again.',
-    };
+    // S-7 (OD-9): the raw exchange failure — a Google status line, a driver
+    // message — stays in the server log; the person reads the fixed sentence.
+    // A SignedStateError is our own designed copy (expired state, bad
+    // signature) and keeps saying what actually happened.
+    if (!(error instanceof SignedStateError)) {
+      console.error('gmail consent callback failed.', error);
+      return { ok: false, redirectTo: step1, error: GMAIL_CONSENT_ERROR };
+    }
+    return { ok: false, redirectTo: step1, error: error.message };
   }
 }
 
@@ -510,10 +525,10 @@ export async function runSetupRead(
     // The read runs inside a server action: an uncaught adapter failure
     // (missing consent token, Gmail API error, Ami sort failure) becomes an
     // HTTP 500. Every failure here is a sentence for step 2, never a 500
-    // (the mailbox-read 500, 2026-12-09).
-    return {
-      error: error instanceof Error ? error.message : 'The read could not run. Try again.',
-    };
+    // (the mailbox-read 500, 2026-12-09). S-7 (OD-9): the sentence is fixed
+    // — the raw provider or model error is logged, never surfaced.
+    console.error('setup mailbox read failed.', error);
+    return { error: SETUP_READ_ERROR };
   }
 }
 
@@ -557,9 +572,10 @@ export async function fetchRecentMailPreview(
     const messages = await connector.fetchMessages();
     return { messages: recentPreviewRows(messages) };
   } catch (error) {
-    return {
-      error: error instanceof Error ? error.message : 'Your recent messages could not be read.',
-    };
+    // S-7 (OD-9): a fixed sentence for the person; the raw provider error
+    // goes to the server log.
+    console.error('past-mail preview fetch failed.', error);
+    return { error: MAIL_PREVIEW_ERROR };
   }
 }
 
@@ -620,7 +636,14 @@ export async function savePastMailChoice(
     const organization = await getOrganization(db, input.organizationId);
     if (organization && organization.setupPastMailChoices !== input.choice) {
       const backfill = input.backfill ?? runPastMailBackfill;
-      await backfill(db, input.organizationId, input.choice, { mode });
+      const result = await backfill(db, input.organizationId, input.choice, { mode });
+      // The backfill marker rides a run that actually happened (or an
+      // imported-empty window): a re-save that skipped because the choice
+      // is unchanged must not stamp a window it did not confirm — the
+      // sync cycle's C2 rerun (todo_1KGxAgII) owns that case instead.
+      if (result.ran) {
+        await stampGmailBackfillRan(db, input.organizationId);
+      }
     }
   }
   await updateOrganization(db, input.organizationId, {
@@ -631,10 +654,15 @@ export async function savePastMailChoice(
 
 /**
  * Step 4's last click (W-9, W-10): the chosen starting autonomy applies to
- * every pigeonhole (the prototype's step 4 is one choice for the whole
- * workspace — "Pick a starting point for every pigeonhole"), then the leash
- * comes off and setup is finished. Unknown levels are refused loudly — the
- * UI only offers the three.
+ * the pigeonholes still sitting on their seed defaults (the prototype's
+ * step 4 is one choice for the whole workspace — "Pick a starting point for
+ * every pigeonhole"), then the leash comes off and setup is finished.
+ * Unknown levels are refused loudly — the UI only offers the three.
+ *
+ * OD-9 S-2: a replay never overwrites an autonomy level an owner set in
+ * Pigeonholes settings (W-45's edit dialog writes it straight onto the row,
+ * away from its seed default) — the bulk set reaches only the untouched
+ * defaults. The updates commit together with the setup-finished stamp.
  */
 export async function releaseAmi(
   db: AnyDb,
@@ -645,9 +673,16 @@ export async function releaseAmi(
   if (!isAutonomyLevel(input.startingAutonomy)) {
     throw new Error(`Unknown leash level: ${input.startingAutonomy}`);
   }
-  await updatePigeonholeAutonomyForAll(db, {
-    organizationId,
-    autonomy: input.startingAutonomy,
+  const holes = await listPigeonholes(db, organizationId);
+  const atSeedDefault = holes.filter((hole) => hole.autonomy === seedAutonomyFor(hole.nameKey));
+  await db.transaction(async (tx) => {
+    for (const hole of atSeedDefault) {
+      await updatePigeonholeAutonomy(tx, {
+        organizationId,
+        pigeonholeId: hole.id,
+        autonomy: input.startingAutonomy,
+      });
+    }
   });
   await updateOrganization(db, organizationId, { setupFinishedAt: now });
 }

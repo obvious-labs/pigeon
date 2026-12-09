@@ -277,6 +277,28 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
       return subscriptionOf(updated);
     },
 
+    async updateQuantity(organizationId, seats): Promise<AdapterSubscription | null> {
+      const current = await this.getSubscription(organizationId);
+      if (!current) return null;
+      // The item id rides the subscription list (this API version keeps it
+      // off the adapter's own shape); the quantity move is what makes the
+      // NEXT invoice charge the new seat count (W-72) — no money moves
+      // now (W-77).
+      const customer = await customerFor(organizationId);
+      if (!customer) return null;
+      const listed = await stripe.subscriptions.list({ customer: customer.id, limit: 1 });
+      const item = listed.data[0]?.items.data[0];
+      if (item === undefined) {
+        throw new StripeBillingError(
+          `Subscription ${current.stripeSubscriptionId} has no items; Pigeon cannot set its seats.`,
+        );
+      }
+      const updated = await stripe.subscriptions.update(current.stripeSubscriptionId, {
+        items: [{ id: item.id, quantity: seats }],
+      });
+      return subscriptionOf(updated);
+    },
+
     async retrieveCheckoutSession(sessionId): Promise<CompletedCheckout | null> {
       const session = await stripe.checkout.sessions.retrieve(sessionId, {
         expand: ['subscription.default_payment_method', 'setup_intent.payment_method'],

@@ -1,0 +1,15 @@
+/* Ami waiting — the long-wait progress card. The spinner and the skeleton
+   lines sit on one row; the card carries the evidence surface the real
+   card will replace. Raw values live only in tokens.css. */
+
+.pg-ami-wait .pg-card {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pg-ami-wait-lines {
+  flex: 1;
+  display: grid;
+  gap: var(--space-2);
+}

@@ -242,6 +242,14 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
       return { ...state.subscription };
     },
 
+    async updateQuantity(organizationId, seats): Promise<AdapterSubscription | null> {
+      await gate();
+      const state = stateFor(organizationId);
+      if (!state.subscription) return null;
+      state.subscription = { ...state.subscription, seats };
+      return { ...state.subscription };
+    },
+
     async retrieveCheckoutSession(sessionId: string): Promise<CompletedCheckout | null> {
       await gate();
       const open = openSessions.get(sessionId);
