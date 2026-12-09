@@ -18,6 +18,7 @@ import {
   activityHeadline,
   activityTime,
   firstReplyWords,
+  splitActivityRows,
 } from '@/features/ami/view';
 import { capabilityRows } from '@/core/ami/copy';
 import {
@@ -49,6 +50,9 @@ export default async function AmiPage() {
     getOrganizationRow(db, organizationId),
     getLatestPauseEntry(db, organizationId),
   ]);
+  // CK-4: the log splits by who acted, so a person's own steps never read
+  // as Ami's work under "What Ami did".
+  const split = splitActivityRows(activity);
 
   const paused = orgRow?.amiPausedAt != null;
   const pauseActor = pauseEntry?.actorName ?? 'Someone';
@@ -65,7 +69,15 @@ export default async function AmiPage() {
         handedOff: stats.handedOff,
         firstReply: firstReplyWords(stats.firstReplyMinutes),
       }}
-      activity={activity.map((row) => ({
+      activity={split.ami.map((row) => ({
+        id: row.entry.id,
+        time: activityTime(new Date(row.entry.createdAt)),
+        headline: activityHeadline(row),
+        context: activityContext(row),
+        evidence: activityEvidence(row),
+        chip: activityChip(row.entry.action, row.entry.actorType, row.holeOwnerName),
+      }))}
+      teamActivity={split.team.map((row) => ({
         id: row.entry.id,
         time: activityTime(new Date(row.entry.createdAt)),
         headline: activityHeadline(row),

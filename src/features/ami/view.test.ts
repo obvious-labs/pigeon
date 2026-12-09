@@ -11,6 +11,8 @@ import {
   activityEvidence,
   activityHeadline,
   settingsEditHeadline,
+  showRuleAddedNote,
+  splitActivityRows,
 } from './view';
 import type { ActivityRow } from '@/core/ami/data';
 
@@ -262,5 +264,59 @@ describe('activityChip', () => {
       tone: 'solid',
     });
     expect(activityChip('handed_off', 'ami', null)).toEqual({ words: 'Handed off', tone: 'solid' });
+  });
+});
+
+describe('splitActivityRows (CK-4)', () => {
+  it('splits the log by who acted, keeping each side in order', () => {
+    const rows = [
+      row({
+        entry: {
+          ...row().entry,
+          id: 'act-ami-1',
+          actorType: 'ami',
+          createdAt: new Date('2026-12-08T10:00:00Z'),
+        },
+      }),
+      row({ entry: { ...row().entry, id: 'act-user-1', actorType: 'user', action: 'snoozed' } }),
+      row({
+        entry: {
+          ...row().entry,
+          id: 'act-ami-2',
+          actorType: 'ami',
+          createdAt: new Date('2026-12-08T10:05:00Z'),
+        },
+      }),
+    ];
+    const split = splitActivityRows(rows);
+    expect(split.ami.map((r) => r.entry.id)).toEqual(['act-ami-1', 'act-ami-2']);
+    expect(split.team.map((r) => r.entry.id)).toEqual(['act-user-1']);
+  });
+
+  it('puts a person\u2019s own Done and Reopen under the team, not under Ami', () => {
+    const teamActions = ['snoozed', 'done', 'reopened'] as const;
+    for (const action of teamActions) {
+      const split = splitActivityRows([
+        row({ entry: { ...row().entry, actorType: 'user', action } }),
+      ]);
+      expect(split.team).toHaveLength(1);
+      expect(split.ami).toHaveLength(0);
+    }
+  });
+});
+
+describe('showRuleAddedNote (CK-10)', () => {
+  it('shows the note only while the list is exactly one rule longer', () => {
+    expect(showRuleAddedNote(3, 4)).toBe(true);
+  });
+
+  it('a removal shrinks the list and retires the stale note', () => {
+    // Added when the list held 3; after removing any rule the list holds
+    // 3 again — the "Rule added" line must not survive that.
+    expect(showRuleAddedNote(3, 3)).toBe(false);
+  });
+
+  it('no note before the first add', () => {
+    expect(showRuleAddedNote(null, 4)).toBe(false);
   });
 });

@@ -28,6 +28,7 @@ import {
   editPigeonholeAction,
   trySortingAction,
 } from './actions';
+import { countPartnershipPitchesInHowTo } from '@/core/ami/data';
 
 export const metadata: Metadata = { title: 'Pigeonholes · Pigeon' };
 
@@ -52,19 +53,26 @@ export default async function PigeonholeSettingsPage({
     searchParams,
   ]);
 
-  // The suggestion banner (W-47) shows while the workspace lacks the
-  // Partnerships hole; the teammate it names is the Feature request owner.
+  // The suggestion banner (W-47, CK-3) shows only when the workspace both
+  // lacks the Partnerships hole and has real How-to rows that back it —
+  // the count in the line is this month's pitch-matching messages, never
+  // the prototype's eleven. The teammate it names is the Feature request
+  // owner; with no owner the sentence falls back to "a person" whole.
   const featureRequestName = holes.find(
     (hole) => hole.hole.nameKey === 'feature-request',
   )?.ownerName;
-  const suggestion = suggestionApplies(nameKeys.map((row) => row.nameKey))
-    ? {
-        headline: suggestionHeadline(),
-        line: suggestionLine(firstName(featureRequestName ?? 'your teammate')),
-        name: SUGGESTION_NAME,
-        description: SUGGESTION_DESCRIPTION,
-      }
-    : null;
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const pitchCount = await countPartnershipPitchesInHowTo(db, organizationId, monthStart);
+  const suggestion =
+    suggestionApplies(nameKeys.map((row) => row.nameKey)) && pitchCount > 0
+      ? {
+          headline: suggestionHeadline(),
+          line: suggestionLine(pitchCount, firstName(featureRequestName ?? '')),
+          name: SUGGESTION_NAME,
+          description: SUGGESTION_DESCRIPTION,
+        }
+      : null;
 
   return (
     <PigeonholeSettingsScreen

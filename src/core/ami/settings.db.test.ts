@@ -157,8 +157,10 @@ describe('Ami settings domain actions (PGlite)', () => {
     expect(hole.autonomy).toBe('ask_first');
 
     const log = await activityRows();
+    // CK-4: the line names every change the edit made — description,
+    // autonomy, and the rename — in one entry.
     expect(log[0]?.detail).toBe(
-      'Pigeonhole Money edited. Ami sorts new messages by the new description.',
+      'Pigeonhole Money edited. Ami sorts new messages by the new description. Autonomy for Money set to Ask first. Pigeonhole Billing renamed to Money.',
     );
   });
 
@@ -177,6 +179,23 @@ describe('Ami settings domain actions (PGlite)', () => {
 
     const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
     expect(must(row, 'shooed hole').autonomy).toBe('never');
+  });
+
+  it('editPigeonhole logs what changed, not a description edit that never happened (CK-4)', async () => {
+    // An autonomy-only edit: same name, same description.
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Billing',
+      description: 'Money questions',
+      goesTo: null,
+      autonomy: 'ask_first',
+      userId,
+    });
+
+    const log = await activityRows();
+    expect(log[0]?.detail).toBe('Autonomy for Billing set to Ask first.');
+    expect(log[0]?.detail).not.toContain('by the new description');
   });
 
   it('renameWorkspace renames the organization and logs it (W-49)', async () => {

@@ -7,8 +7,13 @@
  * regardless of what the model does.
  */
 import type { AnyDb } from '@/data-access/types';
-import { getPigeonholeByNameKey, moveConversationState, recordActivity } from '@/data-access/inbox';
-import { handoffReasonFor, type HandoffReason } from '@/core/shared/handoff';
+import {
+  getPigeonholeByNameKey,
+  moveConversationState,
+  recordActivity,
+  upsertHandoffNote,
+} from '@/data-access/inbox';
+import { HANDOFF_RULE_WORDS, handoffReasonFor, type HandoffReason } from '@/core/shared/handoff';
 import type { pigeonhole } from '@/db/schema';
 
 export type IntakeHandoff =
@@ -71,6 +76,17 @@ export async function enforceIntakeHandoff(
     pigeonholeId: hole.id,
     status: 'needs_you',
     handoffReason: reason,
+  });
+  // CK-4: the step-back writes its note, so "handed to a human, with
+  // notes" counts real handoffs — the seed's rows no longer stand alone.
+  await upsertHandoffNote(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    theRule: HANDOFF_RULE_WORDS,
+    theFacts: [input.subject, input.latestIncomingBody ?? null]
+      .filter((part) => part !== null && part.trim() !== '')
+      .join(' — ')
+      .slice(0, 2000),
   });
   await recordActivity(db, {
     organizationId: input.organizationId,

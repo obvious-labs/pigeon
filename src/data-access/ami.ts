@@ -5,11 +5,12 @@
  * exposes an insert (through `recordActivity`) and reads, never an update
  * or delete of log rows.
  */
-import { and, desc, eq, gte, like, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, like, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { getOrganization } from './workspace';
 import { memberUserJoin } from './scoping';
+import { isPartnershipPitch } from '@/core/shared/partnership';
 
 import {
   activityLog,
@@ -91,7 +92,23 @@ export async function listWorkspaceActivity(
     )
     .leftJoin(customer, eq(conversation.customerId, customer.id))
     .leftJoin(pigeonhole, eq(conversation.pigeonholeId, pigeonhole.id))
-    .leftJoin(amiDraft, eq(amiDraft.conversationId, conversation.id))
+    // CK-4: a conversation can hold several non-sent drafts (set-aside,
+    // failed, re-drafted); joining them plain fanned every activity row
+    // out once per draft — one press of Done rendered two identical log
+    // lines. The join correlates to the conversation's latest draft, so
+    // one entry is one row.
+    .leftJoin(
+      amiDraft,
+      and(
+        eq(amiDraft.conversationId, conversation.id),
+        sql`${amiDraft.id} = (
+          select d.id from ami_draft d
+          where d.conversation_id = ${conversation.id}
+          order by d.created_at desc
+          limit 1
+        )`,
+      ),
+    )
     // The hole owner joins through the pigeonhole's owner id; aliased so
     // the actor's user join stays separate.
     .leftJoin(holeOwner, eq(pigeonhole.ownerId, holeOwner.id))
@@ -425,4 +442,51 @@ export async function listMemberNames(
     .innerJoin(user, memberUserJoin)
     .where(eq(member.organizationId, organizationId))
     .orderBy(user.name);
+}
+
+/**
+ * The real number behind the Partnerships suggestion (CK-3): how many
+ * distinct conversations filed under How-to this month hold a message
+ * that reads as a partnership pitch. The rows decide whether the
+ * suggestion shows at all — a workspace with three conversations never
+ * sees the prototype's eleven. The pitch test is the same
+ * `isPartnershipPitch` the banner's words assume, applied in TypeScript
+ * so the regex has exactly one home; the query narrows to this month's
+ * How-to messages first so the scan stays small.
+ */
+export async function countPartnershipPitchesInHowTo(
+  db: AnyDb,
+  organizationId: string,
+  since: Date,
+): Promise<number> {
+  // Either spelling the product produces (setup vs seed), same as the
+  // handoff guard's two keys.
+  const holes = await db
+    .select({ id: pigeonhole.id })
+    .from(pigeonhole)
+    .where(
+      and(
+        eq(pigeonhole.organizationId, organizationId),
+        inArray(pigeonhole.nameKey, ['how-to', 'how_to']),
+      ),
+    );
+  if (holes.length === 0) return 0;
+  const rows = await db
+    .select({ conversationId: message.conversationId, body: message.body })
+    .from(message)
+    .innerJoin(conversation, eq(message.conversationId, conversation.id))
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        inArray(
+          conversation.pigeonholeId,
+          holes.map((hole) => hole.id),
+        ),
+        gte(message.createdAt, since),
+      ),
+    );
+  const pitched = new Set(
+    rows.filter((row) => isPartnershipPitch(row.body)).map((row) => row.conversationId),
+  );
+  return pitched.size;
 }

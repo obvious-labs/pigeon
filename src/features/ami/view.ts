@@ -22,6 +22,32 @@ export function settingsEditHeadline(detail: string | null): string | null {
   return firstSentence ? firstSentence.replace(/\.$/, '') : null;
 }
 
+/**
+ * The log split by who acted (CK-4): Ami's steps belong under "What Ami
+ * did this morning"; a person's own Snooze, Done or Reopen must not read
+ * as Ami's work. Pure, so the split is testable without a render.
+ */
+export function splitActivityRows(rows: ActivityRow[]): {
+  ami: ActivityRow[];
+  team: ActivityRow[];
+} {
+  const ami = rows.filter((row) => row.entry.actorType === 'ami');
+  const team = rows.filter((row) => row.entry.actorType !== 'ami');
+  return { ami, team };
+}
+
+/**
+ * Whether the rule form's "Rule added" note still applies (CK-10): the
+ * note is derived from the rules list — it shows only while the list is
+ * exactly one rule longer than when the add was made. A removal shrinks
+ * the list, so a stale note cannot outlive the act it described, no
+ * matter which handler ran. Pure, so the decision is testable without a
+ * DOM.
+ */
+export function showRuleAddedNote(addedBeforeCount: number | null, rulesCount: number): boolean {
+  return addedBeforeCount !== null && rulesCount === addedBeforeCount + 1;
+}
+
 /** The chip words and tone one activity action draws (W-41's log). */
 export interface ActivityChip {
   words: string;

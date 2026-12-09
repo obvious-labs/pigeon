@@ -59,18 +59,33 @@ async function sortWithGateway(
         // about prices, contracts or legal matters belongs with a person,
         // wherever the model's confidence would otherwise put it.
         `${HANDOFF_RULE_WORDS}\n` +
-        'Answer with JSON only: {"pigeonholeId": string, "confidence": number}.',
+        // CK-12: the settings panel promises "where it would land, and
+        // why" — the reason is the why line's words, one sentence naming
+        // what the message itself says.
+        'Answer with JSON only: {"pigeonholeId": string, "confidence": number, ' +
+        '"reason": string}. The reason is one plain sentence about what the ' +
+        'message says that puts it there ("It asks for money back after a ' +
+        'double charge.").',
     },
     { role: 'user', content: request.text },
   ]);
-  const parsed = parseJsonObject(content) as { pigeonholeId?: string; confidence?: number } | null;
+  const parsed = parseJsonObject(content) as {
+    pigeonholeId?: string;
+    confidence?: number;
+    reason?: string;
+  } | null;
   const pigeonholeId = parsed?.pigeonholeId ?? '';
   const confidence = parsed?.confidence ?? 0;
   if (!options.pigeonholes.some((hole) => hole.id === pigeonholeId)) {
     throw new Error(`The model named an unknown pigeonhole: ${pigeonholeId || '(none)'}.`);
   }
   const bounded = Math.max(0, Math.min(100, Math.round(confidence)));
-  return { pigeonholeId, confidence: bounded };
+  // The reason rides along when the model gave one; a model that omits it
+  // still sorts, and the panel falls back to the confidence line.
+  const reason = typeof parsed?.reason === 'string' && parsed.reason.trim() !== ''
+    ? parsed.reason.trim().slice(0, 300)
+    : undefined;
+  return { pigeonholeId, confidence: bounded, reason };
 }
 
 /** One draft: the model writes the reply from the message and looked-up facts. */

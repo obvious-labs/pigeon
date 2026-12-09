@@ -20,7 +20,7 @@ import {
   isAutonomyLevel,
   type AutonomyLevel,
 } from '@/core/ami/settings';
-import { SORT_INITIAL_VERDICT, SORT_SAMPLES } from '@/core/ami/sandbox';
+import { SORT_SAMPLES } from '@/core/ami/sandbox';
 import type { ActionResult } from '@/core/shared/action-result';
 import './pigeonhole-settings.css';
 
@@ -375,9 +375,9 @@ function PigeonholeDialog({
 /**
  * The "Try the sorting" sandbox (W-48): the tune prototype's dark panel
  * with three sample messages, a typed message, and a "Would land in"
- * verdict. The panel opens on the prototype's example verdict; a sample
- * click or "Try it" runs the workspace's real Ami model through the
- * passed edge and draws the hole's own words as the why.
+ * verdict. The panel starts empty (CK-3: no verdict before anything is
+ * tried); a sample click or "Try it" runs the workspace's real Ami model
+ * through the passed edge and draws the hole's own words as the why.
  */
 function SortingSandbox({
   trySorting,
@@ -386,9 +386,13 @@ function SortingSandbox({
 }) {
   const [selected, setSelected] = useState<number | null>(0);
   const [typed, setTyped] = useState('');
-  const [verdict, setVerdict] = useState<{ holeName: string; why: string; next: string }>(
-    SORT_INITIAL_VERDICT,
-  );
+  // CK-3: the prototype's example verdict read as if a sort had already
+  // run. The panel opens with no verdict; the first run fills it.
+  const [verdict, setVerdict] = useState<{
+    holeName: string;
+    why: string;
+    next: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
 
@@ -458,13 +462,17 @@ function SortingSandbox({
       <div className="pg-result" role="status" aria-live="polite">
         {error ? (
           <span className="pigeonhole-settings-result-why">{error}</span>
-        ) : (
+        ) : verdict ? (
           <>
             <span className="pg-t-label">Would land in</span>
             <span className="pg-t-result pigeonhole-settings-result-name">{verdict.holeName}</span>
             <span className="pigeonhole-settings-result-why">{verdict.why}</span>
             <span className="pigeonhole-settings-result-next">{verdict.next}</span>
           </>
+        ) : (
+          // CK-3: nothing tried yet — the panel stays empty rather than
+          // showing a verdict the workspace's rows cannot back.
+          <span className="pigeonhole-settings-result-why" />
         )}
       </div>
     </div>

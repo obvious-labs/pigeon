@@ -18,6 +18,7 @@ import {
   ruleHasSecondSentence,
 } from '@/core/ami/settings';
 import type { ActionResult } from '@/core/shared/action-result';
+import { showRuleAddedNote } from './view';
 import './ami.css';
 
 /**
@@ -66,13 +67,16 @@ export interface AmiRuleView {
   text: string;
 }
 
-export interface AmiScreenProps {
+interface AmiScreenProps {
   paused: boolean;
   /** The person the paused header names (W-43); Ami's own pause never shows. */
   pausedBy: string;
   pausedAt: Date | null;
   stats: AmiStatsView;
+  /** Ami's own rows — the "What Ami did this morning" section. */
   activity: AmiActivityView[];
+  /** Person rows (CK-4) — the "What the team did" section, empty when none. */
+  teamActivity: AmiActivityView[];
   autonomy: AmiAutonomyView[];
   connectors: AmiConnectorView[];
   rules: AmiRuleView[];
@@ -105,6 +109,7 @@ export function AmiScreen({
   pausedAt,
   stats,
   activity,
+  teamActivity,
   autonomy,
   connectors,
   rules,
@@ -119,7 +124,7 @@ export function AmiScreen({
   const [ruleFormOpen, setRuleFormOpen] = useState(false);
   const [ruleText, setRuleText] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
-  const [ruleAdded, setRuleAdded] = useState(false);
+  const [ruleAddedAt, setRuleAddedAt] = useState<number | null>(null);
   // The removed rule held for Undo (W-44): text plus the seconds left.
   const [removed, setRemoved] = useState<{ text: string; seconds: number } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -187,13 +192,17 @@ export function AmiScreen({
     }
     setRuleText('');
     setRuleError(null);
-    setRuleAdded(true);
+    // CK-10: the note derives from the list, so it can never outlive the
+    // act it described — a removal shrinks the list and the note goes.
+    setRuleAddedAt(rules.length);
     router.refresh();
   };
 
   const remove = (rule: AmiRuleView) => {
     startTransition(async () => {
       await removeRule(rule.id);
+      // CK-10: no imperative clearing — the note derives from the list
+      // (showRuleAddedNote), so the removal itself retires it.
       router.refresh();
       startUndoCountdown(rule.text);
     });
@@ -206,6 +215,9 @@ export function AmiScreen({
     if (!text) return;
     startTransition(async () => {
       await addRule(text);
+      // CK-10: an undo re-adds the rule, so the snapshot refreshes with it
+      // and the note reads true again.
+      setRuleAddedAt(rules.length);
       router.refresh();
     });
   };
@@ -284,6 +296,29 @@ export function AmiScreen({
             ))
           )}
         </section>
+
+        {teamActivity.length > 0 ? (
+          <section aria-label="What the team did" className="pg-card ami-log">
+            <div className="ami-log-head">
+              <h2>What the team did</h2>
+              <span className="ami-log-note">Every step is logged</span>
+            </div>
+            {teamActivity.map((row) => (
+              <div key={row.id} className="ami-log-row">
+                <span className="pg-row-time ami-log-time">{row.time}</span>
+                <span className="ami-log-words">
+                  <span className="ami-log-headline">{row.headline}</span>
+                  {row.evidence ? (
+                    <span className="ami-log-context">{row.evidence}</span>
+                  ) : row.context ? (
+                    <span className="ami-log-context">{row.context}</span>
+                  ) : null}
+                </span>
+                <Chip tone={row.chip.tone}>{row.chip.words}</Chip>
+              </div>
+            ))}
+          </section>
+        ) : null}
 
         <div className="ami-side">
           <div className="ami-autonomy">
@@ -395,7 +430,9 @@ export function AmiScreen({
                   onChange={(event) => {
                     setRuleText(event.target.value);
                     setRuleError(null);
-                    setRuleAdded(false);
+                    // Typing retires the note; the list derivation keeps it
+                    // honest for every other path (CK-10).
+                    setRuleAddedAt(null);
                   }}
                 />
               </Field>
@@ -412,7 +449,7 @@ export function AmiScreen({
               </Button>
             </div>
           )}
-          {ruleAdded && !ruleError ? (
+          {showRuleAddedNote(ruleAddedAt, rules.length) && !ruleError ? (
             <p className="pg-t-meta ami-rule-status" role="status">
               Rule added. Ami follows it from the next message on.
             </p>

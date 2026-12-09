@@ -30,6 +30,7 @@ import {
   recordActivity,
   setConversationSort,
   setCustomerEmail,
+  upsertHandoffNote,
   upsertVisitorCustomer,
 } from '@/data-access/inbox';
 import { listPigeonholes } from '@/data-access/setup';
@@ -392,6 +393,16 @@ async function fileHoldingReply(
       channel: 'chat',
       body: HOLDING_LINE_COPY,
       sentByType: 'ami',
+    });
+    // CK-4: the promise writes its note in the same transaction, so the
+    // "handed to a human, with notes" stat counts this handoff too.
+    await upsertHandoffNote(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversation.id,
+      theRule: 'Ami promised a person would follow up; a person owes the reply.',
+      theFacts: input.conversation.subject ?? '',
+      holdingReplySentAt: new Date(),
+      holdingReplyBody: HOLDING_LINE_COPY,
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,

@@ -151,5 +151,7 @@ export async function trySortingAction(
   if (!hole) {
     throw new Error(`Ami sorted into an unknown pigeonhole: ${outcome.pigeonholeId}`);
   }
-  return liveVerdict(hole.name, outcome.confidence, hole.autonomy);
+  // CK-12: the why comes from the sort's own reason; a hole routed to
+  // nobody draws the no-draft next line instead of an autonomy guide.
+  return liveVerdict(hole.name, outcome.confidence, hole.autonomy, outcome.reason, hole.goesTo);
 }
