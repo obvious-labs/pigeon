@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { ChatWidgetFrame } from '@design/patterns/chat-widget/ChatWidgetFrame';
 import { buttonClass } from '@design/components/Button';
+import { Toast } from '@design/components/Toast';
 import type { VisitorRefusal } from '@/core/conversations/visitor';
 
 /** A chat message as the widget page receives it from the API. */
@@ -276,17 +277,7 @@ export function WidgetChat({
     // the indexed-access check.
     const refusal = REFUSALS[authorization.reason] ?? REFUSALS.not_set_up;
     return (
-      <section
-        className="pg-widget"
-        aria-label="Chat not available"
-        style={{
-          height: '100%',
-          width: '100%',
-          maxWidth: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
+      <section className="pg-widget pg-widget-fill" aria-label="Chat not available">
         <div className="pg-widget-hd">
           {/* Same Close as the chat's own header (ChatWidgetFrame), so a
           refused visitor can dismiss the panel: the host launcher hides
@@ -303,13 +294,10 @@ export function WidgetChat({
           </button>
           <b>Ami</b>
         </div>
-        <div
-          className="pg-widget-body"
-          style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
-        >
-          <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
-            <b style={{ display: 'block', fontSize: 16 }}>{refusal.title}</b>
-            <span style={{ color: 'var(--text-secondary)', display: 'block' }}>{refusal.body}</span>
+        <div className="pg-widget-body">
+          <div className="pg-widget-empty">
+            <b className="pg-widget-empty-title">{refusal.title}</b>
+            <span className="pg-widget-empty-line">{refusal.body}</span>
           </div>
         </div>
       </section>
@@ -425,7 +413,6 @@ export function WidgetChat({
             ? 'pg-widget-person'
             : 'pg-widget-ami'
       }
-      style={{ margin: 0, overflowWrap: 'anywhere' }}
     >
       {message.body}
     </p>
@@ -443,9 +430,7 @@ export function WidgetChat({
       onSubmit={onSubmit}
       actions={
         phase === 'person' ? (
-          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
-            {WAITING_NOTE}
-          </span>
+          <span className="pg-widget-note">{WAITING_NOTE}</span>
         ) : (
           <>
             {lastIsAmiAnswer ? (
@@ -466,9 +451,7 @@ export function WidgetChat({
               {TALK_COPY}
             </button>
             {conversationId && emailSaved ? (
-              <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
-                Saved. The answer reaches you by email.
-              </span>
+              <span className="pg-widget-note">Saved. The answer reaches you by email.</span>
             ) : null}
           </>
         )
@@ -476,25 +459,16 @@ export function WidgetChat({
       panel={
         phase === 'person' && conversationId && !emailSaved ? (
           <form
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 'var(--space-2)',
-              padding: 'var(--space-3) var(--space-4) var(--space-3)',
-              borderTop: '1px solid var(--line-soft)',
-            }}
+            className="pg-widget-form pg-widget-form--panel"
             onSubmit={(event) => void saveEmail(event)}
           >
-            <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
-              {EMAIL_PROMPT}
-            </span>
+            <span className="pg-widget-note">{EMAIL_PROMPT}</span>
             <input
               name="email"
               type="email"
               className="pg-input"
               placeholder={EMAIL_PLACEHOLDER}
               aria-label="Your email address"
-              style={{ flex: '1 1 auto', minWidth: 0 }}
             />
             <button className={buttonClass('secondary', 'sm')} type="submit">
               {EMAIL_SAVE}
@@ -502,52 +476,17 @@ export function WidgetChat({
           </form>
         ) : null
       }
-      toast={
-        toast ? (
-          <div
-            role="status"
-            style={{
-              position: 'fixed',
-              left: '50%',
-              bottom: 'calc(var(--space-5) + env(safe-area-inset-bottom, 0px))',
-              transform: 'translateX(-50%)',
-              background: 'var(--ink)',
-              color: 'var(--ground)',
-              padding: 'var(--space-2h) var(--space-4h)',
-              borderRadius: 'var(--radius-pill)',
-              zIndex: 20,
-              maxWidth: 'calc(100% - 32px)',
-              fontSize: 14,
-              fontWeight: 600,
-            }}
-          >
-            {toast}
-          </div>
-        ) : null
-      }
+      toast={toast ? <Toast>{toast}</Toast> : null}
     >
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--space-2h)',
-          flex: '1 1 auto',
-          // No min-height:0 here. A shrink license lets this wrapper shrink
-          // below its content when the trail outgrows the body, and the
-          // wrapper's visible overflow then paints over the email form
-          // stacked beneath it (the C-8 overlap). With the default
-          // min-height:auto the wrapper keeps its content height and the
-          // body scrolls instead.
-        }}
-      >
+      <div className="pg-widget-log">
         {bubbles.length === 0 ? (
           // Restoring shows neither the start screen nor a bubble yet — the
           // thread's own trail is a fetch away, and flashing the empty
           // start screen would invite a duplicate send.
           phase === 'restoring' ? null : (
-            <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
-              <b style={{ display: 'block', fontSize: 16 }}>Ask a question</b>
-              <span style={{ color: 'var(--text-secondary)' }}>
+            <div className="pg-widget-empty">
+              <b className="pg-widget-empty-title">Ask a question</b>
+              <span className="pg-widget-empty-line">
                 Ami answers first. Choose Talk to a person at any time.
               </span>
               <div className="pg-widget-starters">
@@ -567,11 +506,7 @@ export function WidgetChat({
         ) : (
           bubbles
         )}
-        {phase === 'sending' ? (
-          <p className="pg-widget-ami" style={{ margin: 0 }}>
-            Ami is writing
-          </p>
-        ) : null}
+        {phase === 'sending' ? <p className="pg-widget-ami">Ami is writing</p> : null}
       </div>
     </ChatWidgetFrame>
   );

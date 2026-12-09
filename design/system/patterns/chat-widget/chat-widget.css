@@ -11,6 +11,17 @@
   border-radius: var(--radius-widget);
 }
 
+/* The frame fills its host — the 400×640 iframe, the story's wrapper, the
+   refusal screen's page (the prototype draws the panel at 100% of its
+   container). Declared after .pg-widget so the 100% max-width wins. */
+.pg-widget-fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+}
+
 .pg-widget-hd {
   position: relative;
   display: flex;
@@ -54,7 +65,57 @@
   flex-direction: column;
   gap: var(--space-2h);
   padding: var(--space-4);
-  font-size: 14px;
+  font-size: var(--text-md);
+  /* The scroll license lives here, on the body: a shrinkable wrapper
+     inside it would overdraw the panel beneath it (the C-8 overlap). */
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The log wrapper inside the scroll body. Deliberately NO min-height:0:
+   a shrink license lets this wrapper shrink below its content when the
+   trail outgrows the body, and its visible overflow then paints over the
+   email form stacked beneath it (the C-8 overlap). With the default
+   min-height:auto the wrapper keeps its content height and the body
+   scrolls instead. */
+.pg-widget-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2h);
+  flex: 1 1 auto;
+}
+
+/* The empty log's centered intro (the prototype draws it inline). */
+.pg-widget-empty {
+  margin: auto 0;
+  align-self: center;
+  text-align: center;
+}
+
+.pg-widget-empty-title {
+  display: block;
+  font-size: var(--text-lg);
+}
+
+.pg-widget-empty-line {
+  display: block;
+  color: var(--text-secondary);
+}
+
+/* The bubble paragraphs. */
+.pg-widget-me,
+.pg-widget-ami,
+.pg-widget-person {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A muted full-width note line, e.g. the waiting note or the email prompt. */
+.pg-widget-note {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  width: 100%;
 }
 
 .pg-widget-body p {
@@ -95,11 +156,36 @@
   text-align: center;
 }
 
+/* The row of extra buttons above the composer (e.g. "Talk to a person").
+   Bottom padding matches the row's own top padding (space-3): without it
+   the action buttons sit flush on the composer's border-top, which read
+   as cramped against the panel edge. */
+.pg-widget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-3);
+}
+
 .pg-widget-form {
   display: flex;
+  align-items: flex-end;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) var(--space-4);
   border-top: 1px solid var(--line-soft);
+}
+
+/* The email-capture form sits in the panel slot above the composer: it
+   wraps, and hugs the composer with symmetric space-3 vertical padding,
+   matching the actions row (C-9). */
+.pg-widget-form--panel {
+  flex-wrap: wrap;
+  padding-bottom: var(--space-3);
+}
+
+.pg-widget-form .pg-field {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .pg-widget-form .pg-input {

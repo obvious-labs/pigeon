@@ -1,5 +1,7 @@
 import { Chip, type ChipTone } from '@design/components/Chip';
 import { Card } from '@design/components/Card';
+import { Field } from '@design/components/Field';
+import { Mascot } from '@design/components/Mascot';
 import { SlotLink } from '@design/components/slot-link';
 import { Stat } from '@design/components/Stat';
 import type { ActionResult } from '@/core/shared/action-result';
@@ -100,7 +102,7 @@ export function AmiScreen({
     <div className="ami">
       <header className="ami-head">
         <div className="ami-head-id">
-          <AmiBird />
+          <Mascot variant="badge" className="ami-bird" />
           <div className="ami-head-words">
             <h1 className="pg-t-page">Ami</h1>
             {paused ? (
@@ -193,19 +195,4 @@ function activityClock(at: Date): string {
   return `${at.getUTCHours() % 12 || 12}:${String(at.getUTCMinutes()).padStart(2, '0')} ${
     at.getUTCHours() < 12 ? 'AM' : 'PM'
   }`;
-}
-
-/** The tune prototype's Ami bird, drawn as the header's illustration. */
-function AmiBird() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 80 80" className="ami-bird">
-      <circle cx="40" cy="40" r="40" fill="var(--violet-tint)" />
-      <path d="M18 62 C18 40 26 22 44 20 C60 22 64 40 58 62 Z" fill="var(--violet)" />
-      <path d="M22 62 C32 54 50 54 58 62 Z" fill="var(--green)" />
-      <circle cx="44" cy="30" r="15" fill="var(--gray)" />
-      <path d="M57 27 L72 33 L57 37 Z" fill="var(--ink)" />
-      <circle cx="48" cy="28" r="5" fill="var(--orange)" />
-      <circle cx="48" cy="28" r="2.2" fill="var(--ink)" />
-    </svg>
-  );
 }
