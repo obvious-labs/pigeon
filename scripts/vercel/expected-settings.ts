@@ -28,6 +28,9 @@ export const expectedSettings: ExpectedSettings = {
     // Slack OAuth credentials for the real connect flow on deployed envs; the refusal gate fails honestly when unset (OD-8).
     { name: 'SLACK_CLIENT_ID', targets: ['production', 'preview'] },
     { name: 'SLACK_CLIENT_SECRET', targets: ['production', 'preview'] },
+    // Notion OAuth credentials for the live read-only adapter (W-55, decision 0018); all three targets so previews and local dev connect for real too.
+    { name: 'NOTION_OAUTH_CLIENT_ID', targets: ['production', 'preview', 'development'] },
+    { name: 'NOTION_OAUTH_CLIENT_SECRET', targets: ['production', 'preview', 'development'] },
   ],
   git: {
     createDeployments: 'enabled',

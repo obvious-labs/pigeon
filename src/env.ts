@@ -65,6 +65,14 @@ const envSchema = z.object({
   /** Optional Slack app credentials for the connectors page's OAuth flow (W-53). */
   slackClientId: z.string().min(1).optional(),
   slackClientSecret: z.string().min(1).optional(),
+  /**
+   * Optional Notion integration credentials for the connectors page's OAuth
+   * flow (W-55, decision 0019). Unset, a deployed environment refuses with
+   * the decision 0017 words; set, Connect Notion runs the real read-only
+   * OAuth flow.
+   */
+  notionClientId: z.string().min(1).optional(),
+  notionClientSecret: z.string().min(1).optional(),
   /** Optional #feedback-bugs incoming webhook for the feedback delivery. */
   slackFeedbackWebhookUrl: z.string().url().optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
@@ -219,6 +227,8 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     githubAppClientSecret: raw.GITHUB_APP_CLIENT_SECRET ?? raw.SECRET_GITHUB_APP_CLIENT_SECRET,
     slackClientId: raw.SLACK_CLIENT_ID ?? raw.SECRET_SLACK_CLIENT_ID,
     slackClientSecret: raw.SLACK_CLIENT_SECRET ?? raw.SECRET_SLACK_CLIENT_SECRET,
+    notionClientId: raw.NOTION_OAUTH_CLIENT_ID ?? raw.SECRET_NOTION_OAUTH_CLIENT_ID,
+    notionClientSecret: raw.NOTION_OAUTH_CLIENT_SECRET ?? raw.SECRET_NOTION_OAUTH_CLIENT_SECRET,
     slackFeedbackWebhookUrl:
       raw.SLACK_FEEDBACK_WEBHOOK_URL ?? raw.SECRET_SLACK_FEEDBACK_WEBHOOK_URL,
     cronSecret: raw.CRON_SECRET,
