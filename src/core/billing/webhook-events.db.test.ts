@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { applyBillingEvent, applyStripeWebhook } from './webhook-events';
 import { completeCardCheckout, startTrial } from './service';
-import { getCard, getSubscription, listInvoices } from '@/data-access/billing';
+import { getCard, getSubscription, listInvoices, updateSubscription } from '@/data-access/billing';
 import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter, CompletedCheckout } from '@/integrations/billing/types';
@@ -79,7 +79,7 @@ describe('Stripe webhook events over PGlite with the emulated providers', () => 
       id,
       amount_paid: amountCents,
       currency: 'usd',
-      created: 1765291200, // 2026-12-09 12:00:00 UTC
+      created: 1765291200, // 2025-12-09 14:40:00 UTC
       status_transitions: { paid_at: 1765291200 },
       metadata: { organizationId: orgId },
     });
@@ -221,5 +221,206 @@ describe('Stripe webhook events over PGlite with the emulated providers', () => 
       expect(applied.applied).toBe(true);
       expect((await getSubscription(db, orgId))?.plan).toBe('fledgling');
     });
+  });
+
+  describe('event-id dedup (B-9)', () => {
+    /** A paid Flock checkout a replayed completion would read back. */
+    function paidCheckout(): CompletedCheckout {
+      return {
+        organizationId: orgId,
+        card: { stripePaymentMethodId: 'pm_double_visa', brand: 'Visa', last4: '4242' },
+        subscription: {
+          stripeSubscriptionId: 'sub_test_dedup',
+          status: 'active',
+          seats: 3,
+          currentPeriodEnd: '2027-01-08T12:00:00Z',
+          cancelAt: null,
+        },
+        invoice: {
+          stripeInvoiceId: 'in_test_dedup_checkout',
+          amountCents: 8700,
+          currency: 'usd',
+          status: 'paid',
+          periodStart: '2025-12-09T12:00:00Z',
+          paidAt: '2025-12-09T12:00:00Z',
+          hostedInvoiceUrl: 'https://invoice.test/dedup',
+        },
+      };
+    }
+
+    it('a replayed event id applies once — the replay confirms receipt and does nothing', async () => {
+      const { payload, signature } = paidInvoiceEvent('in_test_dedup', 'evt_dedup_1', 2900);
+      expect(await applyWebhook(db, billing, payload, signature, email)).toEqual({
+        eventId: 'evt_dedup_1',
+        applied: true,
+      });
+      expect(await applyWebhook(db, billing, payload, signature, email)).toEqual({
+        eventId: 'evt_dedup_1',
+        applied: false,
+      });
+      expect(await listInvoices(db, orgId)).toHaveLength(1);
+      expect(email.outbox).toHaveLength(1);
+    });
+
+    it('a replayed checkout.session.completed applies once (B-9)', async () => {
+      const { payload, signature } = signedEvent(
+        'evt_checkout_dedup',
+        'checkout.session.completed',
+        {
+          id: 'cs_test_dedup',
+          metadata: { organizationId: orgId },
+        },
+      );
+      const webhookBilling: BillingAdapter = {
+        ...billing,
+        retrieveCheckoutSession: async (sessionId) =>
+          sessionId === 'cs_test_dedup' ? paidCheckout() : null,
+      };
+      expect(await applyWebhook(db, webhookBilling, payload, signature, email)).toEqual({
+        eventId: 'evt_checkout_dedup',
+        applied: true,
+      });
+      expect(await applyWebhook(db, webhookBilling, payload, signature, email)).toEqual({
+        eventId: 'evt_checkout_dedup',
+        applied: false,
+      });
+      expect(await listInvoices(db, orgId)).toHaveLength(1);
+    });
+
+    it('a failed apply leaves no event record — Stripe\u2019s retry lands clean (B-9)', async () => {
+      // The record and the apply share one transaction: an event that
+      // throws mid-apply must not poison its own id for the retry.
+      await expect(
+        applyBillingEvent(db, {
+          id: 'evt_rollback',
+          type: 'invoice.paid',
+          organizationId: orgId,
+        }),
+      ).rejects.toThrow();
+      const { payload, signature } = paidInvoiceEvent('in_test_rollback', 'evt_rollback', 2900);
+      expect(await applyWebhook(db, billing, payload, signature, email)).toEqual({
+        eventId: 'evt_rollback',
+        applied: true,
+      });
+    });
+  });
+
+  describe('customer.subscription.updated — the trial-with-card conversion (B-1)', () => {
+    const SUB_ID = 'sub_test_trial';
+    const PERIOD_END = Math.floor(new Date('2027-01-08T12:00:00Z').getTime() / 1000);
+
+    function subscriptionUpdatedEvent(status: string, eventId: string) {
+      return signedEvent(eventId, 'customer.subscription.updated', {
+        id: SUB_ID,
+        status,
+        items: { data: [{ quantity: 3, current_period_end: PERIOD_END }] },
+        metadata: { organizationId: orgId },
+      });
+    }
+
+    /** A trial-with-card workspace: the row sits on flock_trial, naming the subscription. */
+    async function seedTrialWithCard() {
+      await startTrial(db, orgId, new Date('2026-12-01T12:00:00Z'));
+      await updateSubscription(db, orgId, {
+        plan: 'flock_trial',
+        stripeSubscriptionId: SUB_ID,
+      });
+    }
+
+    it('converts the row to paid Flock when Stripe activates the subscription', async () => {
+      await seedTrialWithCard();
+      // Still trialing: the checkout path wrote this state; nothing to apply.
+      const trialing = subscriptionUpdatedEvent('trialing', 'evt_sub_trialing');
+      expect(await applyWebhook(db, billing, trialing.payload, trialing.signature, email)).toEqual({
+        eventId: 'evt_sub_trialing',
+        applied: false,
+      });
+      // The trial ran out, the stored card was charged: Stripe's row goes active.
+      const activated = subscriptionUpdatedEvent('active', 'evt_sub_active');
+      expect(
+        await applyWebhook(db, billing, activated.payload, activated.signature, email),
+      ).toEqual({
+        eventId: 'evt_sub_active',
+        applied: true,
+      });
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('flock');
+      expect(row?.stripeSubscriptionId).toBe(SUB_ID);
+      expect(row?.currentPeriodEnd?.toISOString()).toBe('2027-01-08T12:00:00.000Z');
+      expect(row?.seatCount).toBe(3);
+    });
+
+    it('ignores an update naming a subscription the row does not track', async () => {
+      await seedTrialWithCard();
+      await updateSubscription(db, orgId, { stripeSubscriptionId: 'sub_other' });
+      const updated = subscriptionUpdatedEvent('active', 'evt_sub_mismatch');
+      expect(await applyWebhook(db, billing, updated.payload, updated.signature, email)).toEqual({
+        eventId: 'evt_sub_mismatch',
+        applied: false,
+      });
+      expect((await getSubscription(db, orgId))?.plan).toBe('flock_trial');
+    });
+  });
+
+  describe('invoice.payment_failed — the full W-74 path from the webhook (B-3)', () => {
+    function failedInvoiceEvent(eventId: string, amountDue: number) {
+      return signedEvent(eventId, 'invoice.payment_failed', {
+        id: 'in_test_failed',
+        amount_paid: 0,
+        amount_due: amountDue,
+        currency: 'usd',
+        created: 1765291200, // 2025-12-09 14:40:00 UTC
+        metadata: { organizationId: orgId },
+      });
+    }
+
+    it('records the attempted amount, opens the 14-day retry window and emails the owner', async () => {
+      const failed = failedInvoiceEvent('evt_failed_1', 8700);
+      expect(await applyWebhook(db, billing, failed.payload, failed.signature, email)).toEqual({
+        eventId: 'evt_failed_1',
+        applied: true,
+      });
+      const recorded = (await listInvoices(db, orgId)).find(
+        (invoice) => invoice.stripeInvoiceId === 'in_test_failed',
+      );
+      // What Stripe tried to charge, not amount_paid's 0 (W-77).
+      expect(recorded?.amountCents).toBe(8700);
+      expect(recorded?.status).toBe('open');
+      expect(recorded?.seatCount).toBe(3);
+      const row = await getSubscription(db, orgId);
+      expect(row?.paymentRetryUntil?.toISOString()).toBe('2025-12-23T14:40:00.000Z');
+      expect(email.outbox).toHaveLength(1);
+      expect(email.outbox[0]?.to).toBe(OWNER_EMAIL);
+      expect(email.outbox[0]?.subject).toContain('go through');
+      expect(email.outbox[0]?.html).toContain('$87.00');
+    });
+
+    it('a successful retry settles the open row and sends the receipt once (B-3, W-74)', async () => {
+      const failed = failedInvoiceEvent('evt_failed_1', 8700);
+      await applyWebhook(db, billing, failed.payload, failed.signature, email);
+      // Stripe's own retry eventually succeeds: the same invoice id, paid.
+      const paid = paidInvoiceEvent('in_test_failed', 'evt_paid_retry', 8700);
+      expect(await applyWebhook(db, billing, paid.payload, paid.signature, email)).toEqual({
+        eventId: 'evt_paid_retry',
+        applied: true,
+      });
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1); // the failure's row, settled — not a second row
+      expect(invoices[0]?.status).toBe('paid');
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).toBeNull();
+      // One failure email, then one receipt for the settled row.
+      expect(email.outbox).toHaveLength(2);
+      expect(email.outbox[1]?.subject).toContain('receipt');
+    });
+  });
+
+  it('a $0 invoice gets a row, never a receipt (B-8)', async () => {
+    const paid = paidInvoiceEvent('in_test_zero', 'evt_zero_1', 0);
+    await applyWebhook(db, billing, paid.payload, paid.signature, email);
+    const recorded = (await listInvoices(db, orgId)).find(
+      (invoice) => invoice.stripeInvoiceId === 'in_test_zero',
+    );
+    expect(recorded?.amountCents).toBe(0);
+    expect(email.outbox).toHaveLength(0);
   });
 });

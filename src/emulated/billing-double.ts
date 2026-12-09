@@ -242,6 +242,14 @@ export function createBillingDouble(config: BillingDoubleConfig = {}): BillingDo
       return { ...state.subscription };
     },
 
+    async cancelSubscription(organizationId): Promise<AdapterSubscription | null> {
+      await gate();
+      const state = stateFor(organizationId);
+      if (!state.subscription || state.subscription.status === 'canceled') return null;
+      state.subscription = { ...state.subscription, status: 'canceled' };
+      return { ...state.subscription };
+    },
+
     async updateQuantity(organizationId, seats): Promise<AdapterSubscription | null> {
       await gate();
       const state = stateFor(organizationId);

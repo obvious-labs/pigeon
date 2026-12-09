@@ -94,3 +94,23 @@ export const invoice = pgTable(
     index('invoice_org_idx').on(table.organizationId, table.createdAt),
   ],
 );
+
+/**
+ * Every applied Stripe event, keyed by Stripe's event id (decision 0006:
+ * "apply in one transaction with the event record, idempotently — Stripe
+ * replays"). The unique id is the dedup: a replayed event's insert conflicts,
+ * so the webhook applies nothing twice.
+ */
+export const billingEvent = pgTable(
+  'billing_event',
+  {
+    /** Stripe's event id; replays carry the same id. */
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('billing_event_org_idx').on(table.organizationId)],
+);

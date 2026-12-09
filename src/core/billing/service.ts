@@ -124,14 +124,21 @@ export async function resumeFlock(db: AnyDb, billing: BillingAdapter, organizati
  * The downgrade (W-71, W-74, W-75): back to Fledgling, nothing deleted,
  * the card row kept for "Start Flock again". The seat cap drops to 2 and
  * the conversation limit returns; the counts themselves are untouched.
+ * The billing half cancels through the adapter (B-1): when Stripe still
+ * holds a live subscription, it must stop billing — nulling the local id
+ * alone left Stripe charging a subscription Pigeon had written off.
  */
 export async function downgradeToFledgling(
   db: AnyDb,
+  billing: BillingAdapter,
   organizationId: string,
 ): Promise<{ ok: true; reason: string } | { ok: false; code: 'already_on_fledgling' }> {
   const row = await getOrCreateSubscription(db, organizationId);
   const decision = decideDowngrade(snapshotOf(row));
   if (!decision.ok) return decision;
+  // Null when Stripe holds nothing live (the webhook's deleted event got
+  // there first, or a no-card trial never made one) — nothing to cancel.
+  await billing.cancelSubscription(organizationId);
   await updateSubscription(db, organizationId, {
     plan: 'fledgling',
     seatLimit: 2,
@@ -343,6 +350,16 @@ export interface PaymentFailedResult {
 }
 
 /**
+ * The failure email's context: who it goes to and where "Update card"
+ * points. A full CheckoutContext satisfies it; the webhook path builds
+ * it from the workspace's owner row instead.
+ */
+export type PaymentFailureContext = Pick<
+  CheckoutContext,
+  'ownerEmail' | 'workspaceName' | 'returnUrl'
+>;
+
+/**
  * A payment failed (W-74): the owner gets an email, Pigeon keeps working,
  * and the payment is retried for 14 days. The stored amount is what
  * Stripe attempted — the adapter's invoice, to the cent (W-77).
@@ -351,7 +368,7 @@ export async function recordPaymentFailure(
   db: AnyDb,
   email: EmailConnector,
   organizationId: string,
-  context: CheckoutContext,
+  context: PaymentFailureContext,
   invoice: AdapterInvoice | null,
   now: Date = new Date(),
 ): Promise<PaymentFailedResult> {
@@ -364,7 +381,7 @@ export async function recordPaymentFailure(
       currency: invoice.currency,
       status: invoice.status,
       plan: 'flock',
-      seatCount: Math.round(invoice.amountCents / FLOCK_SEAT_PRICE_CENTS),
+      seatCount: Math.max(1, Math.round(invoice.amountCents / FLOCK_SEAT_PRICE_CENTS)),
       periodStart: new Date(invoice.periodStart),
       paidAt: null,
     });
@@ -433,7 +450,8 @@ export async function retryPaymentAfterCardUpdate(
         result.invoice.paidAt ? new Date(result.invoice.paidAt) : new Date(),
       ));
     await updateSubscription(db, organizationId, { paymentRetryUntil: null });
-    if (notify && settled) {
+    if (notify && settled && result.invoice.amountCents > 0) {
+      // B-8: a $0 invoice gets a row, never a receipt.
       await sendOwnerReceipt(db, notify.email ?? defaultEmailConnector(), organizationId, {
         amountCents: result.invoice.amountCents,
         periodStart: new Date(result.invoice.periodStart),
@@ -523,17 +541,19 @@ export async function applyCompletedCheckout(
       billedToUserId: owner?.userId ?? null,
     });
     if (notify && created) {
-      const email = notify.email ?? defaultEmailConnector();
-      if (invoice.status === 'paid') {
-        await sendOwnerReceipt(db, email, organizationId, {
+      const sender = notify.email ?? defaultEmailConnector();
+      if (invoice.status === 'paid' && invoice.amountCents > 0) {
+        // B-8: a $0 checkout invoice (a coupon's plan) gets a row, never
+        // a "$0.00 receipt".
+        await sendOwnerReceipt(db, sender, organizationId, {
           amountCents: invoice.amountCents,
           periodStart: new Date(invoice.periodStart),
           seats: Math.max(1, Math.round(invoice.amountCents / FLOCK_SEAT_PRICE_CENTS)),
         });
-      } else {
+      } else if (invoice.status !== 'paid') {
         // W-74: the checkout's first payment declined — the owner email
         // and the 14-day retry window, exactly as an invoice payment_failed.
-        await recordPaymentFailure(db, email, organizationId, notify.context, invoice);
+        await recordPaymentFailure(db, sender, organizationId, notify.context, invoice);
       }
     }
   }

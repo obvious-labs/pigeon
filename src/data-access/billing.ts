@@ -7,7 +7,15 @@
 import { and, asc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { invoice, member, organization, paymentCard, subscription, user } from '@/db/schema';
+import {
+  billingEvent,
+  invoice,
+  member,
+  organization,
+  paymentCard,
+  subscription,
+  user,
+} from '@/db/schema';
 import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
@@ -166,6 +174,32 @@ export async function settleInvoice(
         sql`${invoice.status} <> 'paid'`,
       ),
     )
+    .returning();
+  return rows.length > 0;
+}
+
+/**
+ * The monthly conversation-count reset (W-67): every workspace's meter
+ * starts again at once, on the first of the month, UTC. Returns the
+ * workspaces whose count moved — a second run resets nothing and reports
+ * none, so the idempotency the cron needs is the update's own.
+ */
+/**
+ * Records a billing event by its Stripe id — the dedup the webhook module's
+ * docstring promises (decision 0006): Stripe replays, so the event row is
+ * the one-write lock. Returns whether this call inserted it: false means the
+ * event was already applied and the caller must not apply it again. The
+ * webhook applies the event and this record in one transaction, so a failed
+ * apply rolls the record back and Stripe's retry lands clean.
+ */
+export async function recordBillingEvent(
+  db: AnyDb,
+  event: { id: string; type: string; organizationId: string },
+): Promise<boolean> {
+  const rows = await db
+    .insert(billingEvent)
+    .values({ id: event.id, organizationId: event.organizationId, type: event.type })
+    .onConflictDoNothing({ target: billingEvent.id })
     .returning();
   return rows.length > 0;
 }

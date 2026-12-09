@@ -12,14 +12,38 @@ import { createStripeBillingConnector, FLOCK_TEST_PRICE_ID } from './stripe';
 const fakes = vi.hoisted(() => ({
   sessionsCreate: vi.fn(),
   sessionsRetrieve: vi.fn(),
+  paymentMethodsRetrieve: vi.fn(),
   customersRetrieve: vi.fn(),
   customersUpdate: vi.fn(),
   customersSearch: vi.fn(),
+  invoicesList: vi.fn(),
+  invoicesPay: vi.fn(),
+  subscriptionsList: vi.fn(),
+  subscriptionsCancel: vi.fn(),
+  subscriptionsUpdate: vi.fn(),
+  // The error classes the adapter catches by `instanceof` — the mock's own
+  // classes stand in for Stripe.errors.
+  StripeCardError: class extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = 'StripeCardError';
+    }
+  },
+  StripeInvalidRequestError: class extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = 'StripeInvalidRequestError';
+    }
+  },
 }));
 
 vi.mock('stripe', () => ({
   default: class {
     static webhooks = { constructEvent: () => ({}) };
+    static errors = {
+      StripeCardError: fakes.StripeCardError,
+      StripeInvalidRequestError: fakes.StripeInvalidRequestError,
+    };
     checkout = {
       sessions: { create: fakes.sessionsCreate, retrieve: fakes.sessionsRetrieve },
     };
@@ -27,6 +51,13 @@ vi.mock('stripe', () => ({
       retrieve: fakes.customersRetrieve,
       update: fakes.customersUpdate,
       search: fakes.customersSearch,
+    };
+    paymentMethods = { retrieve: fakes.paymentMethodsRetrieve };
+    invoices = { list: fakes.invoicesList, pay: fakes.invoicesPay };
+    subscriptions = {
+      list: fakes.subscriptionsList,
+      cancel: fakes.subscriptionsCancel,
+      update: fakes.subscriptionsUpdate,
     };
   },
 }));
@@ -154,5 +185,175 @@ describe('reading a completed card-change session back (W-80)', () => {
     });
     expect(await adapter.retrieveCheckoutSession('cs_test_setup')).toBeNull();
     expect(fakes.customersUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('non-card payment methods (the T9 re-walk defect)', () => {
+  // Regression: a Stripe Link checkout saves a Link-type payment method,
+  // which carries no `card` digits. cardOf dropped it as null, so a
+  // completed card change read back as "no checkout" — a silent return to
+  // /billing with no card row and no error. The method is real and
+  // chargeable; the adapter must record it honestly.
+  const adapter = createStripeBillingConnector('sk_test_reconcile');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('a Link default payment method reads back as Link with a masked last four', async () => {
+    fakes.customersSearch.mockResolvedValue({
+      data: [
+        { id: 'cus_link', deleted: false, invoice_settings: { default_payment_method: 'pm_link' } },
+      ],
+    });
+    fakes.paymentMethodsRetrieve.mockResolvedValue({
+      id: 'pm_link',
+      type: 'link',
+      link: { email: 'owner@birdseed.example' },
+    });
+    expect(await adapter.getCardOnFile('org-1')).toEqual({
+      stripePaymentMethodId: 'pm_link',
+      brand: 'Link',
+      last4: '····',
+    });
+  });
+
+  it('a completed card change that collected a Link method is applied, not dropped', async () => {
+    fakes.sessionsRetrieve.mockResolvedValue({
+      id: 'cs_link_setup',
+      status: 'complete',
+      mode: 'setup',
+      customer: 'cus_change',
+      client_reference_id: 'org-1',
+      metadata: { organizationId: 'org-1' },
+      setup_intent: {
+        id: 'seti_link',
+        status: 'succeeded',
+        payment_method: {
+          id: 'pm_link',
+          type: 'link',
+          link: { email: 'owner@birdseed.example' },
+        },
+      },
+    });
+    fakes.customersRetrieve.mockResolvedValue({
+      id: 'cus_change',
+      deleted: false,
+      invoice_settings: { default_payment_method: null },
+    });
+    const checkout = await adapter.retrieveCheckoutSession('cs_link_setup');
+    expect(checkout?.card).toEqual({
+      stripePaymentMethodId: 'pm_link',
+      brand: 'Link',
+      last4: '····',
+    });
+    expect(fakes.customersUpdate).toHaveBeenCalledWith('cus_change', {
+      invoice_settings: { default_payment_method: 'pm_link' },
+    });
+  });
+
+  it('a payment method type Pigeon cannot show fails visibly, naming the type', async () => {
+    fakes.customersSearch.mockResolvedValue({
+      data: [
+        {
+          id: 'cus_bank',
+          deleted: false,
+          invoice_settings: { default_payment_method: 'pm_bank' },
+        },
+      ],
+    });
+    fakes.paymentMethodsRetrieve.mockResolvedValue({
+      id: 'pm_bank',
+      type: 'us_bank_account',
+      us_bank_account: { bank_name: 'Test Bank' },
+    });
+    await expect(adapter.getCardOnFile('org-1')).rejects.toThrow('us_bank_account');
+  });
+});
+
+describe('retrying a failed payment (W-74, B-11)', () => {
+  // Regression (B-11): the retry caught only StripeInvalidRequestError, so
+  // a card decline — StripeCardError — rethrew and the domain never
+  // recorded the failure it exists to record.
+  const adapter = createStripeBillingConnector('sk_test_reconcile');
+
+  const openInvoice = {
+    id: 'in_open',
+    amount_paid: 0,
+    currency: 'usd',
+    status: 'open',
+    created: 1765291200,
+    status_transitions: { paid_at: null },
+    hosted_invoice_url: null,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fakes.customersSearch.mockResolvedValue({
+      data: [{ id: 'cus_retry', deleted: false, invoice_settings: {} }],
+    });
+    fakes.invoicesList.mockResolvedValue({ data: [openInvoice] });
+  });
+
+  it('a card decline is an outcome — paid false with the open invoice, not a crash', async () => {
+    fakes.invoicesPay.mockRejectedValue(new fakes.StripeCardError('Your card was declined.'));
+    const result = await adapter.retryPayment('org-1');
+    expect(result.paid).toBe(false);
+    expect(result.invoice?.stripeInvoiceId).toBe('in_open');
+    expect(result.invoice?.status).toBe('open');
+  });
+
+  it('any other error is not an outcome — it propagates', async () => {
+    fakes.invoicesPay.mockRejectedValue(new Error('connection reset'));
+    await expect(adapter.retryPayment('org-1')).rejects.toThrow('connection reset');
+  });
+});
+
+describe('canceling and re-quantifying the subscription (B-1, B-6)', () => {
+  const adapter = createStripeBillingConnector('sk_test_reconcile');
+
+  const liveSubscription = {
+    id: 'sub_live',
+    status: 'active',
+    cancel_at: null,
+    items: {
+      data: [{ id: 'si_live', quantity: 3, current_period_end: 1799486400 }],
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fakes.customersSearch.mockResolvedValue({
+      data: [{ id: 'cus_live', deleted: false, invoice_settings: {} }],
+    });
+    fakes.subscriptionsList.mockResolvedValue({ data: [liveSubscription] });
+  });
+
+  it('cancelSubscription cancels now and reports the canceled state', async () => {
+    fakes.subscriptionsCancel.mockResolvedValue({ ...liveSubscription, status: 'canceled' });
+    const canceled = await adapter.cancelSubscription('org-1');
+    expect(canceled?.status).toBe('canceled');
+    expect(fakes.subscriptionsCancel).toHaveBeenCalledWith('sub_live');
+  });
+
+  it('cancelSubscription reports null when Stripe holds no live subscription', async () => {
+    fakes.subscriptionsList.mockResolvedValue({ data: [] });
+    expect(await adapter.cancelSubscription('org-1')).toBeNull();
+    expect(fakes.subscriptionsCancel).not.toHaveBeenCalled();
+  });
+
+  it('updateQuantity sets the item quantity and returns the updated subscription', async () => {
+    fakes.subscriptionsUpdate.mockResolvedValue(liveSubscription);
+    const updated = await adapter.updateQuantity('org-1', 5);
+    expect(updated?.seats).toBe(3);
+    expect(fakes.subscriptionsUpdate).toHaveBeenCalledWith('sub_live', {
+      items: [{ id: 'si_live', quantity: 5 }],
+    });
+  });
+
+  it('updateQuantity reports null when Stripe holds no live subscription', async () => {
+    fakes.subscriptionsList.mockResolvedValue({ data: [] });
+    expect(await adapter.updateQuantity('org-1', 5)).toBeNull();
+    expect(fakes.subscriptionsUpdate).not.toHaveBeenCalled();
   });
 });

@@ -149,14 +149,14 @@ describe('billing schedules over PGlite with the emulated providers', () => {
     });
 
     it('leaves Flock alone while the retry window is open', async () => {
-      const result = await expirePaymentRetries(db, DEC_1);
+      const result = await expirePaymentRetries(db, billing, DEC_1);
       expect(result.downgraded).toEqual([]);
       expect((await getSubscription(db, orgId))?.plan).toBe('flock');
       expect(email.outbox).toHaveLength(1); // only the failure email, nothing new
     });
 
     it('goes back to Fledgling once the window closes — nothing deleted, card kept', async () => {
-      const result = await expirePaymentRetries(db, DEC_8);
+      const result = await expirePaymentRetries(db, billing, DEC_8);
       expect(result.downgraded).toEqual([orgId]);
       const row = await getSubscription(db, orgId);
       expect(row?.plan).toBe('fledgling');
@@ -168,9 +168,17 @@ describe('billing schedules over PGlite with the emulated providers', () => {
       expect(email.outbox).toHaveLength(1); // the downgrade itself sends nothing
     });
 
+    it('the downgrade cancels the subscription at Stripe too (B-1)', async () => {
+      // The billing half of the downgrade: Stripe must stop billing a
+      // workspace the cron moved to Fledgling, not keep its subscription
+      // live because only the local id was nulled.
+      await expirePaymentRetries(db, billing, DEC_8);
+      expect((await double.getSubscription(orgId))?.status).toBe('canceled');
+    });
+
     it('is idempotent: the second run finds no workspace still on Flock', async () => {
-      await expirePaymentRetries(db, DEC_8);
-      const again = await expirePaymentRetries(db, new Date('2026-12-09T12:00:00Z'));
+      await expirePaymentRetries(db, billing, DEC_8);
+      const again = await expirePaymentRetries(db, billing, new Date('2026-12-09T12:00:00Z'));
       expect(again.downgraded).toEqual([]);
       expect(email.outbox).toHaveLength(1);
     });
@@ -199,13 +207,13 @@ describe('billing schedules over PGlite with the emulated providers', () => {
     });
 
     it('leaves a cancelled Flock alone until its paid-through day has passed', async () => {
-      const result = await expirePaymentRetries(db, new Date('2026-11-20T06:00:00Z'));
+      const result = await expirePaymentRetries(db, billing, new Date('2026-11-20T06:00:00Z'));
       expect(result.downgraded).toEqual([]);
       expect((await getSubscription(db, orgId))?.plan).toBe('flock');
     });
 
     it('returns to Fledgling on the paid-through day — nothing deleted, card kept', async () => {
-      const result = await expirePaymentRetries(db, new Date('2026-11-21T06:00:00Z'));
+      const result = await expirePaymentRetries(db, billing, new Date('2026-11-21T06:00:00Z'));
       expect(result.downgraded).toEqual([orgId]);
       const row = await getSubscription(db, orgId);
       expect(row?.plan).toBe('fledgling');
@@ -226,14 +234,14 @@ describe('billing schedules over PGlite with the emulated providers', () => {
     });
 
     it('leaves a live trial alone — 3 days left is not expired', async () => {
-      const result = await expirePaymentRetries(db, DEC_12);
+      const result = await expirePaymentRetries(db, billing, DEC_12);
       expect(result.downgraded).toEqual([]);
       const row = await getSubscription(db, orgId);
       expect(row?.plan).toBe('flock_trial');
     });
 
     it('downgrades to Fledgling the day after the trial ends', async () => {
-      const result = await expirePaymentRetries(db, new Date('2026-12-16T12:00:00Z'));
+      const result = await expirePaymentRetries(db, billing, new Date('2026-12-16T12:00:00Z'));
       expect(result.downgraded).toEqual([orgId]);
       const row = await getSubscription(db, orgId);
       expect(row?.plan).toBe('fledgling');
@@ -242,8 +250,8 @@ describe('billing schedules over PGlite with the emulated providers', () => {
     });
 
     it('is idempotent: the second run finds nothing still on trial', async () => {
-      await expirePaymentRetries(db, new Date('2026-12-16T12:00:00Z'));
-      const again = await expirePaymentRetries(db, new Date('2026-12-17T12:00:00Z'));
+      await expirePaymentRetries(db, billing, new Date('2026-12-16T12:00:00Z'));
+      const again = await expirePaymentRetries(db, billing, new Date('2026-12-17T12:00:00Z'));
       expect(again.downgraded).toEqual([]);
     });
   });
