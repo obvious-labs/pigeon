@@ -46,6 +46,8 @@ export interface ActivityRow {
   holeOwnerName: string | null;
   /** The conversation's draft refund amount, when its draft carries one. */
   draftRefundCents: number | null;
+  /** The assignee's name, for the assigned headline (the T6 re-walk). */
+  assigneeName: string | null;
 }
 
 export async function listWorkspaceActivity(
@@ -54,8 +56,10 @@ export async function listWorkspaceActivity(
   limit = 30,
 ): Promise<ActivityRow[]> {
   // The hole owner is a second user join (the first is the actor), so it
-  // gets its own alias.
+  // gets its own alias. The assignee is a third (the assigned headline
+  // names the person the conversation went to, not the customer).
   const holeOwner = alias(user, 'hole_owner');
+  const assignee = alias(user, 'assignee');
   const rows = await db
     .select({
       entry: activityLog,
@@ -66,6 +70,9 @@ export async function listWorkspaceActivity(
       // The hole owner's first name words the "Handed to Wren" chip
       // (fidelity row 7); the conversation's hole, not the actor's.
       holeOwnerName: holeOwner.name,
+      // The assignee's name, so the assigned headline names the person
+      // the conversation went to (the T6 re-walk's 'Slack user' defect).
+      assigneeName: assignee.name,
       // Whether the conversation's draft carries a refund, so the drafted
       // headline can say "a refund reply" as the prototype does.
       draftRefundCents: amiDraft.refundAmountCents,
@@ -88,6 +95,9 @@ export async function listWorkspaceActivity(
     // The hole owner joins through the pigeonhole's owner id; aliased so
     // the actor's user join stays separate.
     .leftJoin(holeOwner, eq(pigeonhole.ownerId, holeOwner.id))
+    // The assignee joins through the conversation's assignee id — the
+    // same workspace-scoped conversation join the subject comes from.
+    .leftJoin(assignee, eq(conversation.assignedToId, assignee.id))
     .where(eq(activityLog.organizationId, organizationId))
     .orderBy(desc(activityLog.createdAt))
     .limit(limit);
