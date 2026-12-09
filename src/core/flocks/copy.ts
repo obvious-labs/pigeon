@@ -29,17 +29,46 @@ export function flockMadeNotice(title: string, people: number): string {
 
 /** The list card's issue chips (K-1). */
 export const NO_ISSUE_YET_CHIP = 'No issue yet';
+/** The list card's affordance into the detail page (K-1). */
+export const OPEN_FLOCK_LABEL = 'Open flock';
+export function openFlockAria(title: string): string {
+  return `Open flock: ${title}`;
+}
+/** The list card's meta line for a flock with no issue (K-1). */
+export const NO_ISSUE_META = 'Steady trickle. Nobody has decided whether to build it.';
+/** The trend bars' label (K-1). */
+export function trendAria(word: string): string {
+  return `Trend over four days: ${word}`;
+}
 
 /** The detail page's Return flight card (K-7, K-8). */
 export function returnFlightArmedWords(issueNumber: number, people: number): string {
   return `Armed. The moment #${issueNumber} ships, all ${people} people get a personal note. Nobody has to remember.`;
 }
 export const RETURN_FLIGHT_OFF_WORDS =
-  'Return flight is off. When the fix ships, the flock lands and nothing is sent.';
+  'Off. When the fix ships, the flock lands and nothing is sent. The people in this flock will not hear about the fix unless someone writes to them.';
 export const RETURN_FLIGHT_SWITCH_ON = 'Switch on';
 export const RETURN_FLIGHT_SWITCH_OFF = 'Switch off';
 export const RETURN_FLIGHT_PREVIEW_LABEL = 'Preview';
-export const RETURN_FLIGHT_LOG_LABEL = 'Change log';
+/**
+ * The disarmed card's line (the prototype's flock-return-flight-off state):
+ * who switched it off and when, then how to arm it again.
+ */
+export function returnFlightDisarmedLine(actorName: string, at: Date, now: Date): string {
+  const sameDay = at.toDateString() === now.toDateString();
+  const atWords = sameDay
+    ? `today at ${at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+    : at.toLocaleDateString('en-US');
+  return `Switched off by ${actorName}, ${atWords}. Switch it on to arm it again.`;
+}
+
+/** The prototype's "Show the other N" quiet button (K-4). */
+export function showOtherLabel(count: number): string {
+  return `Show the other ${count}`;
+}
+/** The prototype's "Try the missed notes again" heading (K-11). */
+export const RETRY_MISSED_HEADING = 'Try the missed notes again';
+export const RETRY_MISSED_NOTES_LABEL = 'Write to just these';
 
 /** The no-issue flock's Return flight card (K-7). */
 export const RETURN_FLIGHT_NO_ISSUE_WORDS =
@@ -58,8 +87,6 @@ export function returnFlightLandedSilentWords(issueNumber: number): string {
 export function partialRetryLine(name: string, reason: string): string {
   return `${name}: ${reason}`;
 }
-/** The partial card's retry affordance (K-11). */
-export const RETRY_MISSED_NOTES_LABEL = 'Send once to the people who were not told:';
 
 /** The linked issue card (K-4, K-6). */
 export const LINK_AN_ISSUE_LABEL = 'Link an issue';
@@ -69,7 +96,7 @@ export const NO_ISSUE_LINKED = 'No issue linked.';
 export const UNKNOWN_ISSUE_COPY = 'No issue has that number. Check it in GitHub, like #212.';
 
 /** The issue's progress labels, from the statuses the seed stores. */
-export const ISSUE_STATUS_LABELS: Record<string, string> = {
+const ISSUE_STATUS_LABELS: Record<string, string> = {
   investigating: 'Investigating',
   in_review: 'Fix in review',
   shipped: 'Shipped',

@@ -428,6 +428,18 @@
 /* The shared prototype classes the flocks screens draw and the app does
    not yet own elsewhere (the site redefines its own pg-t-meta). */
 
+/* The prototype's in-text link (flock.css), matching the design system's
+   link: ink at rest, the app's routes use next/link for client-side
+   navigation, so the class is restyled here rather than pulled from
+   components/link.css. */
+
+.pg-link {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  align-items: center;
+  display: inline-flex;
+}
+
 .pg-t-page {
   font-family: var(--font-display);
   letter-spacing: var(--tracking-display);

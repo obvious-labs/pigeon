@@ -6,11 +6,12 @@
 import type { StepItem } from '../../../design/system/patterns/flocks/steps/Steps';
 
 import {
-  ISSUE_STATUS_LABELS,
+  NO_ISSUE_META,
   RETURN_FLIGHT_NO_ISSUE_WORDS,
   issueStatusLabel,
   RETURN_FLIGHT_OFF_WORDS,
   returnFlightArmedWords,
+  returnFlightDisarmedLine,
   returnFlightLandedSilentWords,
   returnFlightLandedWords,
   returnFlightPartialWords,
@@ -27,12 +28,12 @@ interface ReturnFlightView {
   armed: boolean;
   /** The card's main line, per the card's state. */
   words: string;
+  /** The disarmed card's second line: who switched it off, and how to undo. */
+  offWords?: string;
   /** The preview note (K-8), shown while nothing has been sent. */
   preview?: { subject: string; body: string };
   /** The partial list (K-11): who was missed and why. */
   missed?: { name: string; reason: string }[];
-  /** The change log (K-7), oldest first. */
-  log?: { when: Date; detail: string }[];
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -49,6 +50,22 @@ function dayName(date: Date, now: Date): string {
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
   return DAY_NAMES[date.getDay()]!;
+}
+
+/**
+ * The prototype's "Since" word for a date: yesterday, then the day name
+ * within the week ("Since Monday"), otherwise the short date ("Since
+ * Sep 22").
+ */
+export function sinceChipWord(createdAt: Date, now: Date): string {
+  const days = Math.floor((now.getTime() - createdAt.getTime()) / 86_400_000);
+  if (days === 1) {
+    return 'yesterday';
+  }
+  if (days >= 0 && days < 7) {
+    return DAY_NAMES[createdAt.getDay()]!;
+  }
+  return createdAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 /** "Gmail, Thu" — the channel the person wrote on, and the day. */
@@ -79,14 +96,24 @@ export function arrivalCounts(lastMessages: Date[], now: Date): number[] {
   return counts;
 }
 
-/** The list card's meta line, from the prototype's per-flock words. */
+/** The card's mini-bars: each day's height as a share of the peak day. */
+export function miniBarHeights(counts: number[]): number[] {
+  const peak = Math.max(...counts, 1);
+  return counts.map((count) => (count === 0 ? 8 : Math.max(Math.round((count / peak) * 100), 8)));
+}
+
+/**
+ * The list card's meta line, from the prototype's per-flock words. The
+ * no-issue card's "Steady trickle." sentence is NO_ISSUE_META; here the
+ * linked-issue cards get their linked-to words.
+ */
 export function flockCardMeta(input: {
   issueNumber: number | null;
   returnFlightArmed: boolean;
   memberCount: number;
 }): string {
   if (input.issueNumber === null) {
-    return 'Steady trickle. Nobody has decided whether to build it.';
+    return NO_ISSUE_META;
   }
   if (input.returnFlightArmed) {
     return `Linked to #${input.issueNumber}. Return flight is armed for all ${input.memberCount}.`;
@@ -94,31 +121,60 @@ export function flockCardMeta(input: {
   return `Linked to #${input.issueNumber}.`;
 }
 
+/**
+ * The list card's trend word (K-1): the prototype labels each card's bars
+ * Slowing down, Steady, or Growing. Growing when the newest day is the
+ * series' peak, slowing when it falls well below the first day, steady
+ * otherwise.
+ */
+export function trendWord(counts: number[]): string {
+  const seen = counts.filter((count) => count > 0);
+  if (seen.length < 2) {
+    return 'Steady';
+  }
+  const first = seen[0]!;
+  const last = seen[seen.length - 1]!;
+  const peakBeforeLast = Math.max(...seen.slice(0, -1));
+  if (last > peakBeforeLast) return 'Growing';
+  if (last < first * 0.67) return 'Slowing down';
+  return 'Steady';
+}
+
 /** The issue chip's tone, from the stored status. */
 export function issueChipTone(status: string): 'neutral' | 'violet' | 'green' | 'solid' {
   return STATUS_TONES[status] ?? 'neutral';
 }
 
-/** The linked issue's progress steps (K-4, K-6), from the stored status. */
-export function issueProgressSteps(status: string): StepItem[] {
+/**
+ * The linked-issue progress steps (K-4, K-6) with the prototype's sentence
+ * shape, filled from the build's own timestamps: the flock's creation for
+ * Reported, the link's for Linked. The prototype's per-step facts the
+ * schema does not store (a pull request number, a reviewer) are not
+ * invented here; the current step says where the fix stands, plainly.
+ */
+export function issueProgressStepsFromDates(
+  status: string,
+  dates: { reported: Date; linked: Date },
+  now: Date,
+): StepItem[] {
   const label = issueStatusLabel(status);
-  const stateOf = (step: string): StepItem['state'] =>
-    step === status ? 'current' : ISSUE_STATUS_LABELS[step] === undefined ? 'next' : 'done';
+  const reported = dayName(dates.reported, now);
+  const linked = dayName(dates.linked, now);
   return [
     {
       title: 'Reported',
-      detail: 'The first messages matched by Ami.',
+      detail: `${reported}. First messages matched by Ami.`,
       state: 'done',
     },
     {
       title: 'Linked',
-      detail: 'The issue was linked from the flock.',
+      detail: `${linked}. Issue linked from the flock.`,
       state: 'done',
     },
     {
       title: label,
-      detail: 'Where the fix stands now.',
-      state: stateOf(status),
+      detail: `Since ${linked}.`,
+      state: status === 'shipped' ? 'done' : 'current',
     },
     {
       title: 'Shipped',
@@ -137,8 +193,10 @@ export function returnFlightView(input: {
   told: number;
   failed: number;
   missed: { name: string; reason: string }[];
-  log: { when: Date; detail: string }[];
+  /** The most recent arm event, for the disarmed card's line. */
+  lastEvent: { event: string; actorName: string | null; createdAt: Date } | null;
   preview: { subject: string; body: string } | null;
+  now: Date;
 }): ReturnFlightView {
   // K-11: the flight's persisted outcome names the partial case directly,
   // so a delivery failure is visible even though the flock did land.
@@ -152,14 +210,12 @@ export function returnFlightView(input: {
         input.told + input.failed,
       ),
       missed: input.missed,
-      log: input.log,
     };
   }
   if (landed && input.told > 0) {
     return {
       armed: true,
       words: returnFlightLandedWords(input.issueNumber ?? 0, input.told),
-      log: input.log,
     };
   }
   if (landed && !input.armed) {
@@ -167,14 +223,12 @@ export function returnFlightView(input: {
     return {
       armed: false,
       words: returnFlightLandedSilentWords(input.issueNumber ?? 0),
-      log: input.log,
     };
   }
   if (landed) {
     return {
       armed: true,
       words: returnFlightLandedWords(input.issueNumber ?? 0, input.told),
-      log: input.log,
     };
   }
   if (input.issueNumber === null) {
@@ -185,14 +239,16 @@ export function returnFlightView(input: {
       armed: true,
       words: returnFlightArmedWords(input.issueNumber, input.memberCount),
       preview: input.preview ?? undefined,
-      log: input.log,
     };
   }
   return {
     armed: false,
     words: RETURN_FLIGHT_OFF_WORDS,
+    offWords:
+      input.lastEvent?.event === 'disarmed' && input.lastEvent.actorName
+        ? returnFlightDisarmedLine(input.lastEvent.actorName, input.lastEvent.createdAt, input.now)
+        : undefined,
     preview: input.preview ?? undefined,
-    log: input.log,
   };
 }
 
@@ -216,20 +272,24 @@ export function hunchBannerLine(sampleSize: number, subject: string): string {
 }
 
 /**
- * The detail header's teams chip (K-4): the distinct companies behind the
- * flock's members, as the prototype's "29 teams" chip counts them.
+ * The header's teams chip (the prototype's "14 teams"): the distinct
+ * companies in the flock. Null when no member names one — the prototype
+ * never draws a zero-teams chip, so the chip is omitted instead.
  */
-export function teamsChipLabel(companies: (string | null)[]): string {
+export function teamsChipLabel(companies: (string | null)[]): string | null {
   const distinct = new Set(companies.filter((company) => company !== null && company !== ''));
   const count = distinct.size;
+  if (count === 0) {
+    return null;
+  }
   return count === 1 ? '1 team' : `${count} teams`;
 }
 
 /**
- * One "Said to the flock so far" entry (K-12), the prototype's words:
- * the quoted update text, then who sent it and how many it reached —
- * "Sent to all 41 by Wren just now." for a fresh update, the weekday
- * when it is older.
+ * One "Said to the flock so far" entry (K-12), the prototype's two shapes:
+ * a fresh update says who sent it and how many it reached ("Sent to all 41
+ * by Wren just now."), an older one says only the weekday ("Sent to all on
+ * Tuesday.").
  */
 export function flockUpdateLine(input: {
   body: string;
@@ -238,9 +298,10 @@ export function flockUpdateLine(input: {
   createdAt: Date;
   now: Date;
 }): string {
-  const when =
-    input.now.getTime() - input.createdAt.getTime() < 3_600_000
-      ? 'just now'
-      : `on ${DAY_NAMES[input.createdAt.getDay()]!}`;
-  return `“${input.body}” Sent to all ${input.toldCount} by ${input.sentByName} ${when}.`;
+  const fresh = input.now.getTime() - input.createdAt.getTime() < 3_600_000;
+  const when = fresh
+    ? `by ${input.sentByName} just now`
+    : `on ${DAY_NAMES[input.createdAt.getDay()]!}`;
+  const audience = fresh ? `all ${input.toldCount}` : 'all';
+  return `“${input.body}” Sent to ${audience} ${when}.`;
 }

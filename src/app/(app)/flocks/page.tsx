@@ -9,6 +9,10 @@ import {
   LANDED_THIS_MONTH_LABEL,
   FLOCKS_LEAD,
   NO_ISSUE_YET_CHIP,
+  OPEN_FLOCK_LABEL,
+  openFlockAria,
+  trendAria,
+  issueStatusLabel,
 } from '@/core/flocks/copy';
 import { resolveWorkspaceId } from '@/core/workspace';
 import {
@@ -21,14 +25,24 @@ import {
 } from '@/data-access/flocks';
 import { getDb } from '@/db';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
-import { arrivalCounts, flockCardMeta, hunchBannerLine, landedLine } from '@/features/flocks/view';
+import {
+  arrivalCounts,
+  flockCardMeta,
+  hunchBannerLine,
+  landedLine,
+  miniBarHeights,
+  sinceChipWord,
+  trendWord,
+} from '@/features/flocks/view';
 import { dismissHunchAction } from './dismiss-hunch-action';
 import { makeFlockFromHunchAction } from './make-flock-action';
 
 /**
- * The Flocks page (K-1): flocks in the air ranked by how many people each
- * problem is hurting, landed flocks below, and Ami's hunch banner on top
- * when there is one (K-2, K-3).
+ * The Flocks page (K-1): the title, Ami's single hunch banner below it
+ * (K-2, K-3), flocks in the air ranked by how many people each problem is
+ * hurting, and landed flocks below. The prototype draws one banner at a
+ * time (flock.html's states); several open hunches surface through this
+ * one banner in turn, the newest first.
  */
 
 export default async function FlocksPage() {
@@ -59,18 +73,24 @@ export default async function FlocksPage() {
         const kind = members[0]
           ? ((await getPigeonholeName(db, organizationId, members[0].pigeonholeId)) ?? null)
           : null;
+        const arrivals = arrivalCounts(
+          members.map((member) => member.lastMessageAt),
+          now,
+        );
+        // The chip's words are decided with the number: a linked flock
+        // always has a status (the column is not-null).
+        const issueNumber = row.issue?.issueNumber ?? null;
         return {
           id: row.flock.id,
           title: row.flock.title,
           memberCount: row.memberCount,
           kind,
-          arrivals: arrivalCounts(
-            members.map((member) => member.lastMessageAt),
-            now,
-          ),
-          issueNumber: row.issue?.issueNumber ?? null,
-          issueStatus: row.issue?.issueStatus ?? null,
+          arrivals,
+          trend: trendWord(arrivals),
+          issueNumber,
+          issueStatus: issueNumber === null ? '' : (row.issue?.issueStatus ?? ''),
           returnFlightArmed: row.returnFlight?.armed ?? false,
+          since: sinceChipWord(row.flock.createdAt, now),
           meta: flockCardMeta({
             issueNumber: row.issue?.issueNumber ?? null,
             returnFlightArmed: row.returnFlight?.armed ?? false,
@@ -105,40 +125,43 @@ export default async function FlocksPage() {
       }),
   );
 
-  // The banner's second line names the sample's first subject (K-2).
-  const bannerHunches = await Promise.all(
-    hunches.map(async (hunch) => {
-      const subjects = await listConversationSubjects(
-        db,
-        organizationId,
-        hunch.sampleConversationIds ?? [],
-      );
-      return {
-        hunchId: hunch.id,
-        sampleSize: hunch.sampleSize,
-        line: hunchBannerLine(hunch.sampleSize, subjects[0] ?? 'the same problem'),
-      };
-    }),
-  );
+  // One banner (K-2): the newest open hunch shows; the rest surface here
+  // when it is made into a flock or dismissed. The prototype's flocks-list
+  // state draws the banner below the title, and that order governs.
+  const hunch = hunches[0];
+  const banner = hunch
+    ? await (async () => {
+        const subjects = await listConversationSubjects(
+          db,
+          organizationId,
+          hunch.sampleConversationIds ?? [],
+        );
+        return {
+          hunchId: hunch.id,
+          sampleSize: hunch.sampleSize,
+          line: hunchBannerLine(hunch.sampleSize, subjects[0] ?? 'the same problem'),
+        };
+      })()
+    : null;
 
   return (
     <main className="fl-page">
-      {bannerHunches.map((hunch) => (
+      <header className="fl-head">
+        <h1 className="pg-t-page">Flocks</h1>
+        <p className="fl-lead">{FLOCKS_LEAD}</p>
+      </header>
+      {banner ? (
         <HunchBanner
-          key={hunch.hunchId}
-          hunchId={hunch.hunchId}
-          sampleSize={hunch.sampleSize}
-          line={hunch.line}
+          key={banner.hunchId}
+          hunchId={banner.hunchId}
+          sampleSize={banner.sampleSize}
+          line={banner.line}
           makeFlock={makeFlockFromHunchAction}
           dismissHunch={dismissHunchAction}
         />
-      ))}
-      <header className="fl-head">
-        <h1 className="fl-page-title">Flocks</h1>
-        <p className="fl-lead">{FLOCKS_LEAD}</p>
-      </header>
-      <section aria-label={IN_THE_AIR_LABEL}>
-        <h2 className="fl-section">{IN_THE_AIR_LABEL}</h2>
+      ) : null}
+      <section className="fl-section" aria-label={IN_THE_AIR_LABEL}>
+        <h2 className="fl-label">{IN_THE_AIR_LABEL}</h2>
         {cards.length === 0 ? (
           <EmptyState title="No flocks in the air">
             When the same problem reaches several people, Ami suggests a flock here.
@@ -147,53 +170,64 @@ export default async function FlocksPage() {
           <div className="fl-stack">
             {cards.map((card) => (
               <Card key={card.id}>
-                <Link href={`/flocks/${card.id}`} className="fl-card">
-                  <div className="fl-card-head">
-                    <h3 className="fl-card-title">{card.title}</h3>
-                    <span className="fl-count">
-                      {card.memberCount} {card.memberCount === 1 ? 'person' : 'people'}
-                    </span>
+                <div className="fl-card">
+                  <span className="fl-count">{card.memberCount}</span>
+                  <div className="fl-card-words">
+                    <h3 className="fl-card-title">
+                      <Link href={`/flocks/${card.id}`} className="pg-link">
+                        {card.title}
+                      </Link>
+                    </h3>
+                    <div className="fl-chips">
+                      {card.kind ? <Chip tone="neutral">{card.kind}</Chip> : null}
+                      <Chip tone="neutral">Since {card.since}</Chip>
+                      {card.issueNumber === null ? (
+                        <Chip tone="neutral">{NO_ISSUE_YET_CHIP}</Chip>
+                      ) : (
+                        <Chip tone={card.issueStatus === 'in_review' ? 'solid' : 'violet'}>
+                          {issueStatusLabel(card.issueStatus)}
+                        </Chip>
+                      )}
+                    </div>
+                    <p className="pg-t-meta">{card.meta}</p>
                   </div>
-                  <div className="fl-chips">
-                    {card.kind ? <Chip tone="neutral">{card.kind}</Chip> : null}
-                    {card.issueNumber === null ? (
-                      <Chip tone="neutral">{NO_ISSUE_YET_CHIP}</Chip>
-                    ) : null}
-                  </div>
-                  <p className="fl-card-words">{card.meta}</p>
-                  <div className="fl-trend" aria-hidden="true">
-                    <div className="pg-bars pg-bars--mini">
-                      {card.arrivals.map((count, index) => (
-                        <div key={index}>
-                          <i style={{ height: `${Math.min(count, 6) * 4}px` }} />
-                        </div>
-                      ))}
+                  <div className="fl-trend">
+                    <div role="img" aria-label={trendAria(card.trend)}>
+                      <div className="pg-bars pg-bars--mini">
+                        {miniBarHeights(card.arrivals).map((height, index) => (
+                          <div key={index}>
+                            <i style={{ height: `${height}%` }} />
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </Link>
+                  <Link
+                    href={`/flocks/${card.id}`}
+                    className="pg-btn pg-btn--secondary pg-btn--sm"
+                    aria-label={openFlockAria(card.title)}
+                  >
+                    {OPEN_FLOCK_LABEL}
+                  </Link>
+                </div>
               </Card>
             ))}
           </div>
         )}
       </section>
       {landed.length > 0 ? (
-        <section aria-label={LANDED_THIS_MONTH_LABEL} className="fl-landed">
-          <h2 className="fl-section">{LANDED_THIS_MONTH_LABEL}</h2>
-          <div className="fl-stack">
+        <section className="fl-section" aria-label={LANDED_THIS_MONTH_LABEL}>
+          <h2 className="fl-label">{LANDED_THIS_MONTH_LABEL}</h2>
+          <ul className="fl-landed">
             {landed.map((flock) => (
-              <Card key={flock.id}>
-                <Link href={`/flocks/${flock.id}`} className="fl-card">
-                  <div className="fl-card-head">
-                    <h3 className="fl-card-title">{flock.title}</h3>
-                    <span className="fl-count">
-                      {flock.memberCount} {flock.memberCount === 1 ? 'person' : 'people'}
-                    </span>
-                  </div>
-                  <p className="fl-landed-line">{flock.line}</p>
+              <li key={flock.id}>
+                <Link href={`/flocks/${flock.id}`} className="fl-landed-title pg-link">
+                  {flock.title}
                 </Link>
-              </Card>
+                <span className="fl-landed-line">{flock.line}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       ) : null}
     </main>
