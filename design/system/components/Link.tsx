@@ -1,13 +1,15 @@
-import type { AnchorHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ReactNode } from 'react';
+
+import { SlotLink } from './slot-link';
 import './link.css';
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement>;
 
 /** An in-text link, 44px tall for touch; ink at rest, violet on hover. */
-export function Link({ children, ...rest }: LinkProps) {
+export function Link({ children, ...rest }: LinkProps): ReactNode {
   return (
-    <a className="pg-link" {...rest}>
+    <SlotLink className="pg-link" {...rest}>
       {children}
-    </a>
+    </SlotLink>
   );
 }

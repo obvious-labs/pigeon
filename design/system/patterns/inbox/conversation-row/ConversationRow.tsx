@@ -40,7 +40,7 @@ export function ConversationRow({
   current,
 }: ConversationRowProps) {
   return (
-    <a
+    <SlotLink
       className="pg-row"
       href={href}
       aria-current={current ? 'true' : undefined}
@@ -55,6 +55,6 @@ export function ConversationRow({
       <span className="pg-row-subject">{subject}</span>
       <span className="pg-row-snip">{snippet}</span>
       {chip}
-    </a>
+    </SlotLink>
   );
 }

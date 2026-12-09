@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactEventHandler, ReactNode } from 'react';
 import { useEffect, useId, useRef } from 'react';
 
 import './dialog.css';
@@ -11,8 +11,6 @@ export function DialogScrim() {
 export interface DialogProps {
   /** The question or the task, e.g. "Cancel Flock?". */
   title: string;
-  /** alertdialog for confirmations that need a decision. */
-  alert?: boolean;
   /** Keep the title for screen readers only, as the phone Find dialog does. */
   titleHidden?: boolean;
   /** id of the element that describes the dialog, for aria-describedby. */
@@ -20,16 +18,18 @@ export interface DialogProps {
   /** The buttons, right-aligned; pass Button components here. */
   actions?: ReactNode;
   /**
-   * Closes the dialog on Escape. Omitted for an alertdialog (it holds for
-   * the decision) or any dialog that closes only through its own buttons.
+   * Closes the dialog on Escape. Omitted for any dialog that closes only
+   * through its own buttons.
    */
   onClose?: () => void;
   children: ReactNode;
 }
 
 /**
- * A centered dialog over a DialogScrim. Under 800px wide it docks to the
- * bottom of the screen, exactly as the prototypes draw it.
+ * A centered native `<dialog>` element over a DialogScrim (OD10-11): the
+ * browser's top layer stacks it, traps focus, and exposes dialog semantics
+ * for free — no hardcoded role=dialog or aria-modal. Under 800px wide it
+ * docks to the bottom of the screen, exactly as the prototypes draw it.
  */
 export function Dialog({
   title,
@@ -41,46 +41,43 @@ export function Dialog({
   children,
 }: DialogProps) {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   // Where focus returns on close: the trigger that held it before the
   // dialog opened (the STORYBOOK contract — focus moves in on open and
-  // returns on close).
+  // returns on close). showModal() moves focus in; close() returns it.
   const previouslyFocused = useRef<Element | null>(null);
 
   useEffect(() => {
     previouslyFocused.current = document.activeElement;
-    // The dialog is focusable itself (tabIndex=-1), so keyboard users land
-    // inside it; screen readers announce it via the labelled title.
-    dialogRef.current?.focus();
+    dialogRef.current?.showModal();
     return () => {
+      dialogRef.current?.close();
       const opener = previouslyFocused.current;
       if (opener instanceof HTMLElement) opener.focus();
     };
   }, []);
 
-  useEffect(() => {
-    if (alert || !onClose) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [alert, onClose]);
+  // Native dialogs fire `cancel` on Escape. The dialog's visibility is
+  // owned by React (mount/unmount), so the default dismissal is always
+  // prevented; a closable dialog hands the gesture to its owner instead.
+  const handleCancel = (event: NativeDialogCancelEvent) => {
+    event.preventDefault();
+    if (!alert && onClose) onClose();
+  };
 
   return (
-    <div
-      role={alert ? 'alertdialog' : 'dialog'}
-      tabIndex={-1}
+    <dialog
       ref={dialogRef}
       className="pg-dialog"
       aria-labelledby={titleId}
       aria-describedby={describedBy}
+      onCancel={handleCancel}
     >
       <h2 id={titleId} className={titleHidden ? 'pg-dialog-title pg-visually-hidden' : 'pg-dialog-title'}>
         {title}
       </h2>
       {children}
       {actions ? <div className="pg-dialog-actions">{actions}</div> : null}
-    </div>
+    </dialog>
   );
 }

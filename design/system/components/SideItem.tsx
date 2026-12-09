@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { CountBadge } from './CountBadge';
+
+import { SlotLink } from './slot-link';
 import './side-item.css';
 
 export type SideItemKind = 'view' | 'pigeonhole';
@@ -34,7 +36,7 @@ export function SideItem({
     .filter(Boolean)
     .join(' ');
   return (
-    <a
+    <SlotLink
       className={className}
       href={href}
       aria-current={current ? 'page' : undefined}
@@ -44,6 +46,6 @@ export function SideItem({
       {count !== undefined ? (
         <CountBadge variant={kind === 'pigeonhole' ? 'hole' : 'default'}>{count}</CountBadge>
       ) : null}
-    </a>
+    </SlotLink>
   );
 }

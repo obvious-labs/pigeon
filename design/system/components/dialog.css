@@ -18,6 +18,12 @@
   left: 50%;
   overflow: auto;
   transform: translate(-50%, -50%);
+  margin: 0; /* the UA's auto-margin would fight the fixed centering */
+}
+
+/* A closed native dialog stays invisible; [open] carries the flex layout. */
+.pg-dialog:not([open]) {
+  display: none;
 }
 
 .pg-dialog-title {
