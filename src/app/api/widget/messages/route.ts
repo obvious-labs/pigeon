@@ -3,12 +3,9 @@
  * and polls the thread here. The key and origin gate everything (C-10);
  * the visitor token in the body owns the thread.
  */
-import {
-  VisitorChatNotFoundError,
-  readVisitorChat,
-  sendVisitorMessage,
-} from '@/core/conversations/visitor';
+import { VisitorChatNotFoundError, sendVisitorMessage } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
+import { readWidgetChatState } from '@/core/conversations/widget-phase';
 import { authorizeWidgetKey, NO_STORE, parseWidgetBody } from '../shared';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +25,17 @@ export async function POST(request: Request): Promise<Response> {
       visitorToken: body.visitorToken,
       text: body.text,
     });
-    return Response.json(state, { headers: NO_STORE });
+    // W-1: the send's answer carries the phase rule too — Ami's own
+    // handoff (the holding line) must return person, so the widget polls.
+    return Response.json(
+      await readWidgetChatState(
+        getDb(),
+        auth.organizationId,
+        state.conversationId,
+        body.visitorToken,
+      ),
+      { headers: NO_STORE },
+    );
   } catch (error) {
     console.error('widget message send failed.', error);
     return Response.json({ error: 'unavailable' }, { status: 503, headers: NO_STORE });
@@ -46,7 +53,14 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   try {
-    const state = await readVisitorChat(getDb(), auth.organizationId, conversationId, visitorToken);
+    // W-1: the poll answers the phase rule — person whenever a person owes
+    // the thread a reply, so the widget keeps polling and the reply lands.
+    const state = await readWidgetChatState(
+      getDb(),
+      auth.organizationId,
+      conversationId,
+      visitorToken,
+    );
     return Response.json(state, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof VisitorChatNotFoundError) {
