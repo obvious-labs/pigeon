@@ -233,7 +233,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I\u2019ve passed your message to the team, and a person will follow up.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
     });
   });
 
@@ -265,13 +265,16 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.messages[1]).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I\u2019ve passed your message to the team, and a person will follow up.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
     });
-    // Ami did not sort: the chat waits unsorted in the default hole.
+    // Ami did not sort: the chat is unsorted. W-3: the holding line is a
+    // promise of a person, so the thread moves to Needs a human with the
+    // reason naming Ami as the one who stepped back.
     expect(sorts).toEqual([]);
     const row = await getConversation(db, orgId, state.conversationId);
-    expect(row?.pigeonholeId).toBe(howToId);
+    expect(row?.pigeonholeId).toBe(needsHumanId);
     expect(row?.sortConfidence).toBeNull();
+    expect(row?.handoffReason).toBe('ami_stepped_back');
     // And the meter tells the truth about the arrival: 100 → 101.
     expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(101);
   });
@@ -359,6 +362,133 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       'visitor-token-refund',
     );
     expect(unapproved.personReplyRefunded).toBe(false);
+  });
+
+  it('a model-down first message still files the chat and holds (A-8)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    ami.switches.failWith('down');
+    // The old code sorted before storing: the failure surfaced as a 503 and
+    // the visitor's words vanished. Now the row is stored first.
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-model-down',
+      text: 'The export button is missing',
+    });
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row).toBeDefined();
+    expect(row?.sortConfidence).toBeNull();
+    // The honest holding reply, not an error: a person owes the answer.
+    expect(state.phase).toBe('person');
+    expect(state.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+    });
+    expect(row?.handoffReason).toBe('ami_stepped_back');
+  });
+
+  it('chat replies honor Ami’s paused flag, the confidence floor, and a handoff (A-9)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    let draftCalls = 0;
+    const innerDraft = ami.draft.bind(ami);
+    ami.draft = async (request) => {
+      draftCalls += 1;
+      return innerDraft(request);
+    };
+
+    // W-43: the workspace paused Ami — the chat holds, the model is not asked.
+    await db
+      .update(organization)
+      .set({ amiPausedAt: new Date() })
+      .where(eq(organization.id, orgId));
+    const paused = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-paused',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(paused.messages.at(-1)?.body).toContain('a person will answer');
+    expect(draftCalls).toBe(0);
+
+    // W-30: a sort under the hole's floor drafts nothing in the chat either.
+    await db.update(organization).set({ amiPausedAt: null }).where(eq(organization.id, orgId));
+    const low = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 59 } });
+    const underFloor = await sendVisitorMessage(db, low, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-floor',
+      text: 'How do I export my seed catalog?',
+    });
+    expect(underFloor.messages.at(-1)?.body).toContain('a person will answer');
+
+    // W-29: a handed-off conversation stays with the person — a follow-up
+    // from the visitor never hands the thread back to Ami.
+    const handed = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const before = await sendVisitorMessage(db, handed, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-handoff',
+      text: 'Can you delete my account?',
+    });
+    await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: before.conversationId,
+      visitorToken: 'visitor-token-handoff',
+    });
+    const after = await sendVisitorMessage(db, handed, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-handoff',
+      text: 'Also, what is your price for a team plan?',
+    });
+    expect(after.messages.at(-1)?.body).not.toBe('Here is a starting point for your reply.');
+    const row = await getConversation(db, orgId, before.conversationId);
+    expect(row?.handoffReason).not.toBeNull();
+  });
+
+  it('tags a handoff honestly from what the visitor wrote (W-2)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const price = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-price',
+      text: 'What is your price for a team of ten?',
+    });
+    await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: price.conversationId,
+      visitorToken: 'visitor-token-price',
+    });
+    const priceRow = await getConversation(db, orgId, price.conversationId);
+    expect(priceRow?.handoffReason).toBe('contract_question');
+
+    const plain = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-plain',
+      text: 'The export button is broken',
+    });
+    await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: plain.conversationId,
+      visitorToken: 'visitor-token-plain',
+    });
+    const plainRow = await getConversation(db, orgId, plain.conversationId);
+    // No price/contract/legal trigger in the thread: the visitor asked for
+    // a person, and the tag says exactly that.
+    expect(plainRow?.handoffReason).toBe('asked_for_person');
+  });
+
+  it('a draft that fails mid-chat holds with the standing line instead of a 503 (W-4)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    ami.draft = async () => {
+      throw new Error('the model died mid-draft');
+    };
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-draft-down',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(state.phase).toBe('person');
+    expect(state.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+    });
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.handoffReason).toBe('ami_stepped_back');
   });
 
   it('opens a thread in Needs a human when the visitor asks for a person before writing anything (C-8)', async () => {
@@ -460,6 +590,57 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-1',
     });
     expect(again.sent).toBe(false);
+    expect(emailDouble.outbox).toHaveLength(1);
+  });
+
+  it('two racing pagehide calls send the fallback once, not twice (A-17)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'needs-a-human', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-race',
+      text: 'Our export keeps failing',
+    });
+    await attachVisitorEmail(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-race',
+      email: 'nell@fieldnote.example',
+    });
+    await moveConversationState(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      pigeonholeId: needsHumanId,
+      status: 'needs_you',
+    });
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: state.conversationId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Fixed in the latest release — try exporting again.',
+      sentByType: 'user',
+      sentByUserId: wrenId,
+    });
+
+    // The old code's check-then-record let two racing pagehide calls both
+    // pass the check. Now both run concurrently: the row lock serializes
+    // them, and the loser reads the sent marker and stands down.
+    const emailDouble = createEmailDouble();
+    const [first, second] = await Promise.all([
+      emailFallbackIfClosed(db, emailDouble, {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-race',
+      }),
+      emailFallbackIfClosed(db, emailDouble, {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-race',
+      }),
+    ]);
+    const sends = Number(first.sent) + Number(second.sent);
+    expect(sends).toBe(1);
     expect(emailDouble.outbox).toHaveLength(1);
   });
 

@@ -16,9 +16,25 @@ import {
   senderName,
 } from './email-intake';
 import { createEmailIntakeMessage } from '@/data-access/email-intake';
-import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import { createAmiDouble } from '@/emulated/ami-double';
+import { approveDraftForSend } from '@/core/ami/send';
+import {
+  getConversation,
+  markConversationTakenOver,
+  moveConversationState,
+} from '@/data-access/conversations';
+import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
-import { conversation, connector, customer, message, organization, pigeonhole } from '@/db/schema';
+import {
+  amiDraft,
+  conversation,
+  connector,
+  customer,
+  message,
+  organization,
+  pigeonhole,
+  user,
+} from '@/db/schema';
 
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) {
@@ -30,17 +46,57 @@ function must<T>(value: T | undefined, what: string): T {
 describe('email intake (PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let orgId: string;
+  let wrenId: string;
+  let holeId: string;
+  let needsHumanId: string;
 
   beforeEach(async () => {
     db = (await testDb()).db;
 
     const orgRows = await db
       .insert(organization)
-      .values(buildOrganization({ supportAddress: 'support@birdseed.example' }))
+      .values(
+        buildOrganization({
+          supportAddress: 'support@birdseed.example',
+          // The W-9 leash: Ami works only after setup finished. These tests
+          // exercise the arrival pipeline, so the workspace is past setup.
+          setupFinishedAt: new Date(),
+        }),
+      )
       .returning();
     orgId = must(orgRows[0], 'organization').id;
 
-    await db.insert(pigeonhole).values(buildPigeonhole({ organizationId: orgId, sortOrder: 0 }));
+    const userRows = await db
+      .insert(user)
+      .values(buildUser({ name: 'Wren Castellanos' }))
+      .returning();
+    wrenId = must(userRows[0], 'Wren').id;
+
+    const holeRows = await db
+      .insert(pigeonhole)
+      .values([
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'How-to',
+          nameKey: 'how-to',
+          sortOrder: 0,
+        }),
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Needs a human',
+          nameKey: 'needs-a-human',
+          sortOrder: 7,
+        }),
+      ])
+      .returning();
+    holeId = must(
+      holeRows.find((hole) => hole.nameKey === 'how-to'),
+      'How-to',
+    ).id;
+    needsHumanId = must(
+      holeRows.find((hole) => hole.nameKey === 'needs-a-human'),
+      'Needs a human',
+    ).id;
 
     await db.insert(connector).values({
       id: 'cnx-gmail-birdseed',
@@ -374,6 +430,225 @@ describe('email intake (PGlite)', () => {
       .where(eq(message.conversationId, outcome.conversationId));
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({ body: 'Sent through the webhook seam.' });
+  });
+
+  it('a price question never reaches Ami — the guard hands it off (A-3, W-29, setup-shaped key)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: holeId, confidence: 95 } });
+    const result = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'Pricing question',
+        body: 'What is your price for a team of ten?',
+        messageId: 'm-a3-price',
+        receivedAt: new Date('2026-12-01T10:00:00Z').toISOString(),
+      },
+      ami,
+    );
+    expect(result).toMatchObject({ ok: true, created: true });
+    if (!result.ok) return;
+
+    // The deterministic guard moved the conversation with the reason —
+    // whatever the model would have done.
+    const row = await getConversation(db, orgId, result.conversationId);
+    expect(row?.handoffReason).toBe('contract_question');
+    expect(row?.pigeonholeId).toBe(needsHumanId);
+
+    // The model was never asked: a guard handoff skips the pipeline.
+    expect(ami.lastSortText()).toBeUndefined();
+    expect(ami.lastDraftText()).toBeUndefined();
+  });
+
+  it('a legal matter carries its honest reason, and the seed-shaped key is honored (A-3, W-2, seed key)', async () => {
+    // The keys agent's shape: the seed calls the hole needs_a_human. The
+    // guard must resolve either spelling.
+    await db
+      .update(pigeonhole)
+      .set({ nameKey: 'needs_a_human' })
+      .where(eq(pigeonhole.id, needsHumanId));
+
+    const ami = createAmiDouble({ sorting: { pigeonholeId: holeId, confidence: 95 } });
+    const result = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'Security review and DPA',
+        body: 'Our legal team sent a security questionnaire for signature.',
+        messageId: 'm-a3-legal',
+        receivedAt: new Date('2026-12-01T10:00:00Z').toISOString(),
+      },
+      ami,
+    );
+    expect(result).toMatchObject({ ok: true, created: true });
+    if (!result.ok) return;
+
+    const row = await getConversation(db, orgId, result.conversationId);
+    expect(row?.handoffReason).toBe('legal_and_security');
+    expect(row?.pigeonholeId).toBe(needsHumanId);
+  });
+
+  it('a follow-up no longer re-runs the pipeline over a person’s work (A-5)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: holeId, confidence: 95 } });
+    const first = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'How do I export my catalog?',
+        body: 'Is there a bulk export?',
+        messageId: 'm-a5-first',
+        threadId: 'th-a5',
+        receivedAt: new Date('2026-12-01T10:00:00Z').toISOString(),
+      },
+      ami,
+    );
+    expect(first).toMatchObject({ ok: true, created: true });
+    if (!first.ok) return;
+    expect((await getConversation(db, orgId, first.conversationId))?.sortConfidence).toBe(95);
+    const draftsBefore = await db.select().from(amiDraft);
+
+    // A person moved the thread (a re-sort is exactly what undoes a Move —
+    // W-18) and a draft sits with it. The follow-up must touch neither.
+    await moveConversationState(db, {
+      organizationId: orgId,
+      conversationId: first.conversationId,
+      pigeonholeId: needsHumanId,
+      status: 'needs_you',
+    });
+    ami.setSorting({ pigeonholeId: holeId, confidence: 95 });
+
+    const reply = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'Re: How do I export my catalog?',
+        body: 'Also, can it export to CSV?',
+        messageId: 'm-a5-second',
+        threadId: 'th-a5',
+        receivedAt: new Date('2026-12-01T10:05:00Z').toISOString(),
+      },
+      ami,
+    );
+    expect(reply).toMatchObject({ ok: true, created: false });
+
+    // The person's move stands and no new draft was written — the sort
+    // and draft calls stayed on the first arrival.
+    const row = await getConversation(db, orgId, first.conversationId);
+    expect(row?.pigeonholeId).toBe(needsHumanId);
+    const draftsAfter = await db.select().from(amiDraft);
+    expect(draftsAfter).toHaveLength(draftsBefore.length);
+  });
+
+  it('a taken-over conversation stands Ami down on arrival (A-5, W-27)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: holeId, confidence: 95 } });
+    const first = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'Bulk export question',
+        body: 'Can I export all conversations at once?',
+        messageId: 'm-a5-takeover',
+        threadId: 'th-a5-takeover',
+        receivedAt: new Date('2026-12-01T10:00:00Z').toISOString(),
+      },
+      ami,
+    );
+    if (!first.ok) throw new Error('intake refused a message it should accept');
+
+    await markConversationTakenOver(db, {
+      organizationId: orgId,
+      conversationId: first.conversationId,
+      takenById: wrenId,
+      takenAt: new Date('2026-12-01T10:02:00Z'),
+    });
+
+    // Count the sorts after the take-over: the follow-up must ask the
+    // model nothing.
+    let sortsAfterTakeover = 0;
+    const innerSort = ami.sort.bind(ami);
+    ami.sort = async (request) => {
+      sortsAfterTakeover += 1;
+      return innerSort(request);
+    };
+
+    const followUp = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'Re: Bulk export question',
+        body: 'And per-conversation?',
+        messageId: 'm-a5-takeover-2',
+        threadId: 'th-a5-takeover',
+        receivedAt: new Date('2026-12-01T10:05:00Z').toISOString(),
+      },
+      ami,
+    );
+    expect(followUp).toMatchObject({ ok: true, created: false });
+
+    // No re-sort: the first arrival's sort still stands, and the model
+    // was never asked again after the take-over.
+    const row = await getConversation(db, orgId, first.conversationId);
+    expect(row?.sortConfidence).toBe(95);
+    expect(row?.pigeonholeId).toBe(holeId);
+    expect(sortsAfterTakeover).toBe(0);
+  });
+
+  it('a reply inside its undo window is not set aside by a new draft (A-5, W-24)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: holeId, confidence: 95 } });
+    const first = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'How do I invite a teammate?',
+        body: 'Is there a seat limit?',
+        messageId: 'm-a5-undo',
+        threadId: 'th-a5-undo',
+        receivedAt: new Date('2026-12-01T10:00:00Z').toISOString(),
+      },
+      ami,
+    );
+    if (!first.ok) throw new Error('intake refused a message it should accept');
+
+    // The person approved the draft; it is pending through the undo
+    // window. A follow-up arriving inside the window must leave it —
+    // the screen already said Sent.
+    const draftRows = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, first.conversationId));
+    const draft = must(draftRows[0], 'arrival draft');
+    const approved = await approveDraftForSend(db, {
+      organizationId: orgId,
+      draftId: draft.id,
+      approvedById: wrenId,
+      refundApproved: false,
+      now: new Date('2026-12-01T10:03:00Z'),
+    });
+    expect(approved).toBe('pending');
+
+    const followUp = await intakeEmail(
+      db,
+      {
+        from: 'Nell Abara <nell.abara@fieldnote.example>',
+        to: 'support@birdseed.example',
+        subject: 'Re: How do I invite a teammate?',
+        body: 'And for guests?',
+        messageId: 'm-a5-undo-2',
+        threadId: 'th-a5-undo',
+        receivedAt: new Date('2026-12-01T10:04:00Z').toISOString(),
+      },
+      ami,
+    );
+    expect(followUp).toMatchObject({ ok: true, created: false });
+
+    const still = await db.select().from(amiDraft).where(eq(amiDraft.id, draft.id));
+    expect(must(still[0], 'pending draft').status).toBe('pending_send');
   });
 
   it('strips reply prefixes from subjects and falls back to no subject', () => {

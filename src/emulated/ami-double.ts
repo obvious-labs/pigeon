@@ -43,6 +43,12 @@ export interface AmiDouble extends AmiModel {
   setDraftText(text: string): void;
   /** The house rules the last draft request carried (W-44's test seam). */
   lastDraftHouseRules(): string[] | undefined;
+  /** The text the last sort request carried (A-4's test seam). */
+  lastSortText(): string | undefined;
+  /** The text the last draft request carried (A-4's test seam). */
+  lastDraftText(): string | undefined;
+  /** The query the last lookup request carried (A-4's test seam). */
+  lastLookupQuery(): string | undefined;
 }
 
 const DEFAULT_SORTING: AmiSorting = { pigeonholeId: 'how-to', confidence: 95 };
@@ -173,6 +179,9 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   let draftText = config.draftText ?? DEFAULT_DRAFT_TEXT;
   const facts: CustomerFact[] = config.facts ?? [];
   let lastHouseRules: string[] | undefined;
+  let lastSortText: string | undefined;
+  let lastDraftText: string | undefined;
+  let lastLookupQuery: string | undefined;
   if (sorting) assertValidSorting(sorting);
 
   // The shared AI fault (armed through the dev fault route with
@@ -202,21 +211,32 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     lastDraftHouseRules() {
       return lastHouseRules;
     },
+    lastSortText() {
+      return lastSortText;
+    },
+    lastDraftText() {
+      return lastDraftText;
+    },
+    lastLookupQuery() {
+      return lastLookupQuery;
+    },
 
     async sort(request: SortRequest): Promise<SortOutcome> {
       await gated();
+      lastSortText = request.text;
       return sorting ? { ...sorting } : scriptedSort(request.text, pigeonholes);
     },
 
     async lookup(request: LookupRequest) {
       await gated();
+      lastLookupQuery = request.query;
       return facts.filter((fact) => fact.provider === request.provider);
     },
 
     async draft(request: DraftRequest): Promise<DraftOutcome> {
       await gated();
       lastHouseRules = request.houseRules;
-      void request;
+      lastDraftText = request.text;
       return { text: draftText };
     },
   };

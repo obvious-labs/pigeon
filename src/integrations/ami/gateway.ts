@@ -6,6 +6,7 @@
  */
 import { AdapterNotImplementedError } from '../errors';
 import { fetchWithDeadline } from '../deadline';
+import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
 import type { AdapterMode } from '../modes';
 import type {
   AmiModel,
@@ -54,6 +55,10 @@ async function sortWithGateway(
       content:
         'You triage customer email for a support team. Pick the pigeonhole the message belongs in ' +
         `and your confidence (0-100). Pigeonholes:\n${list}\n` +
+        // W-29/A-3: the handoff rule rides the sort prompt too — a message
+        // about prices, contracts or legal matters belongs with a person,
+        // wherever the model's confidence would otherwise put it.
+        `${HANDOFF_RULE_WORDS}\n` +
         'Answer with JSON only: {"pigeonholeId": string, "confidence": number}.',
     },
     { role: 'user', content: request.text },
@@ -83,6 +88,10 @@ async function draftWithGateway(
       content:
         'You draft replies for a customer support team. Ground the reply in the facts provided. ' +
         (rules ? `Obey these house rules exactly:\n${rules}\n` : '') +
+        // W-29/A-3: the handoff rule rides the draft prompt — the model must
+        // never write a reply about prices, contracts or legal matters; the
+        // deterministic intake guard refuses to reach here with one anyway.
+        `${HANDOFF_RULE_WORDS}\n` +
         'Answer with JSON only: {"text": string}.',
     },
     {

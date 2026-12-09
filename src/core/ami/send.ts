@@ -18,6 +18,7 @@ import {
   getDraftById,
   getFirstIncomingRoute,
   listDuePendingDrafts,
+  markConversationTakenOver,
   markDraftSendFailed,
   markDraftSent,
   recordActivity,
@@ -294,17 +295,30 @@ export async function dispatchDueDrafts(
   let sent = 0;
   let failed = 0;
   for (const { draft, conversation: conversationRow } of due) {
-    const outcome = await dispatchDraft(
-      db,
-      await connectorsFor(connectors, db, conversationRow.organizationId),
-      {
-        organizationId: conversationRow.organizationId,
-        draftId: draft.id,
-        now: at,
-      },
-    );
-    if (outcome === 'sent') sent += 1;
-    if (outcome === 'failed') failed += 1;
+    // A-6: one workspace's broken token (a Gmail refresh Google refuses,
+    // say) must not take down the sweep — or every other workspace's send
+    // with it. Each draft's dispatch is its own try/catch; the failure is
+    // logged and counted, and the sweep moves on.
+    try {
+      const outcome = await dispatchDraft(
+        db,
+        await connectorsFor(connectors, db, conversationRow.organizationId),
+        {
+          organizationId: conversationRow.organizationId,
+          draftId: draft.id,
+          now: at,
+        },
+      );
+      if (outcome === 'sent') sent += 1;
+      if (outcome === 'failed') failed += 1;
+    } catch (error) {
+      failed += 1;
+      console.error(
+        `send sweep: dispatch failed for draft ${draft.id} ` +
+          `(workspace ${conversationRow.organizationId}); the sweep continues.`,
+        error,
+      );
+    }
   }
   return { sent, failed };
 }
@@ -324,17 +338,32 @@ export async function flushDueDraftForConversation(
   for (const { draft, conversation: conversationRow } of due) {
     if (draft.conversationId !== input.conversationId) continue;
     if (conversationRow.organizationId !== input.organizationId) continue;
-    await dispatchDraft(db, await connectorsFor(connectors, db, input.organizationId), {
-      organizationId: input.organizationId,
-      draftId: draft.id,
-      now: at,
-    });
+    // A-6: the same isolation the cron sweep applies — one broken token
+    // fails this conversation's send honestly instead of crashing the
+    // conversation page's flush.
+    try {
+      await dispatchDraft(db, await connectorsFor(connectors, db, input.organizationId), {
+        organizationId: input.organizationId,
+        draftId: draft.id,
+        now: at,
+      });
+    } catch (error) {
+      console.error(
+        `send flush: dispatch failed for draft ${draft.id}; the page still renders.`,
+        error,
+      );
+    }
   }
 }
 
 export type TakeOverOutcome = 'taken' | 'not_found';
 
-/** Take it from here (W-27): Ami steps back, the person owns the reply. */
+/**
+ * Take it from here (W-27): Ami steps back, the person owns the reply.
+ * A-5: the take-over also marks the conversation itself — the taken-over
+ * state arrival intake and the catch-up cron respect, so Ami neither
+ * re-sorts nor drafts on this conversation again.
+ */
 export async function takeOverDraft(
   db: AnyDb,
   input: { organizationId: string; draftId: string; takenById: string },
@@ -343,7 +372,8 @@ export async function takeOverDraft(
   if (!draft) {
     return 'not_found';
   }
-  // The take-over and its log line commit together or not at all.
+  // The take-over, its conversation mark and the log line commit together
+  // or not at all.
   return db.transaction(async (tx) => {
     const taken = await setDraftAside(tx, {
       organizationId: input.organizationId,
@@ -352,6 +382,12 @@ export async function takeOverDraft(
     if (!taken) {
       return 'not_found' as const;
     }
+    await markConversationTakenOver(tx, {
+      organizationId: input.organizationId,
+      conversationId: draft.conversationId,
+      takenById: input.takenById,
+      takenAt: new Date(),
+    });
     await recordActivity(tx, {
       organizationId: input.organizationId,
       conversationId: draft.conversationId,

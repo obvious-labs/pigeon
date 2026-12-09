@@ -574,6 +574,35 @@ export async function addMessage(
 }
 
 /**
+ * Mark the conversation taken over (W-27, audit A-5): the stamp arrival
+ * intake and the catch-up cron read to stand Ami down — no re-sort, no
+ * draft, no send — because a person owns the reply now. The write is
+ * scoped to the workspace like every other conversation write.
+ */
+export async function markConversationTakenOver(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    takenById: string;
+    takenAt: Date;
+  },
+): Promise<void> {
+  await db
+    .update(conversation)
+    .set({
+      amiTakenOverAt: input.takenAt,
+      amiTakenOverById: input.takenById,
+    })
+    .where(
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
+    );
+}
+
+/**
  * Move a conversation and set its state without logging activity — the
  * caller logs, so Ami-driven and visitor-driven moves record their own
  * actor. (moveConversation above logs a user move; this one does not.)

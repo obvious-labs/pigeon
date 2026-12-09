@@ -29,6 +29,7 @@ import {
 import type { ChannelMessage, SlackConnector } from '@/integrations/slack/types';
 import type { AmiModel } from '@/integrations/ami/types';
 import { answerOnArrival } from '@/core/ami/arrival';
+import { enforceIntakeHandoff } from './intake-handoff';
 
 /** The subject a new conversation carries: the opening words of the request. */
 export function subjectFromMessage(text: string): string {
@@ -74,6 +75,9 @@ const slackEventPayload = z.discriminatedUnion('type', [
       ts: z.string().min(1),
       thread_ts: z.string().optional(),
       subtype: z.string().optional(),
+      // A-7: messages from apps (Ami's own replies among them) carry
+      // bot_id and no subtype — the schema must see the field to filter it.
+      bot_id: z.string().optional(),
       user: z.string().optional(),
       authorName: z.string().optional(),
       user_profile: z
@@ -303,6 +307,15 @@ export async function intakeSlackMessage(
   if (!created) {
     await touchConversation(db, organizationId, conversationId, sentAt);
   }
+  // W-29/A-3: prices, contracts and legal matters go to a person — the
+  // deterministic guard moves the conversation to Needs a human with a
+  // handoff reason before Ami is ever asked, whatever the model would do.
+  const handoff = await enforceIntakeHandoff(db, {
+    organizationId,
+    conversationId,
+    subject: subjectFromMessage(event.text),
+    latestIncomingBody: event.text,
+  });
   if (created) {
     // W-67: the meter counts every new conversation while Fledgling. A
     // counting failure is visible, never an intake failure.
@@ -312,11 +325,22 @@ export async function intakeSlackMessage(
       console.error('conversation counting failed.', error);
     }
   }
+  if (!created) {
+    // A follow-up (A-5) must not re-run the pipeline over a conversation a
+    // person may have moved, replied to or taken over: the thread's words
+    // arrived, and Ami's earlier work on the conversation stands.
+    return { ok: true, organizationId, conversationId, created };
+  }
   // Ami works on the arrival (W-44, W-45, W-46): sort by the holes'
   // current descriptions, honor the current autonomy, follow the current
   // house rules — all read now, not at enqueue time. A model fault never
   // fails the intake; the message stays filed for the catch-up cron.
-  await answerOnArrival(db, { organizationId, conversationId }, ami);
+  // A handed-off conversation (A-3) skips the pipeline: answerConversation
+  // refuses handoffReason rows, so the call would be a no-op anyway —
+  // skipping it keeps the model cost off a conversation a person owns.
+  if (!handoff.handedOff) {
+    await answerOnArrival(db, { organizationId, conversationId }, ami);
+  }
   return { ok: true, organizationId, conversationId, created };
 }
 
@@ -337,6 +361,12 @@ export async function intakeSlackEvent(db: AnyDb, payload: unknown): Promise<Sla
   const event = parsed.data.event;
   if (event.subtype) {
     return { action: 'ignored', reason: `subtype_${event.subtype}` };
+  }
+  if (event.bot_id) {
+    // A-7: an app's message — Ami's own reply among them — is not a
+    // customer writing in. Without this, Ami's Slack replies came back as
+    // incoming customer messages and the thread fed on itself.
+    return { action: 'ignored', reason: `bot_message_${event.bot_id}` };
   }
   const result = await intakeSlackMessage(db, {
     channelId: event.channel,

@@ -203,6 +203,10 @@ export async function askAmiAction(input: {
   const result = await answerConversation(db, await amiModelForWorkspace(db, organizationId), {
     organizationId,
     conversationId: input.conversationId,
+    // A-10: ask mode — the draft fills the composer and waits for the
+    // person, whatever the hole's autonomy. Only the arrival pipeline
+    // may send alone.
+    mode: 'ask',
   });
   revalidatePath('/inbox');
   return askAmiOutcome(result);
