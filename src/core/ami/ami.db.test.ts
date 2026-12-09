@@ -1,6 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { answerConversation, answerUnsortedConversations } from './answer';
+import {
+  answerConversation,
+  answerUnsortedConversations,
+  answerUnsortedEverywhere,
+} from './answer';
 import {
   createAmiDraft,
   claimDueDraftForDispatch,
@@ -43,7 +47,7 @@ import {
   pigeonhole,
   user,
 } from '@/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) {
@@ -280,6 +284,73 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(caught.failed).toBe(0);
     const sorted = await db.select().from(conversation).where(eq(conversation.id, conv.id));
     expect(must(sorted[0], 'conversation').sortConfidence).toBe(95);
+  });
+
+  it('the catch-up sweep sorts every waiting workspace once the model is back (W-33 wiring)', async () => {
+    // A second, independent workspace whose Ami is down at the same time —
+    // the cron sweeps both without a person touching either.
+    const otherOrgs = await db
+      .insert(organization)
+      .values([buildOrganization({ setupFinishedAt: new Date() })])
+      .returning();
+    const otherOrgId = must(otherOrgs[0], 'organization').id;
+    const otherHoles = await db
+      .insert(pigeonhole)
+      .values([
+        buildPigeonhole({
+          organizationId: otherOrgId,
+          sortOrder: 0,
+          autonomy: 'ask_first',
+          confidenceThreshold: 60,
+        }),
+      ])
+      .returning();
+    const otherHoleId = must(otherHoles[0], 'pigeonhole').id;
+    const otherCustomers = await db
+      .insert(customer)
+      .values([buildCustomer({ organizationId: otherOrgId })])
+      .returning();
+    const otherCustomerId = must(otherCustomers[0], 'customer').id;
+
+    const conv = await seedConversation({ sortConfidence: null });
+    const otherConvRows = await db
+      .insert(conversation)
+      .values([
+        buildConversation({
+          organizationId: otherOrgId,
+          pigeonholeId: otherHoleId,
+          customerId: otherCustomerId,
+          sortConfidence: null,
+        }),
+      ])
+      .returning();
+    const otherConv = must(otherConvRows[0], 'conversation');
+
+    // The fault is armed (the model is down); the message landed and stays unsorted.
+    ami.switches.failWith('down');
+    const down = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(down).toEqual({ ok: false, reason: 'model_down' });
+
+    // The model is back; the cron's sweep runs without a person touching
+    // anything, builds one model per workspace, and sorts both.
+    ami.switches.reset();
+    const builtFor: string[] = [];
+    const caught = await answerUnsortedEverywhere(db, async (organizationId) => {
+      builtFor.push(organizationId);
+      return ami;
+    });
+    expect(caught.workspaces).toBe(2);
+    expect(caught.sorted).toBe(2);
+    expect(caught.failed).toBe(0);
+    expect(builtFor.sort()).toEqual([orgId, otherOrgId].sort());
+    const reloaded = await db
+      .select()
+      .from(conversation)
+      .where(inArray(conversation.id, [conv.id, otherConv.id]));
+    expect(reloaded.map((row) => row.sortConfidence)).toEqual([95, 95]);
   });
 
   describe('send path (W-23..W-27, W-31, W-32)', () => {

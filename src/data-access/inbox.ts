@@ -1252,6 +1252,19 @@ export async function listUnsorted(
 }
 
 /**
+ * The workspaces the catch-up cron (W-33) must sweep: every organization
+ * holding at least one conversation Ami has not sorted. Only ids — the
+ * per-workspace pipeline re-reads what it needs.
+ */
+export async function listOrganizationsWithUnsorted(db: AnyDb): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ organizationId: conversation.organizationId })
+    .from(conversation)
+    .where(isNull(conversation.sortConfidence));
+  return rows.map((row) => row.organizationId);
+}
+
+/**
  * The chat widget's visitor rows (C-6): find or create the anonymous customer
  * behind a visitor token, and find a conversation by that token. Both are
  * inserts and reads only — the rest of the conversation lifecycle stays in

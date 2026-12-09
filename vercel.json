@@ -31,6 +31,10 @@
     {
       "path": "/api/cron/ami-dispatch",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/ami-catch-up",
+      "schedule": "* * * * *"
     }
   ]
 }

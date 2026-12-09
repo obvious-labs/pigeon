@@ -17,6 +17,7 @@ import {
   getConversation,
   getOrganization,
   getPigeonholeById,
+  listOrganizationsWithUnsorted,
   listUnsorted,
   markDraftSendAlone,
   recordActivity,
@@ -202,4 +203,39 @@ export async function answerUnsortedConversations(
     else failed += 1;
   }
   return { sorted, skipped, failed };
+}
+
+/**
+ * The catch-up cron's sweep (W-33): run the pipeline over every workspace
+ * with conversations Ami has not sorted. The model is built per workspace
+ * (its model sorts into that workspace's real pigeonholes); the pipeline
+ * itself — the plan cap, the setup leash, the hole's autonomy and
+ * confidence floor, the honest activity rows — is this file's own
+ * `answerConversation`, unchanged, so the catch-up passes exactly the
+ * gates live intake passes.
+ */
+export async function answerUnsortedEverywhere(
+  db: AnyDb,
+  buildAmi: (organizationId: string) => Promise<AmiModel>,
+): Promise<{
+  workspaces: number;
+  sorted: number;
+  skipped: number;
+  failed: number;
+}> {
+  const organizationIds = await listOrganizationsWithUnsorted(db);
+  let sorted = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const organizationId of organizationIds) {
+    const result = await answerUnsortedConversations(
+      db,
+      await buildAmi(organizationId),
+      organizationId,
+    );
+    sorted += result.sorted;
+    skipped += result.skipped;
+    failed += result.failed;
+  }
+  return { workspaces: organizationIds.length, sorted, skipped, failed };
 }
