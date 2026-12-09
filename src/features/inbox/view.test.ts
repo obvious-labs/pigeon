@@ -9,6 +9,7 @@ import type { ConversationRow } from '@/core/conversations/rows';
 
 import {
   assigneeChipOf,
+  loopInLogTime,
   toDraftCardView,
   toEvidenceView,
   toLowConfidenceView,
@@ -370,5 +371,14 @@ describe('assigneeChipOf (W-16)', () => {
 
   it('is null when no one is assigned', () => {
     expect(assigneeChipOf(null)).toBe(null);
+  });
+});
+
+describe('loopInLogTime (W-38, OD4-05)', () => {
+  it('reads the clock in UTC, so the log line never shifts with the server zone', () => {
+    // 02:00Z is 21:00 the previous day in New York: the local-time read
+    // drew "9:00 PM", the UTC rule draws "2:00 AM".
+    expect(loopInLogTime(new Date('2026-12-08T02:00:00Z'))).toBe('2:00 AM');
+    expect(loopInLogTime(new Date('2026-12-08T14:05:00Z'))).toBe('2:05 PM');
   });
 });

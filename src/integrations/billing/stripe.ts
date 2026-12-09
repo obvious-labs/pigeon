@@ -8,6 +8,8 @@
  */
 import Stripe from 'stripe';
 
+import { formatUsd } from '@/core/shared/money';
+
 import type {
   AdapterInvoice,
   AdapterSubscription,
@@ -21,6 +23,16 @@ import { FLOCK_SEAT_PRICE_CENTS } from './types';
 
 /** Flock's recurring price in the Stripe test catalog ($29 per seat a month). */
 const FLOCK_TEST_PRICE_ID = 'price_1UkUDXDBNSI4qYQQVXbhMY45';
+
+/**
+ * The hosted page's monthly total (W-70, W-77): the same "$145.00" words the
+ * type contract documents and the emulated double shows, through the one
+ * money formatter. Exported pure so tests can pin the contract without the
+ * Stripe SDK. @public — the adapter's own checkout display path.
+ */
+export function checkoutDisplayTotal(seats: number): string {
+  return formatUsd(seats * FLOCK_SEAT_PRICE_CENTS);
+}
 
 /** The metadata key every Stripe object this adapter creates carries, so the webhook can scope events to a workspace. */
 export const ORGANIZATION_METADATA_KEY = 'organizationId';
@@ -165,14 +177,13 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
           'Stripe returned a checkout session without a hosted page URL.',
         );
       }
-      const total = request.seats * FLOCK_SEAT_PRICE_CENTS;
       return {
         url: session.url,
         sessionId: session.id,
         display: {
           planName: 'Flock',
           seats: request.seats,
-          total: `${(total / 100).toFixed(2)}`,
+          total: checkoutDisplayTotal(request.seats),
           firstPaymentDate: firstPaymentDate(),
         },
       };
