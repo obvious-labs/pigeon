@@ -63,7 +63,9 @@ beforeAll(async () => {
   const strangerId = strangerOrg!.id;
   const [strangerUser] = await db.insert(user).values(buildUser()).returning();
   expect(strangerUser).toBeDefined();
-  await db.insert(member).values(buildMember({ organizationId: strangerId, userId: strangerUser!.id }));
+  await db
+    .insert(member)
+    .values(buildMember({ organizationId: strangerId, userId: strangerUser!.id }));
   const [strangerCustomer] = await db
     .insert(customer)
     .values(buildCustomer({ organizationId: strangerId, name: 'Stranger Customer' }))
@@ -99,7 +101,9 @@ beforeAll(async () => {
 describe('reseedDemoWorkspace is scoped to the demo workspace', () => {
   test('restores the demo counts and leaves the stranger workspace untouched', async () => {
     const db = harness.db;
-    const strangerId = mustId(await db.select().from(organization).where(eq(organization.slug, 'stranger')));
+    const strangerId = mustId(
+      await db.select().from(organization).where(eq(organization.slug, 'stranger')),
+    );
 
     // Drift the demo first: an extra conversation, an extra draft, and
     // Cedric's verdict stripped of its alternative — the pre-fix shape.
