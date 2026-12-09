@@ -250,6 +250,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
   );
 
   // Connectors, all six connected (W-50), plus the widget's allowed sites.
+  // The prototype's manage dialog draws the provenance line: "Connected
+  // Sep 14, 9:05 AM by Wren."
   await db.insert(connector).values(
     CONNECTORS.map((c) => ({
       id: `cnx-${c.kind}`,
@@ -260,6 +262,8 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
       externalAccount: c.externalAccount,
       widgetKey: c.kind === 'chat_widget' ? 'wk-demo-birdseed' : null,
       lastSyncedAt: c.kind === 'notion' ? onDay('2026-12-08', 10, 40) : null,
+      connectedById: 'usr-wren',
+      createdAt: onDay('2026-09-14', 9, 5),
     })),
   );
   await db.insert(chatWidgetSite).values(

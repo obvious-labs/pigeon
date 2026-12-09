@@ -5,27 +5,53 @@
 .connectors-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 32px;
   max-width: var(--content-max);
-  padding: var(--space-5) var(--space-4) var(--space-8);
+  padding: 28px var(--space-5) 40px;
 }
 
 .connectors-head {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 12px 24px;
   flex-wrap: wrap;
 }
 
+/* The prototype's page title: the display face, large. */
 .connectors-title {
   margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
 }
 
 .connectors-blurb {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+  max-width: 560px;
+}
+
+/* The prototype's count: a display-font figure, with the word
+   "connected" set small and quiet beside it. */
+.connectors-count {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.connectors-count-word {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--text-meta);
-  max-width: 60ch;
+  margin-left: 6px;
 }
 
 .connectors-notice {
@@ -42,70 +68,103 @@
   gap: var(--space-3);
 }
 
+.connectors-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+
 .connectors-group-title {
   margin: 0;
-  font-size: 17px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .connectors-group-blurb {
   margin: 0;
   color: var(--text-meta);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .connectors-cards,
 .connectors-nest-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+.connectors-cards {
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+}
+
+.connectors-nest-list {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 .connector-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px 18px;
+  align-items: stretch;
+  gap: 12px;
+  padding: 16px;
 }
 
-.connector-card-head {
+/* The card's top row: brand tile and name left, state chip right. */
+.connector-card-top {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.connector-dot {
-  display: inline-flex;
+.connector-tile {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
+  gap: 14px;
+  min-width: 0;
+}
+
+.connector-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-field);
   border: var(--border);
-  font-size: 11px;
-  font-weight: 600;
+  object-fit: cover;
   flex: none;
 }
 
-.connector-card-name {
-  margin: 0;
-  font-size: 15px;
-  flex: 999 1 auto;
+.connector-icon--own {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
-.connector-card-head .pg-chip {
+.connector-tile-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.connector-card-top .pg-chip {
   flex: none;
 }
 
 .connector-card-description {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--text-body);
 }
 
-.connector-card-scope,
-.connector-card-meta {
+.connector-card-scope {
   margin: 0;
+  font-family: var(--font-mono);
   font-size: 12px;
+  line-height: 1.5;
   color: var(--text-meta);
 }
 
