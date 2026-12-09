@@ -34,3 +34,4 @@ ds-work/screenshots/
 ds-work/compare/
 ds-work/library/
 storybook-static/
+.vitest/

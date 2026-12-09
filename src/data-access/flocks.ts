@@ -28,6 +28,15 @@ export interface FlockListRow {
   returnFlight: typeof flockReturnFlight.$inferSelect | null;
 }
 
+/** Flocks in the air, for the sidebar's Flocks count (W-12, W-63). */
+export async function countFlocksInAir(db: AnyDb, organizationId: string): Promise<number> {
+  const rows = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(flock)
+    .where(and(eq(flock.organizationId, organizationId), eq(flock.status, 'in_the_air')));
+  return rows[0]?.n ?? 0;
+}
+
 /** The workspace's flocks, in the air first by member count, then landed. */
 export async function listFlocks(db: AnyDb, organizationId: string): Promise<FlockListRow[]> {
   // A grouped join, not a correlated sql subquery: drizzle renders a raw

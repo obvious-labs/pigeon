@@ -3,7 +3,7 @@
  * organizationId by construction (AGENTS.md, W-63). Core's service composes
  * these; route handlers never touch the db directly.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
@@ -144,6 +144,25 @@ export async function updatePigeonholeAutonomy(
 }
 
 export type ConnectorRow = typeof connector.$inferSelect;
+
+/**
+ * The workspace's connectors, connected of total, for the sidebar's Connectors
+ * count (W-12, W-63). The total counts the workspace's own connector rows, so
+ * a fresh workspace reads 0 of 0 — never another workspace's six.
+ */
+export async function countConnectors(
+  db: AnyDb,
+  organizationId: string,
+): Promise<{ connected: number; total: number }> {
+  const rows = await db
+    .select({ state: connector.state, n: sql<number>`count(*)::int` })
+    .from(connector)
+    .where(eq(connector.organizationId, organizationId))
+    .groupBy(connector.state);
+  const total = rows.reduce((sum, row) => sum + row.n, 0);
+  const connected = rows.find((row) => row.state === 'connected')?.n ?? 0;
+  return { connected, total };
+}
 
 /** Upsert by (organization, kind) — the consent callback's write. */
 export async function upsertConnector(

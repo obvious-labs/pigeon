@@ -2,8 +2,9 @@ import type { MarkerKind } from '@/../design/system/components/Marker';
 
 /**
  * The signed-in shell's navigation, with the exact counts the prototypes
- * draw (Q-6's demo numbers are load-bearing: BUILD-NOTES "Learned").
- * Feature PRs replace these static counts with live data.
+ * draw (Q-6's demo numbers are load-bearing: BUILD-NOTES "Learned"). These
+ * static values are the previews-only fallback: the app layout always
+ * passes the workspace's live counts (W-13, W-63), which replace them.
  */
 
 export interface Pigeonhole {
@@ -18,6 +19,67 @@ export interface NavView {
   href: string;
   label: string;
   count: string;
+}
+
+/**
+ * The live workspace data the shell renders instead of the demo numbers
+ * (W-13, W-63). The app layout always passes it; only the design-system's
+ * shell previews render without it and so fall back to the demo values.
+ */
+export interface ShellSidebarCounts {
+  /** Open conversations in the whole workspace (the Inbox view's count). */
+  inboxOpen: number;
+  holes: { id: string; name: string; slug: string; open: number }[];
+  flocksInAir: number;
+  amiDrafts: number;
+  connectorsConnected: number;
+  connectorsTotal: number;
+  /** Replies Ami sent by itself during the current UTC day. */
+  amiAnsweredToday: number;
+}
+
+/** A view's live words: the accessible label and the visible count badge. */
+export interface LiveViewMeta {
+  label: string;
+  count: string;
+}
+
+function draftsWords(n: number): string {
+  return `${n} ${n === 1 ? 'draft' : 'drafts'}`;
+}
+
+/**
+ * One view's words drawn from the workspace's own counts (W-63). Unknown
+ * names return null and keep the prototype's static words.
+ */
+export function liveView(name: string, counts: ShellSidebarCounts): LiveViewMeta | null {
+  switch (name) {
+    case 'Inbox':
+      return { label: `Inbox, ${counts.inboxOpen} open`, count: String(counts.inboxOpen) };
+    case 'Flocks':
+      return {
+        label: `Flocks, ${counts.flocksInAir} in the air`,
+        count: String(counts.flocksInAir),
+      };
+    case 'Ami':
+      return {
+        label: `Ami, ${draftsWords(counts.amiDrafts)}`,
+        count: draftsWords(counts.amiDrafts),
+      };
+    case 'Connectors': {
+      const ofTotal = `${counts.connectorsConnected} of ${counts.connectorsTotal}`;
+      return { label: `Connectors, ${ofTotal} connected`, count: ofTotal };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The Ami status line's detail, from the workspace's own counts (W-63). */
+export function amiStatusDetail(counts: ShellSidebarCounts): string {
+  const drafts = counts.amiDrafts;
+  const waits = drafts === 1 ? 'draft waits' : 'drafts wait';
+  return `${counts.amiAnsweredToday} answered alone today. ${drafts} ${waits} for you.`;
 }
 
 export const NAV_VIEWS: NavView[] = [

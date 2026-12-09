@@ -7,7 +7,7 @@ import { Button } from '../../../design/system/components/Button';
 import { MenuItem } from '../../../design/system/components/Menu';
 import { Marker } from '../../../design/system/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
-import { NAV_VIEWS, PIGEONHOLES, markerForSlug } from './navigation';
+import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 
@@ -200,7 +200,9 @@ export function PhoneFrame({ onSignOut, counts, findSheet, person }: PhoneFrameP
               Views
             </span>
             {NAV_VIEWS.map((view) => {
-              const live = counts && view.name === 'Inbox' ? String(counts.inboxOpen) : null;
+              // Live counts on every view (W-63); demo numbers are the
+              // previews-only fallback.
+              const live = counts ? liveView(view.name, counts)?.count : null;
               return (
                 <MenuItem key={view.href} href={view.href}>
                   <span>{view.name}</span>
@@ -213,7 +215,8 @@ export function PhoneFrame({ onSignOut, counts, findSheet, person }: PhoneFrameP
             <span className="sheet-label" aria-hidden="true">
               Pigeonholes
             </span>
-            {(counts?.holes.length
+            {/* The workspace's own holes, even when it has none yet (W-63). */}
+            {(counts
               ? counts.holes
               : PIGEONHOLES.map((hole) => ({
                   id: hole.slug,

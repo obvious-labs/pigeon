@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 
 import { requireAuthSession } from '@/auth/session';
-import { getInboxSidebar } from '@/core/conversations/queue';
 import { startTrial } from '@/core/billing/service';
 import { parseSignupIntent, SIGNUP_INTENT_COOKIE } from '@/core/billing/signup-intent';
 import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
+import { getShellCounts } from '@/core/shell/counts';
 import { getDb } from '@/db';
 import { findMemberByEmail } from '@/data-access/team';
 import { FindController } from '@/features/inbox/FindController';
@@ -53,7 +53,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (state && isSetupIncomplete(state)) {
     redirect('/onboarding');
   }
-  const sidebar = await getInboxSidebar(db, organization.id);
+  const sidebar = await getShellCounts(db, organization.id);
   // The account menu draws the signed-in person, not the demo person
   // (Q-7's frame shows who is signed in): their name and job title from the
   // session user and their membership row, their role as the fallback.
@@ -71,12 +71,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       person={person}
       sidebar={{
         inboxOpen: sidebar.inboxOpen,
-        holes: sidebar.pigeonholes.map((hole) => ({
-          id: hole.id,
-          name: hole.name,
-          slug: hole.nameKey,
-          open: hole.open,
-        })),
+        holes: sidebar.holes,
+        flocksInAir: sidebar.flocksInAir,
+        amiDrafts: sidebar.amiDrafts,
+        connectorsConnected: sidebar.connectorsConnected,
+        connectorsTotal: sidebar.connectorsTotal,
+        amiAnsweredToday: sidebar.amiAnsweredToday,
       }}
       find={<FindController variant="panel" />}
       findSheet={<FindController variant="sheet" />}
