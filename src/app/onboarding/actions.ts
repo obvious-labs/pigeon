@@ -62,7 +62,11 @@ export async function savePastMailChoiceAction(choice: PastMailChoice): Promise<
   const { db, organizationId } = await workspace();
   await savePastMailChoice(db, { organizationId, choice });
   revalidatePath('/onboarding');
-  return { ok: true };
+  // Same clean-URL navigation as goToStepAction (2026-12-09): this advance
+  // must not leave a callback ?error= riding the address, or the revalidated
+  // render re-pins step 1 over the just-persisted step 2 and Continue reads
+  // as dead.
+  return { ok: true, url: '/onboarding' };
 }
 
 /**
@@ -87,7 +91,13 @@ export async function goToStepAction(step: number): Promise<ActionResult> {
   const { db, organizationId } = await workspace();
   await goToSetupStep(db, { organizationId, step });
   revalidatePath('/onboarding');
-  return { ok: true };
+  // A deliberate move navigates whole-page to the bare /onboarding URL: a
+  // callback ?error= still riding the address must not survive the click and
+  // re-pin step 1 over the just-persisted step on the revalidated render —
+  // that re-pin is what made "Skip for now" dead (2026-12-09). The pin
+  // itself stays (page.tsx): an error LANDING still pins step 1; clicking
+  // any navigation is the person saying they have read it.
+  return { ok: true, url: '/onboarding' };
 }
 
 /**
