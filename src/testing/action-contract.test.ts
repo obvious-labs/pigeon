@@ -129,18 +129,21 @@ export async function brokenAction(input: { id: string }): Promise<{ ok: boolean
 }
 `;
     const findings = checkSourceFile(broken, 'fixture.ts');
+    // The checker emits the envelope finding before the Zod finding;
+    // sort by rule so the assertion reads in the contract's own order.
+    findings.sort((a, b) => a.rule.localeCompare(b.rule));
     expect(findings).toEqual([
-      {
-        file: 'fixture.ts',
-        action: 'brokenAction',
-        rule: 'zod',
-        detail: 'no Zod schema (z.* or *Input/*Schema) is referenced in the body',
-      },
       {
         file: 'fixture.ts',
         action: 'brokenAction',
         rule: 'action-result',
         detail: 'returns `Promise<{ ok: boolean }>`, not ActionResult, and no exemption is written down',
+      },
+      {
+        file: 'fixture.ts',
+        action: 'brokenAction',
+        rule: 'zod',
+        detail: 'no Zod schema (z.* or *Input/*Schema) is referenced in the body',
       },
     ]);
   });
