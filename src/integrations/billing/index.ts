@@ -9,7 +9,7 @@
 import { AdapterNotImplementedError } from '../errors';
 import { type AdapterMode } from '../modes';
 import { getEnv } from '@/env';
-import { createBillingDouble } from '@/test-support/billing-double';
+import { sharedBillingDouble } from '@/test-support/billing-double';
 import { createStripeBillingConnector } from './stripe';
 import type { BillingAdapter } from './types';
 
@@ -19,7 +19,11 @@ export function createBillingConnector(
   mode: AdapterMode,
   emulated?: BillingAdapter,
 ): BillingAdapter {
-  if (mode === 'emulated') return emulated ?? createBillingDouble();
+  // The shared double, not a fresh one: Stripe keeps a workspace's
+  // subscription and invoices across requests, and so does the emulation.
+  // A per-call double made the W-74 retry a silent no-op — the Update-card
+  // request's double had never seen the declined checkout (T9, W-74).
+  if (mode === 'emulated') return emulated ?? sharedBillingDouble();
   // Decision 0006: Stripe Billing test mode in every environment. The env
   // carries the key under either spelling (the workspace secret store's or
   // the platform's own).

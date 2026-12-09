@@ -414,6 +414,47 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       expect(email.outbox).toHaveLength(2);
       expect(email.outbox[1]?.subject).toMatch(/^Your Pigeon receipt for /);
       expect((await getSubscription(db, orgId))?.paymentRetryUntil).toBeNull();
+      // The open "Didn't go through" invoice settles in place — no second
+      // row, no invoice left open (W-74).
+      const settled = await listInvoices(db, orgId);
+      expect(settled).toHaveLength(1);
+      expect(settled[0]?.status).toBe('paid');
+      expect(settled[0]?.paidAt).not.toBeNull();
+    });
+
+    it('the recovery leg survives the next request: Update card settles the declined invoice (W-74, T9)', async () => {
+      // Two server actions are two connector constructions: the declined
+      // checkout ran on the double its own request built, and Update card
+      // builds its own. The shared double carries the subscription across
+      // the two, as Stripe does — a per-call double forgot it, the retry
+      // found no state, and nothing was paid.
+      armBillingDecline();
+      const declinedRequest = createBillingConnector('emulated');
+      const { sessionId } = await startCheckout(db, declinedRequest, orgId, OWNER);
+      await completeCheckoutFromReturn(db, declinedRequest, orgId, sessionId, {
+        context: OWNER,
+        email,
+      });
+      expect((await listInvoices(db, orgId))[0]?.status).toBe('open');
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).not.toBeNull();
+
+      // Request 2: Update card. The payment attempt happens, the open
+      // invoice settles in place, and the receipt lands.
+      resetBillingDecline();
+      const updateRequest = createBillingConnector('emulated');
+      await changeCard(db, updateRequest, orgId, 'pm_double_v2');
+      const retried = await retryPaymentAfterCardUpdate(db, updateRequest, orgId, {
+        context: OWNER,
+        email,
+      });
+      expect(retried.paid).toBe(true);
+      const invoices = await listInvoices(db, orgId);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0]?.status).toBe('paid');
+      expect(invoices[0]?.paidAt).not.toBeNull();
+      expect((await getSubscription(db, orgId))?.paymentRetryUntil).toBeNull();
+      expect(email.outbox).toHaveLength(2);
+      expect(email.outbox[1]?.subject).toMatch(/^Your Pigeon receipt for /);
     });
 
     it('a card-change checkout stores the card and writes no invoice (W-80)', async () => {
