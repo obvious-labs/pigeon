@@ -4,6 +4,8 @@
  * and the customer's details.
  */
 import type { AnyDb } from '@/data-access/types';
+import type { AutonomyLevel } from '@/core/ami/autonomy';
+import { parseAutonomyLevel } from '@/core/ami/autonomy';
 import {
   countCustomerConversations,
   getConversation,
@@ -69,7 +71,17 @@ export interface ConversationDetail {
   id: string;
   subject: string;
   status: string;
-  pigeonhole: { id: string; name: string; color: string };
+  pigeonhole: {
+    id: string;
+    name: string;
+    color: string;
+    /** The hole's autonomy level, for the draft header line and the pause (W-28). */
+    autonomy: AutonomyLevel;
+    /** Below this sort confidence Ami does not draft (W-25). */
+    confidenceThreshold: number;
+  };
+  /** Ami's second-choice hole at sort time, for the low-confidence notice (W-25). */
+  sortAlternativeName: string | null;
   /** Percent 0-100; null when a person sorted the conversation (W-16). */
   sortConfidence: number | null;
   assignedTo: { id: string; name: string } | null;
@@ -157,7 +169,17 @@ export async function getConversationDetail(
     id: conversationRow.id,
     subject: conversationRow.subject,
     status: conversationRow.status,
-    pigeonhole: { id: hole.id, name: hole.name, color: hole.color },
+    pigeonhole: {
+      id: hole.id,
+      name: hole.name,
+      color: hole.color,
+      autonomy: parseAutonomyLevel(hole.autonomy),
+      confidenceThreshold: hole.confidenceThreshold,
+    },
+    sortAlternativeName: conversationRow.sortAlternativeId
+      ? ((await getPigeonholeById(db, organizationId, conversationRow.sortAlternativeId))?.name ??
+        null)
+      : null,
     sortConfidence: conversationRow.sortConfidence,
     assignedTo: assignee ?? null,
     snoozedUntil: conversationRow.snoozedUntil,
