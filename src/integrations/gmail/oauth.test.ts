@@ -70,7 +70,10 @@ describe('the consent URL (W-7 scopes)', () => {
     );
     expect(url.searchParams.get('login_hint')).toBe('ops@acme.example');
     expect(url.searchParams.get('access_type')).toBe('offline');
-    expect(url.searchParams.get('prompt')).toBe('consent');
+    // The wrong-account connect (2026-12-09): 'consent' alone consents
+    // whichever account the browser session holds. 'select_account' forces
+    // Google's chooser so the person picks the support address themselves.
+    expect(url.searchParams.get('prompt')).toBe('consent select_account');
     expect(verifyGmailState(url.searchParams.get('state') ?? '', SECRET)).toEqual({
       nonce: 'nonce-1',
       organizationId: ORG,

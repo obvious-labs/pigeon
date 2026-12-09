@@ -12,7 +12,8 @@ import {
   startGmailConsent,
 } from './service';
 import { SUPPORT_ADDRESS_ERROR } from './validation';
-import { NO_MAILBOX_ERROR } from './service';
+import { MISSING_CONSENT_TOKEN_ERROR, NO_MAILBOX_ERROR } from './service';
+import { buildGmailState } from '@/integrations/gmail/oauth';
 import {
   getConnector,
   listOrganizationsForUser,
@@ -216,6 +217,117 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(result.redirectTo).toBe('/onboarding?step=1');
       expect(result.error).toBeTypeOf('string');
     });
+
+    /**
+     * The wrong-account connect (2026-12-09): Google consented whichever
+     * account the browser session held, and the callback stored it without
+     * checking it against the typed support address. The callback must
+     * refuse a mismatch loudly — naming both addresses — and store nothing.
+     */
+    function fakeIdToken(email: string): string {
+      const payload = Buffer.from(JSON.stringify({ email })).toString('base64url');
+      return `fake-header.${payload}.fake-signature`;
+    }
+
+    function googleTokenFetch(body: Record<string, unknown>): typeof fetch {
+      return (async () => new Response(JSON.stringify(body), { status: 200 })) as typeof fetch;
+    }
+
+    it('refuses a granted account that does not match the typed support address and stores nothing', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await startGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+      });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        googleTokenFetch({
+          access_token: 'at-1',
+          id_token: fakeIdToken('ops@workspace.example'),
+        }),
+      );
+      try {
+        const result = await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          // A well-formed state: the refusal must come from the account
+          // check, not the state check.
+          state: buildGmailState(organization.id, REAL_ENV.betterAuthSecret, 'nonce-1'),
+        });
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain('ops@workspace.example');
+        expect(result.error).toContain('support@acme.example');
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored).toBeUndefined();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('refuses a consent whose account Google never reported and stores nothing', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await startGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+      });
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(googleTokenFetch({ access_token: 'at-1' }));
+      try {
+        const result = await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(organization.id, REAL_ENV.betterAuthSecret, 'nonce-1'),
+        });
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain('support@acme.example');
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored).toBeUndefined();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('connects a granted account that matches the typed support address', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      await startGmailConsent(db, {
+        env: EMULATED_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+      });
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(
+          googleTokenFetch({ access_token: 'at-1', id_token: fakeIdToken('support@acme.example') }),
+        );
+      try {
+        const result = await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(organization.id, REAL_ENV.betterAuthSecret, 'nonce-1'),
+        });
+        expect(result.ok).toBe(true);
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored?.state).toBe('connected');
+        expect(stored?.externalAccount).toBe('support@acme.example');
+        expect(stored?.accessToken).toBe('at-1');
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
   });
 
   describe('step 2: Ami reads the recent mail (W-8)', () => {
@@ -260,14 +372,15 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * The mailbox-read 500 (2026-12-09): a connector row that says connected
-     * but never minted a consent token — the seeded demo workspace's shape —
-     * threw CredentialModeError out of the read and out of the server
-     * action, an HTTP 500 in ~125ms on the deployed environment. The read
-     * treats that row exactly like no connection: the empty-mailbox state,
-     * never a throw.
+     * The mailbox-read 500 (2026-12-09) and the empty-inbox fix that
+     * superseded PR #65's empty state: a connector row that says connected
+     * but never minted a consent token — the broken connect's shape on
+     * production — cannot read a single message. The read surfaces that as
+     * a reconnect error, not the benign empty-mailbox copy, and never a
+     * throw. A workspace with no connector row at all keeps the honest
+     * empty-mailbox state (the test above).
      */
-    it('treats a connected connector without a consent token as not connected in a real mode', async () => {
+    it('surfaces a reconnect error when a connected row has no consent token in a real mode', async () => {
       const organization = await ensureWorkspaceForUser(db, {
         id: userId,
         email: 'ops@acme.example',
@@ -281,7 +394,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         // No accessToken: the callback never completed its exchange.
       });
       const result = await runSetupRead(db, { env: REAL_ENV, organizationId: organization.id });
-      expect(result).toEqual({ error: NO_MAILBOX_ERROR, notConnected: true });
+      expect(result).toEqual({ error: MISSING_CONSENT_TOKEN_ERROR });
     });
 
     /**

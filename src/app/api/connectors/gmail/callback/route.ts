@@ -27,5 +27,12 @@ export async function GET(request: NextRequest) {
   });
   // The service speaks in app paths; NextResponse.redirect demands absolute
   // URLs, so the route (which knows the request origin) resolves the path.
-  return NextResponse.redirect(new URL(result.redirectTo, request.nextUrl.origin));
+  // A refusal sentence rides the ?error= param — dropping it (the original
+  // behavior) turned every consent failure, including the wrong-account
+  // refusal, into a silent trip back to step 1 (2026-12-09).
+  const target = new URL(result.redirectTo, request.nextUrl.origin);
+  if (result.error) {
+    target.searchParams.set('error', result.error);
+  }
+  return NextResponse.redirect(target);
 }

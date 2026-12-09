@@ -64,6 +64,9 @@ export default async function OnboardingPage({
       connected={connected}
       connectedNotice={connectedNotice}
       consentError={consentError}
+      // The connected account's email (2026-12-09): a wrong-account connect
+      // must be visible the moment step 1 renders, not only on /connectors.
+      connectedAccount={state.gmail?.externalAccount ?? null}
       supportAddress={state.organization.supportAddress ?? ''}
       pastMailChoice={storedChoice && isPastMailChoice(storedChoice) ? storedChoice : null}
       pigeonholes={state.pigeonholes.map((hole) => ({
