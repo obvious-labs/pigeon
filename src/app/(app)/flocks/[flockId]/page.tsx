@@ -33,7 +33,7 @@ import {
   listFlocks,
   listReturnFlightNotes,
   getPigeonholeName,
-} from '@/data-access/flocks';
+} from '@/core/flocks/data';
 import { LinkIssueForm } from '@/features/flocks/LinkIssueForm';
 import { RetryMissedNotes } from '@/features/flocks/RetryMissedNotes';
 import { ReturnFlightSwitch } from '@/features/flocks/ReturnFlightSwitch';

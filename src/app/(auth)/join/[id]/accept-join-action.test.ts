@@ -29,7 +29,7 @@ vi.mock('@/db', () => ({ getDb: () => ({}) }));
 vi.mock('@/env', () => ({ getEnv: () => ({ appUrl: 'http://localhost:3000' }) }));
 vi.mock('@/data-access/team', () => ({ getInvitationDetail: vi.fn() }));
 
-import { getInvitationDetail } from '@/data-access/team';
+import { getInvitationDetail } from '@/core/team/data';
 import { acceptInvitation } from '@/core/team/service';
 import { readAuthSession } from '@/auth/session';
 

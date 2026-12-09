@@ -5,7 +5,6 @@
  */
 import { getEnv, type Env } from '@/env';
 import { getConnector } from '@/data-access/setup';
-import { getDb } from '@/db';
 import type { AnyDb } from '@/data-access/types';
 import { createGithubConnector } from '@/integrations/github';
 import { createEmailConnector } from '@/integrations/email';
@@ -65,7 +64,9 @@ export async function githubConnectorForWorkspace(
  * credential, so no single connector fits the sweep — the route builds one
  * per workspace with `githubConnectorForWorkspace`. Delivery connectors are
  * global (Slack webhook, email account), so they are built here once; an
- * unimplemented one is a skip, not an error.
+ * unimplemented one is a skip, not an error. The route opens the handle
+ * and passes it in: core receives the database, it never reaches for the
+ * global `getDb()`.
  */
 export interface FlockLandingsWiring {
   /** Builds the workspace's GitHub connector, or null when it has none. */
@@ -73,7 +74,7 @@ export interface FlockLandingsWiring {
   delivery: { slack?: SlackConnector; email?: EmailConnector };
 }
 
-export function flockLandingsConnectors(): FlockLandingsWiring {
+export function flockLandingsConnectors(db: AnyDb): FlockLandingsWiring {
   const mode = resolveAdapterMode(getEnv());
   let slack: SlackConnector | undefined;
   try {
@@ -83,7 +84,7 @@ export function flockLandingsConnectors(): FlockLandingsWiring {
   }
   return {
     githubConnectorForWorkspace: (organizationId) =>
-      githubConnectorForWorkspace(getDb(), getEnv(), organizationId),
+      githubConnectorForWorkspace(db, getEnv(), organizationId),
     delivery: { slack, email: createEmailConnector(mode) },
   };
 }

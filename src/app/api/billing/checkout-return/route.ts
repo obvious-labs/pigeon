@@ -14,7 +14,7 @@ import { requireWorkspaceContext } from '@/auth/workspace';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { completeCheckoutFromReturn } from '@/core/billing/service';
 import { getEnv } from '@/env';
-import { getOrganization } from '@/data-access/workspace';
+import { getOrganization } from '@/core/workspace';
 
 export async function GET(request: Request): Promise<Response> {
   const { db, organizationId, member } = await requireWorkspaceContext();

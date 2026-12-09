@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { activityChip, activityContext, activityEvidence, activityHeadline } from './view';
-import type { ActivityRow } from '@/data-access/ami';
+import type { ActivityRow } from '@/core/ami/data';
 
 function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
   return {

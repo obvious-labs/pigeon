@@ -14,7 +14,7 @@ import {
   formatRowTime,
   formatSnoozedUntil,
 } from '@/core/conversations/format';
-import type { CustomerEarlierConversation } from '@/data-access/inbox';
+import type { CustomerEarlierConversation } from '@/core/inbox/data';
 import type { ConversationRow } from '@/core/conversations/rows';
 import { firstNameOf } from '@/core/shared/names';
 

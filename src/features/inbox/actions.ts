@@ -30,7 +30,7 @@ import {
   loopInTeammate,
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
-import { getHandoffForConversation, getPigeonholeById } from '@/data-access/inbox';
+import { getHandoffForConversation, getPigeonholeById } from '@/core/inbox/data';
 import { requireWorkspaceContext } from '@/auth/workspace';
 
 export async function snoozeConversationAction(input: {

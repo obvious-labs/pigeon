@@ -4,7 +4,7 @@ import { PersonRow } from '@design/patterns/team/person-row/PersonRow';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { initialsOf, personDisplayName } from '@/core/shared/names';
 import { invitationSentWords } from '@/core/team/service';
-import { listMembersWithUsers, listPendingInvitations } from '@/data-access/team';
+import { listMembersWithUsers, listPendingInvitations } from '@/core/team/data';
 
 import { InviteForm } from './invite-form';
 import { sendInviteAction } from './send-invite-action';

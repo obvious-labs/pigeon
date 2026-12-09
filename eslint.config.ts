@@ -7,9 +7,14 @@ import tseslint from 'typescript-eslint';
  *
  * Zones and their forbidden imports:
  * - app/features/workflows (edges): no driver, no drizzle, no db schema
- *   (only core imports tables), no integrations (core calls providers).
+ *   (only core imports tables), no integrations (core calls providers),
+ *   no data-access (edges ask core for data through its per-area facades).
  * - core (domain): no framework imports, no driver; it receives a database
- *   handle as an argument and imports tables from @/db/schema.
+ *   handle as an argument and reaches the database through the data-access
+ *   layer plus the tables from @/db/schema.
+ * - data-access: the persistence layer core calls. It imports only the db
+ *   schema, drizzle and its own modules (plus the layer-neutral pure helpers
+ *   in @/core/shared); app/features may not import it directly (OD4-11).
  * - db: no imports from any other layer; opens no connection at import time.
  * - integrations: no app/ui/features; speaks to providers, not the database.
  * - ui: no core (except @/core/shared pure helpers), db, auth or integrations; components take data as props.
@@ -31,6 +36,9 @@ const edgeRestrictions = restricted(
   '@/db/schema*',
   '@/db/index',
   '@/integrations/*',
+  // Data access is a core-internal layer (OD4-11): edges ask core for data,
+  // through the per-area core data facades (src/core/<area>/data.ts).
+  '@/data-access/*',
 );
 
 export default tseslint.config(
@@ -80,6 +88,7 @@ export default tseslint.config(
             'postgres',
             '@/db/schema*',
             '@/integrations/*',
+            '@/data-access/*',
           ),
         },
       ],
@@ -96,22 +105,78 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          patterns: restricted(
-            'next',
-            'next/*',
-            'react',
-            'react-dom',
-            'postgres',
-            '@/app/*',
-            '@/features/*',
-            '@/ui/*',
-            '@/workflows/*',
-            '@/db/index',
-            '@/db/migrate',
-            // The emulated adapters live behind the integrations' dispatch:
-            // core never imports src/emulated directly.
-            '@/emulated/*',
-          ),
+          patterns: [
+            ...restricted(
+              'next',
+              'next/*',
+              'react',
+              'react-dom',
+              'postgres',
+              '@/app/*',
+              '@/features/*',
+              '@/ui/*',
+              '@/workflows/*',
+              // The emulated adapters live behind the integrations' dispatch:
+              // core never imports src/emulated directly.
+              '@/emulated/*',
+              // Core talks to the database only through the data-access layer
+              // and the schema (OD4-11): everything under '@/db/*' except
+              // '@/db/schema' — the negation keeps the schema the one
+              // allowed path.
+            ),
+            // The bare barrel. A regex entry, because a literal path inside
+            // a group matches as a directory — and negation cannot
+            // re-include the children of an ignored directory.
+            {
+              regex: '^@/db$',
+              message:
+                'Core imports tables from @/db/schema and queries through data-access, never the @/db barrel. See AGENTS.md "Where things go".',
+            },
+            {
+              group: ['@/db/*', '!@/db/schema', '!@/db/schema/**'],
+              message:
+                'Core imports tables from @/db/schema and queries through data-access, never the @/db barrel. See AGENTS.md "Where things go".',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // data-access: the persistence layer core calls (OD4-11). It may import
+  // the schema, drizzle, its own modules and the layer-neutral pure helpers
+  // in @/core/shared — nothing from the layers above it. Its *.db.test.ts
+  // files are exempt (same carve-out as core's): they build the doubles and
+  // fixtures themselves.
+  {
+    files: ['src/data-access/**'],
+    ignores: ['src/data-access/**/*.test.ts', 'src/data-access/**/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...restricted(
+              'next',
+              'next/*',
+              'react',
+              'react-dom',
+              'postgres',
+              '@/app/*',
+              '@/features/*',
+              '@/ui/*',
+              '@/workflows/*',
+              '@/integrations/*',
+              '@/emulated/*',
+              '@/auth/*',
+              '@/emails/*',
+              '@/db/migrate',
+            ),
+            {
+              group: ['@/core/*', '!@/core/shared', '!@/core/shared/**'],
+              message:
+                'data-access imports no core module; the only exception is the layer-neutral pure modules in @/core/shared. See AGENTS.md "Where things go".',
+            },
+          ],
         },
       ],
     },

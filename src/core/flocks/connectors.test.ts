@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { flockLandingsConnectors } from './connectors';
+import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
@@ -15,7 +16,7 @@ describe('flockLandingsConnectors', () => {
   it('returns the emulated delivery connectors in emulated mode', () => {
     mockedEnv.mockReturnValue({ appEnv: 'ci' } as ReturnType<typeof getEnv>);
 
-    const wiring = flockLandingsConnectors();
+    const wiring = flockLandingsConnectors({} as AnyDb);
 
     expect(wiring.githubConnectorForWorkspace).toBeInstanceOf(Function);
     expect(wiring.delivery.slack).toBeDefined();
@@ -28,7 +29,7 @@ describe('flockLandingsConnectors', () => {
       resendApiKey: 're_live_abc123',
     } as ReturnType<typeof getEnv>);
 
-    const wiring = flockLandingsConnectors();
+    const wiring = flockLandingsConnectors({} as AnyDb);
 
     expect(wiring.delivery.slack).toBeUndefined();
     expect(wiring.delivery.email).toBeDefined();

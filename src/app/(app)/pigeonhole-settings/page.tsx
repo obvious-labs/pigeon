@@ -5,7 +5,7 @@ import {
   listMemberNames,
   listPigeonholeNameKeys,
   listPigeonholesWithOwners,
-} from '@/data-access/ami';
+} from '@/core/ami/data';
 import { PigeonholeSettingsScreen } from '@/features/ami/PigeonholeSettingsScreen';
 import {
   autonomyLabel,

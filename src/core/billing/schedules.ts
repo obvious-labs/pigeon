@@ -7,12 +7,15 @@
  * The routes in src/app/api/cron check the bearer secret and call one of
  * these; tests pass the emulated doubles, the app resolves the mode.
  */
-import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm';
-
-import { member, organization, subscription, user } from '@/db/schema';
-import { memberUserJoin } from '@/data-access/scoping';
+import {
+  listCancelledFlockSubscriptions,
+  listFlockSubscriptionsInRetry,
+  listFlockTrialSubscriptions,
+  listTrialReminderCandidates,
+  resetConversationCounts,
+  updateSubscription,
+} from '@/data-access/billing';
 import type { AnyDb } from '@/data-access/types';
-import { updateSubscription } from '@/data-access/billing';
 import { getEnv } from '@/env';
 import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
@@ -48,14 +51,8 @@ export async function resetMonthlyConversations(
   db: AnyDb,
   now: Date = new Date(),
 ): Promise<MonthlyResetResult> {
-  const due = gt(subscription.conversationsUsed, 0);
-  const rows = await db
-    .select({ organizationId: subscription.organizationId })
-    .from(subscription)
-    .where(due);
-  if (rows.length === 0) return { workspacesReset: 0 };
-  await db.update(subscription).set({ conversationsUsed: 0, conversationsResetAt: now }).where(due);
-  return { workspacesReset: rows.length };
+  const reset = await resetConversationCounts(db, now);
+  return { workspacesReset: reset.length };
 }
 
 export interface TrialReminderContext {
@@ -84,26 +81,7 @@ export async function sendTrialReminders(
 ): Promise<TrialRemindersResult> {
   // The owner is the person the trial belongs to (W-76): the member row
   // with the owner role, whose user row carries the email.
-  const rows = await db
-    .select({
-      subscription,
-      workspaceName: organization.name,
-      ownerEmail: user.email,
-    })
-    .from(subscription)
-    .innerJoin(organization, eq(organization.id, subscription.organizationId))
-    .innerJoin(
-      member,
-      and(eq(member.organizationId, subscription.organizationId), eq(member.role, 'owner')),
-    )
-    .innerJoin(user, memberUserJoin)
-    .where(
-      and(
-        eq(subscription.plan, 'flock_trial'),
-        isNull(subscription.trialReminderSentAt),
-        isNotNull(subscription.trialEndsAt),
-      ),
-    );
+  const rows = await listTrialReminderCandidates(db);
 
   const reminded: string[] = [];
   const failed: string[] = [];
@@ -163,10 +141,7 @@ export async function expirePaymentRetries(
   db: AnyDb,
   now: Date = new Date(),
 ): Promise<RetryExpiryResult> {
-  const rows = await db
-    .select()
-    .from(subscription)
-    .where(and(eq(subscription.plan, 'flock'), isNotNull(subscription.paymentRetryUntil)));
+  const rows = await listFlockSubscriptionsInRetry(db);
   const downgraded: string[] = [];
   for (const row of rows) {
     if (!hasRetryWindowClosed(snapshotOf(row), now)) continue;
@@ -178,10 +153,7 @@ export async function expirePaymentRetries(
   // so "Flock ended on <day>" appears by the next cron tick (06:00 UTC)
   // or on a checker's on-demand run. The card row is kept (W-75's
   // "Start Flock again"), and resume still works until the day runs out.
-  const cancelled = await db
-    .select()
-    .from(subscription)
-    .where(and(eq(subscription.plan, 'flock'), isNotNull(subscription.cancelAt)));
+  const cancelled = await listCancelledFlockSubscriptions(db);
   for (const row of cancelled) {
     if (!hasCancellationRunOut(snapshotOf(row), now)) continue;
     const decision = await downgradeToFledgling(db, row.organizationId);
@@ -191,7 +163,7 @@ export async function expirePaymentRetries(
   // that ended without a card moves to Fledgling here, so no page keeps
   // saying "0 days left in the Flock trial" after the trial is over. The
   // trial-reminders path only emails; this run owns the state change.
-  const trials = await db.select().from(subscription).where(eq(subscription.plan, 'flock_trial'));
+  const trials = await listFlockTrialSubscriptions(db);
   for (const row of trials) {
     if (!isTrialExpired(snapshotOf(row), now)) continue;
     const decision = await downgradeToFledgling(db, row.organizationId);

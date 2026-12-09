@@ -45,7 +45,6 @@ import type { AnyDb } from '@/data-access/types';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
 import { githubConnectorForWorkspace } from './connectors';
 import { getEnv } from '@/env';
-import { getDb } from '@/db';
 import { returnFlightEmailSubject, UNKNOWN_ISSUE_COPY } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
 import type { IssueStatus } from '@/core/shared/enums';
@@ -788,7 +787,7 @@ export async function simulateFlockMerge(
     flockId: input.flockId,
     issueStatus: 'shipped',
   });
-  const github = await githubConnectorForWorkspace(getDb(), getEnv(), flockRow.organizationId);
+  const github = await githubConnectorForWorkspace(db, getEnv(), flockRow.organizationId);
   const result = await checkFlockLandings(db, github, connectors, {
     organizationId: flockRow.organizationId,
   });

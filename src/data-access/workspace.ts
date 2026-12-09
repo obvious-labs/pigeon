@@ -1,7 +1,8 @@
 /** Workspace-membership data access: which workspace a person belongs to. */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
-import { member, organization } from '@/db/schema';
+import { member, organization, user } from '@/db/schema';
+import { memberUserJoin } from './scoping';
 import type { OrganizationRow } from './setup';
 import type { AnyDb } from './types';
 
@@ -35,6 +36,25 @@ export async function getOrganization(
     .select()
     .from(organization)
     .where(eq(organization.id, organizationId))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * The workspace's owner member and user, for the receipt's addressee and
+ * the invoice's "billed to" (W-73, W-76). Undefined when the roster has
+ * no owner yet (a workspace still being set up).
+ */
+export async function getOrganizationOwner(
+  db: AnyDb,
+  organizationId: string,
+): Promise<{ userId: string; email: string; workspaceName: string } | undefined> {
+  const rows = await db
+    .select({ userId: user.id, email: user.email, workspaceName: organization.name })
+    .from(member)
+    .innerJoin(user, memberUserJoin)
+    .innerJoin(organization, eq(organization.id, member.organizationId))
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
     .limit(1);
   return rows[0];
 }

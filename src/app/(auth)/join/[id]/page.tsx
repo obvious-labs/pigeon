@@ -1,5 +1,5 @@
 import { readAuthSession } from '@/auth/session';
-import { getInvitationDetail } from '@/data-access/team';
+import { getInvitationDetail } from '@/core/team/data';
 import { getDb } from '@/db';
 
 import { JoinScreen } from './join-screen';

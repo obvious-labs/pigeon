@@ -4,10 +4,11 @@
  * `organizationId` and filters on it — scope by construction (AGENTS.md).
  * Amounts are cents, integers; what Stripe charged is the only source (W-77).
  */
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { invoice, paymentCard, subscription } from '@/db/schema';
+import { invoice, member, organization, paymentCard, subscription, user } from '@/db/schema';
+import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
 export type SubscriptionRow = typeof subscription.$inferSelect;
@@ -167,4 +168,71 @@ export async function settleInvoice(
     )
     .returning();
   return rows.length > 0;
+}
+
+/**
+ * The monthly conversation-count reset (W-67): every workspace's meter
+ * starts again at once, on the first of the month, UTC. Returns the
+ * workspaces whose count moved — a second run resets nothing and reports
+ * none, so the idempotency the cron needs is the update's own.
+ */
+export async function resetConversationCounts(db: AnyDb, now: Date): Promise<string[]> {
+  const rows = await db
+    .update(subscription)
+    .set({ conversationsUsed: 0, conversationsResetAt: now })
+    .where(gt(subscription.conversationsUsed, 0))
+    .returning();
+  return rows.map((row) => row.organizationId);
+}
+
+/**
+ * The trial-ending reminder's candidates (W-71): every workspace still on
+ * `flock_trial` whose reminder was never sent, with the owner the email
+ * belongs to — the member row with the owner role (W-76), whose user row
+ * carries the address.
+ */
+export async function listTrialReminderCandidates(
+  db: AnyDb,
+): Promise<{ subscription: SubscriptionRow; workspaceName: string; ownerEmail: string }[]> {
+  return db
+    .select({
+      subscription,
+      workspaceName: organization.name,
+      ownerEmail: user.email,
+    })
+    .from(subscription)
+    .innerJoin(organization, eq(organization.id, subscription.organizationId))
+    .innerJoin(
+      member,
+      and(eq(member.organizationId, subscription.organizationId), eq(member.role, 'owner')),
+    )
+    .innerJoin(user, memberUserJoin)
+    .where(
+      and(
+        eq(subscription.plan, 'flock_trial'),
+        isNull(subscription.trialReminderSentAt),
+        isNotNull(subscription.trialEndsAt),
+      ),
+    );
+}
+
+/** The Flock workspaces inside the 14-day payment-retry window (W-74). */
+export async function listFlockSubscriptionsInRetry(db: AnyDb): Promise<SubscriptionRow[]> {
+  return db
+    .select()
+    .from(subscription)
+    .where(and(eq(subscription.plan, 'flock'), isNotNull(subscription.paymentRetryUntil)));
+}
+
+/** The cancelled Flocks still inside their paid-through day (W-75). */
+export async function listCancelledFlockSubscriptions(db: AnyDb): Promise<SubscriptionRow[]> {
+  return db
+    .select()
+    .from(subscription)
+    .where(and(eq(subscription.plan, 'flock'), isNotNull(subscription.cancelAt)));
+}
+
+/** Every workspace still on the Flock trial (W-71's daily expiry sweep). */
+export async function listFlockTrialSubscriptions(db: AnyDb): Promise<SubscriptionRow[]> {
+  return db.select().from(subscription).where(eq(subscription.plan, 'flock_trial'));
 }

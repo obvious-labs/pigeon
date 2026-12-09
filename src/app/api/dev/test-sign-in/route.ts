@@ -11,7 +11,7 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import { insertMagicLinkVerification } from '@/data-access/setup';
+import { insertMagicLinkVerification } from '@/core/setup/data';
 import { getDb } from '@/db';
 import { getEnv, type Env } from '@/env';
 import { SIGN_IN_LINK_TTL_SECONDS } from '@/auth';

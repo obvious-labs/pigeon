@@ -13,7 +13,7 @@ import { cronGuard } from '../authorize';
 export async function GET(request: Request): Promise<Response> {
   const denied = cronGuard(request);
   if (denied) return denied;
-  const wiring = flockLandingsConnectors();
+  const wiring = flockLandingsConnectors(getDb());
   const result = await checkAllFlockLandings(
     getDb(),
     wiring.githubConnectorForWorkspace,

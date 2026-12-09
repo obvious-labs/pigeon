@@ -8,8 +8,8 @@ import {
   listHouseRules,
   listPigeonholesWithOwners,
   listWorkspaceActivity,
-} from '@/data-access/ami';
-import { listConnectors } from '@/data-access/setup';
+} from '@/core/ami/data';
+import { listConnectors } from '@/core/setup/data';
 import { AmiScreen } from '@/features/ami/AmiScreen';
 import {
   activityChip,

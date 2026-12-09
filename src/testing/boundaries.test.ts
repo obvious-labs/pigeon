@@ -101,6 +101,62 @@ describe('lint boundary rules', () => {
     expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
   });
 
+  it('an app file may not import data-access directly — it goes through core (OD4-11)', async () => {
+    const result = await lintAt(
+      fixturePath('src/app/page.test-fixture.ts'),
+      `import { getSubscription } from '@/data-access/billing'\n`,
+    );
+    expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
+  });
+
+  it('an api route may not import data-access directly either (OD4-11)', async () => {
+    const result = await lintAt(
+      fixturePath('src/app/api/example/route.ts'),
+      `import { getConnectorByWidgetKey } from '@/data-access/inbox'\n`,
+    );
+    expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(1);
+  });
+
+  it('a core file may import data-access — that is the persistence path (OD4-11)', async () => {
+    const result = await lintAt(
+      fixturePath('src/core/example.test-fixture.ts'),
+      `import { listFlocks } from '@/data-access/flocks'\nexport const x = listFlocks\n`,
+    );
+    expect(result.errorCount).toBe(0);
+  });
+
+  it('a core file may not import the @/db barrel — only the schema (OD4-11)', async () => {
+    const result = await lintAt(
+      fixturePath('src/core/example.test-fixture.ts'),
+      `import { getDb } from '@/db'\nimport { migrate } from '@/db/migrate'\n`,
+    );
+    expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(2);
+  });
+
+  it('a core file may still import the db schema', async () => {
+    const result = await lintAt(
+      fixturePath('src/core/example.test-fixture.ts'),
+      `import { organization } from '@/db/schema'\nexport const x = organization\n`,
+    );
+    expect(result.errorCount).toBe(0);
+  });
+
+  it('a data-access file may not import core, the edges or providers (OD4-11)', async () => {
+    const result = await lintAt(
+      fixturePath('src/data-access/example.test-fixture.ts'),
+      `import { something } from '@/core/billing/service'\nimport { page } from '@/app/page'\nimport { view } from '@/features/inbox/view'\nimport { connector } from '@/integrations/stripe'\n`,
+    );
+    expect(messagesFor(result, 'no-restricted-imports')).toHaveLength(4);
+  });
+
+  it('a data-access file may import the schema, drizzle and the shared value domains (OD4-11)', async () => {
+    const result = await lintAt(
+      fixturePath('src/data-access/example.test-fixture.ts'),
+      `import { organization } from '@/db/schema'\nimport { eq } from 'drizzle-orm'\nimport type { PlanId } from '@/core/shared/enums'\nexport const x = [eq, organization] as const\nexport type Y = PlanId\n`,
+    );
+    expect(result.errorCount).toBe(0);
+  });
+
   it('a design-system component may not import app code, the database or providers', async () => {
     const result = await lintAt(
       fixturePath('design/system/components/example.test-fixture.tsx'),

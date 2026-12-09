@@ -20,7 +20,7 @@ import {
 import { SUGGESTION_DESCRIPTION, SUGGESTION_NAME } from '@/core/ami/suggest';
 import { liveVerdict } from '@/core/ami/sandbox';
 import { defaultAmiModel } from '@/core/conversations/visitor';
-import { featureRequestOwnerId, listPigeonholes } from '@/data-access/setup';
+import { featureRequestOwnerId, listPigeonholes } from '@/core/setup/data';
 
 export async function addPigeonholeAction(input: {
   name: string;

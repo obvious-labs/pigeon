@@ -22,7 +22,7 @@ import {
   RULE_MAX_LENGTH,
   setPigeonholeAutonomy,
 } from '@/core/ami/settings';
-import { listPigeonholesWithOwners } from '@/data-access/ami';
+import { listPigeonholesWithOwners } from '@/core/ami/data';
 
 /** The Ami screen's house-rule text (T6): trimmed, never empty, never over the cap. */
 const HouseRuleInput = z.string().trim().min(1).max(RULE_MAX_LENGTH);
