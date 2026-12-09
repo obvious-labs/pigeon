@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import {
   addFlockMember,
   createFlock,
+  customerIsFlockMember,
   dismissHunch,
   ensureReturnFlight,
   findOpenFlocksByFingerprint,
@@ -20,6 +21,7 @@ import {
   getFlockMembership,
   getReturnFlight,
   linkFlockIssue,
+  listConversationCustomers,
   listFlockMembers,
   listHunches,
   listIncomingMessagesSince,
@@ -38,7 +40,7 @@ import {
   listConversationSubjects,
 } from '@/data-access/flocks';
 import { findSlackThreadForConversation } from '@/data-access/slack-intake';
-import { addMessage } from '@/data-access/inbox';
+import { addMessage, getConversation } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { fingerprintsMatch, fingerprintFromText, isHunchWorthy } from './fingerprint';
 import { githubConnectorForWorkspace } from './connectors';
@@ -350,6 +352,16 @@ export async function autoJoinFlock(
   if (!match) {
     return undefined;
   }
+  // K-5: the count is once per person, not once per conversation. The
+  // customer's other threads (a second email thread, a later chat) must
+  // not join again, so the guard runs on the customer, not the thread.
+  const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
+  if (
+    conversationRow &&
+    (await customerIsFlockMember(db, input.organizationId, match.id, conversationRow.customerId))
+  ) {
+    return undefined;
+  }
   await addFlockMember(db, {
     organizationId: input.organizationId,
     flockId: match.id,
@@ -488,11 +500,19 @@ export async function makeFlockFromHunch(
     title,
     fingerprint: hunch.fingerprint,
   });
-  for (const conversationId of conversationIds) {
+  // K-5: the sample can hold several conversations from one customer;
+  // the first conversation of each person joins, the rest are skipped.
+  const rows = await listConversationCustomers(db, input.organizationId, conversationIds);
+  const seenCustomers = new Set<string>();
+  for (const row of rows) {
+    if (seenCustomers.has(row.customerId)) {
+      continue;
+    }
+    seenCustomers.add(row.customerId);
     await addFlockMember(db, {
       organizationId: input.organizationId,
       flockId: created.id,
-      conversationId,
+      conversationId: row.id,
     });
   }
   await attachHunchToFlock(db, {
@@ -500,7 +520,7 @@ export async function makeFlockFromHunch(
     hunchId: input.hunchId,
     flockId: created.id,
   });
-  return { ok: true, flockId: created.id, title, people: conversationIds.length };
+  return { ok: true, flockId: created.id, title, people: seenCustomers.size };
 }
 
 export type LinkIssueResult =

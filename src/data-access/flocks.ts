@@ -391,6 +391,52 @@ export async function getFlockMembership(
   return rows[0];
 }
 
+/**
+ * Whether the customer already sits in the flock through any of their
+ * conversations (K-5): the count is once per person, so a second thread
+ * from the same customer never joins again.
+ */
+export async function customerIsFlockMember(
+  db: AnyDb,
+  organizationId: string,
+  flockId: string,
+  customerId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: flockMember.id })
+    .from(flockMember)
+    .innerJoin(conversation, eq(flockMember.conversationId, conversation.id))
+    .where(
+      and(
+        eq(flockMember.organizationId, organizationId),
+        eq(flockMember.flockId, flockId),
+        eq(conversation.customerId, customerId),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** The customer each of the named conversations belongs to (K-5 dedupe). */
+export async function listConversationCustomers(
+  db: AnyDb,
+  organizationId: string,
+  conversationIds: string[],
+): Promise<{ id: string; customerId: string }[]> {
+  if (conversationIds.length === 0) {
+    return [];
+  }
+  return db
+    .select({ id: conversation.id, customerId: conversation.customerId })
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        inArray(conversation.id, conversationIds),
+      ),
+    );
+}
+
 /** The open flocks whose fingerprint matches the text (K-5). */
 export async function findOpenFlocksByFingerprint(
   db: AnyDb,

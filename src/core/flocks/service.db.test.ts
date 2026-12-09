@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 
 import {
   autoJoinFlock,
@@ -56,25 +57,31 @@ async function seedConversation(
     body: string;
     externalThreadId?: string;
     externalChannelId?: string;
+    /** Reuse an existing customer so several conversations belong to one person. */
+    customerId?: string;
   },
 ): Promise<string> {
-  const customerRow = await t.db
-    .insert(customer)
-    .values(
-      buildCustomer({
-        organizationId: input.organizationId,
-        name: input.customerName,
-        email: input.customerEmail,
-      }),
-    )
-    .returning();
+  let customerId = input.customerId;
+  if (!customerId) {
+    const customerRow = await t.db
+      .insert(customer)
+      .values(
+        buildCustomer({
+          organizationId: input.organizationId,
+          name: input.customerName,
+          email: input.customerEmail,
+        }),
+      )
+      .returning();
+    customerId = customerRow[0]!.id;
+  }
   const conversationRow = await t.db
     .insert(conversation)
     .values(
       buildConversation({
         organizationId: input.organizationId,
         pigeonholeId: input.pigeonholeId,
-        customerId: customerRow[0]!.id,
+        customerId,
         subject: input.body.slice(0, 60),
       }),
     )
@@ -217,6 +224,93 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       messageText: 'Dark mode, please',
     });
     expect(joinedThird).toBeUndefined();
+  });
+
+  it('adds one member when one customer sends three messages on a live hunch (K-5)', async () => {
+    // A dedicated organization: the live hunch needs a clean 24-hour
+    // message window, and this file's other tests share the default org.
+    const org = await t.db.insert(organization).values(buildOrganization()).returning();
+    const myOrgId = org[0]!.id;
+    const hole = await t.db
+      .insert(pigeonhole)
+      .values(buildPigeonhole({ organizationId: myOrgId }))
+      .returning();
+    const myHoleId = hole[0]!.id;
+
+    // Three different customers describe the same problem: the clustering
+    // step raises the live hunch and "Make it a flock" builds from it.
+    for (const name of ['Hana Ito', 'Marco Diaz', 'Selin Aksoy']) {
+      await seedConversation(t, {
+        organizationId: myOrgId,
+        pigeonholeId: myHoleId,
+        customerName: name,
+        customerEmail: `k5-${name.split(' ')[0]!.toLowerCase()}-${++seedCounter}@walkthrough.example`,
+        channel: 'gmail',
+        body: 'the mobile app crashes on launch',
+      });
+    }
+    const clustered = await clusterHunches(t.db, { organizationId: myOrgId });
+    expect(clustered.raised).toBe(true);
+    const open = await listOpenHunches(t.db, myOrgId);
+    const hunch = open.find((candidate) => candidate.fingerprint === clustered.fingerprints[0]);
+    expect(hunch).toBeTruthy();
+    const made = await makeFlockFromHunch(t.db, {
+      organizationId: myOrgId,
+      hunchId: hunch!.id,
+    });
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+
+    // Nell writes in, her words match the flock's fingerprint, and she
+    // joins: the three sample members plus Nell.
+    const nell = await seedConversation(t, {
+      organizationId: myOrgId,
+      pigeonholeId: myHoleId,
+      customerName: 'Nell Abara',
+      customerEmail: `k5-nell-${++seedCounter}@walkthrough.example`,
+      channel: 'gmail',
+      body: 'the mobile app crashes on launch for me',
+    });
+    const joined = await autoJoinFlock(t.db, {
+      organizationId: myOrgId,
+      conversationId: nell,
+      messageText: 'the mobile app crashes on launch for me',
+    });
+    expect(joined?.flockId).toBe(made.flockId);
+    const afterFirst = await listFlockMembers(t.db, myOrgId, made.flockId);
+    expect(afterFirst).toHaveLength(4);
+
+    // Her 2nd and 3rd messages arrive in new conversations (new email
+    // threads): the same person, so the flock count must not move.
+    const nellRow = await t.db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, nell))
+      .limit(1);
+    const nellCustomerId = nellRow[0]!.customerId;
+    for (const text of [
+      'the mobile app crashes on launch every time',
+      'the mobile app crashes on launch again',
+    ]) {
+      const next = await seedConversation(t, {
+        organizationId: myOrgId,
+        pigeonholeId: myHoleId,
+        customerName: 'Nell Abara',
+        customerEmail: null,
+        channel: 'gmail',
+        body: text,
+        customerId: nellCustomerId,
+      });
+      await autoJoinFlock(t.db, {
+        organizationId: myOrgId,
+        conversationId: next,
+        messageText: text,
+      });
+    }
+    const afterThird = await listFlockMembers(t.db, myOrgId, made.flockId);
+    expect(afterThird).toHaveLength(4);
   });
 
   it('refuses an issue number GitHub does not know (K-6)', async () => {
