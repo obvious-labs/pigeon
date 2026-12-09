@@ -61,10 +61,14 @@ export default async function ConversationPage({ params }: ConversationPageProps
   // (the cron is the catch-all; this is the person's catch-up). The Gmail
   // connection rides the consent token the callback stored (W-39).
   const gmailConnection = await getConnector(db, { organizationId, kind: 'gmail' });
-  await flushDueDraftForConversation(db, amiLiveConnectors(gmailConnection?.accessToken ?? undefined), {
-    organizationId,
-    conversationId,
-  });
+  await flushDueDraftForConversation(
+    db,
+    amiLiveConnectors(gmailConnection?.accessToken ?? undefined),
+    {
+      organizationId,
+      conversationId,
+    },
+  );
   const [detail, sidebar, members] = await Promise.all([
     getConversationDetail(db, organizationId, conversationId),
     getInboxSidebar(db, organizationId),
