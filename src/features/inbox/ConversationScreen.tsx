@@ -108,9 +108,9 @@ export function ConversationScreen({
       <div className="pg-inbox-list">
         <QueueScreen {...queue} />
       </div>
-      <a className="pg-btn pg-btn--quiet pg-back" href={backHref}>
+      <SlotLink className="pg-btn pg-btn--quiet pg-back" href={backHref}>
         Back to {queue.title}
-      </a>
+      </SlotLink>
       <section className="pg-inbox-conversation" aria-label="The conversation">
         <header className="pg-conversation-hd">
           <div className="pg-conversation-subject">

@@ -13,6 +13,7 @@ import { EmptyState } from '@design/components/EmptyState';
 import { SlotLink } from '@design/components/slot-link';
 import { Marker } from '@design/components/Marker';
 import '@design/patterns/inbox/conversation-list/conversation-list.css';
+import '@design/components/filter.css';
 import type { QueueRowView } from './view';
 import './inbox.css';
 
@@ -85,20 +86,20 @@ export function QueueScreen({
       {sub ? <p className="pg-queue-sub">{sub}</p> : null}
       {notice ? (
         <p className="pg-notice" role="status">
-          <b>{notice.head}</b> {notice.line} <a href={notice.href}>{notice.action}</a>
+          <b>{notice.head}</b> {notice.line}{' '}
+          <SlotLink href={notice.href}>{notice.action}</SlotLink>
         </p>
       ) : null}
       <fieldset aria-label="Show" className="pg-queue-pills">
         {filters.map((filter) => (
-          <Filter
+          <SlotLink
             key={filter.key}
-            pressed={filter.pressed}
-            onClick={() => {
-              router.push(filter.href);
-            }}
+            className="pg-filter"
+            href={filter.href}
+            aria-current={filter.pressed ? 'page' : undefined}
           >
-            {filter.label}
-          </Filter>
+            <span>{filter.label}</span>
+          </SlotLink>
         ))}
       </fieldset>
       <div className="pg-queue-rows">
@@ -124,8 +125,6 @@ export function QueueScreen({
               key={row.id}
               href={row.href}
               name={row.name}
-          f={row.href}
-              name={row.name}
               marker={<Marker kind={row.markerKind} />}
               time={row.time}
               subject={row.subject}
@@ -142,9 +141,9 @@ export function QueueScreen({
           ))
         )}
         {showMoreHref ? (
-          <a className="pg-show-more" href={showMoreHref}>
+          <SlotLink className="pg-show-more" href={showMoreHref}>
             Show more
-          </a>
+          </SlotLink>
         ) : null}
       </div>
     </section>
