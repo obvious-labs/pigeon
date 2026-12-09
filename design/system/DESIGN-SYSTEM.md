@@ -24,6 +24,12 @@ with each other it is recorded as drift, not fixed.
 - **Orange is the warning state** (`--orange-tint`), black `--ink` is
   urgent. See the marker tokens: every marker has an `-on-ink` text color
   for when the marker chip is drawn dark.
+- **Red is the failure state** — criteria-driven (woc_er8 orders failure
+  tones the prototypes never drew): the eleven prototypes draw no failure
+  hue, so the library adds `--red` / `--red-tint` / `--red-on-dark` following
+  the green family's structure, with ink text on the tint as the notice and
+  chips draw it. Calm on purpose: the prototype's app-error screen renders
+  its failure in plain ink on ground.
 - **Text on paper:** `--text` for copy, `--text-secondary` for supporting
   copy, `--text-meta` for timestamps and counts (4,804 uses).
 

@@ -1,0 +1,113 @@
+/**
+ * woc_er1: sign-in never announces "Check your email" for a link the email
+ * provider did not send. Three states pinned, word for word:
+ *
+ *  1. a failed send (Resend decline, adapter throw) — the failure card with
+ *     Try again and Continue with Google, never the success copy;
+ *  2. a send that went out — the prototype's success copy, unchanged;
+ *  3. an unknown address — the same success screen (Better Auth writes the
+ *     verification record for any address; the user is created on verify).
+ *
+ * Rendered server-side (react-dom/server) like the other UI tests: it pins
+ * structure and words, which is what drifted. The send-outcome decision is
+ * read through nextScreenAfterSend so the routing, not only the markup, is
+ * under test.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+// The auth client pulls Better Auth's browser bundle in; the screen only
+// awaits its magicLink result, so the test stubs it.
+vi.mock('@/auth/client', () => ({
+  authClient: { signIn: { magicLink: vi.fn() } },
+}));
+
+import { SignInFailed, SignInSent, SignInScreen, nextScreenAfterSend } from './sign-in-screen';
+
+const noop = () => {};
+
+describe('send-outcome routing (woc_er1)', () => {
+  it('lands a failed send on the failure screen, never the success screen', () => {
+    expect(nextScreenAfterSend(new Error('The sign-in email to x was not sent'))).toBe('failed');
+    expect(nextScreenAfterSend({ message: 'Resend declined' })).toBe('failed');
+  });
+
+  it('keeps a send that went out on the success screen', () => {
+    expect(nextScreenAfterSend(null)).toBe('sent');
+    expect(nextScreenAfterSend(undefined)).toBe('sent');
+  });
+});
+
+describe('the failure screen (woc_er1)', () => {
+  const html = renderToStaticMarkup(
+    <SignInFailed email="wren.castellanos@birdseed.example" onRetry={noop} />,
+  );
+
+  it('never renders the success copy', () => {
+    expect(html).not.toContain('Check your email');
+    expect(html).not.toContain('We sent a link');
+  });
+
+  it('says what happened, that nothing was lost, and one thing to do', () => {
+    expect(html).toContain('We couldn&#x27;t send the link');
+    expect(html).toContain('failed to send, so nothing went out');
+    expect(html).toContain('Nothing was lost');
+    expect(html).toContain('send the link again');
+  });
+
+  it('offers Try again and the Google option', () => {
+    expect(html).toContain('Try again');
+    expect(html).toContain('Continue with Google');
+  });
+
+  it('keeps the Next handoff on the Google link', () => {
+    const withNext = renderToStaticMarkup(
+      <SignInFailed email="wren.castellanos@birdseed.example" next="/inbox/all" onRetry={noop} />,
+    );
+    expect(withNext).toContain('/api/auth/google?next=%2Finbox%2Fall');
+  });
+});
+
+describe('the success screen (woc_er1, unchanged)', () => {
+  const html = renderToStaticMarkup(
+    <SignInSent email="wren.castellanos@birdseed.example" onUseDifferentEmail={noop} />,
+  );
+
+  it('keeps the prototype success copy', () => {
+    expect(html).toContain('Check your email');
+    expect(html).toContain('We sent a link to wren.castellanos@birdseed.example');
+    expect(html).toContain('It works once, for 15 minutes.');
+    expect(html).toContain('Use a different email');
+  });
+
+  it('renders no failure copy', () => {
+    expect(html).not.toContain("We couldn't send the link");
+    expect(html).not.toContain('Try again');
+  });
+});
+
+describe('the unknown-address path (woc_er1, unchanged)', () => {
+  // An address with no account takes the same send path: the verification
+  // record exists and the email goes out, so the success screen is exactly
+  // the seeded address's — no failure card, no different words.
+  const html = renderToStaticMarkup(
+    <SignInSent email="newcomer@no-account.example" onUseDifferentEmail={noop} />,
+  );
+
+  it('shows the same success screen as any other sent address', () => {
+    expect(html).toContain('Check your email');
+    expect(html).toContain('We sent a link to newcomer@no-account.example');
+    expect(html).toContain('It works once, for 15 minutes.');
+    expect(html).not.toContain("We couldn't send the link");
+  });
+});
+
+describe('the form (woc_er1, unchanged)', () => {
+  it('renders the form words and the Google option on first paint', () => {
+    const html = renderToStaticMarkup(<SignInScreen />);
+    expect(html).toContain('Sign in to Pigeon');
+    expect(html).toContain('Enter your email and we&#x27;ll send you a link.');
+    expect(html).toContain('Send link');
+    expect(html).toContain('Continue with Google');
+  });
+});

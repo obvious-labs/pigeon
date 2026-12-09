@@ -21,6 +21,7 @@ export default async function JoinPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  const search = await searchParams;
   const session = await readAuthSession();
   const detail = await getInvitationDetail(getDb(), id);
   if (!detail) {
@@ -59,11 +60,25 @@ export default async function JoinPage({
     // A signed-out click has just asked for the sign-in email (the action
     // redirects back with ?sent=1): the invitation is still live, so the
     // screen says the link is on its way — the sent words from /sign-in.
-    const params = await searchParams;
-    const sent = typeof params['sent'] === 'string';
+    const sent = typeof search['sent'] === 'string';
     return (
       <JoinScreen
         state={sent ? 'link-sent' : 'signed-out'}
+        invitationId={id}
+        inviterName={inviter}
+        email={invitation.email}
+        workspaceName={workspaceName}
+      />
+    );
+  }
+
+  // The accept action redirected here when the workspace has no open seat
+  // (B-4): the invitation stays live — the person can join once a seat
+  // opens — so the screen names the fix, not the used-or-expired words.
+  if (typeof search['full'] === 'string') {
+    return (
+      <JoinScreen
+        state="full"
         invitationId={id}
         inviterName={inviter}
         email={invitation.email}

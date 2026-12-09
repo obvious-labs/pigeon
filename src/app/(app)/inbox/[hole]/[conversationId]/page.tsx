@@ -15,7 +15,7 @@ import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conve
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { firstNameOf } from '@/core/shared/names';
 import { amiLiveConnectorsForOrganization } from '@/core/ami/connectors';
-import { flushDueDraftForConversation } from '@/core/ami/send';
+import { flushDueDraftForConversationWithinBudget } from '@/core/ami/send';
 import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
 import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {
@@ -62,8 +62,12 @@ export default async function ConversationPage({ params }: ConversationPageProps
   // before the screen reads the draft, so what renders is the true state
   // (the cron is the catch-all; this is the person's catch-up). The Gmail
   // connection rides the consent token and the Slack connection the bot
-  // token the callbacks stored (W-39, C-11).
-  await flushDueDraftForConversation(db, amiLiveConnectorsForOrganization, {
+  // token the callbacks stored (W-39, C-11). The flush races a render
+  // budget: its stale-send sweep is an UPDATE over sending drafts, and a
+  // lock another session holds on one must not suspend this render past
+  // the loading boundary (the stuck-Loading fix, 2026-12-09) — the
+  // dispatch cron is the catch-all when the budget loses.
+  await flushDueDraftForConversationWithinBudget(db, amiLiveConnectorsForOrganization, {
     organizationId,
     conversationId,
   });

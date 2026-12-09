@@ -1,0 +1,36 @@
+/* Spinner — the indeterminate progress ring, drawn from the tokens: the
+   violet action color on the quiet line track. Raw values live only in
+   tokens.css. */
+
+.pg-spinner {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.pg-spinner-ring {
+  animation: pg-spinner-turn var(--motion-cycle) linear infinite;
+}
+
+@keyframes pg-spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The label rides along for assistive tech only; the spinning ring is the
+   visible signal. */
+.pg-spinner-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-spinner-ring {
+    animation-duration: 4s; /* still visibly turning, but calm */
+  }
+}

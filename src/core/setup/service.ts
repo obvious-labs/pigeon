@@ -36,7 +36,11 @@ import {
   type ConnectorRow,
   type OrganizationRow,
 } from '@/data-access/setup';
-import { BUILTIN_PIGEONHOLES, seedAutonomyFor } from './builtin-pigeonholes';
+import {
+  BUILTIN_PIGEONHOLES,
+  builtinPigeonholeNameKey,
+  seedAutonomyFor,
+} from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
 import {
   isValidSupportAddress,
@@ -188,7 +192,7 @@ export async function ensureWorkspaceForUser(
       created.id,
       BUILTIN_PIGEONHOLES.map((hole, index) => ({
         name: hole.name,
-        nameKey: hole.key,
+        nameKey: builtinPigeonholeNameKey(hole.key),
         description: hole.description,
         color: hole.color,
         autonomy: hole.defaultAutonomy,

@@ -26,6 +26,7 @@ import {
   undoDraftSend,
 } from '@/data-access/inbox';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
+import { DeadlineError, raceDeadline } from '@/integrations/deadline';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import type { SlackConnector } from '@/integrations/slack/types';
 import type { StripeConnector } from '@/integrations/stripe/types';
@@ -310,7 +311,7 @@ export async function dispatchDueDrafts(
 }
 
 /** Flush any due pending send on one conversation before its screen renders. */
-export async function flushDueDraftForConversation(
+async function flushDueDraftForConversation(
   db: AnyDb,
   connectors: AmiSendConnectorsProvider,
   input: { organizationId: string; conversationId: string; now?: Date },
@@ -330,6 +331,39 @@ export async function flushDueDraftForConversation(
       now: at,
     });
   }
+}
+
+/**
+ * The render-path flush budget (the detail page's stuck-Loading fix,
+ * 2026-12-09): failStaleSendingDrafts is an UPDATE over sending drafts, so a
+ * row lock another session holds — the dispatch cron's own writes — suspends
+ * it with no deadline, and the page streamed its Loading shell forever: no
+ * failed request, no error, only revision polls. The flush is a person's
+ * catch-up, never load-bearing (the every-minute dispatch cron is the
+ * catch-all), so on the render path it races this budget and loses honestly:
+ * the screen renders whatever state is committed, and the cron owns the send.
+ */
+const FLUSH_RENDER_BUDGET_MS = 5_000;
+
+/**
+ * The flush a conversation screen may await: the full flush, raced against
+ * the render budget. A timeout leaves the due send to the dispatch cron and
+ * resolves — an await on the render path can delay a response, never
+ * suspend it (the deadline rule, integrations/deadline.ts).
+ */
+export async function flushDueDraftForConversationWithinBudget(
+  db: AnyDb,
+  connectors: AmiSendConnectorsProvider,
+  input: { organizationId: string; conversationId: string; now?: Date; budgetMs?: number },
+): Promise<void> {
+  await raceDeadline(
+    flushDueDraftForConversation(db, connectors, input),
+    input.budgetMs ?? FLUSH_RENDER_BUDGET_MS,
+    () => new DeadlineError('The send catch-up did not finish in time; rendering without it.'),
+  ).catch((error: unknown) => {
+    if (!(error instanceof DeadlineError)) throw error;
+    console.warn(`ami flush: render budget elapsed (${input.conversationId}).`, error);
+  });
 }
 
 export type TakeOverOutcome = 'taken' | 'not_found';

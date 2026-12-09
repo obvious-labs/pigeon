@@ -17,6 +17,8 @@ export interface ButtonProps {
   type?: 'button' | 'submit';
   /** Toggle buttons (autonomy pills) carry the pressed state. */
   pressed?: boolean;
+  /** While the action runs: a spinner, disabled, aria-busy; the label stays. */
+  busy?: boolean;
   disabled?: boolean;
   onClick?: () => void;
   style?: CSSProperties;
@@ -27,11 +29,17 @@ export interface ButtonProps {
 }
 
 /** Class string mirrors the prototypes' .pg-btn markup exactly. */
-export function buttonClass(tone: ButtonTone = 'primary', size: ButtonSize = 'md', pressed = false): string {
+export function buttonClass(
+  tone: ButtonTone = 'primary',
+  size: ButtonSize = 'md',
+  pressed = false,
+  busy = false,
+): string {
   const parts = ['pg-btn'];
   if (tone !== 'primary') parts.push(`pg-btn--${tone}`);
   if (size !== 'md') parts.push(`pg-btn--${size}`);
   if (pressed) parts.push('pg-btn--pressed');
+  if (busy) parts.push('pg-btn--busy');
   return parts.join(' ');
 }
 
@@ -40,6 +48,7 @@ export function Button({
   size = 'md',
   type = 'button',
   pressed,
+  busy,
   disabled,
   onClick,
   style,
@@ -50,15 +59,17 @@ export function Button({
   return (
     <button
       type={type}
-      className={[buttonClass(tone, size, pressed === true), className]
+      className={[buttonClass(tone, size, pressed === true, busy === true), className]
         .filter(Boolean)
         .join(' ')}
       aria-pressed={pressed === undefined ? undefined : pressed}
-      disabled={disabled}
+      aria-busy={busy || undefined}
+      disabled={disabled || busy}
       onClick={onClick}
       style={style}
       aria-label={ariaLabel}
     >
+      {busy ? <span className="pg-btn-spinner" aria-hidden="true" /> : null}
       {children}
     </button>
   );

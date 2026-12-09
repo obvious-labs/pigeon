@@ -5,6 +5,7 @@ import { Avatar } from '@design/components/Avatar';
 import { AmiStatus } from '@design/components/AmiStatus';
 import { Brand } from '@design/components/Brand';
 import { Button } from '@design/components/Button';
+import { Icon } from '@design/components/Icon';
 import { MenuItem } from '@design/components/Menu';
 import { Marker } from '@design/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
@@ -39,7 +40,7 @@ export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
       <div className="sheet-head">
         <h2 className="sheet-title">Pages</h2>
         <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>
-          <CloseIcon />
+          <Icon name="close" />
         </button>
       </div>
       <nav aria-label="Views">
@@ -128,7 +129,7 @@ export function MenuSheet({ person, onSignOut, onRename, onClose }: MenuSheetPro
         <span className="sheet-grab" aria-hidden="true" />
         <h2 className="sheet-title">Menu</h2>
         <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>
-          <CloseIcon />
+          <Icon name="close" />
         </button>
       </div>
       <h3 className="sheet-label">Workspace</h3>
@@ -161,76 +162,6 @@ export function MenuSheet({ person, onSignOut, onRename, onClose }: MenuSheetPro
 }
 
 type Sheet = 'pages' | 'menu' | 'find' | null;
-
-function CloseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-    >
-      <path d="M4 4l8 8M12 4l-8 8" />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      width="14"
-      height="14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 6l4 4 4-4" />
-    </svg>
-  );
-}
-
-function MenuBarsIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-    >
-      <path d="M3 4.5h10M3 8h10M3 11.5h10" />
-    </svg>
-  );
-}
-
-function FindIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      width="14"
-      height="14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-    >
-      <circle cx="7" cy="7" r="4.5" />
-      <path d="M10.5 10.5 L14 14" />
-    </svg>
-  );
-}
 
 /**
  * The phone frame (below 800px): the ink top bar with the brand and the
@@ -316,7 +247,7 @@ export function PhoneFrame({
           onClick={() => openSheet('pages')}
         >
           Pages
-          <ChevronIcon />
+          <Icon name="chevron-down" size={14} />
         </button>
       </div>
 
@@ -328,14 +259,14 @@ export function PhoneFrame({
           aria-expanded={sheet === 'find'}
           onClick={() => openSheet('find')}
         >
-          <FindIcon />
+          <Icon name="find" size={14} />
           Find
           <span className="phone-find-hint" aria-hidden="true">
             conversations, messages, pages
           </span>
         </button>
         <Button tone="secondary" onClick={() => openSheet('menu')}>
-          <MenuBarsIcon />
+          <Icon name="menu" />
           Menu
         </Button>
       </div>
@@ -381,7 +312,7 @@ export function PhoneFrame({
           <div className="sheet-head">
             <h2 className="sheet-title">Find</h2>
             <button type="button" className="sheet-close" aria-label="Close" onClick={close}>
-              <CloseIcon />
+              <Icon name="close" />
             </button>
           </div>
           {findSheet ?? (

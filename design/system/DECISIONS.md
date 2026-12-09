@@ -56,3 +56,43 @@ before asking the same question again.
   #333), untokened body sizes (15/17/18/20/21px) and website display sizes
   (26–110px) stay as the prototypes drew them and are listed in
   `DESIGN-SYSTEM.md`. The system does not redesign the prototypes.
+
+- **2026-12-09 — A red failure family, criteria-driven (woc_er8).** The
+  eleven prototypes draw no failure hue: their error screen renders in plain
+  ink on ground and their strongest state color is orange (warning). Rev 11
+  orders failure tones the prototypes never drew, so `tokens.css` gains
+  `--red` `#b3402e`, `--red-tint` `#f6e4df` and `--red-on-dark` `#f0a08e`,
+  following the green family's structure, with ink text on the tint as the
+  notice and chips draw it. Measured contrast on the surfaces it draws: ink
+  on tint 14.6:1, ground on red 5.1:1, tint on red 4.6:1, red-on-dark on ink
+  8.6:1. The generated Foundations/Color page picks the new tokens up at the
+  next `ds.mjs build` run (not rerun here; no extraction changed).
+
+- **2026-12-09 — ErrorState and GlobalErrorState, two surfaces of one
+  failure voice (woc_er8).** ErrorState composes EmptyState and draws the
+  same `.pg-empty` look because the prototype's app-error screen
+  (`answer.html#app-error`) draws exactly that markup; the concepts stay
+  separate (role default `alert`, the wording slots, its own contract
+  section) — a shared-root pair like Banner/PageBanner, not a copy. The
+  root boundary gets its own `GlobalErrorState` + `global-error.css` with
+  raw values on purpose: global-error replaces the whole document, so the
+  tokens and shell may be what failed. Button's busy spinner is
+  button-local styling (`currentColor`, 0.6s cycle, slowed under reduced
+  motion; the prototypes draw no spinner), ready to hand its internals to a
+  library Spinner if dsComponents1 ships one. The failure Toast stays
+  polite (`role="status"`); failures people must read and act on belong in
+  the failure Notice on the page.
+- **2026-12-09 — The six primitives the app was still hand-drawing (change order rev 10).**
+  Icon (the stroke glyphs close, chevron-down, menu, find, copied from the
+  prototype SVGs), Textarea (owning its "N of M" character counter via
+  maxLength), Skeleton, Spinner, Table (typed columns, real th/td) and
+  CountBadge (the sidebar's mono count, lifted from side-item.css). Skeleton
+  and Spinner have no prototype source — the prototypes draw no loading
+  state — so they are authored from the tokens' calm register: a pulse, no
+  shimmer; the violet arc on the line track. The AmiWaiting pattern composes
+  Card + Spinner + Skeleton for the Ask Ami long wait. The pigeon mark left
+  Brand.tsx as the exported PigeonMark so app views stop re-drawing it
+  inline. App call sites switched: PhoneFrame's four icons, the pigeonhole
+  description textarea, the billing invoice list (Table), the sidebar counts
+  (SideItem → CountBadge), and the pigeon marks on the auth, site and
+  connectors views.

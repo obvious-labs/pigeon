@@ -106,7 +106,7 @@ describe('onboarding release action (OD-9 S-2)', () => {
     const after = await listPigeonholes(db, organization.id);
     expect(after.find((hole) => hole.nameKey === 'urgent')?.autonomy).toBe('send');
     expect(after.find((hole) => hole.nameKey === 'billing')?.autonomy).toBe('ask_first');
-    expect(after.find((hole) => hole.nameKey === 'how_to')?.autonomy).toBe('ask_first');
+    expect(after.find((hole) => hole.nameKey === 'how-to')?.autonomy).toBe('ask_first');
     const state = await getSetupState(db, organization.id);
     expect(state?.finished).toBe(true);
   });

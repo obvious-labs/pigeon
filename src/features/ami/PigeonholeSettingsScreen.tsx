@@ -11,6 +11,7 @@ import { Field } from '@design/components/Field';
 import { Marker, type MarkerKind } from '@design/components/Marker';
 import { Segmented } from '@design/components/Segmented';
 import { Select } from '@design/components/Select';
+import { Textarea } from '@design/components/Textarea';
 import {
   RULE_MAX_LENGTH,
   autonomyGuide,
@@ -311,9 +312,8 @@ function PigeonholeDialog({
           </Field>
 
           <Field label="Description" id={descriptionId}>
-            <textarea
+            <Textarea
               id={descriptionId}
-              className="pg-input"
               rows={3}
               value={description}
               maxLength={RULE_MAX_LENGTH}
@@ -321,9 +321,6 @@ function PigeonholeDialog({
             />
           </Field>
           <div className="pigeonhole-settings-description-meta">
-            <span className="pg-t-data">
-              {description.length} of {RULE_MAX_LENGTH}
-            </span>
             <span className="pg-t-meta">
               Ami sorts by this description, so changing the words changes the sorting.
             </span>

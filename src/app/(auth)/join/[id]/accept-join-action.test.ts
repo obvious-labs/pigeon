@@ -28,12 +28,18 @@ vi.mock('@/core/team/service', () => ({ acceptInvitation: vi.fn() }));
 vi.mock('@/db', () => ({ getDb: () => ({}) }));
 vi.mock('@/env', () => ({ getEnv: () => ({ appUrl: 'http://localhost:3000' }) }));
 vi.mock('@/data-access/team', () => ({ getInvitationDetail: vi.fn() }));
+vi.mock('@/core/billing/connector', () => ({
+  defaultBillingConnector: vi.fn(async () => ({ billing: BILLING, mode: 'emulated' })),
+}));
 
 import { getInvitationDetail } from '@/core/team/data';
 import { acceptInvitation } from '@/core/team/service';
 import { readAuthSession } from '@/auth/session';
 
 import { acceptInvitationAction, joinInvitationAction } from './accept-join-action';
+
+/** The billing double the action passes to the service (B-6's sync seam). */
+const BILLING = { updateQuantity: vi.fn(async () => null) };
 
 function liveInvitation() {
   return {
@@ -141,13 +147,10 @@ describe('joinInvitationAction signed-out path (audit finding 1)', () => {
     await expectThrownRedirect('/inbox/all', () => joinInvitationAction('inv-1'));
 
     expect(authHandler).not.toHaveBeenCalled();
-    expect(acceptInvitation).toHaveBeenCalledWith(
-      {},
-      {
-        invitationId: 'inv-1',
-        actingEmail: 'owner@victim.example',
-      },
-    );
+    expect(acceptInvitation).toHaveBeenCalledWith({}, BILLING, {
+      invitationId: 'inv-1',
+      actingEmail: 'owner@victim.example',
+    });
   });
 });
 
@@ -166,13 +169,10 @@ describe('acceptInvitationAction (audit finding 1, acceptance c)', () => {
     // never a form field or the invitation's own.
     await expectThrownRedirect('/join/inv-1', () => acceptInvitationAction('inv-1'));
 
-    expect(acceptInvitation).toHaveBeenCalledWith(
-      {},
-      {
-        invitationId: 'inv-1',
-        actingEmail: 'attacker@evil.example',
-      },
-    );
+    expect(acceptInvitation).toHaveBeenCalledWith({}, BILLING, {
+      invitationId: 'inv-1',
+      actingEmail: 'attacker@evil.example',
+    });
   });
 
   it('a session lost between render and click finishes signing in first', async () => {

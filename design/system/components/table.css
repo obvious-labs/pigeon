@@ -1,0 +1,47 @@
+/* Table — a semantic data table. The prototypes draw no tables, so this is
+   authored from the tokens in their row register: hairline row tops, the
+   invoice row's 6px/18px rhythm (billing.css .bl-invoice). Raw values live
+   only in tokens.css. */
+
+.pg-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-md) var(--font-body);
+}
+
+.pg-table th {
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.pg-table th,
+.pg-table td {
+  padding: var(--space-1h) var(--space-4h) var(--space-1h) 0;
+  vertical-align: middle;
+}
+
+.pg-table th:first-child,
+.pg-table td:first-child {
+  padding-left: 0;
+}
+
+.pg-table th:last-child,
+.pg-table td:last-child {
+  padding-right: 0;
+}
+
+.pg-table tbody td {
+  border-top: var(--border);
+}
+
+.pg-table-sr {
+  /* The header row exists for assistive tech, not for the eye. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

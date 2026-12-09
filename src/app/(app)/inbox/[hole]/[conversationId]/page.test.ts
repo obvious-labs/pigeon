@@ -56,6 +56,12 @@ vi.mock('@/core/ami/send', () => ({
   flushDueDraftForConversation: async (...args: (typeof flush.calls)[number]) => {
     flush.calls.push(args);
   },
+  // The page awaits the budgeted flush; the underlying flush is the mocked
+  // one above. FLUSH_RENDER_BUDGET_MS is re-exported for the assertion.
+  flushDueDraftForConversationWithinBudget: async (...args: (typeof flush.calls)[number]) => {
+    flush.calls.push(args);
+  },
+  FLUSH_RENDER_BUDGET_MS: 5_000,
 }));
 
 vi.mock('@/core/conversations/detail', () => ({
