@@ -11,6 +11,7 @@ import { Stat } from '@design/components/Stat';
 import { Switch } from '@design/components/Switch';
 import { Toast } from '@design/components/Toast';
 import { RULE_MAX_LENGTH } from '@/core/ami/settings';
+import type { ActionResult } from '@/core/shared/action-result';
 import './ami.css';
 
 /** The rule-refusal words the prototype draws (W-44). */
@@ -65,7 +66,7 @@ export interface AmiScreenProps {
   onPause: () => Promise<void>;
   onResume: () => Promise<void>;
   setAutonomy: (pigeonholeId: string, level: string) => Promise<void>;
-  addRule: (text: string) => Promise<{ error?: string }>;
+  addRule: (text: string) => Promise<ActionResult<null>>;
   removeRule: (ruleId: string) => Promise<void>;
 }
 
@@ -155,7 +156,7 @@ export function AmiScreen({
       return;
     }
     const result = await addRule(text);
-    if (result.error) {
+    if (!result.ok) {
       setRuleError(result.error);
       return;
     }

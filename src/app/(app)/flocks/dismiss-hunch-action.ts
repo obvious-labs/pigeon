@@ -1,6 +1,7 @@
 'use server';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { dismissHunchForever } from '@/core/flocks/service';
 
 /**
@@ -10,7 +11,11 @@ import { dismissHunchForever } from '@/core/flocks/service';
  */
 export async function dismissHunchAction(
   hunchId: string,
-): Promise<{ ok: boolean; sampleSize: number }> {
+): Promise<ActionResult<{ sampleSize: number }>> {
   const { db, organizationId } = await requireWorkspaceContext();
-  return dismissHunchForever(db, { organizationId, hunchId });
+  const result = await dismissHunchForever(db, { organizationId, hunchId });
+  if (!result.ok) {
+    return actionFail('That hunch was already dismissed.');
+  }
+  return actionOk({ sampleSize: result.sampleSize });
 }

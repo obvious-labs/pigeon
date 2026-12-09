@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@design/components/Button';
 import { Field } from '@design/components/Field';
 import { LINK_AN_ISSUE_LABEL, UNKNOWN_ISSUE_COPY } from '../../core/flocks/copy';
+import type { ActionResult } from '@/core/shared/action-result';
 
 /**
  * The linked issue card's form (K-6): a repo and a number, validated
@@ -22,7 +23,7 @@ export function LinkIssueForm({
     flockId: string,
     repo: string,
     issueNumber: number,
-  ) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  ) => Promise<ActionResult<{ repo: string; issueNumber: number; issueStatus: string }>>;
 }) {
   const [repo, setRepo] = useState(defaultRepo);
   const [number, setNumber] = useState('');
@@ -40,7 +41,7 @@ export function LinkIssueForm({
     const result = await link(flockId, repo.trim(), parsed);
     setBusy(false);
     if (!result.ok) {
-      setError(result.reason);
+      setError(result.error);
       return;
     }
     // The page re-renders with the linked issue and its progress.

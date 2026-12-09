@@ -9,6 +9,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   connectChatWidget,
   connectNotion,
@@ -26,39 +27,38 @@ import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
 import { getEnv } from '@/env';
 
-export interface ConnectResult {
-  ok: boolean;
+/** What a connector action hands back: a status line, a redirect, or an error. */
+export interface ConnectPayload {
   /** When set, the browser navigates to the provider's consent or install page. */
   url?: string;
   /** The page's status line after the action lands. */
   notice?: string;
-  error?: string;
 }
 
 /** W-52: Connect Gmail. Reuses the setup flow's consent start, unchanged. */
-export async function connectGmailAction(): Promise<ConnectResult> {
+export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const env = getEnv();
   const supportAddress = await loadSupportAddress(db, organizationId);
   if (!supportAddress) {
-    return { ok: false, error: 'Set the support address in setup first, then connect Gmail here.' };
+    return actionFail('Set the support address in setup first, then connect Gmail here.');
   }
   const consent = await startGmailConsent(db, {
     env,
     organizationId,
     supportAddress,
   });
-  if (!consent.ok) return { ok: false, error: consent.error };
-  return { ok: true, url: consent.url };
+  if (!consent.ok) return actionFail(consent.error);
+  return actionOk({ url: consent.url });
 }
 
 /** W-53: Connect Slack. Redirects to the Slack app when configured; the double connects in place. */
-export async function connectSlackAction(): Promise<ConnectResult> {
+export async function connectSlackAction(): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const env = getEnv();
   const start = startSlackConnect(env, organizationId);
-  if (start.mode === 'redirect') return { ok: true, url: start.url };
-  if (start.mode === 'unconfigured') return { ok: false, error: start.reason };
+  if (start.mode === 'redirect') return actionOk({ url: start.url });
+  if (start.mode === 'unconfigured') return actionFail(start.reason);
   const done = await completeSlackConnect(db, env, {
     organizationId,
     state: 'emulated',
@@ -66,16 +66,16 @@ export async function connectSlackAction(): Promise<ConnectResult> {
     connectedById: userId,
     redirectUri: `${env.appUrl}/api/connectors/slack/callback`,
   });
-  if (!done.ok) return { ok: false, error: done.reason };
+  if (!done.ok) return actionFail(done.reason);
   revalidatePath('/connectors');
-  return { ok: true, notice: done.notice ?? undefined };
+  return actionOk({ notice: done.notice ?? undefined });
 }
 
 /** W-54: Connect Stripe with a pasted key. The refusal comes back as the field's error. */
 export async function connectStripeAction(
   _state: unknown,
   formData: FormData,
-): Promise<{ error?: string }> {
+): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const key = String(formData.get('key') ?? '');
   const result = await connectStripe(db, getEnv(), {
@@ -83,71 +83,71 @@ export async function connectStripeAction(
     key,
     connectedById: userId,
   });
-  if (!result.ok) return { error: result.reason };
+  if (!result.ok) return actionFail(result.reason);
   revalidatePath('/connectors');
-  return {};
+  return actionOk(null);
 }
 
 /** W-55: Connect Notion through its read-only double. */
-export async function connectNotionAction(): Promise<ConnectResult> {
+export async function connectNotionAction(): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const result = await connectNotion(db, { organizationId, connectedById: userId });
-  if (!result.ok) return { ok: false, error: result.reason };
+  if (!result.ok) return actionFail(result.reason);
   revalidatePath('/connectors');
-  return { ok: true };
+  return actionOk({});
 }
 
 /** W-56: Connect GitHub. Sends the workspace to the installed app's install
  * page with a signed, workspace-bound state for the callback to verify. */
-export async function connectGithubAction(): Promise<ConnectResult> {
+export async function connectGithubAction(): Promise<ActionResult<ConnectPayload>> {
   const { organizationId } = await requireWorkspaceContext();
   const start = startGithubConnect(getEnv(), organizationId);
-  if (start.mode === 'unconfigured') return { ok: false, error: start.reason };
-  return { ok: true, url: start.url };
+  if (start.mode === 'unconfigured') return actionFail(start.reason);
+  return actionOk({ url: start.url });
 }
 
 /** W-57: Connect the chat widget, generating its snippet key. */
-export async function connectChatWidgetAction(): Promise<ConnectResult> {
+export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await connectChatWidget(db, { organizationId, connectedById: userId });
   revalidatePath('/connectors');
-  return { ok: true };
+  return actionOk({});
 }
 
 /** W-58: Disconnect. Every dialog passes the kind; unknown kinds are refused. */
-export async function disconnectAction(formData: FormData): Promise<ConnectResult> {
+export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const kind = String(formData.get('kind') ?? '');
-  if (!isConnectorKind(kind)) return { ok: false, error: 'Unknown connector.' };
+  if (!isConnectorKind(kind)) return actionFail('Unknown connector.');
   await disconnectConnector(db, { organizationId, kind });
   revalidatePath('/connectors');
-  return { ok: true };
+  return actionOk(null);
 }
 
 /** W-57: save the allowed sites. */
 export async function saveWidgetSitesAction(
   _state: unknown,
   formData: FormData,
-): Promise<{ ok: boolean; notice?: string; error?: string }> {
+): Promise<ActionResult<{ notice?: string }>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const text = String(formData.get('sites') ?? '');
   const result = await saveWidgetSites(db, { organizationId, text });
   revalidatePath('/connectors');
-  if (!result.ok) return { ok: false, error: result.message };
-  return { ok: true, notice: result.notice };
+  if (!result.ok) return actionFail(result.message);
+  return actionOk({ notice: result.notice });
 }
 
 /** W-57: save the starter prompts. */
 export async function saveStarterPromptsAction(
   _state: unknown,
   formData: FormData,
-): Promise<{ ok: boolean; notice?: string; error?: string }> {
+): Promise<ActionResult<{ notice?: string }>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const text = String(formData.get('prompts') ?? '');
   const result = await saveStarterPrompts(db, { organizationId, text });
   revalidatePath('/connectors');
-  if (!result.ok) return { ok: false, error: result.message };
-  return { ok: true, notice: 'Saved.' };
+  if (!result.ok) return actionFail(result.message);
+  return actionOk({ notice: 'Saved.' });
 }
 
 /**
@@ -160,11 +160,13 @@ export async function saveStarterPromptsAction(
  *
  * @public — used by the checkers' recipe, not by app code.
  */
-export async function revokeConnectorAction(formData: FormData): Promise<ConnectResult> {
+export async function revokeConnectorAction(
+  formData: FormData,
+): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const kind = String(formData.get('kind') ?? '');
-  if (!isConnectorKind(kind)) return { ok: false, error: 'Unknown connector.' };
+  if (!isConnectorKind(kind)) return actionFail('Unknown connector.');
   await markConnectorNeedsAttention(db, { organizationId, kind });
   revalidatePath('/connectors');
-  return { ok: true };
+  return actionOk({});
 }

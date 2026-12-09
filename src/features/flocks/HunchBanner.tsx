@@ -13,6 +13,7 @@ import {
   hunchDismissedNotice,
   HUNCH_DISMISSED_FOREVER,
 } from '../../core/flocks/copy';
+import type { ActionResult } from '@/core/shared/action-result';
 import './flocks.css';
 
 export interface HunchBannerProps {
@@ -21,10 +22,8 @@ export interface HunchBannerProps {
   /** The banner's second line: what the messages look like. */
   line: string;
   /** The app edge's two actions, passed down so features import no app code. */
-  makeFlock: (
-    hunchId: string,
-  ) => Promise<{ ok: true; title: string; people: number } | { ok: false }>;
-  dismissHunch: (hunchId: string) => Promise<{ ok: boolean; sampleSize: number }>;
+  makeFlock: (hunchId: string) => Promise<ActionResult<{ title: string; people: number }>>;
+  dismissHunch: (hunchId: string) => Promise<ActionResult<{ sampleSize: number }>>;
 }
 
 /**
@@ -53,7 +52,7 @@ export function HunchBanner({
     try {
       const result = await makeFlock(hunchId);
       if (result.ok) {
-        setNotice(flockMadeNotice(result.title, result.people));
+        setNotice(flockMadeNotice(result.data.title, result.data.people));
         router.refresh();
         return;
       }
@@ -69,7 +68,7 @@ export function HunchBanner({
       const result = await dismissHunch(hunchId);
       setNotice(
         [
-          hunchDismissedNotice(result.ok ? result.sampleSize : sampleSize),
+          hunchDismissedNotice(result.ok ? result.data.sampleSize : sampleSize),
           HUNCH_DISMISSED_FOREVER,
         ].join(' '),
       );

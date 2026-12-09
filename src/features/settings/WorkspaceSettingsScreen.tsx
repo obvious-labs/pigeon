@@ -7,13 +7,14 @@ import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
 import { Field } from '@design/components/Field';
 import { renameFormState } from './view';
+import type { ActionResult } from '@/core/shared/action-result';
 import './workspace-settings.css';
 
 export interface WorkspaceSettingsScreenProps {
   /** The workspace's current name, prefilled. */
   currentName: string;
   /** The app edge's rename server action (W-49), passed down so features import no app code. */
-  rename: (name: string) => Promise<{ error?: string }>;
+  rename: (name: string) => Promise<ActionResult<null>>;
 }
 
 /**
@@ -36,7 +37,7 @@ export function WorkspaceSettingsScreen({ currentName, rename }: WorkspaceSettin
     setSaving(true);
     try {
       const result = await rename(name);
-      if (result.error) {
+      if (!result.ok) {
         setError(result.error);
         return;
       }

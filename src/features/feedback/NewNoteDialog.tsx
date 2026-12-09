@@ -7,12 +7,12 @@ import { Button } from '@design/components/Button';
 import { Dialog, DialogScrim } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
 import { EMPTY_NOTE_ERROR } from '@/core/feedback/copy';
-import type { SendNoteOutcome } from '@/core/feedback/feedback';
+import type { ActionResult } from '@/core/shared/action-result';
 import './feedback.css';
 
 export interface NewNoteDialogProps {
   /** The app edge's server action, passed down so features import no app code. */
-  sendNote: (body: string) => Promise<SendNoteOutcome>;
+  sendNote: (body: string) => Promise<ActionResult<null>>;
 }
 
 /**
@@ -44,7 +44,7 @@ export function NewNoteDialog({ sendNote }: NewNoteDialogProps) {
     try {
       const result = await sendNote(body);
       if (!result.ok) {
-        setError(result.message);
+        setError(result.error);
         return;
       }
       close();

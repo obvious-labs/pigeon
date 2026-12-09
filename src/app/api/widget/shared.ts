@@ -40,7 +40,10 @@ const emailBody = z.object({
   visitorToken,
   conversationId: z.string().min(1),
   // Same deliberately plain rule the consent screen runs (core/shared/text).
-  email: z.string().trim().regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
+  email: z
+    .string()
+    .trim()
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
 });
 
 /** One parsed widget body, narrowed to the words the route's domain call takes. */

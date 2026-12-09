@@ -18,6 +18,7 @@ import {
 } from './navigation';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import { Marker } from '@design/components/Marker';
+import type { ActionResult } from '@/core/shared/action-result';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
 
@@ -37,7 +38,7 @@ export interface SidebarProps {
   /** Resumes Ami from the paused status line (W-43). */
   onResumeAmi?: () => Promise<void>;
   /** Renames the workspace from the account menu's dialog (W-49). */
-  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
+  onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
 }
 
 /**

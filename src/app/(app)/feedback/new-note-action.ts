@@ -1,11 +1,13 @@
 'use server';
 
-import { requireWorkspaceContext } from '@/auth/workspace';
-import { EMPTY_NOTE_ERROR } from '@/core/feedback/copy';
-import { createTeamNote, type SendNoteOutcome } from '@/core/feedback/feedback';
-import { deliverTeamNote } from '@/core/feedback/delivery';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
+
+import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import { EMPTY_NOTE_ERROR } from '@/core/feedback/copy';
+import { createTeamNote } from '@/core/feedback/feedback';
+import { deliverTeamNote } from '@/core/feedback/delivery';
 
 /**
  * The "Send note" server action (W-82): the app edge for one note. The
@@ -16,7 +18,7 @@ import { revalidatePath } from 'next/cache';
  * (woc_feedbackDeliv1) runs in `after()` — decision 0007's serverless
  * primitive — so a delivery failure can never break or slow the submission.
  */
-export async function createFeedbackNoteAction(body: string): Promise<SendNoteOutcome> {
+export async function createFeedbackNoteAction(body: string): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const result = await createTeamNote(db, {
     organizationId,
@@ -24,9 +26,9 @@ export async function createFeedbackNoteAction(body: string): Promise<SendNoteOu
     body,
   });
   if (!result.ok) {
-    return { ok: false, reason: 'empty', message: EMPTY_NOTE_ERROR };
+    return actionFail(EMPTY_NOTE_ERROR);
   }
   revalidatePath('/feedback');
   after(() => deliverTeamNote(db, result.note));
-  return { ok: true };
+  return actionOk(null);
 }

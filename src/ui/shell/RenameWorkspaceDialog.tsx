@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@design/components/Button';
 import { Dialog, DialogScrim } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
+import type { ActionResult } from '@/core/shared/action-result';
 
 /**
  * The "Rename workspace" dialog (W-49), the tune prototype's exact words:
@@ -20,7 +21,7 @@ export function RenameWorkspaceDialog({
   onClose,
 }: {
   currentName: string;
-  rename: (name: string) => Promise<{ error?: string }>;
+  rename: (name: string) => Promise<ActionResult<null>>;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -33,7 +34,7 @@ export function RenameWorkspaceDialog({
     setSaving(true);
     try {
       const result = await rename(name);
-      if (result.error) {
+      if (!result.ok) {
         setError(result.error);
         return;
       }

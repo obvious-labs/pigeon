@@ -7,8 +7,7 @@
  * dialog or banner draws.
  */
 export type ActionResult<T> =
-  | { ok: true; data: T; url?: string; notice?: string }
-  | { ok: false; error: string };
+  { ok: true; data: T; url?: string; notice?: string } | { ok: false; error: string };
 
 /** A succeeded action carrying `data` (and any navigation or notice). */
 export function actionOk<T>(

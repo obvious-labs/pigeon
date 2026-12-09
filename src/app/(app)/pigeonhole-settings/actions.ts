@@ -9,6 +9,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   addPigeonhole,
   editPigeonhole,
@@ -21,16 +22,11 @@ import { liveVerdict } from '@/core/ami/sandbox';
 import { defaultAmiModel } from '@/core/conversations/visitor';
 import { featureRequestOwnerId, listPigeonholes } from '@/data-access/setup';
 
-/** The result a dialog draws: either nothing or one error line. */
-export interface SettingsActionResult {
-  error?: string;
-}
-
 export async function addPigeonholeAction(input: {
   name: string;
   description: string;
   goesTo: string | null;
-}): Promise<SettingsActionResult> {
+}): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   try {
     await addPigeonhole(db, {
@@ -42,14 +38,14 @@ export async function addPigeonholeAction(input: {
     });
   } catch (error) {
     if (error instanceof PigeonholeNameTakenError) {
-      return { error: error.message };
+      return actionFail(error.message);
     }
     throw error;
   }
   revalidatePath('/pigeonhole-settings');
   revalidatePath('/ami');
   revalidatePath('/inbox/all');
-  return {};
+  return actionOk(null);
 }
 
 export async function editPigeonholeAction(input: {
@@ -58,7 +54,7 @@ export async function editPigeonholeAction(input: {
   description: string;
   goesTo: string | null;
   autonomy: string;
-}): Promise<SettingsActionResult> {
+}): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   try {
     await editPigeonhole(db, {
@@ -72,30 +68,30 @@ export async function editPigeonholeAction(input: {
     });
   } catch (error) {
     if (error instanceof PigeonholeNameTakenError) {
-      return { error: error.message };
+      return actionFail(error.message);
     }
     throw error;
   }
   revalidatePath('/pigeonhole-settings');
   revalidatePath('/ami');
   revalidatePath('/inbox/all');
-  return {};
+  return actionOk(null);
 }
 
-export async function renameWorkspaceAction(name: string): Promise<SettingsActionResult> {
+export async function renameWorkspaceAction(name: string): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   try {
     await renameWorkspace(db, { organizationId, name, userId: userId });
   } catch (error) {
     if (error instanceof WorkspaceNameEmptyError) {
-      return { error: error.message };
+      return actionFail(error.message);
     }
     throw error;
   }
   // Every screen reads the workspace name from the one organization row,
   // so the whole app re-renders with the new name (W-49).
   revalidatePath('/', 'layout');
-  return {};
+  return actionOk(null);
 }
 
 /**
@@ -103,7 +99,7 @@ export async function renameWorkspaceAction(name: string): Promise<SettingsActio
  * the prototype's description, owned by the Feature request hole's owner
  * (the teammate the suggestion names), starting at Draft only.
  */
-export async function addSuggestedPigeonholeAction(): Promise<SettingsActionResult> {
+export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const ownerId = await featureRequestOwnerId(db, organizationId);
   try {
@@ -118,14 +114,14 @@ export async function addSuggestedPigeonholeAction(): Promise<SettingsActionResu
     if (error instanceof PigeonholeNameTakenError) {
       // Another visitor added the hole between render and click; the
       // banner's own predicate hides it on the next render.
-      return {};
+      return actionOk(null);
     }
     throw error;
   }
   revalidatePath('/pigeonhole-settings');
   revalidatePath('/ami');
   revalidatePath('/inbox/all');
-  return {};
+  return actionOk(null);
 }
 
 /** The sorting sandbox's live sort (W-48): the workspace's own Ami model. */

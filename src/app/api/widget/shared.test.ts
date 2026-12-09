@@ -17,15 +17,19 @@ describe('parseWidgetBody (OD4-09)', () => {
   });
 
   it('parses a handoff body with its conversation id', () => {
-    expect(
-      parseWidgetBody('handoff', { visitorToken: 'v1', conversationId: 'c1' }),
-    ).toEqual({ kind: 'handoff', visitorToken: 'v1', conversationId: 'c1' });
+    expect(parseWidgetBody('handoff', { visitorToken: 'v1', conversationId: 'c1' })).toEqual({
+      kind: 'handoff',
+      visitorToken: 'v1',
+      conversationId: 'c1',
+    });
   });
 
   it('parses a fallback body with its conversation id', () => {
-    expect(
-      parseWidgetBody('fallback', { visitorToken: 'v1', conversationId: 'c1' }),
-    ).toEqual({ kind: 'fallback', visitorToken: 'v1', conversationId: 'c1' });
+    expect(parseWidgetBody('fallback', { visitorToken: 'v1', conversationId: 'c1' })).toEqual({
+      kind: 'fallback',
+      visitorToken: 'v1',
+      conversationId: 'c1',
+    });
   });
 
   it('parses an email body, trimming the address', () => {
@@ -35,7 +39,12 @@ describe('parseWidgetBody (OD4-09)', () => {
         conversationId: 'c1',
         email: ' wren@example.com ',
       }),
-    ).toEqual({ kind: 'email', visitorToken: 'v1', conversationId: 'c1', email: 'wren@example.com' });
+    ).toEqual({
+      kind: 'email',
+      visitorToken: 'v1',
+      conversationId: 'c1',
+      email: 'wren@example.com',
+    });
   });
 
   it.each([
@@ -59,7 +68,9 @@ describe('parseWidgetBody (OD4-09)', () => {
     ['a non-string email', 42],
     ['a missing email', undefined],
   ])('rejects an email body with %s', (_what, email) => {
-    expect(parseWidgetBody('email', { visitorToken: 'v1', conversationId: 'c1', email })).toBeNull();
+    expect(
+      parseWidgetBody('email', { visitorToken: 'v1', conversationId: 'c1', email }),
+    ).toBeNull();
   });
 
   it('rejects an array body (the cast the routes used to trust)', () => {

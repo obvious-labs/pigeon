@@ -7,40 +7,51 @@
  * the domain layer, so the activity log stays the one record (W-42).
  */
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   addHouseRule,
+  AUTONOMY_LEVELS,
   pauseAmi,
   removeHouseRule,
   resumeAmi,
   RuleLimitReachedError,
   RuleTooLongError,
+  RULE_MAX_LENGTH,
   setPigeonholeAutonomy,
 } from '@/core/ami/settings';
 import { listPigeonholesWithOwners } from '@/data-access/ami';
 
-/** The action result the rule form draws: either nothing or one error line. */
-export interface RuleActionResult {
-  error?: string;
-}
+/** The Ami screen's house-rule text (T6): trimmed, never empty, never over the cap. */
+const HouseRuleInput = z.string().trim().min(1).max(RULE_MAX_LENGTH);
 
-export async function addHouseRuleAction(text: string): Promise<RuleActionResult> {
+/** The autonomy pills' levels (W-46): the domain's own closed set. */
+const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
+
+export async function addHouseRuleAction(text: string): Promise<ActionResult<null>> {
+  const parsed = HouseRuleInput.safeParse(text);
+  if (!parsed.success) {
+    // The domain's own refusal words: the field cap is the same rule core
+    // enforces (the client pre-checks it before the action runs).
+    return actionFail(new RuleTooLongError().message);
+  }
   const { db, organizationId, userId } = await requireWorkspaceContext();
   try {
     await addHouseRule(db, {
       organizationId,
       userId: userId,
-      text,
+      text: parsed.data,
     });
   } catch (error) {
     if (error instanceof RuleTooLongError || error instanceof RuleLimitReachedError) {
-      return { error: error.message };
+      return actionFail(error.message);
     }
     throw error;
   }
   revalidatePath('/ami');
-  return {};
+  return actionOk(null);
 }
 
 export async function removeHouseRuleAction(ruleId: string): Promise<void> {
@@ -63,6 +74,11 @@ export async function resumeAmiAction(): Promise<void> {
 
 export async function setAutonomyAction(pigeonholeId: string, level: string): Promise<void> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
+  // Zod, not a cast (OD4-09): an unknown level never reaches the domain's
+  // own guard.
+  if (!AutonomyLevelInput.safeParse(level).success) {
+    throw new Error(`Unknown autonomy level: ${level}`);
+  }
   // The log line names the hole; the caller passes its id and the name
   // comes from the workspace's own rows.
   const holes = await listPigeonholesWithOwners(db, organizationId);

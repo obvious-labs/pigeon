@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar';
 import { currentPigeonholeSlug, type ShellSidebarCounts } from './navigation';
 import type { ShellPerson } from './account';
 import type { SidebarActiveView } from './Sidebar';
+import type { ActionResult } from '@/core/shared/action-result';
 import './shell.css';
 
 export type { SidebarActiveView } from './Sidebar';
@@ -26,7 +27,7 @@ export interface AppShellProps {
   /** Resumes Ami from the paused status line and the menus (W-43). */
   onResumeAmi?: () => Promise<void>;
   /** Renames the workspace from either menu's dialog (W-49). */
-  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
+  onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
   children: ReactNode;
 }
 

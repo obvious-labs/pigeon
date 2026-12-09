@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@design/components/Button';
 import { RETRY_MISSED_NOTES_LABEL } from '../../core/flocks/copy';
+import type { ActionResult } from '@/core/shared/action-result';
 
 /**
  * The partial card's retry affordance (K-11): one button sends the same
@@ -16,7 +17,7 @@ export function RetryMissedNotes({
 }: {
   flockId: string;
   missedCount: number;
-  retry: (flockId: string) => Promise<{ ok: boolean; sent?: number; failed?: number }>;
+  retry: (flockId: string) => Promise<ActionResult<{ sent: number; failed: number }>>;
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -26,13 +27,13 @@ export function RetryMissedNotes({
     const result = await retry(flockId);
     setBusy(false);
     if (!result.ok) {
-      setNotice('The retry could not run. Try again.');
+      setNotice(result.error);
       return;
     }
     setNotice(
-      result.failed && result.failed > 0
-        ? `${result.sent} of the missed notes went out. ${result.failed} still could not be delivered.`
-        : `The missed notes went out. All ${result.sent} were delivered.`,
+      result.data.failed > 0
+        ? `${result.data.sent} of the missed notes went out. ${result.data.failed} still could not be delivered.`
+        : `The missed notes went out. All ${result.data.sent} were delivered.`,
     );
   }
 

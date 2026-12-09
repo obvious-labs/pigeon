@@ -11,6 +11,7 @@ import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import type { ShellSidebarCounts } from './AppShell';
+import type { ActionResult } from '@/core/shared/action-result';
 import './shell.css';
 
 export interface PagesSheetProps {
@@ -249,7 +250,7 @@ export interface PhoneFrameProps {
   /** Resumes Ami from the paused status in the Pages sheet (W-43). */
   onResumeAmi?: () => Promise<void>;
   /** Renames the workspace from the Menu sheet's dialog (W-49). */
-  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
+  onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
 }
 
 export function PhoneFrame({
