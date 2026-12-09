@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { WidgetChat, replyToastCopy, widgetTagline } from './WidgetChat';
+import { WidgetChat, replyToastCopy, widgetLabel, widgetTagline } from './WidgetChat';
 
 function render(
   authorization:
@@ -112,6 +112,23 @@ describe('the tagline follows the widget key’s organization (checker finding B
     // The apostrophe between the name and ’s must stay curly (U+2019).
     expect(widgetTagline('Anything')).toContain('’');
     expect(widgetTagline('Anything')).not.toContain("'s");
+  });
+});
+
+describe('the accessible label follows the widget key’s organization', () => {
+  it('names the connector’s workspace in the a11y tree, not the demo workspace', () => {
+    const html = render({ allowed: true }, 'Trypigeon');
+    expect(html).toContain('aria-label="Chat with Trypigeon"');
+    expect(html).not.toContain('aria-label="Chat with Bird Seed"');
+  });
+
+  it('keeps the Bird Seed demo widget announcing Chat with Bird Seed', () => {
+    const html = render({ allowed: true }, 'Bird Seed');
+    expect(html).toContain('aria-label="Chat with Bird Seed"');
+  });
+
+  it('derives the label from the name with the same fallback as the tagline', () => {
+    expect(widgetLabel('Trypigeon')).toBe('Chat with Trypigeon');
   });
 });
 

@@ -59,6 +59,17 @@ const STARTERS = [
 export function widgetTagline(organizationName: string): string {
   return `${organizationName}’s AI agent. A person is one tap away.`;
 }
+
+/**
+ * The section's accessible name: "Chat with {workspace}". It follows the
+ * widget key's connector organization like the tagline, so the a11y tree
+ * never names another workspace than the one on screen (the frame's
+ * prototype default is Bird Seed only because that prototype was cut
+ * there).
+ */
+export function widgetLabel(organizationName: string): string {
+  return `Chat with ${organizationName}`;
+}
 /** The offer under an answer at Send (C-7). */
 const THANKS_COPY = 'Thanks, that works';
 const TALK_COPY = 'Talk to a person';
@@ -371,7 +382,7 @@ export function WidgetChat({
       onClose={closeChat}
       title="Ami"
       tagline={widgetTagline(organizationName)}
-      label="Chat with Bird Seed"
+      label={widgetLabel(organizationName)}
       onSubmit={onSubmit}
       actions={
         phase === 'person' ? (
