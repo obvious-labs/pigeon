@@ -2,19 +2,13 @@ import type { ReactNode } from 'react';
 
 import { PhoneFrame } from './PhoneFrame';
 import { Sidebar } from './Sidebar';
-import { currentPigeonholeSlug } from './navigation';
+import { currentPigeonholeSlug, type ShellSidebarCounts } from './navigation';
 import type { ShellPerson } from './account';
 import type { SidebarActiveView } from './Sidebar';
 import './shell.css';
 
 export type { SidebarActiveView } from './Sidebar';
-
-/** Live workspace data the shell renders instead of the demo numbers. */
-export interface ShellSidebarCounts {
-  /** Open conversations in the whole workspace (the Inbox view's count). */
-  inboxOpen: number;
-  holes: { id: string; name: string; slug: string; open: number }[];
-}
+export type { ShellSidebarCounts } from './navigation';
 
 export interface AppShellProps {
   /** The pathname from the page, so the shell can mark the current item. */

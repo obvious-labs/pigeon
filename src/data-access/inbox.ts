@@ -3,7 +3,7 @@
  * `organizationId` and filters on it — scope by construction, never by
  * remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -500,6 +500,44 @@ export async function listPigeonholesWithCounts(
   return Promise.all(
     holes.map(async (hole) => ({ hole, open: await countQueue(db, organizationId, hole.id) })),
   );
+}
+
+/**
+ * Ami's active drafts — written or in the undo window — for the sidebar's Ami
+ * count (W-12, W-63). The draft carries no org column, so the count joins the
+ * conversation it belongs to; the join is what scopes it.
+ */
+export async function countActiveAmiDrafts(db: AnyDb, organizationId: string): Promise<number> {
+  const rows = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(amiDraft)
+    .innerJoin(conversation, eq(amiDraft.conversationId, conversation.id))
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        inArray(amiDraft.status, ['draft', 'pending_send']),
+      ),
+    );
+  return rows[0]?.n ?? 0;
+}
+
+/** Replies Ami sent by itself since `since` — the Ami status line's day count (W-63). */
+export async function countAmiSentSince(
+  db: AnyDb,
+  organizationId: string,
+  since: Date,
+): Promise<number> {
+  const rows = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(message)
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        eq(message.sentByType, 'ami'),
+        gte(message.createdAt, since),
+      ),
+    );
+  return rows[0]?.n ?? 0;
 }
 
 /** Shooed never reaches the inbox; this reads the Shooed queue alone (W-13, W-48). */

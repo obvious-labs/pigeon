@@ -1,0 +1,59 @@
+/**
+ * The signed-in shell's live counts (W-13, W-63): every number the sidebar
+ * and the phone frame draw, computed from the workspace's own rows. A fresh
+ * workspace reads zeros everywhere; the shell's static demo numbers exist
+ * only for previews that pass no counts at all.
+ */
+import { getInboxSidebar } from '@/core/conversations/queue';
+import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
+import { countFlocksInAir } from '@/data-access/flocks';
+import { countConnectors } from '@/data-access/setup';
+import type { AnyDb } from '@/data-access/types';
+
+export interface ShellCounts {
+  /** Open conversations in the whole workspace (the Inbox view's count). */
+  inboxOpen: number;
+  holes: { id: string; name: string; slug: string; open: number }[];
+  flocksInAir: number;
+  amiDrafts: number;
+  connectorsConnected: number;
+  connectorsTotal: number;
+  /** Replies Ami sent by itself during `now`'s UTC day (the status line). */
+  amiAnsweredToday: number;
+}
+
+function startOfUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/**
+ * One round of the shell's counts for a workspace, composed from the
+ * domain queries so every number is scoped by construction (W-63).
+ */
+export async function getShellCounts(
+  db: AnyDb,
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<ShellCounts> {
+  const [sidebar, flocksInAir, amiDrafts, connectors, amiAnsweredToday] = await Promise.all([
+    getInboxSidebar(db, organizationId),
+    countFlocksInAir(db, organizationId),
+    countActiveAmiDrafts(db, organizationId),
+    countConnectors(db, organizationId),
+    countAmiSentSince(db, organizationId, startOfUtcDay(now)),
+  ]);
+  return {
+    inboxOpen: sidebar.inboxOpen,
+    holes: sidebar.pigeonholes.map((hole) => ({
+      id: hole.id,
+      name: hole.name,
+      slug: hole.nameKey,
+      open: hole.open,
+    })),
+    flocksInAir,
+    amiDrafts,
+    connectorsConnected: connectors.connected,
+    connectorsTotal: connectors.total,
+    amiAnsweredToday,
+  };
+}

@@ -8,7 +8,7 @@ import { Menu, MenuItem, MenuLabel, MenuSublabel } from '../../../design/system/
 import { SideFind } from '../../../design/system/components/SideFind';
 import { SideItem } from '../../../design/system/components/SideItem';
 import { DEMO_PERSON, type ShellPerson } from './account';
-import { NAV_VIEWS, PIGEONHOLES, markerForSlug } from './navigation';
+import { NAV_VIEWS, PIGEONHOLES, amiStatusDetail, liveView, markerForSlug } from './navigation';
 import { Marker } from '../../../design/system/components/Marker';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
@@ -54,10 +54,10 @@ export function Sidebar({
       {find ?? <SideFind placeholder="Find" />}
       <nav aria-label="Views">
         {NAV_VIEWS.map((view) => {
-          const live =
-            counts && view.name === 'Inbox'
-              ? { count: String(counts.inboxOpen), label: `Inbox, ${counts.inboxOpen} open` }
-              : null;
+          // Live counts replace the demo numbers on every view (W-63),
+          // not just the Inbox; without counts (shell previews) the
+          // prototype's static words show.
+          const live = counts ? liveView(view.name, counts) : null;
           return (
             <SideItem
               key={view.href}
@@ -78,7 +78,9 @@ export function Sidebar({
             Edit
           </a>
         </h2>
-        {(counts?.holes.length
+        {/* The workspace's own holes, even when it has none yet; the demo's
+            list shows only in previews that pass no counts (W-63). */}
+        {(counts
           ? counts.holes
           : PIGEONHOLES.map((hole) => ({
               id: hole.slug,
@@ -106,7 +108,15 @@ export function Sidebar({
           New pigeonhole
         </SideItem>
       </nav>
-      <AmiStatus state="working" detail="38 answered alone today. 6 drafts wait for you." />
+      {/* The status line's numbers come from the workspace's own day
+          (W-63); the prototype's "38 answered alone today" shows only in
+          previews that pass no counts. */}
+      <AmiStatus
+        state="working"
+        detail={
+          counts ? amiStatusDetail(counts) : '38 answered alone today. 6 drafts wait for you.'
+        }
+      />
       <SideItem href="/feedback" label="Feedback, 0 open" count="0">
         Feedback
       </SideItem>
