@@ -51,8 +51,7 @@ export const NO_MAILBOX_ERROR = 'Connect your support inbox first.';
  * HTTP 500 (the mailbox-read 500, 2026-12-09).
  */
 export type SetupReadResult =
-  | { organization: OrganizationRow; read: SortRead }
-  | { error: string; notConnected?: true };
+  { organization: OrganizationRow; read: SortRead } | { error: string; notConnected?: true };
 
 /**
  * Connected means usable: in a real mode the connector row must carry the

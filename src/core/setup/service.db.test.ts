@@ -13,7 +13,12 @@ import {
 } from './service';
 import { SUPPORT_ADDRESS_ERROR } from './validation';
 import { NO_MAILBOX_ERROR } from './service';
-import { getConnector, listOrganizationsForUser, listPigeonholes, upsertConnector } from '@/data-access/setup';
+import {
+  getConnector,
+  listOrganizationsForUser,
+  listPigeonholes,
+  upsertConnector,
+} from '@/data-access/setup';
 import { buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
