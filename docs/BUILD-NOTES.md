@@ -526,3 +526,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 ### Learned by the error components (woc_er8 · todo_2K8OGtl2, 2026-12-09)
 
 - **The prototypes draw no failure hue, so the failure tone is a criteria-driven token family, not a prototype read.** `--red`/`--red-tint`/`--red-on-dark` mirror the green family's structure (recorded in DECISIONS.md with measured contrast); every failure surface composes from them — ErrorState (composes EmptyState, `.pg-empty`, the app-error screen's own markup), Notice `tone="failure"`, PageBanner `tone="failure"`, Toast `tone="failure"`, Button `busy` — and the root boundary takes GlobalErrorState + `global-error.css`, which carries raw values on purpose because global-error renders when tokens.css may be what failed. Call sites import from `@design/components/*` and keep the copy: the slots are what happened / was anything lost / one thing to do.
+
+### Learned by the primitives (todo_OGlc19gz, 2026-12-09)
+
+- **A counter belongs to the field, not the caller.** The description field's "N of 200" line was hand-rolled beside a bare `<textarea className="pg-input">` — the count could drift from the real value, and nothing announced it. `Textarea` takes `maxLength`, renders the count itself, and wires it into the field's `aria-describedby`, so a call site cannot get the pairing wrong. Same lesson as W-42's actor slots: when a pairing is load-bearing, the component that owns the first half must own the second.

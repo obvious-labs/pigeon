@@ -161,6 +161,7 @@
 
   /* -- Motion & focus ------------------------------------------------------------------ */
   --motion-quick: .15s;
+  --motion-cycle: 1.2s; /* skeletons pulse, the spinner turns */
   --focus-ring: 2px solid var(--violet);
   --focus-ring-on-ink: 2px solid var(--violet-on-dark);
   --focus-offset: 2px;

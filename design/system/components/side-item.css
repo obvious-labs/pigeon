@@ -36,14 +36,8 @@
   font-weight: var(--weight-semibold);
 }
 
-.pg-side-item .pg-side-count {
-  font-family: var(--font-mono);
-  color: var(--dark-text-meta);
-  font-size: var(--text-xs);
-}
-
-/* A current item's count reads white; a pigeonhole's own count keeps its style. */
-.pg-side-item[aria-current] .pg-side-count:not(.pg-side-count--hole) {
+/* A current item's count reads white; a pigeonhole's own count keeps its color. */
+.pg-side-item[aria-current] .pg-count:not(.pg-count--hole) {
   color: var(--ground);
 }
 
@@ -54,7 +48,7 @@
   gap: var(--space-2h);
 }
 
-.pg-side-item--hole .pg-side-count {
+.pg-side-item--hole .pg-count {
   margin-left: auto;
 }
 

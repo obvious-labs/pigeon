@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AmiDraft } from '@design/patterns/inbox/ami-draft/AmiDraft';
+import { AmiWaiting } from '@design/patterns/inbox/ami-waiting/AmiWaiting';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
 import { Button } from '@design/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
@@ -79,6 +80,10 @@ export function AnswerArea({
   loopIn,
 }: AnswerAreaProps) {
   const [pending, setPending] = useState(false);
+  // Ask Ami is the one act with a genuinely long wait (the model round
+  // trip): while it runs and nothing of the answer has arrived, the
+  // waiting pattern shows the progress (design-system change order rev 10).
+  const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [modelDown, setModelDown] = useState(false);
@@ -117,8 +122,12 @@ export function AnswerArea({
     return () => clearTimeout(refresh);
   }, [undoing, undoSeconds]);
 
-  async function run(action: () => Promise<Outcome>): Promise<Outcome> {
+  async function run(
+    action: () => Promise<Outcome>,
+    kind: 'act' | 'ask' = 'act',
+  ): Promise<Outcome> {
     setPending(true);
+    setAsking(kind === 'ask');
     try {
       const outcome = await action();
       if (outcome === 'cant_be_done') setConflict(true);
@@ -132,6 +141,7 @@ export function AnswerArea({
       return outcome;
     } finally {
       setPending(false);
+      setAsking(false);
     }
   }
 
@@ -289,6 +299,10 @@ export function AnswerArea({
         </p>
       ) : null}
 
+      {/* While Ami works on the ask and nothing of the answer has arrived,
+          the waiting card shows the progress in the draft's place. */}
+      {asking && !card ? <AmiWaiting /> : null}
+
       {card && (card.kind === 'ready' || card.kind === 'failed') ? (
         <div data-testid="draft-card">
           {card.kind === 'failed' ? (
@@ -415,7 +429,7 @@ export function AnswerArea({
               ? {
                   label: AMI_COPY.askStartingPointAction,
                   disabled: paused,
-                  onClick: () => void run(() => askAmiAction({ conversationId })),
+                  onClick: () => void run(() => askAmiAction({ conversationId }), 'ask'),
                 }
               : undefined
           }
@@ -428,7 +442,10 @@ export function AnswerArea({
       {showReplyBar ? (
         <div className="pg-reply-bar" role="status" data-testid="reply-bar">
           <Button onClick={() => setComposerOpen(true)}>{AMI_COPY.writeReplyAction}</Button>
-          <Button tone="secondary" onClick={() => void run(() => askAmiAction({ conversationId }))}>
+          <Button
+            tone="secondary"
+            onClick={() => void run(() => askAmiAction({ conversationId }), 'ask')}
+          >
             {AMI_COPY.askStartingPointAction}
           </Button>
           {loopInButton}
