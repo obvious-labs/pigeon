@@ -34,8 +34,12 @@ const messagesBody = z.object({
     .min(1)
     .transform((text) => text.slice(0, 2000)),
 });
-const handoffBody = z.object({ visitorToken, conversationId: z.string().min(1) });
-const fallbackBody = handoffBody;
+// The empty-state handoff (C-8) has no conversation yet: the visitor chose
+// "Talk to a person" before writing anything, and the thread opens in
+// Needs a human. Fallback keeps its own schema — its route needs an
+// existing conversation to fall back from.
+const handoffBody = z.object({ visitorToken, conversationId: z.string().min(1).optional() });
+const fallbackBody = z.object({ visitorToken, conversationId: z.string().min(1) });
 const emailBody = z.object({
   visitorToken,
   conversationId: z.string().min(1),
@@ -49,7 +53,7 @@ const emailBody = z.object({
 /** One parsed widget body, narrowed to the words the route's domain call takes. */
 export type WidgetBody =
   | { kind: 'messages'; visitorToken: string; text: string }
-  | { kind: 'handoff'; visitorToken: string; conversationId: string }
+  | { kind: 'handoff'; visitorToken: string; conversationId?: string }
   | { kind: 'fallback'; visitorToken: string; conversationId: string }
   | { kind: 'email'; visitorToken: string; conversationId: string; email: string };
 

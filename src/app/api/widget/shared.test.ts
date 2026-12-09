@@ -58,8 +58,16 @@ describe('parseWidgetBody (OD4-09)', () => {
     expect(parseWidgetBody('messages', body)).toBeNull();
   });
 
-  it('rejects a handoff body without its conversation id', () => {
-    expect(parseWidgetBody('handoff', { visitorToken: 'v1' })).toBeNull();
+  it('parses a handoff body without a conversation id (the empty-state handoff, C-8)', () => {
+    expect(parseWidgetBody('handoff', { visitorToken: 'v1' })).toEqual({
+      kind: 'handoff',
+      visitorToken: 'v1',
+      conversationId: undefined,
+    });
+  });
+
+  it('rejects a fallback body without its conversation id (fallback falls back from a thread)', () => {
+    expect(parseWidgetBody('fallback', { visitorToken: 'v1' })).toBeNull();
   });
 
   it.each([
