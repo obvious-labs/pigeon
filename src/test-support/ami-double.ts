@@ -7,7 +7,9 @@ import type {
   SortOutcome,
   SortRequest,
 } from '@/integrations/ami/types';
+import { AdapterFaultError } from '@/integrations/faults';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
+import { takeAmiFault } from './ami-faults';
 
 /**
  * The Ami model double (decision 0005): sorting with configurable confidence
@@ -51,6 +53,21 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   const facts: CustomerFact[] = config.facts ?? [];
   assertValidSorting(sorting);
 
+  // The shared AI fault (armed through the dev fault route with
+  // target "ami") rides the same gate as the per-instance switches:
+  // whichever is armed, every gated call fails with the double's own
+  // failure mode — the model is down (decision 0005, W-33/W-37).
+  async function gated(): Promise<void> {
+    await gate();
+    const shared = takeAmiFault();
+    if (shared) {
+      throw new AdapterFaultError({
+        kind: shared.kind,
+        message: shared.message ?? 'The AI model is not responding right now.',
+      });
+    }
+  }
+
   return {
     switches,
     setSorting(next) {
@@ -62,18 +79,18 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     },
 
     async sort(request: SortRequest): Promise<SortOutcome> {
-      await gate();
+      await gated();
       void request;
       return { ...sorting };
     },
 
     async lookup(request: LookupRequest) {
-      await gate();
+      await gated();
       return facts.filter((fact) => fact.provider === request.provider);
     },
 
     async draft(request: DraftRequest): Promise<DraftOutcome> {
-      await gate();
+      await gated();
       void request;
       return { text: draftText };
     },
