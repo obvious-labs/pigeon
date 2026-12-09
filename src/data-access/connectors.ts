@@ -50,10 +50,7 @@ export async function listConnectorsForPage(
 }
 
 /** The workspace's Slack channel names, alphabetical. */
-export async function listSlackChannelNames(
-  db: AnyDb,
-  organizationId: string,
-): Promise<string[]> {
+export async function listSlackChannelNames(db: AnyDb, organizationId: string): Promise<string[]> {
   const rows = await db
     .select({ name: slackChannel.name })
     .from(slackChannel)
