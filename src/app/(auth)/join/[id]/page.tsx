@@ -12,7 +12,13 @@ import './join.css';
  * are refused on the page, never by silently claiming the link for the
  * wrong person.
  */
-export default async function JoinPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function JoinPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
   const session = await readAuthSession();
   const detail = await getInvitationDetail(getDb(), id);
@@ -42,9 +48,26 @@ export default async function JoinPage({ params }: { params: Promise<{ id: strin
     );
   }
 
+  if (!session) {
+    // A signed-out click has just asked for the sign-in email (the action
+    // redirects back with ?sent=1): the invitation is still live, so the
+    // screen says the link is on its way — the sent words from /sign-in.
+    const params = await searchParams;
+    const sent = typeof params['sent'] === 'string';
+    return (
+      <JoinScreen
+        state={sent ? 'link-sent' : 'signed-out'}
+        invitationId={id}
+        inviterName={inviterName}
+        email={invitation.email}
+        workspaceName={workspaceName}
+      />
+    );
+  }
+
   return (
     <JoinScreen
-      state={session ? 'ready' : 'signed-out'}
+      state="ready"
       invitationId={id}
       inviterName={inviterName}
       email={invitation.email}

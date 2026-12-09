@@ -7,6 +7,8 @@ import { acceptInvitationAction, joinInvitationAction } from './accept-join-acti
 export type JoinScreenState =
   /** Signed out: the prototype's invite-accept screen (W-79). */
   | 'signed-out'
+  /** The sign-in email has just been sent to the invited address. */
+  | 'link-sent'
   /** Signed in as the invited address: one click joins. */
   | 'ready'
   /** Used, expired, or unknown id: the prototype's invite-expired screen. */
@@ -16,10 +18,10 @@ export type JoinScreenState =
 
 /**
  * The join screen (W-79), the emails prototype's two states word for word.
- * One click joins in every state (W-61): signed out, "Join <workspace>"
- * proves the address server-side — the invitation email already did — and
- * signs the person in on the same click; signed in, it accepts directly.
- * "Join with Google" hands the same callback to the OAuth route.
+ * Signed in, one click joins (W-61). Signed out, the click sends the
+ * invited address a single-use sign-in link — the email proves the
+ * address, the id on the page never could — and the screen asks the
+ * person to check their email.
  */
 export function JoinScreen({
   state,
@@ -82,9 +84,30 @@ export function JoinScreen({
     );
   }
 
+  if (state === 'link-sent') {
+    return (
+      <main className="sign-in">
+        <div className="sign-in-card">
+          <Brand />
+          <div className="pg-card">
+            <div className="sign-in-outcome" role="status" aria-live="polite">
+              <h1 className="sign-in-title">Check your email</h1>
+              <p className="sign-in-line">
+                We sent a link to {email}. It works once, for 15 minutes.
+              </p>
+            </div>
+            <p className="join-signin-line">
+              Already joined? <a href="/sign-in">Sign in</a>
+            </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   const title = `Join ${workspaceName ?? 'the team'} on Pigeon`;
-  // Signed in, the click accepts directly; signed out, it signs the person
-  // in and accepts in the same action (W-61's one click).
+  // Signed in, the click accepts directly; signed out, it sends the invited
+  // address a single-use sign-in link.
   const joinAction =
     state === 'ready'
       ? acceptInvitationAction.bind(null, invitationId)

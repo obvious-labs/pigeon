@@ -96,7 +96,7 @@ export default async function TeamPage() {
                 <p className="team-empty">Nobody is invited yet.</p>
               ) : (
                 invitations.map((row) => (
-                  <div className="team-invitation" key={row.id}>
+                  <div className="team-invitation" key={row.email}>
                     <code>{row.email}</code>
                     <span>{invitationSentWords(row.createdAt, now, row.inviterName)}</span>
                   </div>
