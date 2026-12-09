@@ -60,4 +60,24 @@ describe('FILTERS', () => {
     expect(parseFilter('sneaky')).toBe('all');
     expect(parseFilter(undefined)).toBe('all');
   });
+
+  // CK-13: the address style for query params is hyphens (matching the
+  // pigeonhole decision), but links and bookmarks carrying the old
+  // underscore spellings must still reach the right queue.
+  it('accepts the old underscore filter spellings (CK-13)', () => {
+    expect(parseFilter('needs-you')).toBe('needs_you');
+    expect(parseFilter('ami-handled')).toBe('ami_handled');
+    expect(parseFilter('needs_you')).toBe('needs_you');
+    expect(parseFilter('ami_handled')).toBe('ami_handled');
+  });
+
+  it('carries the hyphenated URL spelling on the pill hrefs (CK-13)', () => {
+    expect(FILTERS.map((filter) => filter.urlKey)).toEqual([
+      'all',
+      'needs-you',
+      'ami-handled',
+      'snoozed',
+      'done',
+    ]);
+  });
 });
