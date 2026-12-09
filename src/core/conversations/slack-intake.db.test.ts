@@ -7,6 +7,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
+import { getConversationDetail } from './detail';
 import { listMessages } from '@/data-access/inbox';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
 import { createSlackDouble } from '@/test-support/slack-double';
@@ -193,6 +194,90 @@ describe('slack intake (PGlite, Slack connector double)', () => {
     });
     expect(outcome).toMatchObject({ action: 'ignored' });
     expect(await db.select().from(conversation)).toHaveLength(0);
+  });
+
+  it('persists the profile name from a real Slack event, not the raw user id', async () => {
+    const outcome = await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'How do I invite a teammate to our workspace?',
+        ts: '1728732000.000100',
+        user: 'U-nellabara',
+        user_profile: { real_name: 'Nell Abara', display_name: 'nell' },
+      },
+    });
+    expect(outcome).toMatchObject({ action: 'received', created: true });
+    const customers = await db.select().from(customer);
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({ name: 'Nell Abara' });
+  });
+
+  it('shows the persisted profile name on the conversation, not the user id', async () => {
+    const outcome = await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'How do I invite a teammate to our workspace?',
+        ts: '1728732000.000100',
+        user: 'U-nellabara',
+        user_profile: { real_name: 'Nell Abara' },
+      },
+    });
+    if (outcome.action !== 'received') {
+      throw new Error('intake refused an event it should accept');
+    }
+    const detail = await getConversationDetail(db, orgId, outcome.conversationId);
+    expect(detail?.customer.name).toBe('Nell Abara');
+  });
+
+  it('heals a customer stored under its raw user id when a later event carries the profile', async () => {
+    // Before this fix, intake stored the bare id; a stored row looks like this.
+    const legacy = await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'How do I invite a teammate to our workspace?',
+        ts: '1728732000.000100',
+        user: 'U-nellabara',
+      },
+    });
+    expect(legacy).toMatchObject({ action: 'received' });
+    expect((await db.select().from(customer)).map((row) => row.name)).toEqual(['U-nellabara']);
+
+    // The next message in the thread carries the profile; the stored name heals.
+    await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'Also: does it work on mobile?',
+        ts: '1728732100.000100',
+        thread_ts: '1728732000.000100',
+        user: 'U-nellabara',
+        user_profile: { real_name: 'Nell Abara' },
+      },
+    });
+    const customers = await db.select().from(customer);
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({ name: 'Nell Abara' });
+
+    // A later thread from the same person reuses the healed customer.
+    await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'One more thing: billing?',
+        ts: '1728732200.000100',
+        user: 'U-nellabara',
+        user_profile: { real_name: 'Nell Abara' },
+      },
+    });
+    expect(await db.select().from(customer)).toHaveLength(1);
   });
 
   describe('thread-reply routing', () => {

@@ -9,17 +9,19 @@
  */
 import { z } from 'zod';
 
-import { getConversation } from '@/data-access/inbox';
+import { getConversation, getCustomer } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import {
   createCustomer,
   createIntakeConversation,
   createIntakeMessage,
   findConversationIdBySlackThread,
+  findCustomerByEmail,
   findCustomerByName,
   findIncomingSlackMessage,
   findSlackThreadIdForConversation,
   getSlackChannel,
+  healCustomerIdentity,
   touchConversation,
 } from '@/data-access/slack-intake';
 import type { ChannelMessage, SlackConnector } from '@/integrations/slack/types';
@@ -50,8 +52,9 @@ export function parseSentAt(raw: string): Date {
  * Slack's Events API payload. `url_verification` is the handshake Slack
  * sends when a request URL is first confirmed; `event_callback` carries
  * the messages. `authorName` is the emulated seam: the scripted double
- * speaks display names, while real Slack events carry a user id until the
- * connection package adds the profile lookup.
+ * speaks display names, while real Slack events carry a user id plus a
+ * `user_profile`, whose display fields are what a conversation header
+ * should show.
  */
 const slackEventPayload = z.discriminatedUnion('type', [
   z.object({
@@ -69,6 +72,14 @@ const slackEventPayload = z.discriminatedUnion('type', [
       subtype: z.string().optional(),
       user: z.string().optional(),
       authorName: z.string().optional(),
+      user_profile: z
+        .object({
+          real_name: z.string().optional(),
+          display_name: z.string().optional(),
+          name: z.string().optional(),
+          email: z.string().optional(),
+        })
+        .optional(),
     }),
   }),
 ]);
@@ -78,6 +89,108 @@ export type SlackEventOutcome =
   | { action: 'challenge'; challenge: string }
   | { action: 'ignored'; reason: string }
   | { action: 'received'; organizationId: string; conversationId: string; created: boolean };
+
+/**
+ * True when a stored customer name is a bare Slack user id — what intake
+ * stored before profile names were persisted (and what an event without
+ * a profile still offers). Slack's own ids are `U` + digits and capitals;
+ * the C-11 probe's `U-nellabara` has the dash form, so both count.
+ */
+export function isRawSlackUserId(name: string): boolean {
+  if (!/^U[A-Za-z0-9-]{5,}$/.test(name)) {
+    return false;
+  }
+  return /[0-9-]/.test(name.slice(1));
+}
+
+/**
+ * The customer-facing name an event's author should carry, in preference
+ * order: the scripted double's `authorName`, then the real event's
+ * profile fields, then the raw user id. Empty and blank values are
+ * skipped — a profile field that is set but blank is not a name.
+ */
+export function slackAuthorName(event: {
+  user?: string;
+  authorName?: string;
+  user_profile?: { real_name?: string; display_name?: string; name?: string };
+}): string {
+  const candidates = [
+    event.authorName,
+    event.user_profile?.real_name,
+    event.user_profile?.display_name,
+    event.user_profile?.name,
+    event.user,
+  ];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return 'Unknown author';
+}
+
+/**
+ * The customer a message belongs to: a known profile email first, then
+ * the display name, then a row an earlier intake stored under the raw
+ * user id; otherwise a new customer under the best name the event has.
+ */
+async function resolveCustomerId(
+  db: AnyDb,
+  organizationId: string,
+  event: ChannelMessage,
+  company: string | null,
+): Promise<string> {
+  const authorEmail = event.authorEmail?.trim();
+  const known = authorEmail
+    ? await findCustomerByEmail(db, organizationId, authorEmail)
+    : undefined;
+  const existing =
+    known ??
+    (await findCustomerByName(db, organizationId, event.author)) ??
+    (event.authorId && event.authorId !== event.author
+      ? await findCustomerByName(db, organizationId, event.authorId)
+      : undefined);
+  if (existing) {
+    await healStoredCustomer(db, organizationId, existing.id, event);
+    return existing.id;
+  }
+  return (
+    await createCustomer(db, {
+      organizationId,
+      name: event.author,
+      email: authorEmail,
+      company,
+    })
+  ).id;
+}
+
+/**
+ * Heals a stored customer when an event now carries what intake once
+ * missed: a real name for a row stored under a raw user id, or an email
+ * for a row stored without one. Nothing else changes.
+ */
+async function healStoredCustomer(
+  db: AnyDb,
+  organizationId: string,
+  customerId: string,
+  event: ChannelMessage,
+): Promise<void> {
+  const customerRow = await getCustomer(db, organizationId, customerId);
+  if (!customerRow) {
+    return;
+  }
+  const authorEmail = event.authorEmail?.trim();
+  const betterName =
+    event.author !== customerRow.name && isRawSlackUserId(customerRow.name)
+      ? event.author
+      : undefined;
+  const missingEmail = authorEmail && !customerRow.email ? authorEmail : undefined;
+  await healCustomerIdentity(db, organizationId, customerId, {
+    name: betterName,
+    email: missingEmail,
+  });
+}
 
 export type SlackIntakeResult =
   | { ok: true; organizationId: string; conversationId: string; created: boolean }
@@ -113,14 +226,7 @@ export async function intakeSlackMessage(
   let conversationId = existingConversationId;
   const created = !existingConversationId;
   if (!conversationId) {
-    let customerId = (await findCustomerByName(db, organizationId, event.author))?.id;
-    customerId ??= (
-      await createCustomer(db, {
-        organizationId,
-        name: event.author,
-        company: channel.company,
-      })
-    ).id;
+    const customerId = await resolveCustomerId(db, organizationId, event, channel.company);
     conversationId = (
       await createIntakeConversation(db, {
         organizationId,
@@ -129,6 +235,14 @@ export async function intakeSlackMessage(
         receivedAt: sentAt,
       })
     ).id;
+  } else {
+    // The conversation already existed: the person may have first written
+    // before intake stored profile names. A profile on this event heals
+    // the row instead of leaving the bare user id on the screen.
+    const conversationRow = await getConversation(db, organizationId, conversationId);
+    if (conversationRow) {
+      await healStoredCustomer(db, organizationId, conversationRow.customerId, event);
+    }
   }
 
   await createIntakeMessage(db, {
@@ -166,7 +280,9 @@ export async function intakeSlackEvent(db: AnyDb, payload: unknown): Promise<Sla
   const result = await intakeSlackMessage(db, {
     channelId: event.channel,
     threadId: event.thread_ts ?? event.ts,
-    author: event.authorName ?? event.user ?? 'Unknown author',
+    author: slackAuthorName(event),
+    authorId: event.user,
+    authorEmail: event.user_profile?.email?.trim() || undefined,
     text: event.text,
     sentAt: event.ts,
   });

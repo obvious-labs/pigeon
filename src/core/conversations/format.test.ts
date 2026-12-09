@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   channelLabel,
+  displayCustomerName,
   formatCustomerSince,
   formatMessageTime,
   formatRowTime,
@@ -60,6 +61,18 @@ describe('formatSnoozedUntil', () => {
 
   it('says the date further out', () => {
     expect(formatSnoozedUntil(new Date('2027-01-04T09:00:00Z'), NOW)).toBe('Jan 4, 2027');
+  });
+});
+
+describe('displayCustomerName', () => {
+  it('reads a legacy raw Slack user id as a label, not the id itself', () => {
+    expect(displayCustomerName('U-nellabara')).toBe('Slack user');
+    expect(displayCustomerName('U0123ABCD')).toBe('Slack user');
+  });
+
+  it('passes every real name through unchanged', () => {
+    expect(displayCustomerName('Nell Abara')).toBe('Nell Abara');
+    expect(displayCustomerName('Mail Customer')).toBe('Mail Customer');
   });
 });
 

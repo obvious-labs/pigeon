@@ -18,6 +18,7 @@ import {
   listLoopInsForConversation,
   listMessages,
 } from '@/data-access/inbox';
+import { displayCustomerName } from './format';
 
 /** One message of the thread, oldest first (W-16). @public — the thread views render these messages. */
 export interface ThreadMessage {
@@ -253,7 +254,7 @@ export async function getConversationDetail(
     facts: facts.map((fact) => ({ source: fact.source, text: fact.text })),
     customer: {
       id: customerRow.id,
-      name: customerRow.name,
+      name: displayCustomerName(customerRow.name),
       email: customerRow.email,
       company: customerRow.company,
       plan: customerRow.plan,

@@ -5,6 +5,7 @@
  * a time. All calendar work is explicit UTC: the demo workspace's times
  * are UTC and determinism beats a viewer's zone for v1's fake clock.
  */
+import { isRawSlackUserId } from './slack-intake';
 const TIME = 'en-US';
 
 function formatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
@@ -70,6 +71,15 @@ export function formatSnoozedUntil(until: Date, now: Date): string {
     return `${weekday.format(until)}, ${time}`;
   }
   return monthDayYear.format(until);
+}
+
+/**
+ * A customer's name for the screen. A legacy row that only stored a raw
+ * Slack user id (before intake persisted profile names) reads as a
+ * graceful label instead of the bare id.
+ */
+export function displayCustomerName(name: string): string {
+  return isRawSlackUserId(name) ? 'Slack user' : name;
 }
 
 /**
