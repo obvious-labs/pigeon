@@ -202,6 +202,35 @@ describe('Bird Seed workspace (Q-6)', () => {
     }
   });
 
+  test('K-4: the flocks carry the prototype teams chips', async () => {
+    // The flock detail screen's teams chip counts the distinct companies
+    // across the flock's members (teamsChipLabel). The prototype draws
+    // "29 teams" on the Safari flock, "9 teams" on Dark mode, "14 teams" on
+    // the VAT flock and "8 teams" on Slack notifications (flock.html); the
+    // login-loop detail screen is not drawn, and one team per person keeps
+    // it consistent.
+    const expectedTeams: Record<string, number> = {
+      'flock-safari-export': 29,
+      'flock-dark-mode': 9,
+      'flock-login-loop': 6,
+      'flock-vat-number': 14,
+      'flock-slack-notifications': 8,
+    };
+    const memberships = await harness.db
+      .select({ flockId: flockMember.flockId, company: customer.company })
+      .from(flockMember)
+      .innerJoin(conversation, eq(conversation.id, flockMember.conversationId))
+      .innerJoin(customer, eq(customer.id, conversation.customerId));
+    expect(memberships.length).toBe(41 + 9 + 6 + 14 + 8);
+    for (const [flockId, count] of Object.entries(expectedTeams)) {
+      const companies = memberships
+        .filter((m) => m.flockId === flockId)
+        .map((m) => m.company)
+        .filter((company) => company !== null && company !== '');
+      expect(new Set(companies).size, `teams chip on ${flockId}`).toBe(count);
+    }
+  });
+
   test('Reset is idempotent: resetting twice leaves the same counts', async () => {
     await resetWorkspace(harness.db);
     expect(await holeCount('bug')).toBe(12);

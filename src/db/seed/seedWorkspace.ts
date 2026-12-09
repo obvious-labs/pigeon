@@ -61,6 +61,7 @@ import {
   SHARED_SLACK_CHANNELS,
   SUBSCRIPTION,
   TEAM,
+  FLOCK_MEMBER_COMPANIES,
   type PigeonholeKey,
 } from './data';
 
@@ -657,6 +658,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     flockId: string;
     conversationId: string;
     name: string;
+    company: string;
     subject: string;
     body: string;
     at: Date;
@@ -667,9 +669,15 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
 
   for (const f of FLOCKS) {
     const subjects = lookup(FLOCK_MEMBER_SUBJECTS, f.id, 'flock');
+    // K-4: the flock screen's teams chip counts distinct companies across the
+    // members. Member i names company (i mod teamCount), so the first
+    // teamCount members cover every company exactly once and the count the
+    // chip draws matches the prototype.
+    const teamCount = f.teamCount;
     for (let i = 0; i < f.memberCount; i++) {
       const quoted = f.quotedMembers[i];
       const name = quoted?.name ?? generatedName(generatedIndex++);
+      const company = pickEvery(FLOCK_MEMBER_COMPANIES, i % teamCount);
       const base = quoted ? quoted.body : pickEvery(subjects, i);
       const suffix = Math.floor(i / subjects.length);
       const subject = suffix === 0 ? base : `${base} (${suffix + 1})`;
@@ -679,6 +687,7 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
         flockId: f.id,
         conversationId: `${f.id}-member-${i + 1}`,
         name,
+        company,
         subject,
         body: quoted
           ? quoted.body
@@ -690,7 +699,11 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
   }
 
   for (const plan of flockMemberPlans) {
-    const customerId = ensureCustomer({ name: plan.name, firstAt: plan.at }).id;
+    const customerId = ensureCustomer({
+      name: plan.name,
+      company: plan.company,
+      firstAt: plan.at,
+    }).id;
     buildConversation({
       id: plan.conversationId,
       hole: lookup(FLOCK_MEMBER_HOLES, plan.flockId, 'flock'),

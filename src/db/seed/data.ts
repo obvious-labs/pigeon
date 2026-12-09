@@ -1121,6 +1121,9 @@ export const FLOCKS = [
       { name: 'Aiko Tanaka', body: "Can't export since yesterday" },
     ],
     memberCount: 41,
+    // The prototype's flock screen draws "29 teams" beside 41 people
+    // (flock.html): 29 distinct companies across the 41 members.
+    teamCount: 29,
     allAnswered: true,
   },
   {
@@ -1136,6 +1139,7 @@ export const FLOCKS = [
     // link her dark-mode report into the flock (answer.html).
     quotedMembers: [{ name: 'Nell Abara', body: 'Dark mode, please' }],
     memberCount: 9,
+    teamCount: 9,
     allAnswered: true,
   },
   {
@@ -1149,6 +1153,9 @@ export const FLOCKS = [
     returnFlight: { armed: true, notePreview: null },
     quotedMembers: [],
     memberCount: 6,
+    // The login-loop detail screen is not drawn in the prototype; one team
+    // per person keeps it consistent with the drawn flocks.
+    teamCount: 6,
     allAnswered: false,
   },
   {
@@ -1162,6 +1169,7 @@ export const FLOCKS = [
     returnFlight: { armed: true, notePreview: null },
     quotedMembers: [],
     memberCount: 14,
+    teamCount: 14,
     allAnswered: true,
   },
   {
@@ -1176,9 +1184,52 @@ export const FLOCKS = [
     returnFlight: null,
     quotedMembers: [],
     memberCount: 8,
+    teamCount: 8,
     allAnswered: true,
   },
 ] as const;
+
+/**
+ * Company names for the generated flock members (K-4): the prototype's flock
+ * screens draw a teams chip counting distinct companies ("29 teams" on the
+ * Safari flock, "9 teams" on Dark mode, "14 teams" on the VAT flock, "8
+ * teams" on Slack notifications). Each flock's `teamCount` says how many
+ * distinct companies its members must name; the pool below is longer than
+ * any of them and deliberately avoids the drawn companies (Fieldnote
+ * Studio, Copperleaf Design, Tidewater Partners) so a quoted member's
+ * existing company never collides inside its flock.
+ */
+export const FLOCK_MEMBER_COMPANIES = [
+  'Bramblewood Labs',
+  'Cinder Peak Software',
+  'Driftwood Digital',
+  'Emberline Systems',
+  'Foxglove Apps',
+  'Granite Bay Software',
+  'Hollow Oak Studio',
+  'Iris Analytics',
+  'Juniper Stack',
+  'Kestrel Cloud',
+  'Lumen Field Software',
+  'Maple Row Digital',
+  'Northwind Tools',
+  'Oxbow Labs',
+  'Pinnacle Pixel',
+  'Quarryside Software',
+  'Rushlight Systems',
+  'Sablewood Digital',
+  'Thistledown Apps',
+  'Umbra Works',
+  'Vervain Software',
+  'Wrenfield Digital',
+  'Yarrow Systems',
+  'Zephyr Code',
+  'Aldergate Studio',
+  'Birchwood Beta',
+  'Cobalt Larch',
+  'Dunlin Software',
+  'Elderflower Apps',
+];
 
 /** Ami's hunch (K-2): the four paste bugs, not yet a flock. */
 export const HUNCH = {
