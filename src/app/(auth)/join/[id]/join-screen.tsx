@@ -1,10 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useFormStatus } from 'react-dom';
 
-import { authClient } from '@/auth/client';
-
-import { acceptInvitationAction } from './accept-join-action';
+import { acceptInvitationAction, joinInvitationAction } from './accept-join-action';
 
 export type JoinScreenState =
   /** Signed out: the prototype's invite-accept screen (W-79). */
@@ -18,9 +16,10 @@ export type JoinScreenState =
 
 /**
  * The join screen (W-79), the emails prototype's two states word for word.
- * Signed out, "Join Bird Seed" starts the magic-link flow with this page as
- * its callback: coming back signed in, the same button accepts the
- * invitation. "Join with Google" hands the same callback to the OAuth route.
+ * One click joins in every state (W-61): signed out, "Join <workspace>"
+ * proves the address server-side — the invitation email already did — and
+ * signs the person in on the same click; signed in, it accepts directly.
+ * "Join with Google" hands the same callback to the OAuth route.
  */
 export function JoinScreen({
   state,
@@ -35,8 +34,6 @@ export function JoinScreen({
   email?: string;
   workspaceName?: string;
 }) {
-  const [pending, setPending] = useState(false);
-
   if (state === 'unusable') {
     return (
       <main className="sign-in">
@@ -85,18 +82,13 @@ export function JoinScreen({
     );
   }
 
-  async function joinWithLink() {
-    if (pending) return;
-    setPending(true);
-    await authClient.signIn.magicLink({
-      email: email ?? '',
-      callbackURL: `/join/${invitationId}`,
-      errorCallbackURL: `/join/${invitationId}`,
-    });
-    setPending(false);
-  }
-
   const title = `Join ${workspaceName ?? 'the team'} on Pigeon`;
+  // Signed in, the click accepts directly; signed out, it signs the person
+  // in and accepts in the same action (W-61's one click).
+  const joinAction =
+    state === 'ready'
+      ? acceptInvitationAction.bind(null, invitationId)
+      : joinInvitationAction.bind(null, invitationId);
 
   return (
     <main className="sign-in">
@@ -106,40 +98,40 @@ export function JoinScreen({
           <div className="sign-in-outcome" role="status" aria-live="polite">
             <h1 className="sign-in-title">{title}</h1>
             <p className="sign-in-line">
-              {inviterName ?? 'A teammate'} invited you to answer {workspaceName ?? 'the workspace'}
-              &apos;s customers together. This invitation is for <b>{email}</b>.
+              {inviterName ?? 'A teammate'} invited you to answer{' '}
+              {workspaceName ?? 'the workspace'}&apos;s customers together. This invitation is for{' '}
+              <b>{email}</b>.
             </p>
           </div>
-          {state === 'ready' ? (
-            <form action={acceptInvitationAction.bind(null, invitationId)}>
-              <button className="pg-btn pg-btn--lg" type="submit" disabled={pending}>
-                Join {workspaceName ?? 'the team'}
-              </button>
-            </form>
-          ) : (
-            <>
-              <button
-                className="pg-btn pg-btn--lg"
-                type="button"
-                disabled={pending}
-                onClick={joinWithLink}
-              >
-                Join {workspaceName ?? 'the team'}
-              </button>
-              <p className="sign-in-or" aria-hidden="true">
-                or
-              </p>
-              <a
-                className="pg-btn pg-btn--secondary pg-btn--lg"
-                href={`/api/auth/google?next=${encodeURIComponent(`/join/${invitationId}`)}`}
-              >
-                Join with Google
-              </a>
-            </>
-          )}
+          <form action={joinAction}>
+            <JoinButton label={`Join ${workspaceName ?? 'the team'}`} />
+          </form>
+          <p className="sign-in-or" aria-hidden="true">
+            or
+          </p>
+          <a
+            className="pg-btn pg-btn--secondary pg-btn--lg"
+            href={`/api/auth/google?next=${encodeURIComponent(`/join/${invitationId}`)}`}
+          >
+            Join with Google
+          </a>
         </div>
       </div>
     </main>
+  );
+}
+
+/**
+ * The submit button reads its own pending state from the enclosing form
+ * (useFormStatus), so the click's feedback — the disabled, pressed label —
+ * comes from the real action, not a guess.
+ */
+function JoinButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button className="pg-btn pg-btn--lg" type="submit" disabled={pending} aria-busy={pending}>
+      {pending ? 'Joining…' : label}
+    </button>
   );
 }
 

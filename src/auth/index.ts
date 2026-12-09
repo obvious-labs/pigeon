@@ -17,6 +17,7 @@ import { PIGEON_SENDER, SignInEmail } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { getEnv, type Env } from '@/env';
 import { getDb } from '@/db';
+import { personDisplayName } from '@/core/setup/naming';
 import type { AnyDb } from '@/data-access/types';
 import * as schema from '@/db/schema';
 import { createEmailConnector, type EmailConnector } from '@/integrations/email';
@@ -78,6 +79,24 @@ export function createAuth(wiring: AuthWiring): Auth {
     secret: wiring.secret,
     trustedOrigins: wiring.trustedOrigins,
     database: drizzleAdapter(wiring.db, { provider: 'pg', schema }),
+    databaseHooks: {
+      user: {
+        create: {
+          // Magic-link verify creates users with `name: name || ""` when the
+          // sign-in request carries no name — and the client sends none. The
+          // blank then spreads everywhere the person is drawn: the invitation
+          // email's subject and body (W-79), the join page, the member card
+          // (W-60) and the account menu. Fill it at the source, from the
+          // address the verification link just proved.
+          before: async (user) => {
+            if (typeof user.name === 'string' && user.name.trim() !== '') return;
+            return {
+              data: { name: personDisplayName(user.name as string, user.email) },
+            };
+          },
+        },
+      },
+    },
     emailAndPassword: { enabled: false },
     socialProviders: wiring.google
       ? {

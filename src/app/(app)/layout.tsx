@@ -5,6 +5,7 @@ import { requireAuthSession } from '@/auth/session';
 import { startTrial } from '@/core/billing/service';
 import { parseSignupIntent, SIGNUP_INTENT_COOKIE } from '@/core/billing/signup-intent';
 import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
+import { personDisplayName } from '@/core/setup/naming';
 import { getShellCounts } from '@/core/shell/counts';
 import { getDb } from '@/db';
 import { findMemberByEmail } from '@/data-access/team';
@@ -60,7 +61,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const membership = await findMemberByEmail(db, organization.id, session.user.email);
   const person = accountPersonFor({
     id: session.user.id,
-    name: session.user.name,
+    // Magic-link rows created before the auth create-hook filled names at
+    // the source carry an empty name (W-60, T2): derive it from the address
+    // so the account menu never draws a blank on either width.
+    name: personDisplayName(session.user.name, session.user.email),
     title: membership?.jobTitle ?? null,
     role: membership?.role ?? 'member',
     workspace: organization.name,

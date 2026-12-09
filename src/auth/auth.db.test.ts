@@ -177,6 +177,36 @@ describe('magic-link sign-in (W-2, W-3)', () => {
     expect(ttlSeconds).toBeGreaterThan(SIGN_IN_LINK_TTL_SECONDS - 30);
     expect(ttlSeconds).toBeLessThanOrEqual(SIGN_IN_LINK_TTL_SECONDS);
   });
+
+  it('creates the user with a name derived from the address, never blank (W-60, W-79, T2)', async () => {
+    // The client sends no name on a magic-link sign-in; verify used to
+    // create the row with `name: ""` and the blank spread to the invitation
+    // email, the join page, the member card and the account menu.
+    const { auth, email } = createTestAuth();
+    await auth.handler(
+      post('/api/auth/sign-in/magic-link', {
+        email: 'kwame.oyelaran@birdseed.example',
+        callbackURL: '/inbox/all',
+        errorCallbackURL: '/sign-in',
+      }),
+    );
+    const verifyUrl = new URL(
+      signInUrlFrom(
+        must(email.outbox[0], 'the name send').html,
+        must(email.outbox[0], 'the name send').text,
+      ),
+    );
+    const verified = await auth.handler(
+      new Request(verifyUrl, { redirect: 'manual', headers: { origin: BASE_URL } }),
+    );
+    expect(verified.status).toBe(302);
+
+    const users = await testDbSync.db.select().from(schema.user);
+    const created = users.find((row) => row.email === 'kwame.oyelaran@birdseed.example');
+    expect(created).toBeDefined();
+    expect(must(created, 'the created user').name.trim()).not.toBe('');
+    expect(created?.name).toBe('Kwame');
+  });
 });
 
 describe('Google sign-in (W-4)', () => {

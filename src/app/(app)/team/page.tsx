@@ -3,6 +3,7 @@ import { Avatar } from '../../../../design/system/components/Avatar';
 import { PersonRow } from '../../../../design/system/patterns/team/person-row/PersonRow';
 import { requireAuthSession } from '@/auth/session';
 import { resolveWorkspaceId } from '@/core/workspace';
+import { personDisplayName } from '@/core/setup/naming';
 import { invitationSentWords } from '@/core/team/service';
 import { listMembersWithUsers, listPendingInvitations } from '@/data-access/team';
 import { getDb } from '@/db';
@@ -58,15 +59,19 @@ export default async function TeamPage() {
           <Card>
             {members.map((person) => {
               const colors = avatarFor(person.userId);
+              // Magic-link rows created before the auth create-hook filled
+              // names at the source carry an empty name (W-60): derive it
+              // from the address so the member card never draws a blank.
+              const name = personDisplayName(person.name, person.email);
               return (
                 <PersonRow
                   key={person.memberId}
                   avatar={
                     <Avatar fill={colors.fill} ink={colors.ink}>
-                      {initialsOf(person.name)}
+                      {initialsOf(name)}
                     </Avatar>
                   }
-                  name={person.name}
+                  name={name}
                   role={person.jobTitle ?? person.role}
                   email={person.email}
                 />
