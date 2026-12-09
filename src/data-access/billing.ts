@@ -31,7 +31,7 @@ export async function recordWebhookEvent(
     .insert(webhookEvent)
     .values(event)
     .onConflictDoNothing()
-    .returning({ id: webhookEvent.id });
+    .returning();
   return rows.length > 0;
 }
 

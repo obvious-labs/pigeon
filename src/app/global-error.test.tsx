@@ -13,7 +13,7 @@ const boom = Object.assign(new Error('layout failed'), { digest: 'd1g3st' });
 
 describe('global error boundary', () => {
   it('owns its own html and body and offers Try again and Go to sign in', () => {
-    const html = renderToStaticMarkup(<GlobalError error={boom} reset={() => {}} />);
+    const html = renderToStaticMarkup(<GlobalError error={boom} retry={() => {}} />);
     expect(html).toContain('<html lang="en">');
     expect(html).toContain('<body');
     expect(html).toContain('Something went wrong');
@@ -25,7 +25,7 @@ describe('global error boundary', () => {
   });
 
   it('carries its own styling, so the failure never lands on bare HTML', () => {
-    const html = renderToStaticMarkup(<GlobalError error={boom} reset={() => {}} />);
+    const html = renderToStaticMarkup(<GlobalError error={boom} retry={() => {}} />);
     expect(html).toContain('style=');
   });
 });
