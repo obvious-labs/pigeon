@@ -126,6 +126,45 @@
   margin: var(--space-1) 0 0;
 }
 
+/* The shared prototype classes the settings screen draws; ami.css owns the
+   same block for the Ami screen (the prototypes draw these from tune.css). */
+
+.pg-t-page {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pg-t-body {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.pg-t-ui {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.pg-t-meta {
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.pg-t-data {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.pg-row-time {
+  font-family: var(--font-mono);
+  color: var(--text-meta);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 @media (max-width: 799px) {
   .pigeonhole-settings-row {
     align-items: flex-start;
