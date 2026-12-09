@@ -62,10 +62,12 @@ export async function connectSlackAction(): Promise<ConnectResult> {
   const db = getDb();
   const organizationId = await resolveWorkspaceId(db, user.id);
   const env = getEnv();
-  const start = startSlackConnect(env);
+  const start = startSlackConnect(env, organizationId);
   if (start.mode === 'redirect') return { ok: true, url: start.url };
+  if (start.mode === 'unconfigured') return { ok: false, error: start.reason };
   const done = await completeSlackConnect(db, env, {
     organizationId,
+    state: 'emulated',
     code: 'emulated',
     connectedById: user.id,
     redirectUri: `${env.appUrl}/api/connectors/slack/callback`,

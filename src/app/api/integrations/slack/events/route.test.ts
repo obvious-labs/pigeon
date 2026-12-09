@@ -87,19 +87,21 @@ describe('POST /api/integrations/slack/events', () => {
     expect(response.status).toBe(401);
   });
 
-  it('refuses a production deployment without a signing secret', async () => {
-    vi.mocked(getEnv).mockReturnValue({ appEnv: 'production' } as ReturnType<typeof getEnv>);
-    const response = await POST(
-      new Request('http://x/api/integrations/slack/events', {
-        method: 'POST',
-        body: CHALLENGE_BODY,
-      }),
-    );
-    expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toMatchObject({ error: expect.any(String) });
+  it('refuses a deployed environment without a signing secret', async () => {
+    for (const appEnv of ['production', 'preview', 'ci'] as const) {
+      vi.mocked(getEnv).mockReturnValue({ appEnv } as ReturnType<typeof getEnv>);
+      const response = await POST(
+        new Request('http://x/api/integrations/slack/events', {
+          method: 'POST',
+          body: CHALLENGE_BODY,
+        }),
+      );
+      expect(response.status, appEnv).toBe(503);
+      await expect(response.json()).resolves.toMatchObject({ error: expect.any(String) });
+    }
   });
 
-  it('accepts an unsigned event in non-production without a signing secret', async () => {
+  it('still accepts an unsigned event in the local sandbox without a signing secret', async () => {
     vi.mocked(getEnv).mockReturnValue({ appEnv: 'sandbox' } as ReturnType<typeof getEnv>);
     const body = JSON.stringify({ type: 'url_verification', challenge: 'open-sesame' });
     const response = await POST(

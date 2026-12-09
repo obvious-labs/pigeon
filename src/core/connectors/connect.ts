@@ -17,7 +17,12 @@ import { AdapterFaultError } from '@/integrations/faults';
 import { createStripeConnector } from '@/integrations/stripe';
 import { STRIPE_LIVE_ACCOUNT_COPY } from '@/integrations/stripe/keys';
 import { createNotionConnector } from '@/integrations/notion';
-import { buildSlackInstallUrl, exchangeSlackCode } from '@/integrations/slack/real';
+import {
+  buildSlackInstallUrl,
+  buildSlackState,
+  exchangeSlackCode,
+  verifySlackState,
+} from '@/integrations/slack/real';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
 import {
   exchangeGithubUserCode,
@@ -155,40 +160,62 @@ export async function connectNotion(
 
 /**
  * W-53: the Slack connect start. With the app's credentials set, this is
- * the real pigeon-sev1138 OAuth install URL; without them, the local flow
- * connects in place through the double.
+ * the real pigeon-sev1138 OAuth install URL, carrying a signed,
+ * workspace-bound state (the Gmail flow's anti-forgery pattern) so the
+ * callback can refuse a forged or cross-workspace install; without the
+ * credentials, the local flow connects in place through the double.
  */
 export function startSlackConnect(
-  env: Pick<Env, 'slackClientId'> & { appUrl: string },
-): { mode: 'redirect'; url: string } | { mode: 'emulated' } {
+  env: Pick<Env, 'slackClientId' | 'betterAuthSecret' | 'appUrl'>,
+  organizationId: string,
+):
+  | { mode: 'redirect'; url: string }
+  | { mode: 'emulated' }
+  | { mode: 'unconfigured'; reason: string } {
   if (!env.slackClientId) return { mode: 'emulated' };
+  // The state's HMAC needs a secret; without one there is no way to bind
+  // the install to this workspace, so the redirect is refused rather than
+  // sent with a guessable state.
+  if (!env.betterAuthSecret) {
+    return { mode: 'unconfigured', reason: 'Slack is not configured in this environment yet.' };
+  }
   return {
     mode: 'redirect',
     url: buildSlackInstallUrl(
       { clientId: env.slackClientId, clientSecret: '' },
       {
-        state: 'connectors',
+        state: buildSlackState(organizationId, env.betterAuthSecret),
         redirectUri: `${env.appUrl}/api/connectors/slack/callback`,
       },
     ),
   };
 }
 
-/** The callback's finish (W-53): exchange the code, store the bot token, seed the channels. */
+/**
+ * The callback's finish (W-53): verify the signed, workspace-bound state,
+ * exchange the code, store the bot token, seed the channels. Every refusal
+ * — missing code, missing state, forged state, state from another
+ * workspace — writes nothing: an unverified request must never flip an
+ * existing connection or wipe its stored token.
+ */
 export async function completeSlackConnect(
   db: AnyDb,
-  env: Pick<Env, 'appEnv' | 'slackClientId' | 'slackClientSecret'>,
+  env: Pick<Env, 'appEnv' | 'slackClientId' | 'slackClientSecret' | 'betterAuthSecret'>,
   input: {
     organizationId: string;
+    state: string | null;
     code: string | null;
     connectedById: string;
     redirectUri: string;
+    /** For tests: pin the verification clock. */
+    now?: number;
   },
 ): Promise<{ ok: true; notice: string | null } | ConnectFailure> {
-  // A declined connect lands here with no code: the card says so, nothing was read.
-  if (!input.code) {
-    await upsertConnector(db, input.organizationId, 'slack', { state: 'refused' });
-    return { ok: true, notice: 'Slack was not connected. Nothing was read.' };
+  // A connect with no state or no code is a no-op error: nothing was
+  // verified, so nothing is written — a bare GET must not mark the
+  // connector refused or wipe a stored token.
+  if (!input.state || !input.code) {
+    return { ok: false, reason: 'Slack did not complete the connection. Try again.' };
   }
   let botToken: string;
   let teamName: string | null = null;
@@ -196,6 +223,26 @@ export async function completeSlackConnect(
   const channels: { channelId: string; name: string }[] = [];
 
   if (env.slackClientId && env.slackClientSecret) {
+    if (!env.betterAuthSecret) {
+      return { ok: false, reason: 'Slack is not configured in this environment yet.' };
+    }
+    let verified: { nonce: string; organizationId: string };
+    try {
+      verified = verifySlackState(input.state, env.betterAuthSecret, input.now);
+    } catch (error) {
+      // The state helpers throw sentences meant for the user (forged,
+      // malformed, expired); say them and store nothing.
+      return {
+        ok: false,
+        reason: error instanceof Error ? error.message : 'Slack did not complete the connection.',
+      };
+    }
+    if (verified.organizationId !== input.organizationId) {
+      return {
+        ok: false,
+        reason: 'That connection was started in a different workspace. Try again.',
+      };
+    }
     let exchanged: Awaited<ReturnType<typeof exchangeSlackCode>>;
     try {
       await guardConnectorFault(db, input.organizationId, 'slack');

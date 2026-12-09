@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   const organizationId = await resolveWorkspaceId(db, session.user.id);
   const result = await completeSlackConnect(db, env, {
     organizationId,
+    state: request.nextUrl.searchParams.get('state'),
     code: request.nextUrl.searchParams.get('code'),
     connectedById: session.user.id,
     redirectUri: `${env.appUrl}/api/connectors/slack/callback`,
