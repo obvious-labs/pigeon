@@ -41,6 +41,10 @@ vi.mock('@/core/workspace', () => ({
   resolveWorkspaceId: async () => 'org-1',
 }));
 
+vi.mock('@/data-access/team', () => ({
+  listMembersWithUsers: async () => [],
+}));
+
 vi.mock('@/core/ami/send', () => ({
   flushDueDraftForConversation: async (...args: (typeof flush.calls)[number]) => {
     flush.calls.push(args);
@@ -70,6 +74,7 @@ vi.mock('@/core/conversations/queue', () => ({
 
 vi.mock('@/features/inbox/view', () => ({
   customerFactRows: () => [],
+  assigneeChipOf: (name: string | null) => (name ? `Assigned to ${name.split(' ')[0]}` : null),
   firstNameOf: (name: string) => name.split(' ')[0] ?? name,
   toDraftCardView: () => null,
   toEvidenceView: () => [],
