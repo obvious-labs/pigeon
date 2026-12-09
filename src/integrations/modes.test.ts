@@ -49,14 +49,15 @@ describe('resolveAdapterMode', () => {
 });
 
 describe('adapter factories', () => {
-  // Five connectors still have no real implementation: they refuse real
+  // Four connectors still have no real implementation: they refuse real
   // modes outright. Gmail and the Ami model have real adapters (decision
   // 0008's connection packages) — theirs is a credentials contract: they
   // refuse to run in a real mode without the credential that mode needs,
-  // never falling back to the emulated double.
+  // never falling back to the emulated double. Stripe's real adapter
+  // answers real modes too, and refuses a live account at connect time
+  // with the W-54 sentence (tested against the service in the DB suite).
   const notImplemented = [
     ['Slack', createSlackConnector],
-    ['Stripe', createStripeConnector],
     ['Notion', createNotionConnector],
     ['GitHub', createGithubConnector],
     ['the chat widget', createChatWidgetConnector],
@@ -75,6 +76,14 @@ describe('adapter factories', () => {
       void adapter;
     });
   }
+
+  it('serves the real Stripe adapter in a real mode (W-54: test mode only, ever)', () => {
+    expect(createStripeConnector('development')).toBeDefined();
+    expect(createStripeConnector('production')).toBeDefined();
+    const adapter = createStripeConnector('emulated');
+    expect(adapter).toBeDefined();
+    void adapter;
+  });
 
   it('refuses a real Gmail without the consent token the callback stored', () => {
     expect(() => createGmailConnector('development')).toThrow(CredentialModeError);

@@ -51,6 +51,11 @@ const envSchema = z.object({
    */
   githubAppId: z.string().min(1).optional(),
   githubPrivateKey: z.string().min(1).optional(),
+  /** Optional slug of the installed GitHub App (the connectors page's install URL, W-56). */
+  githubAppSlug: z.string().min(1).optional(),
+  /** Optional Slack app credentials for the connectors page's OAuth flow (W-53). */
+  slackClientId: z.string().min(1).optional(),
+  slackClientSecret: z.string().min(1).optional(),
   /** Optional #feedback-bugs incoming webhook for the feedback delivery. */
   slackFeedbackWebhookUrl: z.string().url().optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
@@ -199,6 +204,9 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
      */
     githubAppId: raw.GITHUB_APP_ID ?? raw.SECRET_GITHUB_APP_ID,
     githubPrivateKey: raw.GITHUB_PRIVATE_KEY ?? raw.SECRET_GITHUB_PRIVATE_KEY,
+    githubAppSlug: raw.GITHUB_APP_SLUG ?? raw.SECRET_GITHUB_APP_SLUG,
+    slackClientId: raw.SLACK_CLIENT_ID ?? raw.SECRET_SLACK_CLIENT_ID,
+    slackClientSecret: raw.SLACK_CLIENT_SECRET ?? raw.SECRET_SLACK_CLIENT_SECRET,
     slackFeedbackWebhookUrl:
       raw.SLACK_FEEDBACK_WEBHOOK_URL ?? raw.SECRET_SLACK_FEEDBACK_WEBHOOK_URL,
     cronSecret: raw.CRON_SECRET,

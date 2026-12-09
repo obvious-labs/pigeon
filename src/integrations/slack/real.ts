@@ -1,0 +1,87 @@
+/**
+ * The real Slack connect plumbing (W-53): the connect flow hands the
+ * pigeon-sev1138 Slack app the workspace's shared customer channels through
+ * OAuth, and the connect domain stores the bot token from the exchange. The
+ * mailbox adapter that reads and posts with that token arrives with its
+ * connection package; until then the scripted double answers real modes
+ * (decision 0008).
+ */
+import { fetchWithDeadline } from '../deadline';
+
+export interface SlackAppConfig {
+  clientId: string;
+  clientSecret: string;
+}
+
+const SLACK_API_BASE = 'https://slack.com/api';
+const SLACK_TIMEOUT_MS = 10_000;
+
+/** Slack's requested scopes, in the authorize URL's order. */
+const SLACK_SCOPES = ['channels:history', 'users:read', 'users:read.email', 'chat:write'];
+
+/**
+ * The install URL a Connect button sends the workspace admin to. `state`
+ * carries the workspace id so the callback can attribute the grant;
+ * `redirectUri` is this deployment's callback route.
+ */
+export function buildSlackInstallUrl(
+  config: SlackAppConfig,
+  options: {
+    state: string;
+    redirectUri: string;
+  },
+): string {
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+    scope: SLACK_SCOPES.join(','),
+    redirect_uri: options.redirectUri,
+    state: options.state,
+  });
+  return `https://slack.com/oauth/v2/authorize?${params.toString()}`;
+}
+
+interface SlackOauthAccessResponse {
+  ok: boolean;
+  error?: string;
+  access_token?: string;
+  team?: { id?: string; name?: string };
+}
+
+/** The OAuth exchange for a code from the callback: one call, no SDK. */
+export async function exchangeSlackCode(
+  config: SlackAppConfig,
+  options: { code: string; redirectUri: string; fetchImpl?: typeof fetch },
+): Promise<
+  { ok: true; botToken: string; teamId: string; teamName: string } | { ok: false; reason: string }
+> {
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    code: options.code,
+    redirect_uri: options.redirectUri,
+  });
+  try {
+    const response = await fetchWithDeadline(
+      options.fetchImpl ?? fetch,
+      `${SLACK_API_BASE}/oauth.v2.access?${params.toString()}`,
+      { method: 'POST' },
+      SLACK_TIMEOUT_MS,
+      () => new Error('The Slack token exchange did not settle.'),
+    );
+    const data = (await response.json()) as SlackOauthAccessResponse;
+    if (!data.ok || !data.access_token) {
+      return {
+        ok: false,
+        reason: `Slack could not complete the connection: ${data.error ?? 'unknown error'}`,
+      };
+    }
+    return {
+      ok: true,
+      botToken: data.access_token,
+      teamId: data.team?.id ?? '',
+      teamName: data.team?.name ?? '',
+    };
+  } catch {
+    return { ok: false, reason: 'Slack could not complete the connection. Try again.' };
+  }
+}
