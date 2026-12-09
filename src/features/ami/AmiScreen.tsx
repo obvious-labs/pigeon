@@ -1,6 +1,5 @@
 import { Chip, type ChipTone } from '@design/components/Chip';
 import { Card } from '@design/components/Card';
-import { Field } from '@design/components/Field';
 import { Mascot } from '@design/components/Mascot';
 import { SlotLink } from '@design/components/slot-link';
 import { Stat } from '@design/components/Stat';
