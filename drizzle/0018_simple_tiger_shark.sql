@@ -1,0 +1,1 @@
+ALTER TABLE "connector" ADD COLUMN "gmail_history_id" text;

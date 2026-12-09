@@ -53,5 +53,10 @@ export const vercelConfig: VercelConfig = {
     // autonomy) within a minute of the model coming back — no person
     // needs to touch them first.
     { path: '/api/cron/ami-catch-up', schedule: '* * * * *' },
+    // The Gmail history-sync poll (OD-5, D3): every minute, so mail
+    // delivered to a connected Gmail support address lands within about
+    // 60 seconds (C1). The poll is also the safety net that recovers a
+    // missed webhook delivery from the stored cursor.
+    { path: '/api/cron/gmail-sync', schedule: '* * * * *' },
   ],
 };
