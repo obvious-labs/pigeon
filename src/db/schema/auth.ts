@@ -4,6 +4,7 @@
  * `organization` are the extras W-5, W-10, W-43 and W-49 need.
  * Field names follow Better Auth's required model shape; columns are snake_case.
  */
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -91,7 +92,10 @@ export const verification = pgTable('verification', {
 
 /**
  * The workspace. Extra columns beyond Better Auth's organization model:
- * - supportAddress: the connected support address (W-7, W-51)
+ * - supportAddress: the connected support address (W-7, W-51). Written only
+ *   in completeGmailConsent, after Google proved the granted account matches
+ *   the typed address (audit finding 4). One address, one workspace: the
+ *   lower-cased unique index is what inbound routing's LIMIT 1 leans on.
  * - setupFinishedAt: set when "Release Ami" finishes setup (W-9, W-10)
  * - amiPausedAt: set while "Pause Ami" is on (W-43)
  */
@@ -115,7 +119,17 @@ export const organization = pgTable(
     amiPausedAt: timestamp('ami_paused_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex('organization_slug_unique').on(table.slug)],
+  (table) => [
+    uniqueIndex('organization_slug_unique').on(table.slug),
+    // Audit finding 4: inbound mail routes by this column with LIMIT 1, so
+    // two workspaces must never hold the same address (case-insensitively).
+    // Expression index — it also catches writers that skip the lower-casing
+    // the consent flow does. NULLs are exempt (multiple workspaces without
+    // an address is the normal pre-consent state).
+    uniqueIndex('organization_support_address_lower_unique').on(
+      sql`lower(${table.supportAddress})`,
+    ),
+  ],
 );
 
 /** The only role distinction in v1 is ownership (decision 0003, W-76). */

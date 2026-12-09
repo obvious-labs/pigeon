@@ -6,6 +6,7 @@
  */
 import {
   buildGmailConsentUrl,
+  buildGmailState,
   exchangeGmailCode,
   verifyGmailState,
 } from '@/integrations/gmail/oauth';
@@ -69,6 +70,42 @@ function gmailAccountMismatchError(
     return `Google did not report which account consented, so it cannot be checked against your support address (${supportAddress}). Nothing was stored — connect Gmail again and choose ${supportAddress} in Google's account chooser.`;
   }
   return `Google connected ${grantedEmail}, but your support address is ${supportAddress}. Nothing was stored — connect Gmail again and choose ${supportAddress} in Google's account chooser.`;
+}
+
+/**
+ * The refusal when the support address is already held by another workspace
+ * (audit finding 4's unique index). A sentence for step 1, never a raw
+ * Postgres unique-violation.
+ */
+const SUPPORT_ADDRESS_TAKEN_ERROR =
+  'That support address is already connected to another workspace. Use a different address.';
+
+const STATE_MISSING_ADDRESS_ERROR =
+  'That connection was started without a support address. Start again from step 1.';
+
+/** A Postgres 23505 rides a driver error object with a `code` field — either
+ * on the error itself or on the cause drizzle wraps it in. */
+function isUniqueViolation(error: unknown): boolean {
+  const code = (value: unknown): string | undefined =>
+    typeof value === 'object' && value !== null ? (value as { code?: string }).code : undefined;
+  if (code(error) === '23505') return true;
+  const cause =
+    typeof error === 'object' && error !== null ? (error as { cause?: unknown }).cause : undefined;
+  return code(cause) === '23505';
+}
+
+/**
+ * The HMAC secret for the consent state. Emulated mode (CI/sandbox only,
+ * decision 0008) may have no Better Auth secret configured; there the
+ * signature only keeps the transport uniform — no real Google is ever on
+ * the other end, and the callback re-derives the same mode from appEnv, so
+ * a deployed environment can never accept an emulated state.
+ */
+const EMULATED_STATE_SECRET = 'pigeon-emulated-state-secret';
+
+function stateSecret(env: Pick<Env, 'appEnv' | 'betterAuthSecret'>, mode: AdapterMode): string {
+  if (env.betterAuthSecret) return env.betterAuthSecret;
+  return mode === 'emulated' ? EMULATED_STATE_SECRET : '';
 }
 
 /**
@@ -205,10 +242,13 @@ export interface ConsentStartRejected {
 
 /**
  * Step 1's opening move: validate the support address (malformed input is
- * refused with the criteria's words before Google is ever opened), persist
- * it, and return the consent URL. Real Google runs only outside emulated
- * mode (decision 0008); the state is HMAC-signed, so the callback can tell
- * forged states from expired ones.
+ * refused with the criteria's words before Google is ever opened) and return
+ * the consent URL. The address is NOT persisted here (audit finding 4):
+ * startConsentAction is callable at any time by any signed-in member, so a
+ * row written here would route inbound mail before Google proved anything.
+ * The typed address rides the HMAC-signed state instead, and
+ * completeGmailConsent writes it — only after the granted account matches.
+ * Real Google runs only outside emulated mode (decision 0008).
  */
 export async function startGmailConsent(
   db: AnyDb,
@@ -226,12 +266,17 @@ export async function startGmailConsent(
   if (!isValidSupportAddress(address)) {
     return { ok: false, error: SUPPORT_ADDRESS_ERROR };
   }
-  await updateOrganization(db, input.organizationId, { supportAddress: address });
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
   if (mode === 'emulated') {
     // Emulated setup: no Google is opened; the callback route mints a
-    // tokenless connection for the scripted double.
-    return { ok: true, url: '/api/connectors/gmail/callback?state=emulated&code=emulated' };
+    // tokenless connection for the scripted double. The signed state still
+    // carries the typed address, so the emulated callback writes it through
+    // the same verified path as the real one.
+    const state = buildGmailState(input.organizationId, address, stateSecret(input.env, mode));
+    return {
+      ok: true,
+      url: `/api/connectors/gmail/callback?state=${encodeURIComponent(state)}&code=emulated`,
+    };
   }
   if (!input.env.googleClientId || !input.env.googleClientSecret || !input.env.betterAuthSecret) {
     return { ok: false, error: 'Google sign-in is not configured in this environment.' };
@@ -240,6 +285,7 @@ export async function startGmailConsent(
     { googleClientId: input.env.googleClientId, googleClientSecret: input.env.googleClientSecret },
     {
       loginHint: address,
+      supportAddress: address,
       organizationId: input.organizationId,
       appUrl: input.env.appUrl,
       secret: input.env.betterAuthSecret,
@@ -286,8 +332,25 @@ export async function completeGmailConsent(
     }
     if (mode === 'emulated') {
       // The scripted double needs no token and no Google round-trip; record
-      // the connection and move on. The signed-state check below is for
-      // real Google only.
+      // the connection and move on. The state here is signed exactly like
+      // the real one (audit finding 4): it carries the typed address, and
+      // this is where the row is written — never in start.
+      const state = verifyGmailState(input.state, stateSecret(input.env, mode), input.now);
+      if (state.organizationId !== input.organizationId) {
+        return {
+          ok: false,
+          redirectTo: step1,
+          error: 'That connection was started in a different workspace. Try again.',
+        };
+      }
+      // The signed state is the only carrier of the typed address (audit
+      // finding 4); a state without one cannot mint the write.
+      if (!state.supportAddress) {
+        return { ok: false, redirectTo: step1, error: STATE_MISSING_ADDRESS_ERROR };
+      }
+      await updateOrganization(db, input.organizationId, {
+        supportAddress: state.supportAddress.toLowerCase(),
+      });
       await upsertConnector(db, {
         organizationId: input.organizationId,
         kind: 'gmail',
@@ -320,22 +383,19 @@ export async function completeGmailConsent(
       },
       { code: input.code, appUrl: input.env.appUrl },
     );
-    // The wrong-account connect (2026-12-09): verify that the account Google
-    // consented is the typed support address BEFORE anything is stored — the
-    // state check proves the workspace, never the account. A mismatch (or a
+    // The wrong-account connect (2026-12-09) and the unproven address
+    // (audit finding 4): the typed address comes from the signed state, not
+    // the organization row — start never wrote it. Google's granted account
+    // is checked against it BEFORE anything is stored. A mismatch (or a
     // consent whose account Google did not report) stores nothing and names
     // both addresses so the person can see what went wrong.
-    const organization = await getOrganization(db, input.organizationId);
-    const typedAddress = organization?.supportAddress?.trim() ?? '';
-    const grantedEmail = token.grantedEmail?.trim().toLowerCase();
-    if (!organization || !typedAddress) {
-      return {
-        ok: false,
-        redirectTo: step1,
-        error:
-          'Your workspace has no support address to verify the Google account against. Enter it in step 1 and connect again.',
-      };
+    const typedAddress = state.supportAddress;
+    // Audit finding 4: a state that never bound an address cannot complete —
+    // completing one would write an address nobody proved.
+    if (!typedAddress) {
+      return { ok: false, redirectTo: step1, error: STATE_MISSING_ADDRESS_ERROR };
     }
+    const grantedEmail = token.grantedEmail?.trim().toLowerCase();
     if (grantedEmail !== typedAddress.toLowerCase()) {
       return {
         ok: false,
@@ -343,6 +403,12 @@ export async function completeGmailConsent(
         error: gmailAccountMismatchError(token.grantedEmail, typedAddress),
       };
     }
+    // First proven write of the support address (audit finding 4): Google
+    // consented the intended account, so this workspace may hold it. The
+    // unique lower-cased index refuses a second claimant.
+    await updateOrganization(db, input.organizationId, {
+      supportAddress: typedAddress.toLowerCase(),
+    });
     await upsertConnector(db, {
       organizationId: input.organizationId,
       kind: 'gmail',
@@ -357,6 +423,11 @@ export async function completeGmailConsent(
   } catch (error) {
     // verifyGmailState and exchangeGmailCode throw sentences meant for the
     // user (expired state, failed exchange); say them and go back to step 1.
+    // A second claim on a held support address is a Postgres 23505 from the
+    // unique index (audit finding 4) — also a sentence, never a stack.
+    if (isUniqueViolation(error)) {
+      return { ok: false, redirectTo: step1, error: SUPPORT_ADDRESS_TAKEN_ERROR };
+    }
     return {
       ok: false,
       redirectTo: step1,

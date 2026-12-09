@@ -34,6 +34,8 @@ export interface GmailOAuthConfig {
 export interface ConsentUrlOptions {
   /** The typed support address, passed as login_hint. */
   loginHint: string;
+  /** The typed support address, bound into the signed state (audit finding 4). */
+  supportAddress: string;
   /** The signed-in workspace's id, bound into the state. */
   organizationId: string;
   appUrl: string;
@@ -42,16 +44,55 @@ export interface ConsentUrlOptions {
   nonce?: string;
 }
 
+/** One signed state: nonce, workspace, typed address, age. The HMAC stops
+ * forged states; the address rides signed so the callback can trust it (audit
+ * finding 4 — start writes nothing, so the state is the only carrier). */
+export function buildGmailState(
+  organizationId: string,
+  supportAddress: string,
+  secret: string,
+  nonce?: string,
+): string {
+  // base64url holds no dots, so the address cannot break the state split.
+  const claim = Buffer.from(supportAddress, 'utf8').toString('base64url');
+  return buildSignedState(organizationId, secret, nonce, claim);
+}
+
+export interface VerifiedGmailState {
+  nonce: string;
+  organizationId: string;
+  /** The typed support address, as bound at consent start. */
+  supportAddress?: string;
+}
+
 /**
  * The anti-forgery state rides the shared signed-state scheme, the one the
- * GitHub connect flow uses too; the Gmail names stay for the flow's callers.
+ * GitHub connect flow uses too; the Gmail flow binds the typed support
+ * address as the signed claim and decodes it back out.
  */
-export const buildGmailState = buildSignedState;
-export const verifyGmailState = verifySignedState;
+export function verifyGmailState(
+  state: string,
+  secret: string,
+  now = Date.now(),
+): VerifiedGmailState {
+  const verified = verifySignedState(state, secret, now);
+  return {
+    nonce: verified.nonce,
+    organizationId: verified.organizationId,
+    supportAddress: verified.claim
+      ? Buffer.from(verified.claim, 'base64url').toString('utf8')
+      : undefined,
+  };
+}
 
 /** The consent URL Google should receive — scopes say read and send, nothing more. */
 export function buildGmailConsentUrl(config: GmailOAuthConfig, options: ConsentUrlOptions): string {
-  const state = buildGmailState(options.organizationId, options.secret, options.nonce);
+  const state = buildGmailState(
+    options.organizationId,
+    options.supportAddress,
+    options.secret,
+    options.nonce,
+  );
   const params = new URLSearchParams({
     client_id: config.googleClientId,
     redirect_uri: joinUrl(options.appUrl, GMAIL_CALLBACK_PATH),

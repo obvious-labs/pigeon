@@ -19,23 +19,36 @@ const ORG = 'org_123';
 const CONFIG = { googleClientId: 'client-id', googleClientSecret: 'client-secret' };
 
 describe('signed OAuth state', () => {
-  it('round-trips a workspace id through a signed state', () => {
-    const state = buildGmailState(ORG, SECRET, 'nonce-1');
-    expect(verifyGmailState(state, SECRET)).toEqual({ nonce: 'nonce-1', organizationId: ORG });
+  it('round-trips a workspace id and the typed support address through a signed state', () => {
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-1');
+    expect(verifyGmailState(state, SECRET)).toEqual({
+      nonce: 'nonce-1',
+      organizationId: ORG,
+      supportAddress: 'support@acme.example',
+    });
   });
 
-  it('refuses a tampered workspace id or signature with a mismatch', () => {
-    // Tampering the payload keeps the state well-formed, so both land on the
-    // signature check — exactly the forgery it must catch.
-    const state = buildGmailState(ORG, SECRET, 'nonce-1');
+  it('refuses a tampered workspace id, address, or signature with a mismatch', () => {
+    // Tampering any signed segment keeps the state well-formed (5 parts), so
+    // every forgery lands on the signature check — exactly what it must catch.
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-1');
     expect(() => verifyGmailState(state.replace(ORG, 'org_other'), SECRET)).toThrow(
+      'OAuth state signature mismatch.',
+    );
+    // The address segment (4th) is base64url; flipping one character of it is
+    // the tamper a hostile callback would attempt.
+    const parts = state.split('.');
+    const tamperedAddress = [...parts];
+    tamperedAddress[3] =
+      tamperedAddress[3]!.slice(0, -1) + (tamperedAddress[3]!.endsWith('A') ? 'B' : 'A');
+    expect(() => verifyGmailState(tamperedAddress.join('.'), SECRET)).toThrow(
       'OAuth state signature mismatch.',
     );
     expect(() => verifyGmailState(`${state}x`, SECRET)).toThrow('OAuth state signature mismatch.');
   });
 
   it('refuses a state older than ten minutes and one from the future', () => {
-    const state = buildGmailState(ORG, SECRET, 'nonce-1');
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-1');
     const now = Date.now();
     expect(() => verifyGmailState(state, SECRET, now + 11 * 60 * 1000)).toThrow(
       'OAuth state expired; start the connection again.',
@@ -55,6 +68,7 @@ describe('the consent URL (W-7 scopes)', () => {
     const url = new URL(
       buildGmailConsentUrl(CONFIG, {
         loginHint: 'ops@acme.example',
+        supportAddress: 'support@acme.example',
         organizationId: ORG,
         appUrl: 'https://app.trypigeon.test',
         secret: SECRET,
@@ -78,9 +92,13 @@ describe('the consent URL (W-7 scopes)', () => {
     // whichever account the browser session holds. 'select_account' forces
     // Google's chooser so the person picks the support address themselves.
     expect(url.searchParams.get('prompt')).toBe('consent select_account');
+    // Audit finding 4: the typed support address rides the signed state, so
+    // the callback can write it only after the granted account matches —
+    // start persists nothing.
     expect(verifyGmailState(url.searchParams.get('state') ?? '', SECRET)).toEqual({
       nonce: 'nonce-1',
       organizationId: ORG,
+      supportAddress: 'support@acme.example',
     });
   });
 });
