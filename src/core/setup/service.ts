@@ -44,6 +44,7 @@ import { getOrganization } from '@/data-access/workspace';
 import { sortRecentMail, type SortRead } from './read';
 import { recentPreviewRows, type RecentMailPreviewRow } from './preview';
 import { isBackfillChoice, runPastMailBackfill } from '@/core/gmail-sync/backfill';
+import { stampGmailBackfillRan } from '@/data-access/gmail-sync';
 
 export type { SortRead, RecentMailPreviewRow };
 
@@ -620,7 +621,14 @@ export async function savePastMailChoice(
     const organization = await getOrganization(db, input.organizationId);
     if (organization && organization.setupPastMailChoices !== input.choice) {
       const backfill = input.backfill ?? runPastMailBackfill;
-      await backfill(db, input.organizationId, input.choice, { mode });
+      const result = await backfill(db, input.organizationId, input.choice, { mode });
+      // The backfill marker rides a run that actually happened (or an
+      // imported-empty window): a re-save that skipped because the choice
+      // is unchanged must not stamp a window it did not confirm — the
+      // sync cycle's C2 rerun (todo_1KGxAgII) owns that case instead.
+      if (result.ran) {
+        await stampGmailBackfillRan(db, input.organizationId);
+      }
     }
   }
   await updateOrganization(db, input.organizationId, {

@@ -8,7 +8,7 @@
  */
 import { and, eq, isNotNull } from 'drizzle-orm';
 
-import { connector } from '@/db/schema';
+import { connector, organization } from '@/db/schema';
 import type { AnyDb } from './types';
 
 /**
@@ -61,4 +61,75 @@ export async function listGmailSyncWorkspaces(db: AnyDb): Promise<string[]> {
       ),
     );
   return rows.map((row) => row.organizationId);
+}
+
+/**
+ * The stored past-mail choice for one workspace's gmail-connector
+ * workspace: the organization row's `setup_past_mail_choices` (W-6).
+ * Undefined when the org does not exist or never saved a choice — both
+ * mean the sync rerun has nothing to backfill for.
+ */
+export async function getOrganizationPastMailChoice(
+  db: AnyDb,
+  organizationId: string,
+): Promise<string | undefined> {
+  const rows = await db
+    .select({ setupPastMailChoices: organization.setupPastMailChoices })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1);
+  return rows[0]?.setupPastMailChoices ?? undefined;
+}
+
+/**
+ * Claim the one-time backfill: the marker flips from null to `now` under a
+ * row lock taken in a transaction, so two concurrent poll cycles cannot
+ * both win. Each transaction reads the connector row `FOR UPDATE` — the
+ * second blocks until the first commits, then re-reads the committed
+ * marker and refuses. Returns false when the marker is already set (or the
+ * connector row vanished): the caller skips the rerun for this cycle.
+ */
+export async function claimGmailBackfill(
+  db: AnyDb,
+  organizationId: string,
+  now: Date,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: connector.id, gmailBackfillRanAt: connector.gmailBackfillRanAt })
+      .from(connector)
+      .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, 'gmail')))
+      .for('update')
+      .limit(1);
+    const row = rows[0];
+    if (!row || row.gmailBackfillRanAt !== null) return false;
+    await tx.update(connector).set({ gmailBackfillRanAt: now }).where(eq(connector.id, row.id));
+    return true;
+  });
+}
+
+/**
+ * Release a claim the caller could not honor (the rerun's window import
+ * failed): the marker returns to null so the next poll cycle retries, the
+ * same at-least-once posture D4 gives the cursor. Never called after a
+ * successful run — see claimGmailBackfill for the competing write.
+ */
+export async function releaseGmailBackfillClaim(db: AnyDb, organizationId: string): Promise<void> {
+  await db
+    .update(connector)
+    .set({ gmailBackfillRanAt: null })
+    .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, 'gmail')));
+}
+
+/**
+ * Stamp the backfill marker unconditionally — the save handler's record
+ * that its backfill run happened (P2). Only ever called after a run that
+ * returned `ran: true`; see claimGmailBackfill for the sync cycle's
+ * competing conditional write.
+ */
+export async function stampGmailBackfillRan(db: AnyDb, organizationId: string): Promise<void> {
+  await db
+    .update(connector)
+    .set({ gmailBackfillRanAt: new Date() })
+    .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, 'gmail')));
 }
