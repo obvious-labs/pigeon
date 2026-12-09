@@ -128,6 +128,26 @@ export async function listPigeonholes(db: AnyDb, organizationId: string): Promis
     .orderBy(asc(pigeonhole.sortOrder));
 }
 
+/**
+ * The teammate the Partnerships suggestion names (W-47): the Feature
+ * request hole's owner, because the suggestion files partnership pitches
+ * with them. Null when the hole or its owner is gone, in which case the
+ * banner's sentence names nobody and Add it creates an unowned hole.
+ */
+export async function featureRequestOwnerId(
+  db: AnyDb,
+  organizationId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ ownerId: pigeonhole.ownerId })
+    .from(pigeonhole)
+    .where(
+      and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.nameKey, 'feature-request')),
+    )
+    .limit(1);
+  return row?.ownerId ?? null;
+}
+
 export async function updatePigeonholeAutonomy(
   db: AnyDb,
   input: { organizationId: string; pigeonholeId: string; autonomy: string },

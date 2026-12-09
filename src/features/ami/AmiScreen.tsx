@@ -28,6 +28,8 @@ interface AmiActivityView {
   id: string;
   time: string;
   headline: string;
+  /** The evidence line under the headline (the prototype's second line). */
+  evidence: string | null;
   context: string | null;
   chip: { words: string; tone: ChipTone };
 }
@@ -245,7 +247,11 @@ export function AmiScreen({
                 <span className="pg-row-time ami-log-time">{row.time}</span>
                 <span className="ami-log-words">
                   <span className="ami-log-headline">{row.headline}</span>
-                  {row.context ? <span className="ami-log-context">{row.context}</span> : null}
+                  {row.evidence ? (
+                    <span className="ami-log-context">{row.evidence}</span>
+                  ) : row.context ? (
+                    <span className="ami-log-context">{row.context}</span>
+                  ) : null}
                 </span>
                 <Chip tone={row.chip.tone}>{row.chip.words}</Chip>
               </div>

@@ -19,6 +19,7 @@ import {
   isAutonomyLevel,
   type AutonomyLevel,
 } from '@/core/ami/settings';
+import { SORT_INITIAL_VERDICT, SORT_SAMPLES } from '@/core/ami/sandbox';
 import './pigeonhole-settings.css';
 
 export interface PigeonholeRowView {
@@ -55,6 +56,18 @@ export interface PigeonholeSettingsScreenProps {
     goesTo: string | null;
     autonomy: string;
   }) => Promise<{ error?: string }>;
+  /** Ami's suggestion banner (W-47): null when the workspace already has
+   * the suggested hole or the visitor dismissed it this visit. */
+  suggestion: {
+    headline: string;
+    line: string;
+    name: string;
+    description: string;
+  } | null;
+  /** The suggestion's Add it edge: creates the hole, owned as W-47 arranges. */
+  addSuggestedPigeonhole: () => Promise<{ error?: string }>;
+  /** The sorting sandbox's live sort (W-48): null when no model is wired. */
+  trySorting: (text: string) => Promise<{ holeName: string; why: string; next: string }>;
 }
 
 const SEGMENTED_LEVELS: AutonomyLevel[] = ['draft_only', 'ask_first', 'send'];
@@ -80,8 +93,15 @@ export function PigeonholeSettingsScreen({
   goesToOptions,
   addPigeonhole,
   editPigeonhole,
+  suggestion,
+  addSuggestedPigeonhole,
+  trySorting,
 }: PigeonholeSettingsScreenProps) {
+  const router = useRouter();
   const [dialog, setDialog] = useState<'new' | PigeonholeRowView | null>(openNew ? 'new' : null);
+  // "No thanks" hides the banner for this visit; a reload brings it back
+  // until the hole exists, which is the only durable dismissal (W-47).
+  const [suggestionDismissed, setSuggestionDismissed] = useState(false);
 
   const close = () => setDialog(null);
 
@@ -99,6 +119,30 @@ export function PigeonholeSettingsScreen({
           <Button onClick={() => setDialog('new')}>New pigeonhole</Button>
         </div>
       </div>
+
+      {suggestion && !suggestionDismissed ? (
+        <div className="pg-banner" aria-live="polite">
+          <div>
+            <b>{suggestion.headline}</b>
+            <span className="pg-banner-line">{suggestion.line}</span>
+          </div>
+          <div className="pigeonhole-settings-banner-actions">
+            <Button
+              tone="secondary"
+              onClick={() => {
+                void addSuggestedPigeonhole().then((result) => {
+                  if (!result.error) router.refresh();
+                });
+              }}
+            >
+              Add it
+            </Button>
+            <Button tone="secondary" onClick={() => setSuggestionDismissed(true)}>
+              No thanks
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="pigeonhole-settings-columns">
         <Card>
@@ -137,6 +181,8 @@ export function PigeonholeSettingsScreen({
             </button>
           </div>
         </Card>
+
+        <SortingSandbox trySorting={trySorting} />
       </div>
 
       {dialog ? (
@@ -325,5 +371,104 @@ function PigeonholeDialog({
         </div>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * The "Try the sorting" sandbox (W-48): the tune prototype's dark panel
+ * with three sample messages, a typed message, and a "Would land in"
+ * verdict. The panel opens on the prototype's example verdict; a sample
+ * click or "Try it" runs the workspace's real Ami model through the
+ * passed edge and draws the hole's own words as the why.
+ */
+function SortingSandbox({
+  trySorting,
+}: {
+  trySorting: PigeonholeSettingsScreenProps['trySorting'];
+}) {
+  const [selected, setSelected] = useState<number | null>(0);
+  const [typed, setTyped] = useState('');
+  const [verdict, setVerdict] = useState<{ holeName: string; why: string; next: string }>(
+    SORT_INITIAL_VERDICT,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+
+  const run = async (text: string, sampleIndex: number | null) => {
+    setRunning(true);
+    setError(null);
+    try {
+      const result = await trySorting(text);
+      setVerdict(result);
+      setSelected(sampleIndex);
+    } catch {
+      // Surface the failure in the panel; the visitor can retry or type
+      // another message. The server action's words stay in the log.
+      setError('Ami could not sort that just now. Try again in a moment.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="pigeonhole-settings-panel pg-card--ink pg-on-ink">
+      <div className="pigeonhole-settings-panel-head">
+        <h2 className="pg-t-card">Try the sorting</h2>
+        <span className="pigeonhole-settings-panel-line">
+          Pick a message and see where it would land, and why.
+        </span>
+      </div>
+      <fieldset className="pigeonhole-settings-samples" aria-label="Sample messages">
+        {SORT_SAMPLES.map((sample, index) => (
+          <button
+            key={sample}
+            type="button"
+            className="pg-sample"
+            aria-pressed={selected === index}
+            disabled={running}
+            onClick={() => void run(`"${sample}"`, index)}
+          >
+            &quot;{sample}&quot;
+          </button>
+        ))}
+      </fieldset>
+      <div className="pg-field pigeonhole-settings-typed">
+        <label className="pg-t-label" htmlFor="pigeonhole-settings-typed">
+          Or type a message
+        </label>
+        <input
+          id="pigeonhole-settings-typed"
+          className="pg-input"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && typed.trim() !== '' && !running) {
+              void run(typed, null);
+            }
+          }}
+        />
+      </div>
+      <div className="pigeonhole-settings-try">
+        <Button
+          tone="secondary"
+          disabled={typed.trim() === '' || running}
+          onClick={() => void run(typed, null)}
+        >
+          Try it
+        </Button>
+      </div>
+      <div className="pg-result" role="status" aria-live="polite">
+        {error ? (
+          <span className="pigeonhole-settings-result-why">{error}</span>
+        ) : (
+          <>
+            <span className="pg-t-label">Would land in</span>
+            <span className="pg-t-result pigeonhole-settings-result-name">{verdict.holeName}</span>
+            <span className="pigeonhole-settings-result-why">{verdict.why}</span>
+            <span className="pigeonhole-settings-result-next">{verdict.next}</span>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

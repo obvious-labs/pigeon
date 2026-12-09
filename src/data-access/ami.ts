@@ -6,6 +6,7 @@
  * or delete of log rows.
  */
 import { and, desc, eq, gte, like, lt, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import {
   activityLog,
@@ -38,6 +39,10 @@ export interface ActivityRow {
   customerName: string | null;
   /** The conversation's pigeonhole name, when it has one. */
   pigeonholeName: string | null;
+  /** The conversation's hole owner's name, for the handoff chip (row 7). */
+  holeOwnerName: string | null;
+  /** The conversation's draft refund amount, when its draft carries one. */
+  draftRefundCents: number | null;
 }
 
 export async function listWorkspaceActivity(
@@ -45,6 +50,9 @@ export async function listWorkspaceActivity(
   organizationId: string,
   limit = 30,
 ): Promise<ActivityRow[]> {
+  // The hole owner is a second user join (the first is the actor), so it
+  // gets its own alias.
+  const holeOwner = alias(user, 'hole_owner');
   const rows = await db
     .select({
       entry: activityLog,
@@ -52,12 +60,22 @@ export async function listWorkspaceActivity(
       subject: conversation.subject,
       customerName: customer.name,
       pigeonholeName: pigeonhole.name,
+      // The hole owner's first name words the "Handed to Wren" chip
+      // (fidelity row 7); the conversation's hole, not the actor's.
+      holeOwnerName: holeOwner.name,
+      // Whether the conversation's draft carries a refund, so the drafted
+      // headline can say "a refund reply" as the prototype does.
+      draftRefundCents: amiDraft.refundAmountCents,
     })
     .from(activityLog)
     .leftJoin(user, eq(activityLog.actorUserId, user.id))
     .leftJoin(conversation, eq(activityLog.conversationId, conversation.id))
     .leftJoin(customer, eq(conversation.customerId, customer.id))
     .leftJoin(pigeonhole, eq(conversation.pigeonholeId, pigeonhole.id))
+    .leftJoin(amiDraft, eq(amiDraft.conversationId, conversation.id))
+    // The hole owner joins through the pigeonhole's owner id; aliased so
+    // the actor's user join stays separate.
+    .leftJoin(holeOwner, eq(pigeonhole.ownerId, holeOwner.id))
     .where(eq(activityLog.organizationId, organizationId))
     .orderBy(desc(activityLog.createdAt))
     .limit(limit);
@@ -221,6 +239,15 @@ export async function getLatestPauseEntry(db: AnyDb, organizationId: string) {
   return rows[0];
 }
 
+/** The workspace's latest activity-log moment, for the shared stats anchor. */
+export async function getLatestActivityAt(db: AnyDb, organizationId: string): Promise<Date | null> {
+  const rows = await db
+    .select({ latest: sql<Date | null>`max(${activityLog.createdAt})` })
+    .from(activityLog)
+    .where(eq(activityLog.organizationId, organizationId));
+  return rows[0]?.latest ? new Date(rows[0].latest) : null;
+}
+
 /**
  * The Ami screen's day stats (W-41), computed over one anchor UTC day:
  * replies Ami sent alone, drafts it wrote for approval, conversations it
@@ -239,6 +266,19 @@ function startOfUtcDay(at: Date): Date {
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
 }
 
+/**
+ * The UTC day the Ami stats describe: the workspace's latest activity day
+ * when it is seeded earlier than today (the demo), else today. The shell's
+ * sidebar count reads the same anchor (core/shell/counts), so the sidebar
+ * chip and the page's stats can never disagree (fidelity row 7).
+ */
+export function amiStatsAnchorDay(latestActivityAt: Date | null, now: Date): Date {
+  const today = startOfUtcDay(now);
+  if (latestActivityAt === null) return today;
+  const latest = startOfUtcDay(latestActivityAt);
+  return latest.getTime() > today.getTime() ? today : latest;
+}
+
 export async function getAmiDayStats(
   db: AnyDb,
   organizationId: string,
@@ -252,9 +292,7 @@ export async function getAmiDayStats(
     .from(activityLog)
     .where(eq(activityLog.organizationId, organizationId));
   const latest = latestRows[0]?.latest ? new Date(latestRows[0].latest) : null;
-  const anchorDay = startOfUtcDay(
-    latest && latest.getTime() > startOfUtcDay(now).getTime() ? now : (latest ?? now),
-  );
+  const anchorDay = amiStatsAnchorDay(latest, now);
   const nextDay = new Date(anchorDay.getTime() + 24 * 60 * 60 * 1000);
 
   const [answeredRows, draftedRows, handedRows, replyRows] = await Promise.all([

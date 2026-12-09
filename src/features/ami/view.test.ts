@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { activityChip, activityContext, activityHeadline } from './view';
+import { activityChip, activityContext, activityEvidence, activityHeadline } from './view';
 import type { ActivityRow } from '@/data-access/ami';
 
 function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
@@ -23,25 +23,76 @@ function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
     subject: 'Invite a teammate',
     customerName: 'Nell Abara',
     pigeonholeName: 'Billing',
+    holeOwnerName: 'Wren Castellanos',
+    draftRefundCents: null,
     ...overrides,
   } as ActivityRow;
 }
 
 describe('activityHeadline', () => {
-  it('uses the entry detail when it has one', () => {
-    expect(activityHeadline(row({ entry: { detail: 'Replied to Nell' } } as never))).toBe(
-      'Replied to Nell',
+  it('writes Ami answers verb-first over the subject (row 7)', () => {
+    expect(activityHeadline(row())).toBe('Answered "Invite a teammate"');
+  });
+
+  it('writes a drafted row as the prototype does, refund included', () => {
+    expect(
+      activityHeadline(
+        row({ entry: { action: 'drafted', actorType: 'ami' } as never, draftRefundCents: 5800 }),
+      ),
+    ).toBe('Drafted a refund reply for Nell Abara');
+    expect(activityHeadline(row({ entry: { action: 'drafted', actorType: 'ami' } as never }))).toBe(
+      'Drafted a reply for Nell Abara',
     );
   });
 
-  it('names the customer and subject', () => {
-    expect(activityHeadline(row())).toBe('sent for Nell Abara: "Invite a teammate"');
+  it('writes a handoff as passing the conversation to a person', () => {
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'handed_off', actorType: 'ami' } as never,
+          subject: 'Contract question',
+        }),
+      ),
+    ).toBe('Passed "Contract question" to a person');
+  });
+
+  it('writes a shooed sweep as the prototype does', () => {
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'sent', actorType: 'ami' } as never,
+          pigeonholeName: 'Shooed',
+          subject: 'Partner with us for growth',
+        }),
+      ),
+    ).toBe('Shooed "Partner with us for growth"');
   });
 
   it('never draws a raw Slack user id (W-53 walk finding)', () => {
-    expect(activityHeadline(row({ customerName: 'U0123ABCD' }))).toBe(
-      'sent for Slack user: "Invite a teammate"',
-    );
+    expect(activityHeadline(row({ customerName: 'U0123ABCD' }))).not.toContain('U0123ABCD');
+  });
+});
+
+describe('activityEvidence', () => {
+  it('draws the stored detail, with percent sure shortened (row 7)', () => {
+    expect(
+      activityEvidence(row({ entry: { detail: 'Sorted by Ami, 95 percent sure.' } as never })),
+    ).toBe('Sorted by Ami, 95% sure.');
+  });
+
+  it('falls back to the shooed sweep line', () => {
+    expect(
+      activityEvidence(
+        row({
+          entry: { action: 'sent', actorType: 'ami', detail: null } as never,
+          pigeonholeName: 'Shooed',
+        }),
+      ),
+    ).toBe('None of them reached the inbox.');
+  });
+
+  it('returns null when the entry stores nothing', () => {
+    expect(activityEvidence(row())).toBeNull();
   });
 });
 
@@ -70,5 +121,13 @@ describe('activityChip', () => {
       words: 'Waiting for approval',
       tone: 'violet',
     });
+  });
+
+  it('names the hole owner on a handoff (row 7)', () => {
+    expect(activityChip('handed_off', 'ami', 'Wren Castellanos')).toEqual({
+      words: 'Handed to Wren',
+      tone: 'solid',
+    });
+    expect(activityChip('handed_off', 'ami', null)).toEqual({ words: 'Handed off', tone: 'solid' });
   });
 });

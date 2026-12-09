@@ -58,12 +58,15 @@ const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
 const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
 
-/** The Ami model a route uses when no test supplies one (billing's pattern).
+/**
+ * The Ami model a route uses when no test supplies one (billing's pattern).
  * The real model needs the gateway credentials and the workspace's
  * pigeonholes to sort against — the bare `createAmiModel(mode)` call here
  * threw the missing-key error on every widget send in production even with
- * the variables set (T7, 2026-12-08). */
-async function defaultAmiModel(db: AnyDb, organizationId: string): Promise<AmiModel> {
+ * the variables set (T7, 2026-12-08). Exported for the sorting sandbox's
+ * server action, which builds the same model (W-48).
+ */
+export async function defaultAmiModel(db: AnyDb, organizationId: string): Promise<AmiModel> {
   const env = getEnv();
   const holes = await listPigeonholes(db, organizationId);
   return createAmiModel(resolveAdapterMode(env), undefined, {
