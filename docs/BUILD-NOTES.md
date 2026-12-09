@@ -522,3 +522,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 ### Learned by the team/seats audit fix (T-1, T-2, B-4, B-6, B-7, B-10 · todo_nIjobSMZ, 2026-12-09)
 
 - **A transaction's typed failure must survive the boundary it crosses.** The accept-time seat re-check returned `over_seats` from inside `db.transaction`, but the post-transaction guard collapsed every `!ok` result into `used` — a B-4 regression test caught the refusal lying about itself (the invitee is told the link was used when really the workspace is full). When an inner step returns a discriminated outcome, the outer dispatcher must name it, not funnel it into the nearest failure shape.
+
+### Learned by the error components (woc_er8 · todo_2K8OGtl2, 2026-12-09)
+
+- **The prototypes draw no failure hue, so the failure tone is a criteria-driven token family, not a prototype read.** `--red`/`--red-tint`/`--red-on-dark` mirror the green family's structure (recorded in DECISIONS.md with measured contrast); every failure surface composes from them — ErrorState (composes EmptyState, `.pg-empty`, the app-error screen's own markup), Notice `tone="failure"`, PageBanner `tone="failure"`, Toast `tone="failure"`, Button `busy` — and the root boundary takes GlobalErrorState + `global-error.css`, which carries raw values on purpose because global-error renders when tokens.css may be what failed. Call sites import from `@design/components/*` and keep the copy: the slots are what happened / was anything lost / one thing to do.

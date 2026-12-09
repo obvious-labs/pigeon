@@ -6,8 +6,9 @@ export interface EmptyStateProps {
   title: ReactNode;
   /** Render the title as h1 for whole-page empty states like not-found. */
   titleAs?: 'b' | 'h1';
-  /** status announces the state politely when the screen is otherwise still. */
-  role?: 'status';
+  /** status announces the state politely; alert interrupts, for failures
+   * drawn through ErrorState. */
+  role?: 'status' | 'alert';
   /** One or two quiet ways forward; pass Button components here. */
   actions?: ReactNode;
   children: ReactNode;

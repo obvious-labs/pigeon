@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import './page-banner.css';
 
+export type PageBannerTone = 'failure';
+
 export interface PageBannerProps {
   /** What happened, e.g. "Card added". */
   title: string;
@@ -8,6 +10,8 @@ export interface PageBannerProps {
   line: string;
   /** At most one action, from the Button component. */
   action?: ReactNode;
+  /** failure draws the failure tint and announces as an alert. */
+  tone?: PageBannerTone;
 }
 
 /**
@@ -16,9 +20,12 @@ export interface PageBannerProps {
  * Draws the same .pg-banner root as the Banner component by design: the
  * pattern is that banner sized for a page top.
  */
-export function PageBanner({ title, line, action }: PageBannerProps) {
+export function PageBanner({ title, line, action, tone }: PageBannerProps) {
   return (
-    <div className="pg-banner" role="status">
+    <div
+      className={tone === 'failure' ? 'pg-banner pg-banner--failure' : 'pg-banner'}
+      role={tone === 'failure' ? 'alert' : 'status'}
+    >
       <div>
         <b>{title}</b>
         <span className="pg-banner-line">{line}</span>

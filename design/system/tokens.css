@@ -1,6 +1,7 @@
 /* Pigeon design tokens — extracted from design/prototypes/ (all eleven share
-   one identical :root block; capture 2026-12-08, 104 custom properties).
-   Component code uses these variables only; raw values never leave this file. */
+   one identical :root block; capture 2026-12-08, 104 custom properties, plus
+   the criteria-driven --red failure family, woc_er8). Component code uses
+   these variables only; raw values never leave this file. */
 
 :root {
   /* -- Ink & ground: the paper the product is drawn on ------------------ */
@@ -46,6 +47,14 @@
   /* -- Orange: the warning state ------------------------------------------ */
   --orange: #f28c28;
   --orange-tint: #fbe3c8;
+
+  /* -- Red: the failure state. Criteria-driven (woc_er8 orders failure tones
+     the prototypes never drew); follows the green family's structure. Contrast
+     on the surfaces it draws: ink text on --red-tint 14.6:1, --ground text on
+     --red 5.1:1, --red-tint text on --red 4.6:1, --red-on-dark on --ink 8.6:1. */
+  --red: #b3402e;
+  --red-tint: #f6e4df;
+  --red-on-dark: #f0a08e;
 
   /* -- Conversation markers, and their text color on dark markers --------- */
   --marker-bug: #5b3fd9;

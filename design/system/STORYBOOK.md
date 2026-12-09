@@ -44,7 +44,7 @@ Storybook setup: serve the reference CSS with `staticDirs: [{ from: '<path to de
 
 *Draft guidance: "When to use something else", Do, Don't, Keyboard and Roles are general guidance for a button (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own "do" and "dont" in patterns.json.*
 
-Props: `tone` (primary, secondary, quiet); `size` (md, lg, sm).
+Props: `tone` (primary, secondary, quiet); `size` (md, lg, sm); `busy` (spinner, disabled, `aria-busy`, label unchanged).
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
@@ -53,6 +53,7 @@ Props: `tone` (primary, secondary, quiet); `size` (md, lg, sm).
 | `Quiet` | Quiet, inside a card | `tone: quiet` | `tune.html#ami` | 80×44 |
 | `Large` | Large, for auth forms | `tone: primary`, `size: lg` | `first-run.html#sign-in` | 310×52 |
 | `Small` | Small, in a card row | `tone: secondary`, `size: sm` | `tune.html#ami` | 62×44 |
+| `Busy` | Busy, progress on the button itself | `tone: primary`, `busy: true` | criteria-driven (woc_er8) |  |
 
 ## Components/Chip
 
@@ -476,6 +477,9 @@ Built from: Button (seen in the samples). Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `Sent` | Update sent |  | `flock.html#flock-update-sent` | 208×41 |
 | `Undo` | Sent, with Undo |  | `tune.html#ami-rule-removed` | 332×65 |
+| `Failure` | A send that did not go through | `tone: failure` | criteria-driven (woc_er8) |  |
+
+The failure variant (`tone: "failure"`, woc_er8) draws the failure pill and still announces politely; for a failure people must read and act on, use the failure Notice on the page.
 
 ## Components/Card
 
@@ -671,6 +675,40 @@ Built from: Button (seen in the samples). Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `QueueEmpty` | The queue is empty |  | `answer.html#inbox-empty-queue` | 320×157 |
 | `NotFound` | A page that is not here |  | `answer.html#app-not-found` | 1064×217 |
+
+## Components/ErrorState
+
+*component.* The failure voice for a boundary or a page that did not come up.
+
+**Rules.** The wording pattern fills the slots: what happened, whether anything was lost, and the one thing to do. The copy is the caller's.
+
+**When to use something else.** For a failure beside a control, use the failure Notice. For a page-top failure with one action, use the failure Page banner. For the root boundary, use GlobalErrorState, the CSS-only copy in the same section.
+
+**Do**
+
+- Say what happened, whether anything was lost, and give the one action.
+- Keep the failure calm: the prototype's app-error screen draws it like an empty state, in ink on ground.
+
+**Don't**
+
+- Don't blame the person or name internals; say what they can do next.
+- Don't stack several ErrorStates; one failure per boundary.
+
+**Accessibility.** role="alert" by default, so the failure announces without moving focus; pass role="status" for a quiet, inline failure.
+
+**Keyboard.** Its action is a real button in the tab order.
+
+**Roles and names.** A heading and a line; role="alert" unless the failure is quiet.
+
+Built from: EmptyState (draws the same .pg-empty look, `answer.html#app-error`). Import them; don't restyle them here.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `AppError` | The whole app failed, with its action | `titleAs: h1` | `answer.html#app-error` | 1064×217 |
+| `Boundary` | A pane failed, the page goes on |  | criteria-driven (woc_er2) |  |
+| `RootBoundary` | The root boundary, drawn without the app | GlobalErrorState | criteria-driven (woc_er8) |  |
+
+GlobalErrorState (`components/GlobalErrorState` + `components/global-error.css`) is the CSS-only copy for the root boundary (woc_er8): raw values, no tokens, no shell, no JS, so Next's global-error stays legible when everything it lives with has failed. The Foundations/Errors page shows every failure surface together.
 
 ## Components/Link
 
@@ -2992,3 +3030,4 @@ Built from: App shell. Import them; don't restyle them here.
 | --- | --- | --- | --- | --- |
 | `Desktop` | Kwame's view as a teammate, inviting still works, drawn for dec7 |  | `team.html#team-teammate` | 1440×1000 |
 | `Phone` | Kwame's view as a teammate, inviting still works, drawn for dec7 (390 px) |  | `team.html#team-teammate-phone` | 390×844 (phone) |
+html#team-teammate-phone` | 390×844 (phone) |

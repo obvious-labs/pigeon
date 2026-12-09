@@ -37,3 +37,16 @@ export const Small = {
   name: 'Small, in a card row',
   args: { tone: 'secondary', size: 'sm', children: 'Draft' },
 };
+
+export const Busy = {
+  name: 'Busy, progress on the button itself',
+  args: { tone: 'primary', size: 'md', busy: true, children: 'Send reply' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'busy renders a spinner, disables the button and sets aria-busy while the label stays the same.',
+      },
+    },
+  },
+};
