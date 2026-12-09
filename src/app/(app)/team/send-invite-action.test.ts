@@ -1,8 +1,8 @@
 /**
- * The sent notice's words (W-61): the prototype's sent state stops at
- * "Their seat starts when they join." The action once appended a seat
- * quote the prototype does not have; the non-null quote in the service's
- * result pins that it must not come back as words under the form.
+ * The sent notice's words (W-61, B-7): the prototype's sent line plus — on
+ * Flock, where the service computed a seat quote — the price increase and
+ * the new total, the words W-72 names. A Fledgling invite (no quote) keeps
+ * the bare sent sentence.
  *
  * The inviter's name (W-79): the invitation names its inviter from the
  * session's user row — and magic-link sign-ins before the create-hook
@@ -56,24 +56,50 @@ beforeEach(() => {
   vi.mocked(sendInvitation).mockReset();
 });
 
-describe('sendInviteAction sent notice (W-61)', () => {
+describe('sendInviteAction sent notice (W-61, W-72/B-7)', () => {
   beforeEach(() => {
     vi.mocked(sendInvitation).mockResolvedValue({
       ok: true,
       invitation: { id: 'inv-1', email: 'new@birdseed.example' },
-      // A live seat quote: exactly what must stay out of the notice.
-      seatQuote: { increase: '$29', newTotal: '$58' },
+      // A live seat quote: the price increase and new total the success
+      // state must say (W-72 — the audit's B-7 fix).
+      seatQuote: { increase: '$29.00', newTotal: '$58.00' },
       // The result carries more fields in the real service; the notice's
       // words are all these tests read.
     } as never);
   });
 
-  it('ends at the prototype sentence, with no seat pricing', async () => {
+  it('says the price increase and the new total alongside the sent line (B-7, W-72)', async () => {
+    const state = await sendInviteAction(undefined, inviteForm('new@birdseed.example'));
+    expect(state.tone).toBe('success');
+    expect(state.message).toBe(
+      'Invitation sent to new@birdseed.example. Their seat starts when they join.' +
+        ' The price goes up by $29.00 a month, to $58.00.',
+    );
+  });
+
+  it('keeps the prototype sentence when no quote was computed (Fledgling)', async () => {
+    vi.mocked(sendInvitation).mockResolvedValue({
+      ok: true,
+      invitation: { id: 'inv-1', email: 'new@birdseed.example' },
+      seatQuote: null,
+    } as never);
     const state = await sendInviteAction(undefined, inviteForm('new@birdseed.example'));
     expect(state.tone).toBe('success');
     expect(state.message).toBe(
       'Invitation sent to new@birdseed.example. Their seat starts when they join.',
     );
+  });
+
+  it("a refused send speaks the product's words, never the transport's (T-2, Q-4)", async () => {
+    vi.mocked(sendInvitation).mockResolvedValue({
+      ok: false,
+      code: 'email_failed',
+      message: "The invitation didn't send. Wait a moment and try again.",
+    } as never);
+    const state = await sendInviteAction(undefined, inviteForm('new@birdseed.example'));
+    expect(state.tone).toBe('error');
+    expect(state.message).toBe("The invitation didn't send. Wait a moment and try again.");
   });
 
   it('passes a refusal through with its own words', async () => {
