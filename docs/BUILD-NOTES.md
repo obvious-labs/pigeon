@@ -1,3 +1,9 @@
+### Learned by P1 NOW — gates & contracts (todo_Ox7Qyl6V, 2026-12-09)
+
+- **Drizzle migration numbers are a shared race.** Two branches generating migrations on the same base both claim `0020_*.sql` + the same `meta/0020_snapshot.json` slot; the first to merge wins and the loser must renumber (SQL file, `meta/<n>_snapshot.json`, and the journal entry) with `prevId` repointed at the winner's snapshot id. Mine landed as `0021_furry_ben_urich`. Same race hit the decisions directory: the spec's planned "decision 0020" was taken by OD-9, so the verification record landed as 0023.
+- **Vitest's default reporter crashes on this sandbox's Node 20** (`Map.groupBy is not a function`) when printing failures — the run is fine, only the formatter dies. Use `--reporter=json --outputFile=…` to read real failure details. The repo pins engines to Node 24; CI runs 24.
+- **This runtime's `FormData` constructor rejects entry iterables** (`new FormData([['k','v']])` throws) — build with `new FormData()` + `.set()` in tests.
+
 # Pigeon v1 build notes
 
 Decisions live in `docs/decisions/` (one record per area; the spec links there, it does not repeat them). Read the records before you start work; add what you learn below in the same pull request as your work.

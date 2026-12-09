@@ -71,8 +71,8 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
 
   const [rows, count, subscription] = await Promise.all([
     isAll
-      ? listInboxRows(db, organizationId, filter)
-      : listPigeonholeRows(db, organizationId, holeSummary!.id, filter),
+      ? listInboxRows(db, organizationId, filter, limit)
+      : listPigeonholeRows(db, organizationId, holeSummary!.id, filter, limit),
     isAll
       ? countInboxRows(db, organizationId, filter)
       : countPigeonholeRows(db, organizationId, holeSummary!.id, filter),

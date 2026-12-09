@@ -5,6 +5,7 @@
  * and the approved answer routes back into the same Slack thread.
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 
 import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
 import { getConversationDetail } from './detail';
@@ -357,6 +358,41 @@ describe('slack intake (PGlite, Slack connector double)', () => {
       'How do I invite a teammate to our workspace?',
       'Also: does it work on mobile?',
     ]);
+  });
+
+  it('dedupes a re-delivered event on its envelope event_id (OD10-04)', async () => {
+    const delivery = {
+      type: 'event_callback',
+      event_id: 'Ev_delivery_001',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'How do I invite a teammate to our workspace?',
+        ts: '1728732000.000100',
+        user: 'U-nellabara',
+        user_profile: { real_name: 'Nell Abara' },
+      },
+    } as const;
+
+    const first = await intakeSlackEvent(db, delivery);
+    expect(first).toMatchObject({ action: 'received', created: true });
+
+    // Slack delivers at least once: the same event id, even with a changed
+    // body, is the same delivery — the storage's unique intake-identity
+    // index refuses a second row, and intake answers the original.
+    const replay = await intakeSlackEvent(db, {
+      ...delivery,
+      event: { ...delivery.event, text: 'How do I invite a teammate to our workspace? (edited)' },
+    });
+    expect(replay).toMatchObject({ action: 'received', created: false });
+    const msgs = await db.select().from(message).where(eq(message.channel, 'slack'));
+    expect(msgs).toHaveLength(1);
+    expect(must(msgs[0], 'intake message')).toMatchObject({
+      externalMessageId: 'Ev_delivery_001',
+    });
+    const conversations = await db.select().from(conversation);
+    expect(conversations).toHaveLength(1);
+    expect(must(conversations[0], 'intake conversation').subject).not.toContain('(edited)');
   });
 
   describe('thread-reply routing', () => {

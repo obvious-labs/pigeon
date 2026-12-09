@@ -31,7 +31,19 @@ import {
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
 import { getHandoffForConversation, getPigeonholeById } from '@/core/inbox/data';
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+
+/**
+ * The seat lockout's edge (W-71, OD10-01): every reply action checks the
+ * gate first — after a downgrade to Fledgling only the owner and the person
+ * who joined first may answer customers, so the gate runs before any core
+ * call touches a row.
+ */
+async function writableContext() {
+  const context = await requireWorkspaceContext();
+  await requireWritableSeat(context);
+  return context;
+}
 
 export async function snoozeConversationAction(input: {
   conversationId: string;
@@ -110,7 +122,7 @@ export async function approveDraftAction(input: {
   draftId: string;
   refundApproved: boolean;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await approveDraftForSend(db, {
     organizationId,
     draftId: input.draftId,
@@ -122,7 +134,7 @@ export async function approveDraftAction(input: {
 }
 
 export async function undoDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await undoDraftWithinWindow(db, {
     organizationId,
     draftId: input.draftId,
@@ -136,7 +148,7 @@ export async function editDraftAction(input: {
   draftId: string;
   body: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await editDraftBody(db, {
     organizationId,
     draftId: input.draftId,
@@ -148,7 +160,7 @@ export async function editDraftAction(input: {
 }
 
 export async function takeOverAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await takeOverDraft(db, {
     organizationId,
     draftId: input.draftId,
@@ -159,7 +171,7 @@ export async function takeOverAction(input: { draftId: string }): Promise<Answer
 }
 
 export async function retryDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const outcome = await retryFailedDraft(db, {
     organizationId,
     draftId: input.draftId,
@@ -174,7 +186,7 @@ export async function sendReplyAction(input: {
   conversationId: string;
   body: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const created = await sendComposerReply(db, {
     organizationId,
     conversationId: input.conversationId,

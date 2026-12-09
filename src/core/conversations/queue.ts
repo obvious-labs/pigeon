@@ -41,12 +41,16 @@ export async function listInboxRows(
   db: AnyDb,
   organizationId: string,
   filter: QueueFilter = 'all',
+  limit?: number,
 ): Promise<ConversationRow[]> {
   const shooed = await getPigeonholeByNameKey(db, organizationId, SHOOED_NAME_KEY);
   const rows = await listQueueRows(db, {
     organizationId,
     excludePigeonholeId: shooed?.id,
     filter,
+    // The queue's SQL LIMIT (OD10-05): the page asks for a page size,
+    // the database stops there.
+    limit,
   });
   return rows.map(toConversationRow);
 }
@@ -56,11 +60,13 @@ export async function listPigeonholeRows(
   organizationId: string,
   pigeonholeId: string,
   filter: QueueFilter = 'all',
+  limit?: number,
 ): Promise<ConversationRow[]> {
   const rows: QueueRowRaw[] = await listQueueRows(db, {
     organizationId,
     pigeonholeId,
     filter,
+    limit,
   });
   return rows.map(toConversationRow);
 }

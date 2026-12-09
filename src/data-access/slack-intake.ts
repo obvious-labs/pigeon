@@ -50,8 +50,35 @@ export async function findConversationIdBySlackThread(
 
 /**
  * At-least-once delivery: Slack may deliver the same event twice. A
- * repeated event is the same author, thread and text, so intake is a
- * no-op instead of a second message.
+ * delivery that carries its envelope event_id dedupes on it — the unique
+ * message_intake_identity_idx index makes the storage itself refuse a
+ * second row for one event (OD10-04), so a replay or a racing re-delivery
+ * is the same message, not a heuristic match.
+ */
+export async function findIncomingSlackEvent(
+  db: AnyDb,
+  organizationId: string,
+  eventId: string,
+): Promise<typeof message.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(message)
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        eq(message.channel, 'slack'),
+        eq(message.direction, 'incoming'),
+        eq(message.externalMessageId, eventId),
+      ),
+    )
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * The emulated seam and events stored before the event id existed carry
+ * none: a repeated event is the same author, thread and text, so intake is
+ * a no-op instead of a second message.
  */
 export async function findIncomingSlackMessage(
   db: AnyDb,
@@ -229,6 +256,8 @@ export async function createIntakeMessage(
     body: string;
     externalThreadId: string;
     externalChannelId?: string | null;
+    /** The envelope event_id (OD10-04): the intake-identity unique index's key. */
+    externalMessageId?: string | null;
     sentByType?: 'ami' | 'user' | null;
     sentAt: Date;
   },
@@ -245,6 +274,7 @@ export async function createIntakeMessage(
       sentByType: input.sentByType ?? null,
       externalThreadId: input.externalThreadId,
       externalChannelId: input.externalChannelId ?? null,
+      externalMessageId: input.externalMessageId ?? null,
       createdAt: input.sentAt,
     })
     .returning();
