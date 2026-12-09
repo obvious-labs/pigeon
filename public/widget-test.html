@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- The checker's host page (C-6): a plain page that embeds the widget the
+     way a customer would, with the snippet from the Connectors page. Serve
+     it from the app itself so the origin matches the seeded allow-list row. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bird Seed help</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: #f2f3ef;
+        color: #15171c;
+      }
+      main {
+        max-width: 560px;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 0 0 12px;
+      }
+      p {
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Export timesheets to CSV</h1>
+      <p>
+        Open any project, choose the date range you need, and press Export. The file downloads with
+        one row per time entry.
+      </p>
+      <p>Questions? Use the chat button in the corner.</p>
+    </main>
+    <!-- The Pigeon snippet, as the Connectors page shows it. On a deployed
+         build the src host is the app's own origin. -->
+    <script src="/widget.js" data-key="wk-demo-birdseed" async></script>
+  </body>
+</html>

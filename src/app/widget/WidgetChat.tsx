@@ -53,6 +53,9 @@ const EMAIL_SAVE = 'Save my email';
 /** Ami's line when a send failed (Q-4: short, and says what to do next). */
 const ERROR_LINE = "That didn't go through. Try again in a moment.";
 
+/** The message the chat's Close button posts to the host page (C-6). */
+const CLOSE_MESSAGE = 'pigeon-widget:close';
+
 /** The visitor token names the thread; it lives in sessionStorage. */
 function visitorToken(): string {
   const KEY = 'pigeon-visitor-token';
@@ -69,6 +72,16 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
   const [phase, setPhase] = useState<'empty' | 'sending' | 'ami' | 'person'>('empty');
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [emailSaved, setEmailSaved] = useState(false);
+
+  // The embed script's launcher listens for this and returns; standing alone
+  // (never embedded), the chat has no parent to tell.
+  const closeChat = () => {
+    if (window.parent === window) return;
+    window.parent.postMessage(
+      CLOSE_MESSAGE,
+      new URL(document.referrer, window.location.href).origin,
+    );
+  };
 
   const api = (path: string) => `/api/widget/${path}?key=${encodeURIComponent(widgetKey)}`;
 
@@ -259,6 +272,7 @@ export function WidgetChat({ authorization, widgetKey }: WidgetChatProps) {
 
   return (
     <ChatWidgetFrame
+      onClose={closeChat}
       title="Ami"
       tagline={TAGLINE}
       label="Chat with Bird Seed"
