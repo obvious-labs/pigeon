@@ -1,0 +1,1 @@
+ALTER TABLE "connector" ADD COLUMN "gmail_backfill_ran_at" timestamp with time zone;

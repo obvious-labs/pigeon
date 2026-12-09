@@ -52,6 +52,17 @@ export const connector = pgTable(
      * cycles loses nothing. Null until the first sync cycle initializes it.
      */
     gmailHistoryId: text('gmail_history_id'),
+    /**
+     * Gmail only: when the chosen past-mail window's one-time backfill last
+     * ran (OD-5 P2). Null on two workspaces with different meanings: a new
+     * connection whose save has not backfilled yet, and a workspace whose
+     * choice was consumed before the backfill code deployed (C2's race —
+     * setup finished, cursor initialized, window never imported). The sync
+     * cycle treats the null marker + stored window choice + finished setup
+     * combination as the second case and runs the backfill once, then
+     * stamps this column so no later cycle re-runs it.
+     */
+    gmailBackfillRanAt: timestamp('gmail_backfill_ran_at', { withTimezone: true }),
     /** Chat widget only: the snippet key (C-10). */
     widgetKey: text('widget_key'),
     /** Chat widget only: the words the chat offers before anyone writes (W-57). */
