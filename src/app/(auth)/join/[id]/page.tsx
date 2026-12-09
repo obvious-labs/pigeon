@@ -1,4 +1,5 @@
 import { readAuthSession } from '@/auth/session';
+import { personDisplayName } from '@/core/shared/names';
 import { getInvitationDetail } from '@/core/team/data';
 import { getDb } from '@/db';
 
@@ -26,13 +27,19 @@ export default async function JoinPage({
     return <JoinScreen state="unusable" invitationId={id} />;
   }
 
-  const { invitation, workspaceName, inviterName } = detail;
+  const { invitation, workspaceName, inviterName, inviterEmail } = detail;
+  // The inviter's row can predate the create-hook that fills names (W-79):
+  // a blank name derives from the address here, so every state below — the
+  // invitation line, the used-link "ask" line — draws a person, never a
+  // blank. An inviter with no row at all stays undefined for the screen's
+  // own "a teammate" / "the person who invited you" fallbacks.
+  const inviter = personDisplayName(inviterName, inviterEmail ?? '') || undefined;
   if (invitation.status !== 'pending' || invitation.expiresAt.getTime() <= Date.now()) {
     return (
       <JoinScreen
         state="unusable"
         invitationId={id}
-        inviterName={inviterName}
+        inviterName={inviter}
         email={invitation.email}
       />
     );
@@ -42,7 +49,7 @@ export default async function JoinPage({
       <JoinScreen
         state="mismatch"
         invitationId={id}
-        inviterName={inviterName}
+        inviterName={inviter}
         email={invitation.email}
       />
     );
@@ -58,7 +65,7 @@ export default async function JoinPage({
       <JoinScreen
         state={sent ? 'link-sent' : 'signed-out'}
         invitationId={id}
-        inviterName={inviterName}
+        inviterName={inviter}
         email={invitation.email}
         workspaceName={workspaceName}
       />
@@ -69,7 +76,7 @@ export default async function JoinPage({
     <JoinScreen
       state="ready"
       invitationId={id}
-      inviterName={inviterName}
+      inviterName={inviter}
       email={invitation.email}
       workspaceName={workspaceName}
     />

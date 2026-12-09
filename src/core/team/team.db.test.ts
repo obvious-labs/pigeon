@@ -10,7 +10,7 @@ import {
   NOT_AN_EMAIL,
   sendInvitation,
 } from './service';
-import { listPendingInvitations } from '@/data-access/team';
+import { getInvitationDetail, listPendingInvitations } from '@/data-access/team';
 import { member, organization, user } from '@/db/schema';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
@@ -279,5 +279,53 @@ describe('team invitations (W-61, W-63, W-79)', () => {
       .from(user)
       .where(eq(user.email, 'backfill@birdseed.example'));
     expect(named[0]!.name).toBe('backfill');
+  });
+
+  it('never sends the invitation email from a blank inviter name — it refuses loudly (W-79)', async () => {
+    // The legacy row: a magic-link sign-in before the create-hook left the
+    // user row's name empty on the deployed database.
+    const blank = await db.db
+      .insert(user)
+      .values(buildUser({ name: '', email: 'wren.castellanos@birdseed.example' }))
+      .returning();
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    await db.db
+      .insert(member)
+      .values(buildMember({ organizationId: org[0]!.id, userId: blank[0]!.id }));
+
+    const sentBefore = email.outbox.length;
+    await expect(
+      sendInvitation(db.db, email, {
+        organizationId: org[0]!.id,
+        inviterUserId: blank[0]!.id,
+        inviterName: blank[0]!.name,
+        inviterRole: 'Head of customers',
+        workspaceName: org[0]!.name,
+        plan: 'flock',
+        address: 'blank-inviter@birdseed.example',
+      }),
+    ).rejects.toThrow(/inviter/);
+    expect(email.outbox).toHaveLength(sentBefore);
+  });
+
+  it("hands the join page the inviter's email, so a blank-name row still renders a person (W-79)", async () => {
+    const { org, inviter } = await seedWorkspace();
+    const sent = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: 'detail@birdseed.example',
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    // Simulate the legacy blank row the deployed database carries.
+    await db.db.update(user).set({ name: '' }).where(eq(user.id, inviter.id));
+
+    const detail = await getInvitationDetail(db.db, sent.invitation.id);
+    expect(detail?.inviterName).toBe('');
+    expect(detail?.inviterEmail).toBe(inviter.email);
   });
 });

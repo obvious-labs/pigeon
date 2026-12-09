@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { personDisplayName } from '@/core/shared/names';
 import {
   defaultEmailConnector,
   sendInvitation,
@@ -45,7 +46,10 @@ export async function sendInviteAction(
   const result: SendInvitationResult = await sendInvitation(db, defaultEmailConnector(), {
     organizationId,
     inviterUserId: userId,
-    inviterName: user.name,
+    // The invitation names its inviter — a legacy user row created empty by
+    // a pre-hook magic-link sign-in (W-79) must still render a person here,
+    // the same fallback the team page and account menu use.
+    inviterName: personDisplayName(user.name, user.email),
     inviterRole: membership?.jobTitle ?? 'a teammate',
     workspaceName: workspace?.name ?? 'the workspace',
     plan: (subscription?.plan ?? 'fledgling') as PlanId,
