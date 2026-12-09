@@ -13,6 +13,7 @@ import {
   createAmiDraft,
   editDraft as editDraftRow,
   getConversation,
+  getCustomer,
   getDraftById,
   getFirstIncomingRoute,
   listDuePendingDrafts,
@@ -143,11 +144,24 @@ export async function dispatchDraft(
       if (!connectors.gmail) {
         providerFailure = 'No Gmail connection to send through.';
       } else if (route.externalThreadId) {
-        const result = await connectors.gmail.sendReply(route.externalThreadId, claimed.body);
-        if (result.ok) {
-          externalThreadId = route.externalThreadId;
+        // W-39: the reply carries its recipient and subject with it — the
+        // customer's address and the conversation's subject — so the
+        // provider gets a complete request assembled from the thread.
+        const customerRow = await getCustomer(db, input.organizationId, conversationRow.customerId);
+        if (!customerRow?.email) {
+          providerFailure = 'No recipient to send to.';
         } else {
-          providerFailure = result.reason;
+          const result = await connectors.gmail.sendReply({
+            threadId: route.externalThreadId,
+            to: customerRow.email,
+            subject: `Re: ${conversationRow.subject}`,
+            text: claimed.body,
+          });
+          if (result.ok) {
+            externalThreadId = route.externalThreadId;
+          } else {
+            providerFailure = result.reason;
+          }
         }
       } else {
         providerFailure = 'No Gmail thread to reply in.';

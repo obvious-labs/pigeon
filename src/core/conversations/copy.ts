@@ -67,17 +67,19 @@ export function doneNotice(customerName: string): { title: string; words: string
 }
 
 /**
- * The header chip while Ami's holding reply stands (#inbox-done-reopen,
- * handoff.html): "Promised a reply today". The words say today, so the
- * chip shows while the holding reply was sent on the current UTC day
- * (the demo clock is UTC) and not after.
+ * The header chip while a promised reply still stands (W-35): a holding
+ * reply went out and no human reply has followed. The promise does not
+ * expire at midnight — the fixed seed walk can land on another day, and a
+ * promise Ami made is still open until a person answers.
  */
-export function promisedReplyChip(holdingReplySentAt: Date | null, now: Date): string | null {
-  if (holdingReplySentAt === null) {
+export function promisedReplyChip(
+  holdingReplySentAt: Date | null,
+  humanReplied: boolean,
+): string | null {
+  if (holdingReplySentAt === null || humanReplied) {
     return null;
   }
-  const sent = holdingReplySentAt.toISOString().slice(0, 10);
-  return sent === now.toISOString().slice(0, 10) ? 'Promised a reply today' : null;
+  return 'Promised a reply today';
 }
 
 /** The muted label on Ami's holding reply in the thread (#inbox-done-reopen). */

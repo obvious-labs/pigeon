@@ -108,7 +108,7 @@ export function parseGmailMessage(raw: GmailMessageResponse): IncomingEmail | nu
 /** Sends the reply into the thread, as the W-52 scope allows. */
 export async function sendGmailReply(
   options: GmailApiOptions,
-  request: { to: string; subject: string; threadId: string; text: string },
+  request: { to: string; subject: string; threadId?: string; text: string },
 ): Promise<SendReplyResult> {
   const doFetch = options.fetchImpl ?? fetch;
   const raw = [
@@ -124,7 +124,10 @@ export async function sendGmailReply(
     {
       method: 'POST',
       headers: { ...authHeaders(options.accessToken), 'content-type': 'application/json' },
-      body: JSON.stringify({ raw: base64Url(raw), threadId: request.threadId }),
+      body: JSON.stringify({
+        raw: base64Url(raw),
+        ...(request.threadId ? { threadId: request.threadId } : {}),
+      }),
     },
     GMAIL_TIMEOUT_MS,
     () => new Error(`Gmail send did not answer within ${GMAIL_TIMEOUT_MS / 1000}s.`),
@@ -149,13 +152,11 @@ export function createGmailApiConnector(options: GmailApiOptions): GmailConnecto
     async fetchMessages() {
       return fetchGmailInbox(options);
     },
-    async sendReply() {
-      // The GmailConnector surface carries only thread and text; the recipient
-      // and subject of a real reply come from the conversation (T4). Nothing
-      // in setup sends, so a setup-time send is a caller bug, said loudly.
-      throw new Error(
-        'Real Gmail sends need the reply recipient and subject; they arrive with the Ami answers track (T4).',
-      );
+    async sendReply(request) {
+      // W-39: the connector's send rides the reply API helper with the full
+      // request — thread, recipient, subject and body — that the caller
+      // (core's dispatch) assembles from the conversation.
+      return sendGmailReply(options, request);
     },
   };
 }

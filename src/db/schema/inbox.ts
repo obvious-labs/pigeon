@@ -266,6 +266,14 @@ export const handoff = pgTable(
     /** Holding reply Ami sent (W-35, C-4); null when it sent none. */
     holdingReplySentAt: timestamp('holding_reply_sent_at', { withTimezone: true }),
     holdingReplyBody: text('holding_reply_body'),
+    /**
+     * Ami's suggested teammate (W-38): the person the note points at
+     * ("Marisol handled the last two-year deal"). The loop-in act lives in
+     * conversation_loop_in; this only names the suggestion.
+     */
+    suggestedUserId: text('suggested_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('handoff_conversation_unique').on(table.conversationId)],
@@ -287,6 +295,10 @@ export const conversationLoopIn = pgTable(
     loopedInUserId: text('looped_in_user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    /** The person who looped them in — the log line names them (W-38). */
+    loopedInById: text('looped_in_by_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     suggestedByAmi: boolean('suggested_by_ami').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -310,7 +322,7 @@ export const activityLog = pgTable(
     conversationId: text('conversation_id')
       .notNull()
       .references(() => conversation.id, { onDelete: 'cascade' }),
-    /** sorted | drafted | sent | approved | edited | undone | refunded | moved | assigned | handed_off | flock_matched */
+    /** sorted | drafted | sent | approved | edited | undone | refunded | moved | assigned | handed_off | looped_in | flock_matched */
     action: text('action').notNull(),
     detail: text('detail'),
     /** 'ami' or the acting user's id. */

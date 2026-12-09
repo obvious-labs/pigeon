@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import './ami-draft.css';
 
 export interface AmiDraftProps {
+  /** The card's heading, e.g. "Ami's draft" or a person's reply (W-39). */
+  title?: string;
   /** The draft's setting line in the header, e.g. "Billing is set to Ask first". */
   status: string;
   body: string;
@@ -16,11 +18,11 @@ export interface AmiDraftProps {
  * A reply Ami drafted, waiting for approval.
  * Cut from design/prototypes/answer.html (#inbox-draft).
  */
-export function AmiDraft({ status, body, approve, approveChecked, actions }: AmiDraftProps) {
+export function AmiDraft({ title, status, body, approve, approveChecked, actions }: AmiDraftProps) {
   return (
     <div className="pg-draft">
       <div className="pg-draft-hd">
-        <b>Ami's draft</b>
+        <b>{title ?? "Ami's draft"}</b>
         <span className="pg-msg-time">{status}</span>
       </div>
       <p className="pg-draft-body">{body}</p>

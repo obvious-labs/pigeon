@@ -346,7 +346,21 @@ describe('setup service over PGlite with the scripted doubles', () => {
       const holes = await listPigeonholes(db, organization.id);
       const billing = holes.find((hole) => hole.nameKey === 'billing');
       expect(billing).toBeDefined();
-      const gmail = createGmailDouble();
+      // A scripted one-message inbox of its own: the default inbox now
+      // carries the seeded handoff arrivals too (W-39), and this test's
+      // tally expects exactly one sorted message.
+      const gmail = createGmailDouble({
+        inbox: [
+          {
+            threadId: 'thread-dark-mode',
+            from: 'nell@acme.example',
+            to: 'support@birdseed.example',
+            subject: 'Dark mode, please',
+            body: 'Any chance of a dark theme? My eyes are tired.',
+            receivedAt: '2026-12-08T09:00:00.000Z',
+          },
+        ],
+      });
       const ami = createAmiDouble({ sorting: { pigeonholeId: billing!.id, confidence: 95 } });
 
       const result = await runSetupRead(db, {

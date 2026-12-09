@@ -8,7 +8,14 @@ import { Menu, MenuItem, MenuLabel, MenuSublabel } from '../../../design/system/
 import { SideFind } from '../../../design/system/components/SideFind';
 import { SideItem } from '../../../design/system/components/SideItem';
 import { DEMO_PERSON, type ShellPerson } from './account';
-import { NAV_VIEWS, PIGEONHOLES, amiStatusDetail, liveView, markerForSlug } from './navigation';
+import {
+  NAV_VIEWS,
+  PIGEONHOLES,
+  amiStatusDetail,
+  liveView,
+  markerForSlug,
+  sidebarAmiPaused,
+} from './navigation';
 import { Marker } from '../../../design/system/components/Marker';
 import type { ShellSidebarCounts } from './AppShell';
 import './shell.css';
@@ -45,6 +52,11 @@ export function Sidebar({
   // The signed-in person; DEMO_PERSON only when no session person was
   // passed (shell previews), the Bird Seed demo workspace's Wren (Q-6).
   const me = person ?? DEMO_PERSON;
+
+  // The open hole drives the Ami status line (T5 anomaly a): a hole whose
+  // autonomy pauses Ami shows the paused state from the same rows the
+  // conversation page reads. The demo holes are all draft-allowed.
+  const activeHole = counts?.holes.find((hole) => hole.slug === activePigeonholeSlug);
 
   const [accountOpen, setAccountOpen] = useState(false);
 
@@ -110,11 +122,18 @@ export function Sidebar({
       </nav>
       {/* The status line's numbers come from the workspace's own day
           (W-63); the prototype's "38 answered alone today" shows only in
-          previews that pass no counts. */}
+          previews that pass no counts. On a pigeonhole whose autonomy
+          pauses Ami, the line reads paused — derived from the same hole
+          row the conversation page reads, one source of truth (T5 anomaly
+          a). */}
       <AmiStatus
-        state="working"
+        state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
         detail={
-          counts ? amiStatusDetail(counts) : '38 answered alone today. 6 drafts wait for you.'
+          counts
+            ? activeHole && !activeHole.amiMayDraft
+              ? sidebarAmiPaused(activeHole.name)
+              : amiStatusDetail(counts)
+            : '38 answered alone today. 6 drafts wait for you.'
         }
       />
       <SideItem href="/feedback" label="Feedback, 0 open" count="0">

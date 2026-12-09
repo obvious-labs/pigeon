@@ -11,6 +11,7 @@ import {
   moveConversation,
   reopenConversation,
   snoozeConversation,
+  createLoopIn,
 } from '@/data-access/inbox';
 
 import type { AnyDb } from '@/data-access/types';
@@ -89,4 +90,25 @@ export async function assign(
     assignedById: input.userId,
   });
   return row ? 'done' : 'not_found';
+}
+
+/**
+ * Loop a teammate in (W-38): the act is recorded with who looped them in;
+ * nobody is emailed. An already looped-in teammate is a no-op.
+ */
+export async function loopInTeammate(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    loopedInUserId: string;
+    actorUserId: string;
+  },
+): Promise<'created' | 'looped_in' | 'already' | 'not_found'> {
+  return createLoopIn(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    loopedInUserId: input.loopedInUserId,
+    actorUserId: input.actorUserId,
+  });
 }

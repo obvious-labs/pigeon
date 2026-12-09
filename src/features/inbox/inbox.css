@@ -382,3 +382,71 @@
   color: var(--ink);
   font: 400 15px var(--font-body);
 }
+
+/* The handoff note under the thread (W-36), the prototype's .pg-handoff
+   block drawn in handoff.html, tokens-based (reference handoff.css). */
+.pg-handoff-note {
+  flex-direction: column;
+  display: flex;
+}
+.pg-handoff-note h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+.pg-handoff-note > div {
+  gap: var(--space-3);
+  align-items: baseline;
+  font-size: 14px;
+  display: flex;
+}
+.pg-handoff-note b {
+  color: var(--violet-on-dark);
+  flex: 0 0 96px;
+}
+.pg-handoff-note p {
+  margin: 0;
+}
+.pg-handoff-note .pg-t-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-meta);
+}
+.pg-handoff-note-hd {
+  justify-content: space-between;
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* The "Who's on it" rows of the details aside (W-38). */
+.conv-whos-on-it {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.conv-whos-on-it li {
+  padding: var(--space-1) 0;
+  font-size: 14px;
+}
+.conv-whos-on-it li > span {
+  color: var(--text-meta);
+}
+.conv-whos-on-it li.suggested {
+  border: 1px dashed var(--text-meta);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+}
+
+/* The loop-in and sent-by status lines under the thread (W-38, W-39). */
+.pg-answer-area .pg-t-meta,
+.pg-thread .pg-t-meta {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 13px;
+}

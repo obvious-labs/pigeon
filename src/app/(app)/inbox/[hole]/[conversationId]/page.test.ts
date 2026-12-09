@@ -41,6 +41,12 @@ vi.mock('@/core/workspace', () => ({
   resolveWorkspaceId: async () => 'org-1',
 }));
 
+// W-39: the page reads the workspace's stored Gmail consent token; there is
+// none in this test (no connection), so the Gmail connector stays absent.
+vi.mock('@/data-access/setup', () => ({
+  getConnector: async () => undefined,
+}));
+
 vi.mock('@/data-access/team', () => ({
   listMembersWithUsers: async () => [],
 }));
@@ -78,9 +84,13 @@ vi.mock('@/features/inbox/view', () => ({
   firstNameOf: (name: string) => name.split(' ')[0] ?? name,
   toDraftCardView: () => null,
   toEvidenceView: () => [],
+  toHandoffNoteView: () => null,
+  toHumanReplyView: () => null,
+  toLoopInView: () => [],
   toLowConfidenceView: () => null,
   toQueueRowView: () => ({}),
   toThreadMessageViews: () => [],
+  toWhosOnItView: () => null,
 }));
 
 describe('ConversationPage under the production adapter set', () => {

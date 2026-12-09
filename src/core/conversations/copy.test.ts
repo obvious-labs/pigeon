@@ -71,16 +71,18 @@ describe('the done notice (#inbox-done-reopen)', () => {
 });
 
 describe('promisedReplyChip (#inbox-done-reopen)', () => {
-  it('promises a reply today while the holding reply stands today', () => {
-    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), NOW)).toBe('Promised a reply today');
+  it('promises a reply today while the holding reply stands and no one has answered', () => {
+    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe(
+      'Promised a reply today',
+    );
   });
 
-  it("goes quiet once the promise's day has passed", () => {
-    expect(promisedReplyChip(new Date('2026-12-07T09:06:00Z'), NOW)).toBeNull();
+  it('goes quiet once a human has replied', () => {
+    expect(promisedReplyChip(new Date('2026-12-07T09:06:00Z'), true)).toBeNull();
   });
 
   it('shows nothing when Ami never sent a holding reply', () => {
-    expect(promisedReplyChip(null, NOW)).toBeNull();
+    expect(promisedReplyChip(null, false)).toBeNull();
   });
 });
 

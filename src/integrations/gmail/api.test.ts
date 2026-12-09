@@ -113,17 +113,42 @@ describe('sendGmailReply', () => {
 });
 
 describe('createGmailApiConnector', () => {
-  it('reads through the connector seam and refuses sendReply, which has no recipient', async () => {
-    const fetchImpl = (async (url: RequestInfo | URL) => {
+  let lastSendBody: Record<string, unknown>;
+
+  it('reads through the connector seam and sends a reply through the reply API (W-39)', async () => {
+    const fetchImpl = (async (url: RequestInfo | URL, init?: RequestInit) => {
       if (String(url).includes('/messages?')) {
         return jsonResponse(200, { messages: [{ id: 'msg-1', threadId: 'thread-1' }] });
+      }
+      if (String(url).includes('/messages/send')) {
+        lastSendBody = JSON.parse(String(init?.body) ?? '{}');
+        return jsonResponse(200, { id: 'sent-1' });
       }
       return jsonResponse(200, MESSAGE_RESPONSE);
     }) as typeof fetch;
     const connector = createGmailApiConnector({ accessToken: 'token', fetchImpl });
     await expect(connector.fetchMessages()).resolves.toHaveLength(1);
-    await expect(connector.sendReply('thread-1', 'Hello')).rejects.toThrow(
-      'Real Gmail sends need the reply recipient and subject',
-    );
+    await expect(
+      connector.sendReply({
+        threadId: 'thread-1',
+        to: 'nell.abara@fieldnote.example',
+        subject: 'Re: I was charged twice this month',
+        text: 'Hello',
+      }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(lastSendBody.threadId).toBe('thread-1');
+  });
+
+  it('surfaces a Gmail refusal as a reason, not a crash (W-31)', async () => {
+    const fetchImpl = (async () => jsonResponse(429, {})) as typeof fetch;
+    const connector = createGmailApiConnector({ accessToken: 'token', fetchImpl });
+    await expect(
+      connector.sendReply({
+        threadId: 'thread-1',
+        to: 'nell.abara@fieldnote.example',
+        subject: 'Re: I was charged twice this month',
+        text: 'Hello',
+      }),
+    ).resolves.toEqual({ ok: false, reason: 'Gmail send failed (429).' });
   });
 });
