@@ -14,6 +14,8 @@
  *     --body="Viktor's myna is refusing to sing." \
  *     [--thread-id=<provider thread id>]
  *   # add --dry-run to print the envelope and exit
+ *   # add --message-id=<id> to replay one delivery exactly (the provider
+ *   # redelivers with the same message id; intake answers created: false)
  *
  * Needs EMAIL_INTAKE_WEBHOOK_SECRET — the secret the intake route
  * verifies against (the real provider's connection package mints the
@@ -31,6 +33,7 @@ interface CliArgs {
   subject: string;
   body: string;
   threadId?: string;
+  messageId?: string;
   dryRun: boolean;
 }
 
@@ -51,11 +54,12 @@ function parseArgs(argv: string[]): CliArgs {
     else if (arg.startsWith('--subject=')) args.subject = arg.slice('--subject='.length);
     else if (arg.startsWith('--body=')) args.body = arg.slice('--body='.length);
     else if (arg.startsWith('--thread-id=')) args.threadId = arg.slice('--thread-id='.length);
+    else if (arg.startsWith('--message-id=')) args.messageId = arg.slice('--message-id='.length);
   }
   if (!args.baseUrl || !args.from || !args.to || !args.subject) {
     throw new Error(
       'Usage: send-inbound.ts --base-url=<origin> --from=<sender> --to=<support address> ' +
-        '--subject=<subject> [--body=<text>] [--thread-id=<id>] [--dry-run]',
+        '--subject=<subject> [--body=<text>] [--thread-id=<id>] [--message-id=<id>] [--dry-run]',
     );
   }
   return args;
@@ -76,7 +80,7 @@ async function main(): Promise<number> {
     return 2;
   }
 
-  const messageId = randomUUID();
+  const messageId = args.messageId ?? randomUUID();
   const rawBody = JSON.stringify({
     type: 'email.received',
     created_at: new Date().toISOString(),
