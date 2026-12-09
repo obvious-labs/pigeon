@@ -26,12 +26,25 @@ const LEASH_LEVELS: { value: AutonomyLevel; label: string; note: string }[] = [
 interface StepLeashProps {
   chosen: AutonomyLevel;
   pending: boolean;
+  /**
+   * CK-2 (2026-12-09): a replayed step 4 shows the levels the pigeonholes
+   * carry today and warns before the click. First-run omits both — its
+   * screen is unchanged — because there is nothing yet to overwrite.
+   */
+  replay?: boolean;
+  currentLevels?: { name: string; autonomy: AutonomyLevel }[];
   onBack: () => void;
   onRelease: () => void;
   onChoose: (level: AutonomyLevel) => void;
 }
 
+function levelLabel(level: AutonomyLevel): string {
+  return LEASH_LEVELS.find((entry) => entry.value === level)?.label ?? level;
+}
+
 export function StepLeash(props: StepLeashProps) {
+  // A local binding so the guard below narrows it for the map (TS18048).
+  const currentLevels = props.currentLevels;
   return (
     <>
       <StepEyebrow n={4} />
@@ -56,6 +69,28 @@ export function StepLeash(props: StepLeashProps) {
           </button>
         ))}
       </fieldset>
+      {props.replay && currentLevels && currentLevels.length > 0 && (
+        <div className="ob-replay-levels">
+          <p className="ob-replay-levels-title">Where your pigeonholes sit today</p>
+          <ul className="ob-current-levels">
+            {currentLevels.map((row) => (
+              <li key={row.name}>
+                <b>{row.name}</b>
+                <span>{levelLabel(row.autonomy)}</span>
+              </li>
+            ))}
+          </ul>
+          {/* The plain warning the finding asked for, before the click.
+              Truthful about what the release actually does (Q-5): the
+              release rewrites every pigeonhole still on its starting level;
+              the holes a team tuned in Pigeonholes settings keep their
+              level. The list above is what “today” means, row by row. */}
+          <p className="ob-release-warn" role="note">
+            This sets every pigeonhole to “{levelLabel(props.chosen)}” — pigeonholes you tuned in
+            Pigeonholes settings keep their level.
+          </p>
+        </div>
+      )}
       <div className="ob-step-actions">
         <Button tone="secondary" size="lg" disabled={props.pending} onClick={props.onBack}>
           Back
