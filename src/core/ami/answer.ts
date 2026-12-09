@@ -10,12 +10,12 @@ import type { AmiModel, LookupProvider } from '@/integrations/ami/types';
 import type { PlanId } from '@/integrations/billing/types';
 import { canAmiWork } from '@/core/billing/conversations';
 import { getOrCreateSubscription } from '@/data-access/billing';
+import { getOrganization } from '@/data-access/workspace';
 import {
   createAmiDecision,
   createAmiDraft,
   createAmiFacts,
   getConversation,
-  getOrganization,
   getPigeonholeById,
   listOrganizationsWithUnsorted,
   listUnsorted,

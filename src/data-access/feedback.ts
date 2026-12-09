@@ -6,8 +6,9 @@
 import { desc, eq, and, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { feedbackNote, organization, user } from '@/db/schema';
+import { feedbackNote, user } from '@/db/schema';
 import type { AnyDb } from './types';
+import { getOrganization } from './workspace';
 
 /** One note with its author's name, as the list draws it. */
 export interface FeedbackNoteRow {
@@ -123,10 +124,6 @@ export async function organizationNameById(
   db: AnyDb,
   organizationId: string,
 ): Promise<string | undefined> {
-  const rows = await db
-    .select({ name: organization.name })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1);
-  return rows[0]?.name;
+  const org = await getOrganization(db, organizationId);
+  return org?.name;
 }

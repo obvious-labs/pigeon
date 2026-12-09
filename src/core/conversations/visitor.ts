@@ -20,7 +20,6 @@ import {
   getCustomer,
   getLatestDraftForConversation,
   getMemberByUser,
-  getOrganization,
   getPigeonholeById,
   getPigeonholeByNameKey,
   getUserById,
@@ -33,6 +32,7 @@ import {
   upsertVisitorCustomer,
 } from '@/data-access/inbox';
 import { listPigeonholes } from '@/data-access/setup';
+import { getOrganization } from '@/data-access/workspace';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import { recordConversationStarted } from '@/core/billing/service';
 import { canAmiWork } from '@/core/billing/conversations';

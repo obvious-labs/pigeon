@@ -5,8 +5,9 @@
  */
 import { asc, eq } from 'drizzle-orm';
 
-import { chatWidgetSite, connector, organization, slackChannel, user } from '@/db/schema';
+import { chatWidgetSite, connector, slackChannel, user } from '@/db/schema';
 import type { AnyDb } from '@/data-access/types';
+import { getOrganization } from '@/data-access/workspace';
 
 import type { PageDataInput, ConnectorRowInput } from './view';
 
@@ -73,10 +74,6 @@ export async function loadConnectorsPageData(
 
 /** The workspace's support address, for the Gmail consent start (W-52). */
 export async function loadSupportAddress(db: AnyDb, organizationId: string): Promise<string> {
-  const org = await db
-    .select({ supportAddress: organization.supportAddress })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1);
-  return org[0]?.supportAddress?.trim() ?? '';
+  const org = await getOrganization(db, organizationId);
+  return org?.supportAddress?.trim() ?? '';
 }

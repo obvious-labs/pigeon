@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation';
 import { requireAuthSession } from '@/auth/session';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { getOrCreateSubscription, getCard, listInvoices } from '@/data-access/billing';
-import { listMembersWithUsers, getOrganization } from '@/data-access/team';
+import { listMembersWithUsers } from '@/data-access/team';
+import { getOrganization } from '@/data-access/workspace';
 
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';

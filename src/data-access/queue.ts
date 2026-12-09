@@ -9,12 +9,8 @@
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 
 import { conversation, customer } from '@/db/schema';
+import { inQueue } from './scoping';
 import type { AnyDb, QueueFilter } from './types';
-
-/** Queue membership: not done, and not snoozed into the future (W-14, W-17). */
-const inQueue = sql`(${conversation.status} <> 'done') and (
-  ${conversation.snoozedUntil} is null or ${conversation.snoozedUntil} <= now()
-)`;
 
 /** An active Ami draft: draft or pending_send (W-27). */
 const activeDraftExists = sql`exists (
