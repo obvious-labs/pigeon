@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
 import { authorizeVisitorSite } from '@/core/conversations/visitor';
+import { getOrganization } from '@/core/workspace';
 import { getDb } from '@/db';
 import { WidgetChat } from './WidgetChat';
 import { originOf } from './origin';
@@ -44,5 +45,15 @@ export default async function WidgetPage({
       />
     );
   }
-  return <WidgetChat authorization={{ allowed: true }} widgetKey={key ?? ''} />;
+  // The tagline names the workspace the widget key belongs to — not the
+  // demo workspace (checker finding B): read the connector organization's
+  // display name server-side, where the key was already resolved.
+  const organizationRow = await getOrganization(getDb(), authorization.organizationId);
+  return (
+    <WidgetChat
+      authorization={{ allowed: true }}
+      widgetKey={key ?? ''}
+      organizationName={organizationRow?.name}
+    />
+  );
 }
