@@ -1,6 +1,7 @@
 'use server';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { setReturnFlight } from '@/core/flocks/service';
 
 /**
@@ -10,12 +11,16 @@ import { setReturnFlight } from '@/core/flocks/service';
 export async function setReturnFlightAction(
   flockId: string,
   armed: boolean,
-): Promise<{ ok: boolean }> {
+): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  return setReturnFlight(db, {
+  const result = await setReturnFlight(db, {
     organizationId,
     flockId,
     armed,
     actorUserId: userId,
   });
+  if (!result.ok) {
+    return actionFail('The switch could not be moved. Try again.');
+  }
+  return actionOk(null);
 }

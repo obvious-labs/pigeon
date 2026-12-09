@@ -20,7 +20,7 @@ import {
 import type { AnyDb } from '@/data-access/types';
 
 /** The autonomy levels the settings dialogs offer (W-45, W-46). */
-const AUTONOMY_LEVELS = ['draft_only', 'ask_first', 'send'] as const;
+export const AUTONOMY_LEVELS = ['draft_only', 'ask_first', 'send'] as const;
 export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
 
 export function isAutonomyLevel(value: string): value is AutonomyLevel {

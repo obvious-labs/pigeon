@@ -58,6 +58,7 @@ import {
 } from '@/core/connectors/copy';
 import type { ConnectorKind } from '@/core/connectors/copy';
 import type { ConnectorCardVm } from '@/core/connectors/view';
+import type { ActionResult } from '@/core/shared/action-result';
 import {
   connectChatWidgetAction,
   connectGmailAction,
@@ -66,6 +67,7 @@ import {
   connectSlackAction,
   disconnectAction,
   connectStripeAction,
+  type ConnectPayload,
   revokeConnectorAction,
   saveStarterPromptsAction,
   saveWidgetSitesAction,
@@ -86,11 +88,11 @@ void revokeConnectorAction;
 function useConnectAction() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const connect = (action: () => Promise<{ ok: boolean; url?: string; error?: string }>) => {
+  const connect = (action: () => Promise<ActionResult<ConnectPayload>>) => {
     startTransition(async () => {
       setError(null);
       const result = await action();
-      if (!result.ok && result.error) {
+      if (!result.ok) {
         setError(result.error);
         return;
       }
@@ -314,8 +316,8 @@ function StripeDialog({ onClose }: { onClose: () => void }) {
           <Field
             label={STRIPE_KEY_LABEL}
             id="ob-stripe-key-input"
-            state={state?.error ? 'error' : 'default'}
-            error={state?.error}
+            state={state?.ok === false ? 'error' : 'default'}
+            error={state?.ok === false ? state.error : undefined}
           >
             <input
               id="ob-stripe-key-input"
@@ -405,8 +407,8 @@ function SitesForm({ card }: { card: ConnectorCardVm }) {
       <Field
         label={WIDGET_SITES_LABEL}
         id="ob-widget-sites-input"
-        state={state?.error ? 'error' : 'default'}
-        error={state?.error}
+        state={state?.ok === false ? 'error' : 'default'}
+        error={state?.ok === false ? state.error : undefined}
       >
         <textarea
           id="ob-widget-sites-input"
@@ -419,7 +421,7 @@ function SitesForm({ card }: { card: ConnectorCardVm }) {
       <button className={buttonClass('secondary', 'sm')} type="submit" disabled={pending}>
         {WIDGET_SITES_SAVE}
       </button>
-      {state?.notice ? <p role="status">{state.notice}</p> : null}
+      {state?.ok && state.notice ? <p role="status">{state.notice}</p> : null}
     </form>
   );
 }
@@ -433,8 +435,8 @@ function PromptsForm({ card }: { card: ConnectorCardVm }) {
       <Field
         label={WIDGET_PROMPTS_LABEL}
         id="ob-widget-prompts-input"
-        state={state?.error ? 'error' : 'default'}
-        error={state?.error}
+        state={state?.ok === false ? 'error' : 'default'}
+        error={state?.ok === false ? state.error : undefined}
       >
         <textarea
           id="ob-widget-prompts-input"
@@ -447,7 +449,7 @@ function PromptsForm({ card }: { card: ConnectorCardVm }) {
       <button className={buttonClass('secondary', 'sm')} type="submit" disabled={pending}>
         {WIDGET_PROMPTS_SAVE}
       </button>
-      {state?.notice ? <p role="status">{state.notice}</p> : null}
+      {state?.ok && state.notice ? <p role="status">{state.notice}</p> : null}
     </form>
   );
 }

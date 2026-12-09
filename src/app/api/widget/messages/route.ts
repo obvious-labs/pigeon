@@ -9,36 +9,24 @@ import {
   sendVisitorMessage,
 } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
-import { authorizeWidgetKey, NO_STORE } from '../shared';
+import { authorizeWidgetKey, NO_STORE, parseWidgetBody } from '../shared';
 
 export const dynamic = 'force-dynamic';
-
-interface MessageBody {
-  visitorToken?: unknown;
-  text?: unknown;
-}
 
 export async function POST(request: Request): Promise<Response> {
   const auth = await authorizeWidgetKey(request);
   if ('error' in auth) return auth.error;
 
-  let body: MessageBody;
-  try {
-    body = (await request.json()) as MessageBody;
-  } catch {
-    return Response.json({ error: 'bad body' }, { status: 400, headers: NO_STORE });
-  }
-  const visitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
-  const text = typeof body.text === 'string' ? body.text.slice(0, 2000) : '';
-  if (!visitorToken || !text.trim()) {
+  const body = parseWidgetBody('messages', await request.json().catch(() => null));
+  if (!body || body.kind !== 'messages') {
     return Response.json({ error: 'bad body' }, { status: 400, headers: NO_STORE });
   }
 
   try {
     const state = await sendVisitorMessage(getDb(), undefined, {
       organizationId: auth.organizationId,
-      visitorToken,
-      text,
+      visitorToken: body.visitorToken,
+      text: body.text,
     });
     return Response.json(state, { headers: NO_STORE });
   } catch (error) {

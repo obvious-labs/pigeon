@@ -30,13 +30,8 @@ function asFeedbackStatus(status: string): FeedbackStatus {
 }
 
 /**
- * What the "Send note" action answers: ok, or the refusal with its field
- * error (Q-4). Serializable, so the app edge's server action can return it
- * to the client dialog directly.
+ * The empty note is a refusal, not a crash: the dialog shows the field error.
  */
-export type SendNoteOutcome = { ok: true } | { ok: false; reason: 'empty'; message: string };
-
-/** The empty note is a refusal, not a crash: the dialog shows the field error. */
 export type CreateNoteResult = { ok: true; note: FeedbackNoteRow } | { ok: false; reason: 'empty' };
 
 /** The note body at the edge: trimmed, and refused when it carries no words. */

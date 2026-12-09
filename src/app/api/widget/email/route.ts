@@ -5,35 +5,25 @@
  */
 import { attachVisitorEmail } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
-import { authorizeWidgetKey, NO_STORE } from '../shared';
+import { authorizeWidgetKey, NO_STORE, parseWidgetBody } from '../shared';
 
 export const dynamic = 'force-dynamic';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request): Promise<Response> {
   const auth = await authorizeWidgetKey(request);
   if ('error' in auth) return auth.error;
 
-  let body: { visitorToken?: unknown; conversationId?: unknown; email?: unknown };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return Response.json({ error: 'bad body' }, { status: 400, headers: NO_STORE });
-  }
-  const visitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
-  const conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
-  const email = typeof body.email === 'string' ? body.email.trim() : '';
-  if (!visitorToken || !conversationId || !EMAIL_PATTERN.test(email)) {
+  const body = parseWidgetBody('email', await request.json().catch(() => null));
+  if (!body || body.kind !== 'email') {
     return Response.json({ error: 'bad body' }, { status: 400, headers: NO_STORE });
   }
 
   try {
     await attachVisitorEmail(getDb(), {
       organizationId: auth.organizationId,
-      conversationId,
-      visitorToken,
-      email,
+      conversationId: body.conversationId,
+      visitorToken: body.visitorToken,
+      email: body.email,
     });
     return Response.json({ ok: true }, { headers: NO_STORE });
   } catch (error) {

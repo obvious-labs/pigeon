@@ -1,6 +1,7 @@
 'use server';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { makeFlockFromHunch } from '@/core/flocks/service';
 
 /**
@@ -10,11 +11,11 @@ import { makeFlockFromHunch } from '@/core/flocks/service';
  */
 export async function makeFlockFromHunchAction(
   hunchId: string,
-): Promise<{ ok: true; title: string; people: number } | { ok: false }> {
+): Promise<ActionResult<{ title: string; people: number }>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const result = await makeFlockFromHunch(db, { organizationId, hunchId });
   if (!result.ok) {
-    return { ok: false };
+    return actionFail('That hunch was already made into a flock.');
   }
-  return { ok: true, title: result.title, people: result.people };
+  return actionOk({ title: result.title, people: result.people });
 }

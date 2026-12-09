@@ -72,7 +72,7 @@ describe('the deliberate moves and the error pin coexist (the dead Skip, 2026-12
   it('goToStepAction navigates whole-page to the bare /onboarding', () => {
     const actions = readFileSync(new URL('./actions.ts', import.meta.url), 'utf8');
     const goTo = actions.slice(actions.indexOf('goToStepAction'));
-    expect(goTo).toContain("return { ok: true, url: '/onboarding' };");
+    expect(goTo).toContain("actionOk(null, { url: '/onboarding' })");
   });
 
   it('savePastMailChoiceAction navigates whole-page to the bare /onboarding too', () => {
@@ -84,7 +84,7 @@ describe('the deliberate moves and the error pin coexist (the dead Skip, 2026-12
       actions.indexOf('savePastMailChoiceAction'),
       actions.indexOf('releaseAction'),
     );
-    expect(save).toContain("return { ok: true, url: '/onboarding' };");
+    expect(save).toContain("actionOk(null, { url: '/onboarding' })");
   });
 
   it('the page keeps the error pin, so a landing refusal still holds step 1', () => {

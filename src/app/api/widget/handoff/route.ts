@@ -7,7 +7,7 @@
  */
 import { VisitorChatNotFoundError, handVisitorToPerson } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
-import { authorizeWidgetKey, NO_STORE } from '../shared';
+import { authorizeWidgetKey, NO_STORE, parseWidgetBody } from '../shared';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,23 +15,16 @@ export async function POST(request: Request): Promise<Response> {
   const auth = await authorizeWidgetKey(request);
   if ('error' in auth) return auth.error;
 
-  let body: { visitorToken?: unknown; conversationId?: unknown };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return Response.json({ error: 'bad body' }, { status: 400, headers: NO_STORE });
-  }
-  const visitorToken = typeof body.visitorToken === 'string' ? body.visitorToken : '';
-  const conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
-  if (!visitorToken || !conversationId) {
+  const body = parseWidgetBody('handoff', await request.json().catch(() => null));
+  if (!body || body.kind !== 'handoff') {
     return Response.json({ error: 'bad body' }, { status: 400, headers: NO_STORE });
   }
 
   try {
     const state = await handVisitorToPerson(getDb(), {
       organizationId: auth.organizationId,
-      conversationId,
-      visitorToken,
+      conversationId: body.conversationId,
+      visitorToken: body.visitorToken,
     });
     return Response.json(state, { headers: NO_STORE });
   } catch (error) {

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { requireAuthSession } from '@/auth/session';
+import { actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   ensureWorkspaceForUser,
   goToSetupStep,
@@ -22,11 +23,10 @@ import { getEnv } from '@/env';
  * /onboarding's server actions (W-6..W-9): the thin edge between the wizard
  * and the setup domain. Each one resolves the session's workspace, calls one
  * domain function, and refreshes the setup screen — the wizard holds no
- * logic of its own, so a reload of any step renders the same row.
+ * logic of its own, so a reload of any step renders the same row. Every
+ * result rides the one ActionResult envelope (OD4-09); the navigation URL
+ * is the success payload's `url`.
  */
-
-/** What an action hands back to the wizard: the new view or a sentence. */
-export type ActionResult = { ok: true; url?: string } | { ok: false; error: string };
 
 async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organizationId: string }> {
   const session = await requireAuthSession();
@@ -44,7 +44,7 @@ async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organization
  * authorize URL. A malformed address is refused with the criteria's words
  * before anything opens (W-7).
  */
-export async function startConsentAction(supportAddress: string): Promise<ActionResult> {
+export async function startConsentAction(supportAddress: string): Promise<ActionResult<null>> {
   const { db, organizationId } = await workspace();
   const result = await startGmailConsent(db, {
     env: getEnv(),
@@ -54,11 +54,13 @@ export async function startConsentAction(supportAddress: string): Promise<Action
   if (!result.ok) {
     return { ok: false, error: result.error };
   }
-  return { ok: true, url: result.url };
+  return actionOk(null, { url: result.url });
 }
 
 /** The step-1 "Bring in past mail?" choice, then on to step 2. */
-export async function savePastMailChoiceAction(choice: PastMailChoice): Promise<ActionResult> {
+export async function savePastMailChoiceAction(
+  choice: PastMailChoice,
+): Promise<ActionResult<null>> {
   const { db, organizationId } = await workspace();
   await savePastMailChoice(db, { organizationId, choice });
   revalidatePath('/onboarding');
@@ -66,7 +68,7 @@ export async function savePastMailChoiceAction(choice: PastMailChoice): Promise<
   // must not leave a callback ?error= riding the address, or the revalidated
   // render re-pins step 1 over the just-persisted step 2 and Continue reads
   // as dead.
-  return { ok: true, url: '/onboarding' };
+  return actionOk(null, { url: '/onboarding' });
 }
 
 /**
@@ -75,7 +77,7 @@ export async function savePastMailChoiceAction(choice: PastMailChoice): Promise<
  * rides with the release because the prototype's step 4 is one choice for
  * the whole workspace, not one per hole.
  */
-export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<ActionResult> {
+export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<ActionResult<null>> {
   const { db, organizationId } = await workspace();
   await releaseAmi(db, organizationId, { startingAutonomy });
   revalidatePath('/onboarding');
@@ -83,11 +85,11 @@ export async function releaseAction(startingAutonomy: AutonomyLevel): Promise<Ac
   // the "All set" screen after this click, and ?released=1 is what tells it
   // the release just landed (see wizard-view.ts — a replay cannot infer it
   // from `finished`, which was already true when the replay began).
-  return { ok: true, url: '/onboarding?released=1' };
+  return actionOk(null, { url: '/onboarding?released=1' });
 }
 
 /** Back and the step rail: reopen any step the workspace has reached (W-6). */
-export async function goToStepAction(step: number): Promise<ActionResult> {
+export async function goToStepAction(step: number): Promise<ActionResult<null>> {
   const { db, organizationId } = await workspace();
   await goToSetupStep(db, { organizationId, step });
   revalidatePath('/onboarding');
@@ -97,7 +99,7 @@ export async function goToStepAction(step: number): Promise<ActionResult> {
   // that re-pin is what made "Skip for now" dead (2026-12-09). The pin
   // itself stays (page.tsx): an error LANDING still pins step 1; clicking
   // any navigation is the person saying they have read it.
-  return { ok: true, url: '/onboarding' };
+  return actionOk(null, { url: '/onboarding' });
 }
 
 /**
@@ -111,12 +113,12 @@ export async function goToStepAction(step: number): Promise<ActionResult> {
  * adapter failure as a sentence — never an HTTP 500 (2026-12-09).
  */
 export async function runSetupReadAction(): Promise<
-  { read: SortRead } | { read: null; error: string; notConnected?: true }
+  { ok: true; read: SortRead } | { ok: false; read: null; error: string; notConnected?: true }
 > {
   const { db, organizationId } = await workspace();
   const result: SetupReadResult = await runSetupRead(db, { env: getEnv(), organizationId });
   if ('error' in result) {
-    return { read: null, error: result.error, notConnected: result.notConnected };
+    return { ok: false, read: null, error: result.error, notConnected: result.notConnected };
   }
-  return { read: result.read };
+  return { ok: true, read: result.read };
 }

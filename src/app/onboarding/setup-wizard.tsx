@@ -11,8 +11,8 @@ import {
   runSetupReadAction,
   savePastMailChoiceAction,
   startConsentAction,
-  type ActionResult,
 } from './actions';
+import type { ActionResult } from '@/core/shared/action-result';
 import type { AutonomyLevel, PastMailChoice, SortRead } from '@/core/setup/service';
 import { SETUP_STEPS } from '@/core/setup/service';
 import { isDoneScreen, leashSentence } from './wizard-view';
@@ -127,7 +127,7 @@ export function SetupWizard(props: SetupWizardProps) {
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingDepth = useRef(0);
 
-  async function run(action: () => Promise<ActionResult>) {
+  async function run(action: () => Promise<ActionResult<null>>) {
     // Actions queue instead of being dropped: the old `if (pending) return;`
     // guard silently discarded every click while one was in flight, so the
     // leash step's rapid toggles never reached the database while the
@@ -591,7 +591,7 @@ function StepPigeonholes(props: StepPigeonholesProps) {
     runSetupReadAction()
       .then((result) => {
         if (cancelled) return;
-        if (result.read) setRead(result.read);
+        if (result.ok) setRead(result.read);
         else {
           setReadError(result.error);
           setNotConnected(result.notConnected === true);

@@ -20,6 +20,7 @@ import {
   type AutonomyLevel,
 } from '@/core/ami/settings';
 import { SORT_INITIAL_VERDICT, SORT_SAMPLES } from '@/core/ami/sandbox';
+import type { ActionResult } from '@/core/shared/action-result';
 import './pigeonhole-settings.css';
 
 export interface PigeonholeRowView {
@@ -48,14 +49,14 @@ export interface PigeonholeSettingsScreenProps {
     name: string;
     description: string;
     goesTo: string | null;
-  }) => Promise<{ error?: string }>;
+  }) => Promise<ActionResult<null>>;
   editPigeonhole: (input: {
     pigeonholeId: string;
     name: string;
     description: string;
     goesTo: string | null;
     autonomy: string;
-  }) => Promise<{ error?: string }>;
+  }) => Promise<ActionResult<null>>;
   /** Ami's suggestion banner (W-47): null when the workspace already has
    * the suggested hole or the visitor dismissed it this visit. */
   suggestion: {
@@ -65,7 +66,7 @@ export interface PigeonholeSettingsScreenProps {
     description: string;
   } | null;
   /** The suggestion's Add it edge: creates the hole, owned as W-47 arranges. */
-  addSuggestedPigeonhole: () => Promise<{ error?: string }>;
+  addSuggestedPigeonhole: () => Promise<ActionResult<null>>;
   /** The sorting sandbox's live sort (W-48): null when no model is wired. */
   trySorting: (text: string) => Promise<{ holeName: string; why: string; next: string }>;
 }
@@ -131,7 +132,7 @@ export function PigeonholeSettingsScreen({
               tone="secondary"
               onClick={() => {
                 void addSuggestedPigeonhole().then((result) => {
-                  if (!result.error) router.refresh();
+                  if (result.ok) router.refresh();
                 });
               }}
             >
@@ -259,7 +260,7 @@ function PigeonholeDialog({
             goesTo: goesTo === '' ? null : goesTo,
             autonomy: level,
           });
-      if (result.error) {
+      if (!result.ok) {
         setError(result.error);
         return;
       }

@@ -5,6 +5,7 @@ import { AppShell } from './AppShell';
 import type { AppShellProps } from './AppShell';
 import type { ShellPerson } from './account';
 import type { ReactNode } from 'react';
+import type { ActionResult } from '@/core/shared/action-result';
 
 /**
  * The client bridge between the App Router and the shell: layouts do not
@@ -33,7 +34,7 @@ export function ShellFrame({
   findSheet?: ReactNode;
   person?: ShellPerson;
   onResumeAmi?: () => Promise<void>;
-  onRenameWorkspace?: (name: string) => Promise<{ error?: string }>;
+  onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
 }) {
   const pathname = usePathname();
   const signOutAndLeave = () =>

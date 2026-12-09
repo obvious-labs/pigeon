@@ -9,6 +9,7 @@ import {
   WRITE_UPDATE_LABEL,
   updateSentNotice,
 } from '../../core/flocks/copy';
+import type { ActionResult } from '@/core/shared/action-result';
 
 /**
  * The update composer (K-12): one written update goes to every member
@@ -22,10 +23,7 @@ export function UpdateComposer({
 }: {
   flockId: string;
   people: number;
-  send: (
-    flockId: string,
-    body: string,
-  ) => Promise<{ ok: true; sent: number; failed: number } | { ok: false; reason: string }>;
+  send: (flockId: string, body: string) => Promise<ActionResult<{ sent: number; failed: number }>>;
 }) {
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState('');
@@ -40,15 +38,15 @@ export function UpdateComposer({
     const result = await send(flockId, body.trim());
     setBusy(false);
     if (!result.ok) {
-      setNotice(result.reason);
+      setNotice(result.error);
       return;
     }
     setBody('');
     setOpen(false);
     setNotice(
-      result.failed > 0
-        ? `${updateSentNotice(result.sent)} ${result.failed} notes weren't delivered.`
-        : updateSentNotice(result.sent),
+      result.data.failed > 0
+        ? `${updateSentNotice(result.data.sent)} ${result.data.failed} notes weren't delivered.`
+        : updateSentNotice(result.data.sent),
     );
   }
 

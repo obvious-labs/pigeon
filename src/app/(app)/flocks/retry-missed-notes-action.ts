@@ -1,6 +1,7 @@
 'use server';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { retryMissedReturnFlightNotes } from '@/core/flocks/service';
 import { flockLiveConnectors } from '@/core/flocks/connectors';
 
@@ -11,14 +12,14 @@ import { flockLiveConnectors } from '@/core/flocks/connectors';
  */
 export async function retryMissedNotesAction(
   flockId: string,
-): Promise<{ ok: boolean; sent?: number; failed?: number }> {
+): Promise<ActionResult<{ sent: number; failed: number }>> {
   const { db, organizationId } = await requireWorkspaceContext();
   const result = await retryMissedReturnFlightNotes(db, flockLiveConnectors().delivery, {
     organizationId,
     flockId,
   });
   if (!result.ok) {
-    return { ok: false };
+    return actionFail('The retry could not run. Try again.');
   }
-  return { ok: true, sent: result.sent, failed: result.failed };
+  return actionOk({ sent: result.sent, failed: result.failed });
 }
