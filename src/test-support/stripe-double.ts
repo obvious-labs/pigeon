@@ -8,7 +8,13 @@ import type {
   StripeSubscription,
 } from '@/integrations/stripe/types';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
-import { STRIPE_LIVE_ACCOUNT_COPY, isLiveAccountKey } from '@/integrations/stripe/keys';
+import {
+  STRIPE_BAD_KEY_COPY,
+  STRIPE_LIVE_ACCOUNT_COPY,
+  STRIPE_SECRET_KEY_COPY,
+  classifyStripeKey,
+  isLiveAccountKey,
+} from '@/integrations/stripe/keys';
 import { createFaultGate, type FaultSwitches } from './fault-gate';
 
 /**
@@ -59,8 +65,18 @@ export function createStripeDouble(config: StripeDoubleConfig = {}): StripeDoubl
 
     async connect(key: string): Promise<StripeConnectResult> {
       await gate();
-      if (isLiveAccountKey(key)) {
+      // Same classification as the real adapter, so both refuse the same
+      // way with the same words and an empty or unknown-shaped paste never
+      // connects (W-54: a restricted test key is the only accepted key).
+      const shape = classifyStripeKey(key);
+      if (shape === 'live') {
         return { ok: false, code: 'live_account', reason: STRIPE_LIVE_ACCOUNT_COPY };
+      }
+      if (shape === 'secret_test') {
+        return { ok: false, code: 'secret_key', reason: STRIPE_SECRET_KEY_COPY };
+      }
+      if (shape !== 'restricted_test') {
+        return { ok: false, code: 'bad_key', reason: STRIPE_BAD_KEY_COPY };
       }
       return { ok: true, accountMode: 'test' };
     },

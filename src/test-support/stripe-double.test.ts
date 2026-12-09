@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerBillingSnapshot } from '@/integrations/stripe/types';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
+import { STRIPE_BAD_KEY_COPY, STRIPE_SECRET_KEY_COPY } from '@/integrations/stripe/keys';
 import { createStripeDouble, type StripeCustomerFixture, type StripeRefund } from './stripe-double';
 
 const customer: StripeCustomerFixture = {
@@ -25,10 +26,30 @@ describe('the Stripe double', () => {
   });
 
   it('connects a test account', async () => {
-    await expect(stripe().connect('sk_test_newkey')).resolves.toEqual({
+    // A restricted test key is the only key Pigeon accepts (W-54), the same
+    // shape the real adapter requires.
+    await expect(stripe().connect('rk_test_newkey')).resolves.toEqual({
       ok: true,
       accountMode: 'test',
     });
+  });
+
+  it("refuses a secret test key with the real adapter's copy", async () => {
+    await expect(stripe().connect('sk_test_newkey')).resolves.toEqual({
+      ok: false,
+      code: 'secret_key',
+      reason: STRIPE_SECRET_KEY_COPY,
+    });
+  });
+
+  it('refuses an empty or unknown-shaped key like the real adapter', async () => {
+    for (const key of ['', 'garbage', 'pk_test_abc123']) {
+      await expect(stripe().connect(key)).resolves.toEqual({
+        ok: false,
+        code: 'bad_key',
+        reason: STRIPE_BAD_KEY_COPY,
+      });
+    }
   });
 
   it('refuses a live account with the W-54 copy', async () => {
