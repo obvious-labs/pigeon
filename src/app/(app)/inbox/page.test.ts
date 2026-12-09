@@ -43,8 +43,6 @@ describe('the proxy guard covers the bare /inbox path', () => {
     } as never;
     const response = await proxy(request);
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/sign-in?next=%2Finbox',
-    );
+    expect(response.headers.get('location')).toBe('http://localhost:3000/sign-in?next=%2Finbox');
   });
 });

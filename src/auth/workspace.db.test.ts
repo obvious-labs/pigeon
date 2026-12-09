@@ -101,10 +101,7 @@ describe('auth workspace helpers', () => {
 
       // The workspace exists, with the person as its owner, and the context
       // resolves to it.
-      const memberships = await db
-        .select()
-        .from(member)
-        .where(eq(member.userId, newcomer!.id));
+      const memberships = await db.select().from(member).where(eq(member.userId, newcomer!.id));
       expect(memberships).toHaveLength(1);
       expect(memberships[0]!.role).toBe('owner');
       expect(context.organizationId).toBe(memberships[0]!.organizationId);
@@ -124,10 +121,7 @@ describe('auth workspace helpers', () => {
       await expect(requireWorkspaceContextForApi()).rejects.toThrow(WorkspaceMissingError);
 
       // Prove creation did not happen for the API edge.
-      const memberships = await db
-        .select()
-        .from(member)
-        .where(eq(member.userId, stranger!.id));
+      const memberships = await db.select().from(member).where(eq(member.userId, stranger!.id));
       expect(memberships).toHaveLength(0);
     });
   });

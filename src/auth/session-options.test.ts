@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  SESSION_LIFETIME_SECONDS,
-  SESSION_UPDATE_AGE_SECONDS,
-  createAuth,
-} from './index';
+import { SESSION_LIFETIME_SECONDS, SESSION_UPDATE_AGE_SECONDS, createAuth } from './index';
 
 /**
  * The explicit session block (S-SESSION): the owner-confirmed values live in
