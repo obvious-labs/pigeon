@@ -183,9 +183,11 @@
   padding-bottom: var(--space-3);
 }
 
+/* flex on the wrapper, not min-width: 0 — the textarea's own min-width: 0
+   licenses the shrink, and a shrinkable wrapper measurably shifts the Send
+   button 2px left of the prototype (the 390px walk). */
 .pg-widget-form .pg-field {
   flex: 1 1 auto;
-  min-width: 0;
 }
 
 .pg-widget-form .pg-input {
