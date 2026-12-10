@@ -3,7 +3,7 @@
  * organizationId by construction (AGENTS.md, W-63). Core's service composes
  * these; route handlers never touch the db directly.
  */
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
@@ -11,6 +11,7 @@ import type { AnyDb } from './types';
 import { newestMembershipFirst } from './scoping';
 import { connector, member, organization, pigeonhole, verification } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
+import { CONNECTOR_KINDS } from '@/core/shared/enums';
 
 /** The fields the workspace-creation flow reads off the organization row. */
 export type OrganizationRow = typeof organization.$inferSelect;
@@ -162,21 +163,24 @@ export type ConnectorRow = typeof connector.$inferSelect;
 
 /**
  * The workspace's connectors, connected of total, for the sidebar's Connectors
- * count (W-12, W-63). The total counts the workspace's own connector rows, so
- * a fresh workspace reads 0 of 0 — never another workspace's six.
+ * count (W-12, W-63). The total is the page's denominator (CK-8): the six
+ * connectors every workspace can connect, so the sidebar's "1 of 6" and the
+ * page's "1 of 6 connected" are the same number — never the count of saved
+ * rows, which reads 1 of 1 on a fresh workspace.
  */
 export async function countConnectors(
   db: AnyDb,
   organizationId: string,
 ): Promise<{ connected: number; total: number }> {
   const rows = await db
-    .select({ state: connector.state, n: sql<number>`count(*)::int` })
+    .select({ kind: connector.kind, state: connector.state })
     .from(connector)
-    .where(eq(connector.organizationId, organizationId))
-    .groupBy(connector.state);
-  const total = rows.reduce((sum, row) => sum + row.n, 0);
-  const connected = rows.find((row) => row.state === 'connected')?.n ?? 0;
-  return { connected, total };
+    .where(eq(connector.organizationId, organizationId));
+  const kinds = CONNECTOR_KINDS as readonly string[];
+  const connected = rows.filter(
+    (row) => row.state === 'connected' && kinds.includes(row.kind),
+  ).length;
+  return { connected, total: kinds.length };
 }
 
 /** The workspace's connector rows, in kind order (the Ami screen's card). */

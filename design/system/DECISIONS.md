@@ -111,3 +111,16 @@ before asking the same question again.
   must not sit inside a single `role="menu"`. The drawer structure guard
   pins the menu/menuitem ancestry; the Pages and Find shell sheets stay on
   their own dialog behavior (they are not menus).
+- **2026-12-09 — Mascot component (rev 10, criterion woc_dsAssets1).** Added
+  `components/Mascot.tsx` with a "perched" variant (the rail bird's hex art,
+  whose fills are illustration colors, not tokens) and a "badge" variant (the
+  tune prototype's token-colored header bird, preserving its recorded
+  `var(--gray)` drift). Onboarding and the Ami page now render it; the inline
+  hex bird in setup-wizard.tsx is deleted, and the widget's inline styles are
+  folded into chat-widget.css. Site/connectors tokenization (rev 11) added
+  measured-usage rungs to tokens.css: `--text-xl/2xl/3xl`, `--display-xs`,
+  `--space-5h/9/9h`, `--size-icon*`, `--hairline`, `--border-heavy*`,
+  `--content-max-copy`, `--site-col-basis`. One-off structural dimensions
+  (grid minimums, single-use flex bases and max-widths, media breakpoints)
+  stay literal by allowance — see DESIGN-SYSTEM.md, "One-off structural
+  dimensions".

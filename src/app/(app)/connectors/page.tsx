@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { ConnectorActions } from './connector-buttons';
+import { castConnectorVoteAction } from './cast-vote-action';
 import './connectors.css';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
@@ -16,19 +17,26 @@ import {
   CONNECTORS_BLURB,
   CONNECTORS_TITLE,
   NEST_BLURB,
-  NEST_ITEMS,
   NEST_TITLE,
   NEST_VOTE_LABEL,
+  NEST_VOTED_LABEL,
   NOT_CONNECTED_ASK,
   SLACK_DECLINED_COPY,
   needsAttentionLine,
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
-import { buildConnectorsView } from '@/core/connectors/view';
+import { buildConnectorsView, stateChip } from '@/core/connectors/view';
 import { connectIncompleteWords } from '@/core/shared/error-words';
+import type { ConnectorCardState } from '@/core/connectors/copy';
 import { getEnv } from '@/env';
 
 export const metadata: Metadata = { title: 'Connectors' };
+
+/** The card's state chip (W-58) — every card names its state, never an empty slot. */
+function CardStateChip({ state }: { state: ConnectorCardState }) {
+  const chip = stateChip(state);
+  return <Chip tone={chip.tone}>{chip.label}</Chip>;
+}
 
 /** The copy for the callback routes' one-word result flags. */
 const CONNECT_FLAGS: Record<string, string> = {
@@ -48,8 +56,8 @@ export default async function ConnectorsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { db, organizationId } = await requireWorkspaceContext();
-  const data = await loadConnectorsPageData(db, organizationId);
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const data = await loadConnectorsPageData(db, organizationId, userId);
   const view = buildConnectorsView(data);
   const { connect } = await searchParams;
   const flag = typeof connect === 'string' ? CONNECT_FLAGS[connect] : undefined;
@@ -100,11 +108,7 @@ export default async function ConnectorsPage({
                       <ConnectorMark kind={card.kind} />
                       <h3 className="connector-tile-name">{card.name}</h3>
                     </div>
-                    {card.state === 'connected' ? (
-                      <Chip tone="green">Connected</Chip>
-                    ) : card.state === 'needs_attention' ? (
-                      <Chip tone="orange">Needs attention</Chip>
-                    ) : null}
+                    <CardStateChip state={card.state} />
                   </div>
                   <p className="connector-card-description">{CARD_DESCRIPTION[card.kind]}</p>
                   {/* W-59: the prototype draws the Needs-attention words in the
@@ -132,23 +136,35 @@ export default async function ConnectorsPage({
       ))}
 
       {/* The prototype draws the whole nest as one wash card (connect.html
-          .cn-nest): head, then a four-item grid of name/vote rows. */}
+          .cn-nest): head, then a four-item grid of name/vote rows. CK-3:
+          every count is the connector_vote rows, and the button casts the
+          signed-in person's one vote — a spent vote shows as spent. */}
       <section className="connectors-nest pg-card pg-card--wash">
         <div className="connectors-nest-head">
           <h2 className="connectors-group-title">{NEST_TITLE}</h2>
           <p className="connectors-nest-sub">{NEST_BLURB}</p>
         </div>
         <div className="connectors-nest-grid">
-          {NEST_ITEMS.map((item) => (
-            <div key={item.name} className="connectors-nest-item">
+          {view.nest.map((item) => (
+            <div key={item.key} className="connectors-nest-item">
               <div className="connectors-nest-item-head">
                 <span className="connectors-nest-name">{item.name}</span>
-                <span className="connectors-nest-votes">{`${item.votes} votes`}</span>
+                <span className="connectors-nest-votes">
+                  {`${item.votes} ${item.votes === 1 ? 'vote' : 'votes'}`}
+                </span>
               </div>
               <p className="connectors-nest-why">{item.description}</p>
-              <button aria-pressed={false} className="pg-btn pg-btn--secondary" type="button">
-                {NEST_VOTE_LABEL}
-              </button>
+              {item.votedByMe ? (
+                <button aria-pressed className="pg-btn pg-btn--secondary" disabled type="button">
+                  {NEST_VOTED_LABEL}
+                </button>
+              ) : (
+                <form action={castConnectorVoteAction.bind(null, item.key)}>
+                  <button aria-pressed={false} className="pg-btn pg-btn--secondary" type="submit">
+                    {NEST_VOTE_LABEL}
+                  </button>
+                </form>
+              )}
             </div>
           ))}
         </div>

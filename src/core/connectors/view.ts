@@ -3,8 +3,8 @@
  * renders. Rows and dialogs derive entirely from this, so the Q-bar and
  * unit tests can judge every word without a database.
  */
-import type { ConnectorKind, ConnectorCardState } from './copy';
-import { CONNECTOR_NAMES } from './copy';
+import type { ConnectorKind, ConnectorCardState, NestConnectorKey } from './copy';
+import { CONNECTOR_NAMES, NEST_ITEMS } from './copy';
 
 export interface ConnectorCardVm {
   kind: ConnectorKind;
@@ -37,6 +37,16 @@ export interface ConnectorsView {
   countTotal: number;
   notice: string | null;
   groups: readonly ConnectorGroupVm[];
+  /** One "Still in the nest" row: the real votes (CK-3), never constants. */
+  nest: readonly {
+    key: NestConnectorKey;
+    name: string;
+    description: string;
+    /** The connector_vote rows for this connector — zero when nobody voted. */
+    votes: number;
+    /** Whether the signed-in person has spent their one vote here. */
+    votedByMe: boolean;
+  }[];
 }
 
 export interface ConnectorRowInput {
@@ -55,7 +65,27 @@ export interface PageDataInput {
   widgetSites: readonly string[];
   widgetKey: string | null;
   starterPrompts: readonly string[];
+  /** Global nest votes by connector key (CK-3): what the counts display. */
+  nestVotes: Readonly<Record<string, number>>;
+  /** The signed-in person's spent nest keys. */
+  myNestVotes: readonly string[];
   notice: string | null;
+}
+
+/**
+ * The card's state chip (W-58): every card names its state in the chip slot
+ * the way the prototype draws it — Connected in green, Needs attention in
+ * orange, and Not connected (the exact words) in the neutral tone. A
+ * disconnected card keeps its chip instead of an empty slot, so the state
+ * is visible on the card, not just implied by the missing Connected chip.
+ */
+export function stateChip(state: ConnectorCardState): {
+  label: string;
+  tone: 'green' | 'orange' | 'neutral';
+} {
+  if (state === 'connected') return { label: 'Connected', tone: 'green' };
+  if (state === 'needs_attention') return { label: 'Needs attention', tone: 'orange' };
+  return { label: 'Not connected', tone: 'neutral' };
 }
 
 /** The date words of "Connected Sep 14, 9:05 AM by Wren." */
@@ -87,20 +117,29 @@ export function syncedSegment(lastSyncedAt: Date | null, now: Date): string | nu
 /**
  * The connected scope line (W-51), the way each card words it:
  * "support@birdseed.example / read, send", "142 pages / synced just now /
- * read only", "3 shared channels / read, post", "Installed on app and
- * docs / 2 sites".
+ * read only", "3 shared channels / read, post", and the chat widget's
+ * real allowed sites (CK-3) — never the prototype's invented
+ * "Installed on app and docs".
  */
 function connectedScopeLine(
   row: ConnectorRowInput,
-  widgetSiteCount: number,
+  widgetSites: readonly string[],
   channelCount: number,
   now: Date,
 ): string | null {
   const account = row.externalAccount;
   const scopes = row.scopes;
   if (row.kind === 'chat_widget') {
-    const sites = `${widgetSiteCount} ${widgetSiteCount === 1 ? 'site' : 'sites'}`;
-    return account ? `${account} / ${sites}` : `Installed on app and docs / ${sites}`;
+    // CK-3: name the workspace's real allowed sites. An empty allow-list
+    // refuses every visitor (the widget's own check), so the fallback says
+    // the chat is closed — it never invents sites.
+    if (widgetSites.length === 0) {
+      return account
+        ? `${account} / No allowed sites`
+        : 'No allowed sites — no site can show the chat yet.';
+    }
+    const sites = `${widgetSites.length} ${widgetSites.length === 1 ? 'site' : 'sites'}: ${widgetSites.join(', ')}`;
+    return account ? `${account} / ${sites}` : sites;
   }
   if (row.kind === 'slack') {
     // The prototype ties Slack's scopes to the shared-channel behavior.
@@ -157,9 +196,8 @@ function stateFor(row: ConnectorRowInput): ConnectorCardState {
 
 function cardFor(
   row: ConnectorRowInput,
-  widgetSiteCount: number,
-  widgetKey: string | null,
   widgetSites: readonly string[],
+  widgetKey: string | null,
   channelNames: readonly string[],
   starterPrompts: readonly string[],
   now: Date,
@@ -173,7 +211,7 @@ function cardFor(
     account: row.externalAccount,
     scopeLine:
       row.state === 'connected'
-        ? connectedScopeLine(row, widgetSiteCount, channelNames.length, now)
+        ? connectedScopeLine(row, widgetSites, channelNames.length, now)
         : row.state === 'needs_attention'
           ? needsAttentionScopeLine(row, now)
           : null,
@@ -214,7 +252,7 @@ export function buildConnectorsView(data: PageDataInput, now: Date = new Date())
     if (byKind.get(kind)?.state === 'connected') countConnected += 1;
   }
 
-  const widgetSiteCount = data.widgetSites.length;
+  const widgetSites = data.widgetSites;
 
   const groups = GROUP_ORDER.map((group) => ({
     title: group.title,
@@ -231,9 +269,8 @@ export function buildConnectorsView(data: PageDataInput, now: Date = new Date())
           createdAt: null,
           lastSyncedAt: null,
         },
-        widgetSiteCount,
+        widgetSites,
         kind === 'chat_widget' ? data.widgetKey : null,
-        kind === 'chat_widget' ? data.widgetSites : [],
         data.slackChannelNames,
         data.starterPrompts,
         now,
@@ -241,10 +278,21 @@ export function buildConnectorsView(data: PageDataInput, now: Date = new Date())
     }),
   }));
 
+  // CK-3: the nest's counts are the vote rows, and "voted by me" is the
+  // signed-in person's own rows — nothing on the screen is a constant.
+  const nest = NEST_ITEMS.map((item) => ({
+    key: item.key,
+    name: item.name,
+    description: item.description,
+    votes: data.nestVotes[item.key] ?? 0,
+    votedByMe: data.myNestVotes.includes(item.key),
+  }));
+
   return {
     countConnected,
     countTotal: 6,
     notice: data.notice,
     groups,
+    nest,
   };
 }

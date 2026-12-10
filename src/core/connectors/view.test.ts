@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildConnectorsView, syncedSegment, type ConnectorRowInput } from './view';
+import { buildConnectorsView, stateChip, syncedSegment, type ConnectorRowInput } from './view';
+import type { ConnectorCardState } from './copy';
 
 describe('syncedSegment (W-55: the Notion card shows the live last-synced time)', () => {
   const now = new Date('2026-12-09T10:00:00.000Z');
@@ -17,7 +18,6 @@ describe('syncedSegment (W-55: the Notion card shows the live last-synced time)'
     expect(syncedSegment(null, now)).toBeNull();
   });
 });
-
 describe('the needs-attention scope line (W-59, the error wording pattern)', () => {
   const now = new Date('2026-12-09T10:00:00.000Z');
 
@@ -42,6 +42,8 @@ describe('the needs-attention scope line (W-59, the error wording pattern)', () 
         widgetKey: null,
         slackChannelNames: [],
         starterPrompts: [],
+        nestVotes: {},
+        myNestVotes: [],
         notice: null,
       },
       now,
@@ -65,5 +67,35 @@ describe('the needs-attention scope line (W-59, the error wording pattern)', () 
     expect(view(row({ kind: 'chat_widget' })).scopeLine ?? '').toContain(
       'Access was revoked in the widget.',
     );
+  });
+});
+describe('stateChip (W-58: every card names its state, never an empty slot)', () => {
+  const states: readonly ConnectorCardState[] = [
+    'connected',
+    'not_connected',
+    'needs_attention',
+    'refused',
+  ];
+
+  it('names a connected card Connected in green', () => {
+    expect(stateChip('connected')).toEqual({ label: 'Connected', tone: 'green' });
+  });
+
+  it('names a card needing attention Needs attention in orange', () => {
+    expect(stateChip('needs_attention')).toEqual({ label: 'Needs attention', tone: 'orange' });
+  });
+
+  it('shows the exact words Not connected, in the neutral tone, on a disconnected card', () => {
+    // The disconnect regression (W-58): the card keeps a visible state chip
+    // — the state is not just implied by the Connected chip vanishing.
+    expect(stateChip('not_connected')).toEqual({ label: 'Not connected', tone: 'neutral' });
+    expect(stateChip('refused')).toEqual({ label: 'Not connected', tone: 'neutral' });
+  });
+
+  it('gives every card state a chip, so no card can render an empty slot', () => {
+    for (const state of states) {
+      const chip = stateChip(state);
+      expect(chip.label.length, state).toBeGreaterThan(0);
+    }
   });
 });
