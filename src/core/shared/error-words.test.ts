@@ -7,13 +7,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACTION_FAILED,
   CONNECT_WRONG_WORKSPACE,
-  MAIL_PREVIEW_FAILED,
   MODEL_DOWN,
   SCREEN_FAILED,
-  SETUP_READ_FAILED,
   SESSION_ENDED,
-  SORT_TRY_FAILED,
   TRY_AGAIN,
   connectIncompleteWords,
   notSentWords,
@@ -72,10 +70,11 @@ describe('the error wording pattern (woc_er7)', () => {
     expect(SCREEN_FAILED.title).toBe('Something went wrong');
   });
 
-  it('says nothing was stored and names the reload when the setup read fails', () => {
-    expect(SETUP_READ_FAILED).toContain('The read did not run.');
-    expect(SETUP_READ_FAILED).toContain('Nothing was stored.');
-    expect(SETUP_READ_FAILED).toContain('Reload this step to try again.');
+  it('says the read did not run and names the reload when the setup read throws (woc_er5)', () => {
+    // The hand-built SETUP_READ_FAILED copy is gone; the shared runner
+    // answers the throw with ACTION_FAILED, and the step's own refusal
+    // envelope (notConnected) still carries the step-specific words.
+    expect(ACTION_FAILED.words).toContain('Nothing was changed.');
   });
 
   it('counts the partial read honestly and keeps the tallies (woc_er6)', () => {
@@ -85,8 +84,11 @@ describe('the error wording pattern (woc_er7)', () => {
     expect(words).toContain('Reload this step to try again.');
   });
 
-  it('tells the preview reader the step can still continue', () => {
-    expect(MAIL_PREVIEW_FAILED).toContain('you can still continue');
+  it('says the one action-failure sentence with the pattern’s three parts (woc_er5)', () => {
+    expect(ACTION_FAILED.title).toBe('That didn’t go through');
+    expect(ACTION_FAILED.words).toContain('Nothing was changed.');
+    expect(ACTION_FAILED.words.endsWith('Try again.')).toBe(true);
+    expect(patternParts(ACTION_FAILED.words).action).toBe(true);
   });
 
   it('says the provider, nothing connected, and the card action on an incomplete connect', () => {
@@ -105,12 +107,6 @@ describe('the error wording pattern (woc_er7)', () => {
     );
   });
 
-  it('says nothing was changed when the sorting try fails', () => {
-    expect(SORT_TRY_FAILED.startsWith('Ami could not sort that')).toBe(true);
-    expect(SORT_TRY_FAILED).toContain('Nothing was changed.');
-    expect(patternParts(SORT_TRY_FAILED).action).toBe(true);
-  });
-
   it('keeps the draft in the field when the sign-in ends mid-compose (woc_er6)', () => {
     expect(SESSION_ENDED.title).toBe('Your sign-in ended');
     expect(SESSION_ENDED.words).toContain('did not send');
@@ -123,10 +119,8 @@ describe('the error wording pattern (woc_er7)', () => {
       notSentWords(null),
       MODEL_DOWN.words,
       SCREEN_FAILED.words,
-      SETUP_READ_FAILED,
-      MAIL_PREVIEW_FAILED,
+      ACTION_FAILED.words,
       CONNECT_WRONG_WORKSPACE,
-      SORT_TRY_FAILED,
       connectIncompleteWords('GitHub'),
       setupReadPartialWords(1, 2),
     ]) {

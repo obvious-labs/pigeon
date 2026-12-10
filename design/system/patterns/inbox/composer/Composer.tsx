@@ -15,8 +15,9 @@ export interface ReplyComposerProps {
   note: string;
   /** The send button's label, e.g. "Send". */
   sendLabel: string;
-  /** The Ask Ami act beside send; disabled while the hole pauses Ami. */
-  ask?: { label: string; disabled?: boolean; onClick?: () => void };
+  /** The Ask Ami act beside send; disabled while the hole pauses Ami,
+   * busy (spinner) while the model round trip runs (woc_er4). */
+  ask?: { label: string; disabled?: boolean; busy?: boolean; onClick?: () => void };
   cancelLabel?: string;
   onCancel?: () => void;
   onSend?: () => void;
@@ -75,7 +76,7 @@ export function Composer(props: ComposerProps) {
           <div className="pg-composer-buttons">
             <Button onClick={onSend}>{sendLabel}</Button>
             {ask ? (
-              <Button tone="secondary" disabled={ask.disabled} onClick={ask.onClick}>
+              <Button tone="secondary" disabled={ask.disabled} busy={ask.busy} onClick={ask.onClick}>
                 {ask.label}
               </Button>
             ) : null}
