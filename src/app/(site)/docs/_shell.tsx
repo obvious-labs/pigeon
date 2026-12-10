@@ -9,7 +9,9 @@ import { repoIsPublic } from '../links';
  * decision records) read on GitHub and render only while the repository is
  * public (NEXT_PUBLIC_REPO_IS_PUBLIC, src/env.ts); the current page is
  * marked in the list, and a section whose every entry is gated goes with
- * them rather than floating an empty heading.
+ * them rather than floating an empty heading. The docs landing page
+ * (docs/README.md, which defines the sidebar and so cannot list itself) leads
+ * the first section as Overview.
  */
 export function DocsShell({ page, children }: { page: { repoPath: string }; children: ReactNode }) {
   const sections = repoIsPublic()
@@ -24,10 +26,21 @@ export function DocsShell({ page, children }: { page: { repoPath: string }; chil
       <section className="cl-section docs-section">
         <div className="docs-layout">
           <aside aria-label="Docs" className="docs-sidebar">
-            {sections.map((section: SidebarSection) => (
+            {sections.map((section: SidebarSection, index) => (
               <div className="docs-nav-group" key={section.title}>
                 <p className="docs-nav-heading">{section.title}</p>
                 <ul className="docs-nav-list">
+                  {index === 0 && (
+                    <li>
+                      <a
+                        aria-current={pageHref(page.repoPath) === '/docs' ? 'page' : undefined}
+                        className="docs-nav-link"
+                        href="/docs"
+                      >
+                        Overview
+                      </a>
+                    </li>
+                  )}
                   {section.entries.map((entry) => (
                     <li key={entry.href}>
                       <a

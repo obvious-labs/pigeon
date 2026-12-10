@@ -72,7 +72,12 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
   it('calls Pigeon open source in the hero and offers both ways to run it', () => {
     expect(html).toContain('The open-source shared inbox for software teams');
     expect(html).toContain('Start free');
-    expect(html).toMatch(/href="\/docs\/self-hosting"[^>]*>\s*Self-host it/);
+    // Deploy with Vercel is the second button; self-hosting is a quiet link.
+    const hero = html.slice(html.indexOf('site-hero-copy'), html.indexOf('site-hero-screen'));
+    expect(hero).toMatch(
+      /href="https:\/\/vercel\.com\/new\/clone\?[^"]*"[^>]*>.*Deploy with Vercel/s,
+    );
+    expect(hero).toMatch(/href="\/docs\/self-hosting"[^>]*>Or self-host it/);
   });
 
   it('prices Hosted and Self-hosted only, and no longer sells the Flock trial or Airforce', () => {
@@ -128,21 +133,77 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     expect(banner).not.toMatch(/<a [^>]*href="https:\/\/obvious\.ai[^"]*"[^>]*aria-label/);
   });
 
-  it('offers the new-issue form as the call to action', () => {
+  it('carries no separate call to action, so the bar stays one line', () => {
+    // The request-features link is gone: the bar is the sentence alone, and
+    // it links to nothing on GitHub.
     const banner = sliceBanner(html);
-    expect(banner).toMatch(
-      /<a [^>]*href="https:\/\/github\.com\/obvious-labs\/pigeon\/issues\/new"[^>]*>Request features on Github<\/a>/,
+    expect(banner).not.toContain('site-announce-cta');
+    expect(banner).not.toContain('Request features');
+    expect(banner).not.toContain('github.com');
+  });
+
+  it('shows the live interface, not screenshots, in the hero, Flocks and Ami sections', () => {
+    for (const screen of ['inbox-hero', 'flock']) {
+      expect(html).toContain(`src="/site/ui/${screen}.html"`);
+    }
+    expect(html).not.toMatch(/screen-[a-z-]+\.png/);
+    // A picture of the app: each frame is inert, and its wrapper says what
+    // it shows, for people who cannot see it.
+    const frames = html.match(/<iframe[^>]*>/g) ?? [];
+    expect(frames).toHaveLength(2);
+    for (const frame of frames) {
+      expect(frame).toContain('inert');
+      expect(frame).toMatch(/title="[^"]{40,}"/);
+    }
+    expect(
+      html.match(/role="img" aria-label="[^"]{40,}"|aria-label="[^"]{40,}"[^>]*role="img"/g),
+    ).toHaveLength(2);
+    // The drawn collage it replaces is gone.
+    expect(html).not.toContain('site-wall');
+  });
+
+  it('builds Ami’s log and tool chips from real components, not a picture', () => {
+    const ami = html.slice(html.indexOf('id="ami"'), html.indexOf('id="connectors"'));
+    expect(ami).not.toContain('<iframe');
+    expect(ami).toContain('What Ami did this morning');
+    expect(ami).toContain('Shooed 11 cold sales pitches');
+    // Each tool is a button that says what Ami checks there.
+    expect(ami.match(/<button[^>]*class="site-ami-pill"/g)).toHaveLength(7);
+    // What Ami found there shows inside the panel the chips change.
+    const panel = ami.slice(ami.indexOf('site-ami-next'), ami.indexOf('site-ami-log'));
+    expect(panel).toContain('Ami checks');
+    expect(panel).toContain('Two charges of $58.00 on Nov 3');
+  });
+
+  it('marks unbuilt connectors with a quiet label beside the name, not a pill', () => {
+    expect(html.match(/class="pg-tile-soon">Coming soon</g)).toHaveLength(2);
+    expect(html).not.toMatch(/pg-chip[^"]*"[^>]*>Coming soon/);
+  });
+
+  it('leads with the plain headline and keeps the bird jokes out of the working copy', () => {
+    expect(textOf(html)).toContain(
+      'The best (and quirkiest) way to manage support for small teams.',
     );
-    // The label as the build owner wrote it: "Github", not "GitHub".
-    expect(banner).not.toContain('GitHub');
+    for (const gone of [
+      'finds its way',
+      'rooftop full of birds',
+      'four flaps',
+      'lift a wing',
+      'give or take a feather',
+      'per my last email',
+      'secrets in the coop',
+      'Cheaper than breadcrumbs',
+    ]) {
+      expect(html).not.toContain(gone);
+    }
   });
 
   it('gates every repository link except the announcement bar (gated until launch)', async () => {
     // The repo is private: the hero-side "Build a connector" link and the
     // "View on GitHub" button may not 404 for a signed-out visitor. The
-    // announcement bar's new-issue call to action stays linked by
-    // build-owner decision (SiteAnnouncement.tsx, #266/#275), so the bar is
-    // sliced out here — by class token, since the bar carries pg-on-ink too.
+    // announcement bar no longer links to the repository, but it is still
+    // sliced out here (by class token, since the bar carries pg-on-ink too)
+    // so this test keeps checking the page body on its own.
     expect(html).not.toContain('View on GitHub');
     expect(html).not.toContain('Build a connector');
     const barStart = html.search(/class="[^"]*\bsite-announce\b/);
@@ -150,7 +211,11 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     expect(barStart).toBeGreaterThan(-1);
     expect(barEnd).toBeGreaterThan(barStart);
     const withoutBar = html.slice(0, barStart) + html.slice(barEnd);
-    expect(withoutBar).not.toContain('github.com');
+    // The Deploy with Vercel button names the repository inside Vercel's
+    // own address; it is the one place the repository appears before launch.
+    expect(withoutBar.replace(/href="https:\/\/vercel\.com\/new\/clone[^"]*"/g, '')).not.toContain(
+      'github.com',
+    );
     setRepoIsPublicForTests('1');
     try {
       const publicHtml = await renderHomePage();
@@ -163,22 +228,18 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
 
   it('renders the named marketing strings with curly apostrophes (launch-walk D4: Q-10)', () => {
     // Q-10: no straight U+0027 may reach the page as visible copy.
-    expect(html).toContain('It’s pigeonholed');
-    expect(html).toContain('You don’t lift a wing.');
+    expect(html).toContain('It’s sorted');
     expect(html).toContain('Ami’s work is unlimited');
     expect(html).toContain('it’s hurting');
     expect(html).toContain('We’ll let you know when it’s fixed.');
     expect(html).toContain('Ami’s autonomy');
     expect(html).toContain('Ami’s work. We');
-    expect(html).toContain('Can’t export since yesterday');
     for (const straight of [
-      "It's pigeonholed",
-      "don't lift a wing",
+      "It's sorted",
       "Ami's work",
       "it's hurting",
       "We'll let you know",
       "Ami's autonomy",
-      "Can't export",
     ]) {
       expect(html).not.toContain(straight);
     }

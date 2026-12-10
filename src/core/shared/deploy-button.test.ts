@@ -4,6 +4,7 @@ import { expect, it, describe } from 'vitest';
 
 import {
   DEPLOY_ENV_DESCRIPTION,
+  DEPLOY_STORES,
   DEPLOY_ENV_KEYS,
   deployButtonUrl,
   PUBLIC_REPO_URL,
@@ -57,12 +58,33 @@ describe('deployButtonUrl (OD-11)', () => {
     expect(DEPLOY_ENV_KEYS.length).toBe(3);
   });
 
-  it('describes the fields and links the env reference docs', () => {
+  it('says how to get each value and links the env reference docs absolutely', () => {
     const url = new URL(deployButtonUrl());
     expect(url.searchParams.get('envDescription')).toBe(DEPLOY_ENV_DESCRIPTION);
-    expect(DEPLOY_ENV_DESCRIPTION).toContain('Only the three values are required to boot');
+    for (const key of DEPLOY_ENV_KEYS) expect(DEPLOY_ENV_DESCRIPTION).toContain(key);
+    expect(DEPLOY_ENV_DESCRIPTION).toContain('openssl rand -base64 32');
+    expect(DEPLOY_ENV_DESCRIPTION).toContain('resend.com/api-keys');
     expect(DEPLOY_ENV_DESCRIPTION).toContain('Project Settings');
-    expect(url.searchParams.get('envLink')).toBe('/docs/self-hosting#environment-variables');
+    // Followed from vercel.com, so a relative link would land on Vercel.
+    expect(url.searchParams.get('envLink')).toBe(
+      'https://trypigeon.app/docs/self-hosting#environment-variables',
+    );
+  });
+
+  it('creates the Neon database in the flow, so the first build can migrate', () => {
+    const url = new URL(deployButtonUrl());
+    expect(JSON.parse(url.searchParams.get('stores') ?? 'null')).toEqual(DEPLOY_STORES);
+    expect(DEPLOY_STORES).toEqual([
+      { type: 'integration', integrationSlug: 'neon', productSlug: 'neon', protocol: 'storage' },
+    ]);
+    expect(url.searchParams.get('repository-name')).toBe('pigeon');
+  });
+
+  it('introduces Pigeon on the deploy page', () => {
+    const url = new URL(deployButtonUrl());
+    expect(url.searchParams.get('demo-title')).toBe('Pigeon');
+    expect(url.searchParams.get('demo-url')).toBe('https://trypigeon.app');
+    expect(url.searchParams.get('demo-image')).toBe('https://trypigeon.app/og.png');
   });
 
   it('never pre-creates the hosted-only, flag, or dev-only levers', () => {

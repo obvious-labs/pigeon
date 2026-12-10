@@ -142,6 +142,16 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
     ]);
   });
 
+  it('a visitor asking how to sign up gets the sign-up step in the prompt, and the answer traces to it (NA-1)', async () => {
+    const { prompt, outcome } = await draftWithModelReply(
+      'Press Start free on the Pigeon website, then enter your email and press Send link.',
+    );
+    expect(prompt).toContain('Sign up for Pigeon: on the Pigeon website press Start free');
+    expect(outcome.productHelpSteps).toEqual([
+      'Sign up for Pigeon: on the Pigeon website press Start free, then on Sign in to Pigeon enter your email and press Send link, or choose Continue with Google; your first sign-in creates your workspace.',
+    ]);
+  });
+
   it('a thread with an open question names it as the assignment and keeps the transcript as context', async () => {
     const { userContent } = await draftWithModelReply('How do I rename a pigeonhole?', {
       openQuestion: 'How do I rename a pigeonhole?',
@@ -391,6 +401,7 @@ describe('the product-help audit (AF-1)', () => {
       'Draft only: Ami writes a draft and waits for a person to send it.',
       'Ask first: Ami sends after one tap of approval.',
       'Send: Ami replies on its own and logs what it did.',
+      'Sign up for Pigeon: on the Pigeon website press Start free, then on Sign in to Pigeon enter your email and press Send link, or choose Continue with Google; your first sign-in creates your workspace.',
     ]);
   });
 

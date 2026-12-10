@@ -77,8 +77,9 @@ const GATEWAY_TIMEOUT_MS = 10_000;
  * Snooze answer belonged. The list has two sources: the six AF-1
  * audited entries, then the three AMI-2 autonomy entries (Draft only,
  * Ask first, Send) added by PR #294 so autonomy questions get the
- * product's own words. gateway.test.ts's snapshot pins all nine word
- * for word; changing an entry is a deliberate, reviewed diff.
+ * product's own words, then NA-1's sign-up entry for site visitors.
+ * gateway.test.ts's snapshot pins all ten word for word; changing an
+ * entry is a deliberate, reviewed diff.
  */
 export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
   {
@@ -121,6 +122,14 @@ export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
   {
     step: 'Send: Ami replies on its own and logs what it did.',
     marker: 'replies on its own and logs what it did',
+  },
+  {
+    // NA-1 (Dec 10 site test): "how do I sign up", asked on the public
+    // site, got "I do not know this one", the likeliest first question a
+    // visitor has. The labels are the site's and the sign-in screen's own
+    // (P-6, W-1, W-4, W-5): Start free, Send link, Continue with Google.
+    step: 'Sign up for Pigeon: on the Pigeon website press Start free, then on Sign in to Pigeon enter your email and press Send link, or choose Continue with Google; your first sign-in creates your workspace.',
+    marker: 'press start free',
   },
 ];
 

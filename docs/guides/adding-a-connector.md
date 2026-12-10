@@ -10,10 +10,13 @@ version: **the provider's API is called only from `src/integrations/<provider>/`
 and every adapter has an emulated double so tests and local dev never touch the
 real service.**
 
+![Connectors architecture in three tiers: external services on the left, Pigeon's ingress, OAuth callbacks and adapter layer in the middle, and the core that uses them on the right.](../../public/docs-diagrams/connectors-architecture.svg)
+Where a connector sits: the adapter layer in the middle is the part you write.
+
 ## You may not need to build it yourself
 
-The easiest path can be to ask instead of build. Open an issue in the
-[Pigeon repository](https://github.com/obvious-labs/pigeon/issues) describing
+The easiest path can be to ask instead of build. [Open an issue in the Pigeon
+repository](https://github.com/obvious-labs/pigeon/issues/new) describing
 the connector: what it should read and write, and how a workspace connects to
 it. Obvious’ code factory ([obvious.ai](https://www.obvious.ai)) picks the
 issue up and auto-builds the connector, usually within a couple of hours. An
@@ -38,9 +41,6 @@ Open an issue describing the connector:
 - **What the Connectors page shows** on the card, connected and disconnected,
   and on failure. Copy is part of the product: match the existing cards' tone.
 
-A new provider usually also deserves a decision record in `docs/decisions/`.
-See 0019 (Notion) for the size and shape.
-
 ## The pieces
 
 The path every connector call takes, from the outside in:
@@ -57,7 +57,6 @@ The path every connector call takes, from the outside in:
 4. Core consumes the adapter: the inbox and Ami, and the flocks and Return
    flight flows that use it.
 
-Decision records 0008, 0018 and 0019 own the details of each tier.
 
 For a provider called `acme`:
 
@@ -147,8 +146,7 @@ imports the double. Lint enforces this.
 
 In `src/env.ts`, add the provider's variables as **optional**. The build and CI
 must work with none of them set. When a deployed environment lacks them, the
-connect flow refuses with an explanation (decision 0017 sets the wording)
-rather than pretending to connect. Add each variable to `.env.example` with a
+connect flow refuses with an explanation rather than pretending to connect. Add each variable to `.env.example` with a
 comment saying where to get it and what breaks without it.
 
 ### 6. Connect and disconnect

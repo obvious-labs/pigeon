@@ -133,6 +133,20 @@ function matchMarkerAt(text: string, at: number): MarkerMatch | null {
   return null;
 }
 
+/**
+ * Where a doc image is served from. A diagram lives in public/ and the
+ * markdown points at it with a relative path, so the same line renders on
+ * GitHub and on the site: a path that lands in public/ becomes its site path
+ * (public/docs-diagrams/x.svg is served at /docs-diagrams/x.svg). Anything
+ * else resolves like a link.
+ */
+export function resolveImageSrc(src: string, fileDir: string): string {
+  if (/^(\/|https?:)/.test(src)) return src;
+  const rel = path.relative(path.join(repoRoot, 'public'), path.resolve(fileDir, src));
+  if (!rel.startsWith('..')) return `/${rel.split(path.sep).join('/')}`;
+  return resolveRelativeLink(src, fileDir);
+}
+
 export function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
   return parseInline(text, fileDir, {});
 }
@@ -159,7 +173,7 @@ function parseInline(text: string, fileDir: string, emphasis: Emphasis): InlineS
     if (marker.kind === 'image' || marker.kind === 'linkedimage') {
       const span: InlineSpan = {
         kind: 'image',
-        src: resolveRelativeLink(marker.src, fileDir),
+        src: resolveImageSrc(marker.src, fileDir),
         alt: inlineText(marker.alt),
       };
       if (marker.kind === 'linkedimage') span.href = resolveRelativeLink(marker.href, fileDir);

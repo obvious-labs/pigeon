@@ -1,5 +1,7 @@
-import type { DocsBlock, DocsPage, InlineSpan } from './_content';
+import { buttonClass } from '@design/components/Button';
+import { DOCS_SIDEBAR, type DocsBlock, type DocsPage, type InlineSpan } from './_content';
 import { DOCS_GITHUB_EDIT_BASE } from './_allowlist';
+import { CopyButton } from './_copy';
 import { isRepoLink, repoIsPublic } from '../links';
 
 /**
@@ -9,18 +11,90 @@ import { isRepoLink, repoIsPublic } from '../links';
  */
 export function DocsView({ page }: { page: DocsPage }) {
   const editUrl = `${DOCS_GITHUB_EDIT_BASE}${page.repoPath}`;
-  return (
-    <article className="docs-article">
-      {visibleBlocks(page.blocks).map((block, index) => (
-        <DocsBlockView block={block} key={index} />
-      ))}
-      {repoIsPublic() && (
-        <p className="docs-edit">
-          <a href={editUrl}>Edit on GitHub</a>
-        </p>
-      )}
-    </article>
+  const blocks = visibleBlocks(page.blocks);
+  const leadIndex = leadParagraphIndex(blocks);
+  const sections = blocks.filter(
+    (block): block is Extract<DocsBlock, { kind: 'heading' }> =>
+      block.kind === 'heading' && block.level === 2,
   );
+  const { previous, next } = neighbors(page);
+  return (
+    <div className="docs-page">
+      <article className="docs-article">
+        {blocks.map((block, index) => (
+          <DocsBlockView block={block} key={index} lead={index === leadIndex} />
+        ))}
+        {(previous || next) && (
+          <nav aria-label="More docs" className="docs-pager">
+            {previous ? (
+              <a className="docs-pager-link" href={previous.href}>
+                <span className="docs-pager-label">Previous</span>
+                <span className="docs-pager-title">{previous.title}</span>
+              </a>
+            ) : (
+              <span />
+            )}
+            {next && (
+              <a className="docs-pager-link docs-pager-link--next" href={next.href}>
+                <span className="docs-pager-label">Next</span>
+                <span className="docs-pager-title">{next.title}</span>
+              </a>
+            )}
+          </nav>
+        )}
+        {repoIsPublic() && (
+          <p className="docs-edit">
+            <a href={editUrl}>Edit on GitHub</a>
+          </p>
+        )}
+      </article>
+      {sections.length >= 3 && (
+        <nav aria-label="On this page" className="docs-toc">
+          <p className="docs-nav-heading">On this page</p>
+          <ul className="docs-toc-list">
+            {sections.map((section) => (
+              <li key={section.id}>
+                <a className="docs-toc-link" href={`#${section.id}`}>
+                  {section.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/** The paragraph right after the page title reads as the lead. */
+function leadParagraphIndex(blocks: DocsBlock[]): number {
+  const first = blocks[0];
+  const second = blocks[1];
+  return first?.kind === 'heading' && first.level === 1 && second?.kind === 'paragraph' ? 1 : -1;
+}
+
+/** The pages before and after this one, in the sidebar's reading order. */
+function neighbors(page: DocsPage) {
+  const order = DOCS_SIDEBAR.flatMap((section) => section.entries).filter(
+    (entry) => entry.onSite,
+  );
+  const at = order.findIndex((entry) => entry.slug.join('/') === page.slug.join('/'));
+  if (at === -1) return { previous: undefined, next: order[0] };
+  return { previous: order[at - 1], next: order[at + 1] };
+}
+
+/** What the bar over a code block calls its language. */
+const CODE_LABELS: Record<string, string> = {
+  bash: 'Terminal',
+  sh: 'Terminal',
+  ts: 'TypeScript',
+  tsx: 'TypeScript',
+  json: 'JSON',
+  text: 'Copy and paste',
+};
+
+function flatText(spans: InlineSpan[]): string {
+  return spans.map((span) => (span.kind === 'image' ? span.alt : span.text)).join('');
 }
 
 /** True when the item leads with a link into the repository while it is private. */
@@ -53,14 +127,42 @@ function visibleBlocks(blocks: DocsBlock[]): DocsBlock[] {
   return result;
 }
 
-function DocsBlockView({ block }: { block: DocsBlock }) {
+function DocsBlockView({ block, lead }: { block: DocsBlock; lead: boolean }) {
   switch (block.kind) {
     case 'heading': {
       const Tag = (`h${Math.min(block.level, 4)}`) as 'h1' | 'h2' | 'h3' | 'h4';
-      return <Tag className={`docs-h docs-h${block.level}`} id={block.id}>{block.text}</Tag>;
+      return (
+        <Tag className={`docs-h docs-h${block.level}`} id={block.id}>
+          {block.text}
+          {block.level === 2 || block.level === 3 ? (
+            <a aria-label={`Link to ${block.text}`} className="docs-anchor" href={`#${block.id}`}>
+              #
+            </a>
+          ) : null}
+        </Tag>
+      );
     }
-    case 'paragraph':
-      return <p className="docs-p">{block.spans.map(SpansView)}</p>;
+    case 'paragraph': {
+      // A paragraph that opens with an unlinked image is a figure: the image
+      // (a diagram) opens at full size on a click, and whatever text follows
+      // it on the same markdown paragraph is its caption.
+      const [first, ...rest] = block.spans;
+      if (first?.kind === 'image' && first.href === undefined) {
+        return (
+          <figure className="docs-figure">
+            <a aria-label={`${first.alt} Open at full size.`} href={first.src}>
+              <img alt={first.alt} className="docs-figure-img" loading="lazy" src={first.src} />
+            </a>
+            {rest.length > 0 && (
+              <figcaption className="docs-figure-caption">{rest.map(SpansView)}</figcaption>
+            )}
+          </figure>
+        );
+      }
+      return (
+        <p className={lead ? 'docs-p docs-lead' : 'docs-p'}>{block.spans.map(SpansView)}</p>
+      );
+    }
     case 'list': {
       const List = block.ordered ? 'ol' : 'ul';
       return (
@@ -73,17 +175,29 @@ function DocsBlockView({ block }: { block: DocsBlock }) {
     }
     case 'code':
       return (
-        <pre className="docs-pre" tabIndex={0}>
-          <code>{block.text}</code>
-        </pre>
+        <div className="docs-codeblock">
+          <div className="docs-codeblock-bar">
+            <span className="docs-codeblock-label">{CODE_LABELS[block.lang] ?? 'Code'}</span>
+            <CopyButton text={block.text} />
+          </div>
+          <pre className="docs-pre" tabIndex={0}>
+            <code>{block.text}</code>
+          </pre>
+        </div>
       );
-    case 'table':
+    case 'table': {
+      // No sideways scroll: cells wrap on a wide screen, and on a narrow one
+      // each row stacks into a card whose cells carry their column's name
+      // (data-label, drawn by site.css).
+      const labels = block.head.map(flatText);
       return (
-        <table className="docs-table" tabIndex={0}>
+        <table className="docs-table">
           <thead>
             <tr>
               {block.head.map((cell, index) => (
-                <th key={index}>{cell.map(SpansView)}</th>
+                <th key={index} scope="col">
+                  {cell.map(SpansView)}
+                </th>
               ))}
             </tr>
           </thead>
@@ -91,13 +205,16 @@ function DocsBlockView({ block }: { block: DocsBlock }) {
             {block.rows.map((row, index) => (
               <tr key={index}>
                 {row.map((cell, cellIndex) => (
-                  <td key={cellIndex}>{cell.map(SpansView)}</td>
+                  <td data-label={labels[cellIndex] || undefined} key={cellIndex}>
+                    {cell.map(SpansView)}
+                  </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       );
+    }
     case 'hr':
       return <hr className="docs-hr" />;
   }
@@ -125,6 +242,23 @@ function SpansView(span: InlineSpan, index: number) {
       // The OD-11 deploy badge and any future doc image. A linked image
       // (the badge's shape) wraps the img in its anchor; the img itself
       // needs no alt-bearing link text beyond the alt attribute.
+      // The Deploy with Vercel badge is drawn as a real button on the site,
+      // so it says what it does in words (Vercel's badge image reads only
+      // "Deploy"); the markdown keeps the badge image for GitHub.
+      if (span.href && span.alt === 'Deploy with Vercel') {
+        return (
+          <a
+            className={`${buttonClass('secondary', 'lg')} site-deploy docs-deploy`}
+            href={span.href}
+            key={index}
+          >
+            <svg aria-hidden="true" className="site-vercel-mark" viewBox="0 0 76 65">
+              <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" fill="currentColor" />
+            </svg>
+            Deploy with Vercel
+          </a>
+        );
+      }
       const img = <img className="docs-img" src={span.src} alt={span.alt} key={index} />;
       return span.href ? (
         <a className="docs-img-link" href={span.href} key={index}>

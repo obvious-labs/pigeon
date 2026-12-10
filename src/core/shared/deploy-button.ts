@@ -38,31 +38,54 @@ export const DEPLOY_ENV_KEYS = [
 /**
  * What the clone flow tells the deployer about the fields it asks for.
  * Vercel has no per-variable notes in the deploy flow, so this one shared
- * description (plus envLink below) is the only affordance the button has.
+ * description (plus envLink below) is the only affordance the button has:
+ * it says how to produce each of the three values, and that nothing else is
+ * needed yet.
  */
 export const DEPLOY_ENV_DESCRIPTION =
-  'Only the three values are required to boot. Add optional keys (Google, Slack, Stripe and the rest) in Project Settings when you connect each service.';
+  'BETTER_AUTH_SECRET: run "openssl rand -base64 32" in a terminal and paste the result. RESEND_API_KEY: create one at resend.com/api-keys. CREDENTIAL_ENCRYPTION_KEYS: run echo "1:$(openssl rand -base64 32)" and paste the result. Everything else (Google, Slack, GitHub, Notion, Stripe) is optional: add it in Project Settings when you connect that service.';
+
+/** The hosted site, where the docs the deploy flow links to are published. */
+const HOSTED_SITE_URL = 'https://trypigeon.app';
 
 /**
  * Where the deployer reads about every variable the app validates: the
  * self-hosting doc's environment-variables table, the per-variable reference
- * including what Pigeon does when each one is unset.
+ * including where each value comes from and what Pigeon does when it is
+ * unset. Absolute, because the link is followed from vercel.com.
  */
-const DEPLOY_ENV_LINK = '/docs/self-hosting#environment-variables';
+const DEPLOY_ENV_LINK = `${HOSTED_SITE_URL}/docs/self-hosting#environment-variables`;
+
+/**
+ * The database the clone flow creates: Neon Postgres from the Vercel
+ * Marketplace. Without this the flow creates no database, DATABASE_URL is
+ * never injected, and the first build fails at `pnpm db:migrate`.
+ */
+export const DEPLOY_STORES = [
+  { type: 'integration', integrationSlug: 'neon', productSlug: 'neon', protocol: 'storage' },
+] as const;
 
 /**
  * The deploy-button URL per Vercel's clone contract: /new/clone with the
- * repository to import, the project name to create, the env keys to
- * pre-create (comma separated; values are filled in during the flow), a
- * short description of those fields, and the docs page that explains them.
+ * repository to import, the project and repository names to create, the env
+ * keys to pre-create (comma separated; values are filled in during the
+ * flow), a description of those fields, the docs page that explains them,
+ * the database to create, and the card the flow shows about Pigeon.
  */
 export function deployButtonUrl(): string {
   const params = new URLSearchParams({
     'repository-url': PUBLIC_REPO_URL,
     'project-name': 'pigeon',
+    'repository-name': 'pigeon',
     env: DEPLOY_ENV_KEYS.join(','),
     envDescription: DEPLOY_ENV_DESCRIPTION,
     envLink: DEPLOY_ENV_LINK,
+    stores: JSON.stringify(DEPLOY_STORES),
+    'demo-title': 'Pigeon',
+    'demo-description':
+      'The open-source shared inbox: Ami sorts and drafts, people approve, and customers hear when their fix ships.',
+    'demo-url': HOSTED_SITE_URL,
+    'demo-image': `${HOSTED_SITE_URL}/og.png`,
   });
   return `https://vercel.com/new/clone?${params.toString()}`;
 }

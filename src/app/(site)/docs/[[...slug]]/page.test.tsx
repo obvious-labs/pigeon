@@ -261,12 +261,13 @@ describe('the docs route', () => {
     });
 
     it('makes every scrollable region keyboard focusable (D5: scrollable-region-focusable)', async () => {
+      // Code blocks are the only scrollable regions: tables wrap and stack
+      // instead of scrolling, so they take no tab stop.
       for (const page of DOCS_PAGES) {
         const pageHtml = await renderDocsPage(page.slug);
         const pres = page.blocks.filter((b) => b.kind === 'code').length;
-        const tables = page.blocks.filter((b) => b.kind === 'table').length;
         const focusable = pageHtml.match(/tabindex="0"/g)?.length ?? 0;
-        expect(focusable, page.repoPath).toBe(pres + tables);
+        expect(focusable, page.repoPath).toBe(pres);
       }
     });
 
@@ -292,6 +293,99 @@ describe('the docs route', () => {
       const emRule = css.match(/\.docs-em \{[^}]*\}/);
       expect(emRule).toBeTruthy();
       expect(emRule![0]).toContain('font-style: italic');
+    });
+  });
+
+  describe('the docs review (copyable code, stacking tables, Vercel deploy)', () => {
+  it('gives the docs landing page its own place in the sidebar', async () => {
+    const landing = await renderDocsPage([]);
+    expect(landing).toMatch(/<a aria-current="page" class="docs-nav-link" href="\/docs">Overview<\/a>/);
+    const other = await renderDocsPage(['architecture']);
+    expect(other).toMatch(/<a class="docs-nav-link" href="\/docs">Overview<\/a>/);
+  });
+
+    it('gives every code block a Copy button', async () => {
+      for (const page of DOCS_PAGES) {
+        const pageHtml = await renderDocsPage(page.slug);
+        const pres = page.blocks.filter((b) => b.kind === 'code').length;
+        expect(pageHtml.match(/class="docs-copy"/g)?.length ?? 0, page.repoPath).toBe(pres);
+      }
+    });
+
+    it('labels every table cell with its column so rows can stack on a phone', async () => {
+      const pageHtml = await renderDocsPage(['self-hosting']);
+      expect(pageHtml).toContain('data-label="Variable"');
+      expect(pageHtml).toContain('data-label="What it is for"');
+      const css = readFileSync(path.join(process.cwd(), 'src/app/(site)/site.css'), 'utf8');
+      expect(css).toContain('content: attr(data-label)');
+      // No docs table scrolls sideways any more.
+      expect(css.match(/\.docs-table \{[^}]*\}/)![0]).not.toContain('overflow-x');
+    });
+
+    it('renders the Deploy with Vercel badge as a working link, never as raw text', async () => {
+      const { deployButtonUrl } = await import('@/core/shared/deploy-button');
+      // Self-hosting carries it twice; getting started opens with it, since
+      // the button is the easiest way in.
+      const pages = DOCS_PAGES.filter((p) =>
+        ['docs/self-hosting.md', 'docs/getting-started.md'].includes(p.repoPath),
+      );
+      const badges = pages.flatMap((page) =>
+        page.blocks.flatMap((block) =>
+          block.kind === 'paragraph'
+            ? block.spans.filter((span) => span.kind === 'image' && span.href !== undefined)
+            : [],
+        ),
+      );
+      expect(badges.length).toBe(3);
+      for (const badge of badges) {
+        expect(badge).toMatchObject({
+          src: 'https://vercel.com/button',
+          alt: 'Deploy with Vercel',
+          href: deployButtonUrl(),
+        });
+      }
+      const pageHtml = await renderDocsPage(['self-hosting']);
+      expect(pageHtml).toMatch(/class="pg-btn[^"]*site-deploy docs-deploy"/);
+      expect(pageHtml).toContain('Deploy with Vercel</a>');
+      expect(pageHtml).not.toContain('Project%20Settings');
+      expect(pageHtml).not.toContain('](');
+    });
+
+    it('keeps internal records out of the public pages', async () => {
+      for (const page of DOCS_PAGES) {
+        const pageHtml = await renderDocsPage(page.slug);
+        expect(pageHtml, page.repoPath).not.toContain('Where decisions are recorded');
+        expect(pageHtml, page.repoPath).not.toMatch(/decision \d{4}/);
+        expect(pageHtml, page.repoPath).not.toMatch(/decision records?/i);
+        expect(pageHtml.toLowerCase(), page.repoPath).not.toMatch(/test[- ]mode/);
+      }
+    });
+
+    it('draws each diagram as a figure served from public/, with its animation intact', async () => {
+      const pageHtml = await renderDocsPage(['architecture']);
+      const sources = [...pageHtml.matchAll(/class="docs-figure-img"[^>]*src="([^"]+)"/g)].map(
+        (match) => match[1]!,
+      );
+      expect(sources).toEqual([
+        '/docs-diagrams/layers.svg',
+        '/docs-diagrams/conversation-path.svg',
+        '/docs-diagrams/six-conditions.svg',
+        '/docs-diagrams/handoff.svg',
+        '/docs-diagrams/connectors-architecture.svg',
+      ]);
+      expect(pageHtml).toContain('class="docs-figure-caption"');
+      for (const source of new Set(sources)) {
+        const svg = readFileSync(path.join(process.cwd(), 'public', source), 'utf8');
+        // Public diagrams carry no criterion ids and no em dashes.
+        expect(svg, source).not.toMatch(/\b[A-Z]{1,2}-\d+\b/);
+        expect(svg, source).not.toContain('\u2014');
+      }
+      const hero = readFileSync(
+        path.join(process.cwd(), 'public/docs-diagrams/conversation-path.svg'),
+        'utf8',
+      );
+      expect(hero).toContain('@keyframes pv-pk-send');
+      expect(hero).toContain('prefers-reduced-motion:no-preference');
     });
   });
 });
