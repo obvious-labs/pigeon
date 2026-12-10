@@ -82,3 +82,11 @@ What follows are the lessons that keep applying to this repo.
   counts things needs its zero case worded separately — the honest failure words
   (`UPDATE_NOT_SENT_WORDS`) and the count words are not two tones of one message, they are
   two messages.
+- **A validated credential that is not stored is validation theater (todo_PPTzostF).**
+  The Stripe paste flow proved the restricted key against Stripe's API and then threw it
+  away — the row's `accessToken` stayed null, and the real-mode lookup the very next merge
+  built read exactly that column, so the Stripe leg stayed a silent skip on every workspace
+  that had connected Stripe (decision 0025's revisit-when). The fix is one field on the
+  connect flow's existing upsert (`connect.ts`); the test walks paste → row →
+  `createConnectorLookup` → facts with the key captured against every console sink and
+  every response body, because a secret's leak surface is the whole path, not its writer.
