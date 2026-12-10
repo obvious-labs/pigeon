@@ -55,23 +55,24 @@ describe('the Stripe key dialog label contract', () => {
 describe('the widget Manage dialog Escape contract', () => {
   it('closes on Escape through the Dialog onClose wiring', () => {
     // The Manage dialog passes its close handler to Dialog, which listens
-    // for Escape on the document when a non-alert dialog is closable.
+    // for Escape on the dialog element whenever a close handler is wired.
     const manage = buttons.match(/<Dialog[^>]*>/g) ?? [];
     const manageDialog = manage.find((block) => block.includes('CONNECTOR_NAMES[card.kind]'));
     expect(manageDialog, 'the Manage dialog renders a Dialog').toBeTruthy();
     expect(manageDialog).toContain('onClose={onClose}');
   });
 
-  it('listens for Escape only on closable, non-alert dialogs', () => {
+  it('listens for Escape on every closable dialog, alerts included', () => {
     // Native dialogs fire a NON-BUBBLING `cancel` on Escape — React's
     // delegated onCancel prop never sees it, so the Dialog listens on the
     // dialog element itself, always prevents the default dismissal (React
-    // owns the mount/unmount) and hands the gesture to its owner only when
-    // the dialog is closable and not an alert — an alertdialog holds for
-    // the decision, so Escape must not close it.
+    // owns the mount/unmount) and hands the gesture to its owner whenever
+    // one is wired. An alert closes exactly as Cancel does (the Dec 9
+    // owner decision — the library owns Escape for every closable dialog;
+    // the 2026-12-10 re-walk's Disconnect Slack drift).
     expect(dialog).toContain("addEventListener('cancel'");
     expect(dialog).toContain('event.preventDefault()');
-    expect(dialog).toMatch(/if \(!alert && onClose\) onClose\(\);/);
+    expect(dialog).toMatch(/if \(onClose\) onClose\(\);/);
   });
 
   it('returns focus to the trigger on close', () => {
