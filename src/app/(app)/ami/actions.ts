@@ -30,7 +30,14 @@ import {
   ruleHasSecondSentence,
   setPigeonholeAutonomy,
 } from '@/core/ami/settings';
-import { listPigeonholesWithOwners } from '@/core/ami/data';
+import {
+  ActivityCursorInput,
+  listPigeonholesWithOwners,
+  listWorkspaceActivity,
+  nextActivityCursor,
+} from '@/core/ami/data';
+import type { AmiActivityPage } from '@/features/ami/view';
+import { toActivityView } from '@/features/ami/view';
 
 /** The Ami screen's house-rule text (T6): trimmed, never over the cap. */
 const HouseRuleInput = z.string().trim().max(RULE_MAX_LENGTH);
@@ -143,4 +150,27 @@ export async function setAutonomyAction(
   revalidatePath('/ami');
   revalidatePath('/pigeonhole-settings');
   return actionOk(null);
+}
+
+/**
+ * The Show older control's page (todo_FcBLXcfK): the next older page of
+ * the workspace's activity feed, decoded from the cursor the feed holds.
+ * A read, not a mutation: no revalidation, so the rows the person has
+ * already scrolled through stay on the screen and the page appends. The
+ * query scopes to the signed-in workspace, so a cursor can never pull
+ * another workspace's rows.
+ */
+export async function loadOlderActivityAction(
+  rawCursor: string,
+): Promise<ActionResult<AmiActivityPage>> {
+  const parsed = z.object({ cursor: ActivityCursorInput }).safeParse({ cursor: rawCursor });
+  if (!parsed.success) {
+    return actionInputFail();
+  }
+  const { db, organizationId } = await requireWorkspaceContext();
+  const rows = await listWorkspaceActivity(db, organizationId, parsed.data.cursor);
+  return actionOk({
+    rows: rows.map(toActivityView),
+    nextCursor: nextActivityCursor(rows.map((row) => row.entry)),
+  });
 }
