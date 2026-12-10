@@ -11,6 +11,8 @@ import {
   saveWidgetSites,
 } from './connect';
 import { needsAttentionLine } from './copy';
+import { readConnectorAccessToken } from './credentials';
+import { isEncryptedCredential } from './crypto';
 import { armConnectorFault, resetConnectorFault } from '@/core/connectors/connector-faults';
 import { loadConnectorsPageData, loadNestLeaderLine } from './page';
 import type { AnyDb } from '@/data-access/types';
@@ -179,16 +181,23 @@ describe('connectors page (W-50..W-59)', () => {
       const row = (await db.db.select().from(connector)).find(
         (candidate) => candidate.organizationId === orgId && candidate.kind === 'stripe',
       );
-      // The validated key is the credential the lookup reads (the row's
-      // accessToken) — exactly what the adapter's connect() proved works.
+      // The validated key is stored encrypted and decrypted through the
+      // credentials seam before the lookup uses it.
       expect(row?.state).toBe('connected');
-      expect(row?.accessToken).toBe(key);
+      expect(row?.accessToken).toBeTruthy();
+      expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+      expect(row?.accessToken).not.toContain(key);
+      const decryptedKey = await readConnectorAccessToken(db.db, {
+        organizationId: orgId,
+        kind: 'stripe',
+      });
+      expect(decryptedKey).toBe(key);
 
       // The real-mode lookup path the answer pipeline builds finds the
-      // credential on the row and carries real facts from it (offline:
+      // credential through the seam and carries real facts from it (offline:
       // the injected fetch stands in for Stripe's charge list).
       const lookup = createConnectorLookup({
-        stripeKey: row?.state === 'connected' ? (row?.accessToken ?? undefined) : undefined,
+        stripeKey: decryptedKey,
         fetchImpl: (async () =>
           new Response(
             JSON.stringify({

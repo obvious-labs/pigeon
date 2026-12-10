@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureFreshGmailToken } from './gmail-token';
+import { readConnectorCredentials } from './credentials';
+import { isEncryptedCredential } from './crypto';
 import { getConnectorCredentials, upsertConnector } from '@/data-access/connector-credentials';
 import { buildOrganization } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
@@ -92,13 +94,17 @@ describe('ensureFreshGmailToken over PGlite', () => {
       fetchImpl,
     });
     expect(token).toBe('at-fresh');
-    // The refreshed credential is written back, so the next read or send
-    // does not pay for another Google round-trip.
+    // The refreshed credential is written back encrypted, so the next read or
+    // send decrypts it without paying for another Google round-trip.
     const stored = await getConnectorCredentials(db, { organizationId, kind: 'gmail' });
-    expect(stored?.accessToken).toBe('at-fresh');
+    expect(stored?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(stored!.accessToken!)).toBe(true);
+    expect(stored?.accessToken).not.toContain('at-fresh');
     expect(stored?.accessTokenExpiresAt?.getTime()).toBe(NOW.getTime() + 3599 * 1000);
-    // Google does not rotate the refresh token on this grant; it stays.
-    expect(stored?.refreshToken).toBe('rt-1');
+    // Google does not rotate the refresh token on this grant; it stays readable.
+    const decoded = await readConnectorCredentials(db, { organizationId, kind: 'gmail' });
+    expect(decoded?.accessToken).toBe('at-fresh');
+    expect(decoded?.refreshToken).toBe('rt-1');
   });
 
   it('refreshes inside the five-minute margin, before the token is actually dead', async () => {

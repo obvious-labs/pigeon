@@ -3,6 +3,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { completeGithubExistingConnect, startGithubExistingConnect } from './connect';
+import { readConnectorAccessToken } from './credentials';
+import { isEncryptedCredential } from './crypto';
 import { verifySignedState } from '@/integrations/signed-state';
 import { connector, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
@@ -149,7 +151,12 @@ describe('the GitHub already-installed connect flow (GH-2)', () => {
     expect(result).toEqual({ ok: true });
     const row = await connectorRow(db, organizationId);
     expect(row?.state).toBe('connected');
-    expect(row?.accessToken).toBe(INSTALLATION_ID);
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain(INSTALLATION_ID);
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'github' })).toBe(
+      INSTALLATION_ID,
+    );
     // GH-1: the row records the account GitHub actually named, not a guess.
     expect(row?.externalAccount).toBe('obvious-labs');
   });
