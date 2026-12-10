@@ -125,8 +125,10 @@ async function workspaceConnectorLookup(
     getConnector(db, { organizationId, kind: 'github' }),
   ]);
   return createConnectorLookup({
-    // The paste flow does not persist the Stripe restricted key yet
-    // (2026-12-10), so this leg stays a silent skip until it does.
+    // The paste flow persists the restricted key on the row (decision
+    // 0025's follow-up), so a connected Stripe workspace's key reaches
+    // the adapter here; a connected row without one (reconnect writes it
+    // every time, so this is only historical rows) stays a silent skip.
     stripeKey: stripeRow?.state === 'connected' ? (stripeRow.accessToken ?? undefined) : undefined,
     github:
       githubRow?.state === 'connected' &&
