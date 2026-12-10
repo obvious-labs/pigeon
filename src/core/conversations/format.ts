@@ -7,6 +7,7 @@
  */
 import { shiftUtcDays, utcDateKey } from '@/core/shared/dates';
 import { DAY_MS } from '@/core/shared/time';
+import { firstNameOf } from '@/core/shared/names';
 import { isRawSlackUserId } from './slack-intake';
 const TIME = 'en-US';
 
@@ -76,6 +77,16 @@ export function formatSnoozedUntil(until: Date, now: Date): string {
  */
 export function displayCustomerName(name: string): string {
   return isRawSlackUserId(name) ? 'Slack user' : name;
+}
+
+/**
+ * Who a reply addresses, as the composer's label words it (W-5). A person
+ * gets their first name — "Your reply to Viktor". A chat visitor keeps
+ * their whole synthetic name: "Chat visitor 1a2b3c4d" is not a first name,
+ * and first-naming it produced the dishonest "Your reply to Chat".
+ */
+export function replyAddresseeOf(name: string): string {
+  return name.startsWith('Chat visitor ') ? name : firstNameOf(name);
 }
 
 /**

@@ -45,8 +45,9 @@ export interface AnswerAreaProps {
   handoff: boolean;
   /** The holes the low-confidence Move can offer (W-25). */
   moveTargets: { id: string; name: string }[];
-  /** The customer's first name, for the composer's label. */
-  customerFirstName: string;
+  /** Who the reply addresses — the customer's first name, or the chat
+   *  visitor's whole name (W-5) — for the composer's label. */
+  replyAddressee: string;
   /** The signed-in person's first name, for the composer's note. */
   personFirstName: string;
   /** The open hole's name, for the sent-by status line (W-39). */
@@ -75,7 +76,7 @@ export function AnswerArea({
   paused,
   handoff,
   moveTargets,
-  customerFirstName,
+  replyAddressee,
   personFirstName,
   holeName,
   humanReply,
@@ -419,7 +420,7 @@ export function AnswerArea({
       {card?.kind === 'paused' || (paused && !handoff && !card) ? (
         <Composer
           kind="reply"
-          label={AMI_COPY.composerLabel(customerFirstName)}
+          label={AMI_COPY.composerLabel(replyAddressee)}
           id={composerId}
           note={AMI_COPY.pausedNote}
           sendLabel="Send"
@@ -468,7 +469,7 @@ export function AnswerArea({
       {!card && composerOpen ? (
         <Composer
           kind="reply"
-          label={AMI_COPY.composerLabel(customerFirstName)}
+          label={AMI_COPY.composerLabel(replyAddressee)}
           id={composerId}
           note={AMI_COPY.composerNote(personFirstName)}
           notice={paused && handoff ? AMI_COPY.pausedNote : undefined}
