@@ -111,6 +111,9 @@ describe('ConversationPage under the production adapter set', () => {
     const page = (await import('./page')).default;
     const element = await page({
       params: Promise.resolve({ hole: 'all', conversationId: 'conv-1' }),
+      // D-1 (Dec 9 sweep): the page reads the current filter from the URL so
+      // the queue beside the thread is the list the person came from.
+      searchParams: Promise.resolve({ filter: 'needs-you' }),
     });
     expect(element).toBeTruthy();
 
