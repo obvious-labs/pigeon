@@ -16,8 +16,10 @@ import { Composer } from '@design/patterns/inbox/composer/Composer';
 import { Button } from '@design/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
 import { SESSION_ENDED } from '@/core/shared/error-words';
+import { actionOk, type ActionResult } from '@/core/shared/action-result';
 import type { DraftCardView, EvidenceView, LoopInView } from './view';
 import type { HumanReplyView } from './view';
+import type { AnswerActionOutcome } from './actions';
 import {
   approveDraftAction,
   askAmiAction,
@@ -54,8 +56,6 @@ export interface AnswerAreaProps {
   /** Ami's suggested teammate and the recorded loop-ins (W-38). */
   loopIn: LoopInView | null;
 }
-
-type Outcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
 
 /** A plain notice card under the thread (the prototype's pg-plain-notice). */
 function PlainNotice({ title, words }: { title: string; words: string }) {
@@ -144,13 +144,16 @@ export function AnswerArea({
   }, [undoing, undoSeconds, router]);
 
   async function run(
-    action: () => Promise<Outcome>,
+    action: () => Promise<ActionResult<AnswerActionOutcome>>,
     kind: 'act' | 'ask' = 'act',
-  ): Promise<Outcome> {
+  ): Promise<AnswerActionOutcome> {
     setPending(true);
     setAsking(kind === 'ask');
     try {
-      const outcome = await action();
+      const result = await action();
+      // A refused envelope (a malformed payload the action's schema caught)
+      // has no screen of its own here; the drawn states are the outcome's.
+      const outcome = result.ok ? result.data : 'not_found';
       if (outcome === 'cant_be_done') setConflict(true);
       if (outcome === 'model_down') setModelDown(true);
       if (outcome === 'ok') {
@@ -233,7 +236,7 @@ export function AnswerArea({
       void run(async () => {
         const field = document.getElementById(composerId) as HTMLTextAreaElement | null;
         const body = field?.value.trim() ?? '';
-        if (!body) return 'not_found';
+        if (!body) return actionOk('not_found');
         try {
           return await sendReplyAction({ conversationId, body });
         } catch (error) {
@@ -248,7 +251,7 @@ export function AnswerArea({
           if (digest.startsWith('NEXT_REDIRECT')) throw error;
           console.warn('composer send failed.', error);
           setSendNotice(true);
-          return 'not_found';
+          return actionOk('not_found');
         }
       });
     };
@@ -290,7 +293,7 @@ export function AnswerArea({
                     void run(async () => {
                       // The move redirects to the new hole's conversation page.
                       await moveConversationAction({ conversationId, pigeonholeId });
-                      return 'ok' as const;
+                      return actionOk('ok');
                     });
                   }
                 }}

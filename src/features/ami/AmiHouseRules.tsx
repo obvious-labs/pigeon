@@ -41,7 +41,7 @@ export function AmiHouseRules({
 }: {
   rules: { id: string; text: string }[];
   addRule: (text: string) => Promise<ActionResult<null>>;
-  removeRule: (ruleId: string) => Promise<void>;
+  removeRule: (ruleId: string) => Promise<ActionResult<null>>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
