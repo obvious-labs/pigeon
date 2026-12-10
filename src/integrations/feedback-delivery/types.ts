@@ -10,7 +10,7 @@
 export interface FeedbackDeliveryNote {
   /** The note's id — the dedupe marker the GitHub issue body carries. */
   noteId: string;
-  /** The issue title and Slack headline: the note's first line, truncated. */
+  /** The issue title and Slack headline: a short summary (CK-14). */
   title: string;
   /** The full note text. */
   body: string;

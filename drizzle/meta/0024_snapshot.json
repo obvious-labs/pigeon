@@ -1,6 +1,6 @@
 {
-  "id": "3d5e6bc5-4d3a-4a0c-8b5b-a44dc02ed6d2",
-  "prevId": "6b2f5547-0077-4717-a795-c129fbcc67d5",
+  "id": "14e61ac0-a4e1-4053-9717-783f349cc316",
+  "prevId": "cc3a8fe9-0ec8-4213-813e-05800d1278e6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1274,6 +1274,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "gmail_backfill_ran_at": {
+          "name": "gmail_backfill_ran_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "widget_key": {
           "name": "widget_key",
           "type": "text",
@@ -1304,12 +1310,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "gmail_backfill_ran_at": {
-          "name": "gmail_backfill_ran_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1360,6 +1360,95 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.connector_vote": {
+      "name": "connector_vote",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "connector_key": {
+          "name": "connector_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "connector_vote_person_key_unique": {
+          "name": "connector_vote_person_key_unique",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connector_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "connector_vote_key_idx": {
+          "name": "connector_vote_key_idx",
+          "columns": [
+            {
+              "expression": "connector_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "connector_vote_person_id_user_id_fk": {
+          "name": "connector_vote_person_id_user_id_fk",
+          "tableFrom": "connector_vote",
+          "tableTo": "user",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
