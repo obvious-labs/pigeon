@@ -5,6 +5,7 @@ import { buttonClass } from '@design/components/Button';
 import { chipClass } from '@design/components/Chip';
 import { PigeonMark } from '@design/components/Brand';
 import { AutonomyDemo } from './_components/AutonomyDemo';
+import { SiteAnnouncement } from './_components/SiteAnnouncement';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
 import { GITHUB_URL, DOCS_URL, SELF_HOSTING_URL } from './links';
@@ -152,6 +153,7 @@ export default async function HomePage() {
   return (
     <>
       <SiteHeader variant="home" signedIn={signedIn} />
+      <SiteAnnouncement />
       <main>
         <section className="site-hero" id="top">
           <div className="site-frame site-hero-inner">
