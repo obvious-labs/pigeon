@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@design/components/Button';
+import { Chip } from '@design/components/Chip';
 import { Dialog, DialogScrim } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
 import { Segmented } from '@design/components/Segmented';
@@ -15,6 +16,7 @@ import {
   autonomyPickGuide,
   autonomyLabel,
   isAutonomyLevel,
+  isReservedHoleAutonomy,
   type AutonomyLevel,
 } from '@/core/ami/settings';
 import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
@@ -58,6 +60,12 @@ export function PigeonholeDialog({
   const [level, setLevel] = useState<AutonomyLevel>(
     hole && isAutonomyLevel(hole.autonomyValue) ? hole.autonomyValue : 'draft_only',
   );
+  // A-11: a reserved hole's behavior is the product's chip word (Never Ami,
+  // No reply), not a level. The dialog echoes it back untouched on save and
+  // shows the chip in place of the segmented control, so no edit of a
+  // reserved hole can ever ask the domain to write a real level.
+  const reservedAutonomy =
+    hole?.autonomyValue && isReservedHoleAutonomy(hole.autonomyValue) ? hole.autonomyValue : null;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const nameId = 'pigeonhole-name';
@@ -83,7 +91,7 @@ export function PigeonholeDialog({
             name,
             description,
             goesTo: goesTo === '' ? null : goesTo,
-            autonomy: level,
+            autonomy: reservedAutonomy ?? level,
           });
       if (!result.ok) {
         setError(result.error);
@@ -179,17 +187,31 @@ export function PigeonholeDialog({
           </div>
 
           <div>
-            <Segmented
-              label="Autonomy"
-              options={SEGMENTED_LEVELS.map((levelValue) => autonomyLabel(levelValue))}
-              selected={SEGMENTED_LEVELS.indexOf(level)}
-              onSelect={(index) => setLevel(SEGMENTED_LEVELS[index] ?? 'draft_only')}
-            />
-            <p className="pg-t-meta" aria-live="polite">
-              {autonomyGuide(level)}
-              <br />
-              <span className="pg-autonomy-guide">{autonomyPickGuide(level)}</span>
-            </p>
+            {reservedAutonomy ? (
+              // A-11: reserved holes render their own chip words in place of
+              // the segmented control — there is no level to set here.
+              <div className="pg-autonomy-reserved">
+                <Chip tone="solid">{autonomyLabel(reservedAutonomy)}</Chip>
+                <p className="pg-t-meta">
+                  {autonomyLabel(reservedAutonomy)} is this hole's behavior: Ami never drafts or
+                  sends here, so there is no autonomy level to set.
+                </p>
+              </div>
+            ) : (
+              <>
+                <Segmented
+                  label="Autonomy"
+                  options={SEGMENTED_LEVELS.map((levelValue) => autonomyLabel(levelValue))}
+                  selected={SEGMENTED_LEVELS.indexOf(level)}
+                  onSelect={(index) => setLevel(SEGMENTED_LEVELS[index] ?? 'draft_only')}
+                />
+                <p className="pg-t-meta" aria-live="polite">
+                  {autonomyGuide(level)}
+                  <br />
+                  <span className="pg-autonomy-guide">{autonomyPickGuide(level)}</span>
+                </p>
+              </>
+            )}
           </div>
         </div>
       </Dialog>
