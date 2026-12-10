@@ -26,6 +26,13 @@ What follows are the lessons that keep applying to this repo.
   crosses `/`, so `@/core/*` bans nested paths; negation inside one group object
   (`['@/core/*', '!@/core/shared/**']`) carves out exceptions; extglobs
   (`@/core/!(shared)*`) silently match nothing.
+- **A person-directed action must not borrow the intake pipeline's verdict
+  steps.** "Ask Ami for a starting point" ran the full answer pipeline and
+  re-sorted the conversation it was asked about (95% → 78%); gate sort,
+  re-route and counter side effects behind the mode, and persist the
+  distinction a row renderer needs at the write site (the holding line rides
+  `message.is_holding_reply`, so the queue can say "Ami stepped back" instead
+  of "Sent by Ami").
 - **Verification mechanisms (test sign-in, clock override, fault switches) are
   off-production only**, with stated boundaries the deploy-parity check proves
   (decision 0010).

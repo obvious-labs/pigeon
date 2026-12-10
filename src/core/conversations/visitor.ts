@@ -403,6 +403,10 @@ async function fileHoldingReply(
       channel: 'chat',
       body: HOLDING_LINE_COPY,
       sentByType: 'ami',
+      // AL-7: the row is Ami's voice but not an answer — the persisted
+      // marker the queue row reads, so the list shows "Ami stepped back"
+      // and never mistakes this handoff for a send while scanning.
+      isHoldingReply: true,
     });
     // CK-4: the promise writes its note in the same transaction, so the
     // "handed to a human, with notes" stat counts this handoff too.

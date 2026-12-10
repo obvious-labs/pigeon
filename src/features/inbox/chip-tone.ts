@@ -15,6 +15,11 @@ export function chipToneFor(chip: StatusChip): ChipTone {
   if (chip === 'Sent by Ami') {
     return 'green';
   }
+  // AL-7: a holding line is Ami's voice but a step back — its own tone,
+  // so a handoff never wears the green of a send.
+  if (chip === 'Ami stepped back') {
+    return 'orange';
+  }
   if (chip === 'Needs you') {
     return 'solid';
   }

@@ -18,7 +18,7 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
-import { listPigeonholeRows } from './queue';
+import { listInboxRows, listPigeonholeRows } from './queue';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
@@ -41,6 +41,7 @@ import {
   connector,
   conversation,
   member,
+  message,
   organization,
   pigeonhole,
   user,
@@ -243,6 +244,26 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       role: 'ami',
       body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
     });
+
+    // AL-7: the holding line is persisted as a step back, not an answer —
+    // the marker the queue row reads, so scanning the list cannot mistake
+    // this handoff for a send.
+    const holdingRow = await db
+      .select()
+      .from(message)
+      .where(
+        and(eq(message.conversationId, state.conversationId), eq(message.isHoldingReply, true)),
+      );
+    expect(holdingRow).toHaveLength(1);
+    expect(holdingRow[0]?.body).toBe(
+      'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+    );
+
+    // And the queue row says what happened: Ami stepped back, never
+    // "Sent by Ami" for a conversation Ami never answered.
+    const inboxRows = await listInboxRows(db, orgId);
+    const thisRow = inboxRows.find((row) => row.id === state.conversationId);
+    expect(thisRow?.chip).toBe('Ami stepped back');
   });
 
   it('at the Fledgling limit the chat still arrives — unsorted, held, and counted (W-67)', async () => {
