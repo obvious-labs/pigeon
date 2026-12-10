@@ -127,17 +127,20 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     expect(banner).not.toContain('GitHub');
   });
 
-  it('gates every repository link except the banner (gated until launch)', async () => {
+  it('gates every repository link except the announcement bar (gated until launch)', async () => {
     // The repo is private: the hero-side "Build a connector" link and the
     // "View on GitHub" button may not 404 for a signed-out visitor. The
-    // banner's repository link stays linked by build-owner decision
-    // (SiteAnnouncement.tsx, #266), so the banner is sliced out here.
+    // announcement bar's new-issue call to action stays linked by
+    // build-owner decision (SiteAnnouncement.tsx, #266/#275), so the bar is
+    // sliced out here — by class token, since the bar carries pg-on-ink too.
     expect(html).not.toContain('View on GitHub');
     expect(html).not.toContain('Build a connector');
-    const withoutBanner =
-      html.slice(0, html.indexOf('class="site-announce"')) +
-      html.slice(html.indexOf('class="site-hero"'));
-    expect(withoutBanner).not.toContain('github.com');
+    const barStart = html.search(/class="[^"]*\bsite-announce\b/);
+    const barEnd = html.indexOf('class="site-header"');
+    expect(barStart).toBeGreaterThan(-1);
+    expect(barEnd).toBeGreaterThan(barStart);
+    const withoutBar = html.slice(0, barStart) + html.slice(barEnd);
+    expect(withoutBar).not.toContain('github.com');
     setRepoIsPublicForTests('1');
     try {
       const publicHtml = await renderHomePage();
