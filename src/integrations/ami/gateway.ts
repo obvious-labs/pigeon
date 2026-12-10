@@ -54,8 +54,11 @@ const GATEWAY_TIMEOUT_MS = 10_000;
  * AF-1 (Dec 10 retest): every entry is worded from the app's real labels
  * and topics, audited screen by screen — the old move step said "use
  * Transfer" (a button the app does not have; it is Move) and sat where a
- * Snooze answer belonged. gateway.test.ts's audit snapshot pins the
- * list; changing an entry is a deliberate, reviewed diff.
+ * Snooze answer belonged. The list has two sources: the six AF-1
+ * audited entries, then the three AMI-2 autonomy entries (Draft only,
+ * Ask first, Send) added by PR #294 so autonomy questions get the
+ * product's own words. gateway.test.ts's snapshot pins all nine word
+ * for word; changing an entry is a deliberate, reviewed diff.
  */
 export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
   {
