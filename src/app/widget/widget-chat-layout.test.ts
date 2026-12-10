@@ -53,6 +53,28 @@ function logBodyEnd(html: string): number {
   return i;
 }
 
+describe('ChatWidgetFrame transcript focusability (axe scrollable-region-focusable)', () => {
+  // The #344 checker walk's one not-met-yet row: the log body is the
+  // transcript's scroll container, but with no focusable content a
+  // keyboard user could not reach it to scroll. The region must be
+  // focusable (tabindex=0) and named on its log role.
+  it('renders the log body focusable with an accessible name', () => {
+    const html = renderToStaticMarkup(
+      createElement(ChatWidgetFrame, {
+        title: 'Ami',
+        tagline: 't',
+        onClose: () => {},
+        children: createElement('div', {}, 'log'),
+      }),
+    );
+    const logAt = html.indexOf('role="log"');
+    expect(logAt, 'the log body must render').toBeGreaterThan(-1);
+    const openTag = html.slice(logAt, html.indexOf('>', logAt) + 1);
+    expect(openTag).toContain('tabindex="0"');
+    expect(openTag).toContain('aria-label="Chat transcript"');
+  });
+});
+
 describe('ChatWidgetFrame panel slot (C-8 overlap regression)', () => {
   it('renders panel content outside the role="log" element', () => {
     const html = renderToStaticMarkup(

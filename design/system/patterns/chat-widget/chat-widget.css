@@ -73,6 +73,15 @@
   min-height: 0;
 }
 
+/* The body is focusable (tabindex=0) so keyboard users can reach and
+   scroll the transcript. The ring is inset: an outward outline on a
+   region that fills the widget is clipped by the frame's overflow:
+   hidden and its rounded corners. */
+.pg-widget-body:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
 /* The log wrapper inside the scroll body. Deliberately NO min-height:0:
    a shrink license lets this wrapper shrink below its content when the
    trail outgrows the body, and its visible overflow then paints over the
