@@ -34,7 +34,7 @@ export function MessageBody({ body, segments }: { body: string; segments?: Messa
     <p className="pg-msg-body">
       {parts.map((part, index) =>
         part.url ? (
-          <a key={index} href={part.url} rel="noopener nofollow">
+          <a key={index} href={part.url} target="_blank" rel="noopener nofollow">
             {part.text}
           </a>
         ) : (

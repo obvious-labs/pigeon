@@ -511,6 +511,11 @@
 }
 .pg-handoff-note p {
   margin: 0;
+  /* D-18 drift (Dec 10 walk): the facts quote the visitor's message, whose
+   * URL can be one unbreakable run — the paragraph is a flex item, so it
+   * needs the shrink and the break or the page pans sideways. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .pg-handoff-note .pg-t-eyebrow {
   font-family: var(--font-mono);

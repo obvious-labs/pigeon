@@ -138,7 +138,7 @@ describe('ConversationRow on a chat row (D-11, D-12)', () => {
 });
 
 describe('ThreadMessage link rendering (D-18)', () => {
-  it('renders a URL as an anchor with rel=noopener nofollow, and plain text around it', () => {
+  it('renders a URL as an anchor that opens in a new tab, with rel=noopener nofollow, and plain text around it', () => {
     const html = renderToStaticMarkup(
       <ThreadMessage
         who="Imani Brooks"
@@ -147,6 +147,9 @@ describe('ThreadMessage link rendering (D-18)', () => {
         segments={linkMessageBody('See https://trypigeon.app/docs.')}
       />,
     );
+    // A URL leaves the app (the Dec 10 drift walk): the anchor carries
+    // target=_blank and, with it, the noopener/noreferrer posture.
+    expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener nofollow"');
     expect(html).toContain('href="https://trypigeon.app/docs"');
     // The sentence period stays outside the anchor's words and href.
