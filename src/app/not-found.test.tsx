@@ -11,6 +11,8 @@ import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { metadata } from './not-found';
+
 // connection() throws outside a request scope, and the session module drags
 // in better-auth at import time; neither is this test's subject. The mocked
 // getDb makes the footer's health check fail into its honest fallback.
@@ -23,6 +25,12 @@ vi.mock('./(app)/layout', () => ({
     <div data-testid="app-frame">{children}</div>
   ),
 }));
+
+describe('the root 404 metadata', () => {
+  it('composes the "·" separator like every other page (retest 4)', () => {
+    expect(metadata.title).toEqual({ absolute: 'Page not found · Pigeon' });
+  });
+});
 
 async function renderNotFound(): Promise<string> {
   const { default: NotFound } = await import('./not-found');
