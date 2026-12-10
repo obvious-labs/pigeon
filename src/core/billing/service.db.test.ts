@@ -120,7 +120,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       const again = await startTrial(db, orgId, now);
       expect(again).toEqual({ ok: false, code: 'already_trialed' });
       // And after the trial downgrades back to Fledgling, still no second trial.
-      await downgradeToFledgling(db, orgId);
+      await downgradeToFledgling(db, billing, orgId);
       expect(await startTrial(db, orgId, now)).toEqual({
         ok: false,
         code: 'already_trialed',
@@ -135,7 +135,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       expect(await findTrialExpired(db, orgId, now)).toBe(false);
       const later = new Date('2026-12-23T12:00:00Z');
       expect(await findTrialExpired(db, orgId, later)).toBe(true);
-      const result = await downgradeToFledgling(db, orgId);
+      const result = await downgradeToFledgling(db, billing, orgId);
       expect(result).toEqual({ ok: true, reason: 'trial_ended' });
       const row = await getSubscription(db, orgId);
       expect(row?.plan).toBe('fledgling');
@@ -255,7 +255,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
         brand: 'Visa',
         last4: '4242',
       });
-      await downgradeToFledgling(db, orgId);
+      await downgradeToFledgling(db, billing, orgId);
       const row = await getSubscription(db, orgId);
       expect(row?.plan).toBe('fledgling');
       expect(await getCard(db, orgId)).toBeDefined();
@@ -689,6 +689,42 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
       await updateSubscription(db, orgId, { plan: 'flock' });
       await recordConversationStarted(db, orgId);
       expect((await getSubscription(db, orgId))?.conversationsUsed).toBe(2);
+    });
+  });
+
+  describe("the downgrade's billing half (B-1)", () => {
+    it('cancels the subscription at Stripe when the downgrade runs', async () => {
+      // The trial-with-card state B-1 found: Stripe holds a live
+      // subscription the local row names, and the cron is about to
+      // downgrade the workspace.
+      const seeded = double.seedSubscription({
+        organizationId: orgId,
+        seats: 3,
+        currentPeriodEnd: '2027-01-08T00:00:00.000Z',
+      });
+      await updateSubscription(db, orgId, {
+        plan: 'flock_trial',
+        stripeSubscriptionId: seeded.stripeSubscriptionId,
+      });
+      expect(await downgradeToFledgling(db, billing, orgId)).toEqual({
+        ok: true,
+        reason: 'trial_ended',
+      });
+      const row = await getSubscription(db, orgId);
+      expect(row?.plan).toBe('fledgling');
+      expect(row?.stripeSubscriptionId ?? null).toBeNull();
+      // The billing half: Stripe's subscription is canceled, not left billing.
+      expect((await double.getSubscription(orgId))?.status).toBe('canceled');
+    });
+
+    it('a no-card trial\u2019s downgrade has nothing at Stripe to cancel and still lands on Fledgling', async () => {
+      await startTrial(db, orgId, new Date('2026-12-08T12:00:00Z'));
+      expect(await downgradeToFledgling(db, billing, orgId)).toEqual({
+        ok: true,
+        reason: 'trial_ended',
+      });
+      expect((await getSubscription(db, orgId))?.plan).toBe('fledgling');
+      expect(await double.getSubscription(orgId)).toBeNull();
     });
   });
 });

@@ -61,16 +61,37 @@ function firstPaymentDate(): string {
   return in30.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
+/** What a wallet payment method shows for digits it does not carry. */
+const MASKED_LAST4 = '····';
+
 function cardOf(
   paymentMethod: Stripe.PaymentMethod | string | null | undefined,
 ): CardOnFile | null {
   if (!paymentMethod || typeof paymentMethod === 'string') return null;
-  if (paymentMethod.card === undefined || paymentMethod.card === null) return null;
-  return {
-    stripePaymentMethodId: paymentMethod.id,
-    brand: paymentMethod.card.brand,
-    last4: paymentMethod.card.last4,
-  };
+  if (paymentMethod.card) {
+    return {
+      stripePaymentMethodId: paymentMethod.id,
+      brand: paymentMethod.card.brand,
+      last4: paymentMethod.card.last4,
+    };
+  }
+  // A Link wallet payment method carries no digits of its own — the card
+  // the wallet holds is Stripe's to know. Dropping it here silently
+  // swallowed completed checkouts (the T9 re-walk defect: the return
+  // landed on /billing with no card row and no error), so record the
+  // method honestly: Billing reads "Link".
+  if (paymentMethod.link) {
+    return {
+      stripePaymentMethodId: paymentMethod.id,
+      brand: 'Link',
+      last4: MASKED_LAST4,
+    };
+  }
+  // Any other payment method type is not something Pigeon can show or
+  // charge honestly — fail visibly instead of pretending no card exists.
+  throw new StripeBillingError(
+    `Payment method ${paymentMethod.id} has type "${paymentMethod.type}", which Pigeon cannot show on Billing.`,
+  );
 }
 
 function invoiceOf(stripeInvoice: Stripe.Invoice): AdapterInvoice {
@@ -248,8 +269,15 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
         return { paid: paid.status === 'paid', invoice: invoiceOf(paid) };
       } catch (error) {
         // A declined card is an outcome, not a crash (W-74): the domain
-        // records the failure and keeps retrying.
-        if (error instanceof Stripe.errors.StripeInvalidRequestError) {
+        // records the failure and keeps retrying. Declines surface as
+        // StripeCardError; StripeInvalidRequestError covers the
+        // not-chargeable states the same retry treats as "still open".
+        // Every other Stripe error (auth, API, rate limit) is not an
+        // outcome — it propagates and the caller retries.
+        if (
+          error instanceof Stripe.errors.StripeCardError ||
+          error instanceof Stripe.errors.StripeInvalidRequestError
+        ) {
           return { paid: false, invoice: invoiceOf(unpaid) };
         }
         throw error;
@@ -284,6 +312,17 @@ export function createStripeBillingConnector(secretKey: string): BillingAdapter 
         cancel_at_period_end: false,
       });
       return subscriptionOf(updated);
+    },
+
+    async cancelSubscription(organizationId): Promise<AdapterSubscription | null> {
+      const customer = await customerFor(organizationId);
+      if (!customer) return null;
+      const listed = await stripe.subscriptions.list({ customer: customer.id, limit: 1 });
+      const current = listed.data[0];
+      // Nothing live to cancel — Stripe already ended it (a cancellation
+      // that ran out, or a subscription.deleted Pigeon processed first).
+      if (!current || current.status === 'canceled') return null;
+      return subscriptionOf(await stripe.subscriptions.cancel(current.id));
     },
 
     async updateQuantity(organizationId, seats): Promise<AdapterSubscription | null> {
