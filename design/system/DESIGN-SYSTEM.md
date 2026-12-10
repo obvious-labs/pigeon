@@ -86,6 +86,29 @@ with each other it is recorded as drift, not fixed.
   onboarding forms (first-run.html sign-in and onboarding states, team.html
   invite states, visit.html site states).
 
+## The sticky shell
+
+The prototypes scroll the whole sidebar; the build owner's request of
+Dec 10 2026 outranks them: the header and the user menu entry point never
+scroll away. One source of truth, the shell frame (`src/ui/shell/shell.css`),
+so every surface using the pattern gets the behavior at once:
+
+- **Phone (below 800px):** the ink top bar (logo, Pages) is `position:
+  sticky` at the top and the dock (Find, Menu) is `position: fixed` at the
+  bottom; page content scrolls between them, under the bar. The bar's
+  background is the solid `--ink` token, so scrolled content never shows
+  through the words (no translucency, no blur).
+- **Desktop (800px and up):** the sidebar stays pinned (sticky, full
+  viewport height); the brand stays at its top and the account block —
+  the user menu's trigger — stays at its foot, while the middle (Find,
+  views, pigeonholes, the Ami status line, Feedback) scrolls inside
+  `.shell-side-scroll` (`min-height: 0`, `overscroll-behavior: contain`).
+  The account block renders outside the scroll region, so its popover can
+  never be clipped by it; the account menu keeps its flip-above placement.
+- **No layout shift:** the scroll regions are the shell's own (`
+  .shell-main` at desktop, the document at phone), so no page adds a
+  second scrollbar, and nothing hides under a bar at top-of-page.
+
 ## Focus, motion, copy
 
 - **Focus:** a 2px violet ring (`--focus-ring`), offset 2px; on dark
