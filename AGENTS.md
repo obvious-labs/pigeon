@@ -196,6 +196,15 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/core/shared/text.ts` — `capitalize`; the shared email validator: `isValidSupportAddress`, `signInAddressError`, `SUPPORT_ADDRESS_ERROR`.
 - `src/core/shared/dates.ts` — UTC calendar primitives: `utcDateKey`, `shiftUtcDays`, `sameUtcDay`.
 - `src/core/shared/time.ts` — `DAY_MS`: one day in milliseconds, no magic numbers.
+- `src/core/shared/viewer-zone.ts` — `viewerTimeZoneFromHeader`, `isKnownTimeZone`: the viewer's time zone from the request header, validated.
+- `src/core/shared/connector-state.ts` — `honestConnectorState`: the one mapping from a connector row to the state a card shows (`connected`, `needs_attention`, `refused`, `not_connected`).
+- `src/core/shared/error-words.ts` — `TRY_AGAIN`, `ACTION_FAILED`, `notSentWords`: the beside-the-control failure sentences, one source.
+- `src/core/shared/run-action.ts` — `runAction`, `runActionValue`: the one client runner for server actions; an unexpected throw becomes the shared beside-the-control sentence.
+- `src/core/shared/safe-path.ts` — `safeNextPath`: validates `?next=` redirect targets, refusing scheme-relative and backslash forms that leave the site.
+- `src/core/shared/thread.ts` — `latestOpenCustomerMessage`, `transcriptFromRows`: draft grounding on the newest unanswered customer message (AMI-2) and the full-thread transcript both draft paths build.
+- `src/core/shared/handoff.ts` — `HANDOFF_RULE_WORDS`, `handoffReasonFor`: the handoff reasons and the words that go with them.
+- `src/core/shared/visitor-identity.ts` — `isSyntheticVisitorEmail`, `realVisitorEmail`: the chat widget's synthetic `@chat.pigeon.invalid` addresses and the real address behind one.
+- `src/core/shared/partnership.ts` — `isPartnershipPitch`: the matcher behind the partnerships pigeonhole suggestion.
 - `src/core/shared/enums.ts` — the value domains as `as const` tuples (`PLAN_IDS`, `CONNECTOR_KINDS`, the status sets); schema columns `$type` over them and every consumer derives from the tuple.
 - `src/core/shared/action-result.ts` — `ActionResult<T>` via `actionOk`/`actionFail`: the one envelope every mutating server action returns.
 - `src/core/shared/deploy-button.ts` — `deployButtonUrl()`: the Vercel deploy-button URL (OD-11); its test pins every `env=` key to `src/env.ts`, so the button cannot drift from the env contract.
@@ -209,8 +218,10 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/integrations/modes.ts` — `resolveAdapterMode`, `assertNotEmulatedOnDeployed`: mode dispatch and the deployed-environment guard.
 - `src/integrations/credentials.ts` / `errors.ts` / `faults.ts` — `assertCredentialsForMode`; `AdapterNotImplementedError`, `CredentialModeError`; `AdapterFaultError`.
 - `src/integrations/signed-state.ts` — `buildSignedState` / `verifySignedState`: the signed, expiring OAuth state the connector callbacks round-trip.
+- `src/core/connectors/crypto.ts` — `encryptCredential` / `decryptCredential` / `isEncryptedCredential` (AES-256-GCM, version tag `pgn1`): the shared cipher for stored connector credentials; route reads and writes through `src/core/connectors/credentials.ts`, whose `ENCRYPT_ON_WRITE` flag is the single switch for encrypting new tokens.
+- `src/core/jobs/kicks.ts` — `runSendKick`, `runIntakeKicks`: ride the freshness-sensitive sweeps (send dispatch, flock landings) onto the requests that already exist; the daily crons are their safety net.
 - `src/emails/render.ts` — `renderEmail(template)`: a JSX template to its sendable form.
-- `src/core/conversations/format.ts` — UTC message and row time formatters (`formatMessageTime`, `formatRowTime`, `formatMonthDay`, `formatSnoozedUntil`), `displayCustomerName`, `channelLabel`.
+- `src/core/conversations/format.ts` — message and row time formatters (`formatMessageTime`, `formatRowTime`, `formatMonthDay`, `formatSnoozedUntil`) that answer to an explicit `timeZone` (default `'UTC'` keeps the demo's deterministic clock), `displayCustomerName`, `channelLabel`.
 - `src/core/feedback/when.ts` — `formatWhen`: the feedback page's relative times.
 - `src/core/setup/naming.ts` — `workspaceNameForEmail` (the W-5 naming rule), `isPersonalEmailDomain`, `slugifyWorkspaceName`.
 - `src/core/billing/dates.ts` — `nextMonthlyPeriodEnd`: the UTC calendar-month billing period.
