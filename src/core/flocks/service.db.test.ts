@@ -16,6 +16,7 @@ import {
   sendFlockUpdate,
   setReturnFlight,
 } from './service';
+import { hunchHasWrittenEvidenceForFingerprint } from './hunches';
 import { hunchBannerLine } from './copy';
 import { fingerprintFromText } from './fingerprint';
 import {
@@ -1369,6 +1370,95 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
         expect(open[0]!.id).toBe(tapHunch.hunchId);
         const renderable = await firstRenderableHunch(t.db, { organizationId: orgId }, open);
         expect(renderable?.id).toBe(writtenHunch.hunchId);
+      });
+
+      it('does not let later written chat in a sampled conversation vouch for the hunch (Dec 10 retest of #257)', async () => {
+        // The production defect's exact shape: a visitor taps the
+        // starter — that tap carries the conversation into the hunch's
+        // sample — and then keeps typing unrelated things in the same
+        // thread. Those later words are written evidence for whatever
+        // they are about, but not for the hunch's billing fingerprint,
+        // so they must not vouch the tap-only hunch into the banner.
+        const tapConversationIds: string[] = [];
+        for (let n = 28; n <= 32; n += 1) {
+          tapConversationIds.push(await seedStarterTap(n));
+        }
+        // One sampled visitor writes after the tap — unrelated chat,
+        // none of it about billing.
+        const chatter = tapConversationIds[0]!;
+        await t.db.insert(message).values(
+          buildMessage({
+            organizationId: tapOrgId,
+            conversationId: chatter,
+            direction: 'incoming',
+            channel: 'chat',
+            body: 'Testing Enter to send',
+          }),
+        );
+        const raised = await raiseHunch(t.db, {
+          organizationId: tapOrgId,
+          messageTexts: tapConversationIds.map(() => TAPPED_STARTER),
+          distinctCustomers: 5,
+          conversationIds: tapConversationIds,
+        });
+        expect(raised.raised).toBe(true);
+
+        const open = await listOpenHunches(t.db, tapOrgId);
+        // The pre-fix render filter (any written message in the sample)
+        // returns the hunch here; the fingerprint-scoped one must not.
+        const billingHunch = open.find((row) => row.id === raised.hunchId)!;
+        expect(billingHunch).toBeDefined();
+        expect(await hunchHasWrittenEvidenceForFingerprint(t.db, tapOrgId, billingHunch)).toBe(
+          false,
+        );
+        expect(await firstRenderableHunch(t.db, { organizationId: tapOrgId }, open)).toBeNull();
+        expect(await listOpenHunches(t.db, tapOrgId)).toHaveLength(open.length);
+      });
+
+      it('still renders a hunch whose written evidence matches its fingerprint', async () => {
+        // The written-report path keeps working: three visitors writing
+        // the hunch's own words, one of them adding more of the same.
+        // A problem wording of its own, so this raises a fresh hunch row
+        // rather than upserting the taps' billing fingerprint above.
+        const PROBLEM = 'Invoice totals are wrong after export';
+        const writtenIds: string[] = [];
+        for (const name of ['Ada Lin', 'Marco Diaz', 'Selin Aksoy']) {
+          writtenIds.push(
+            await seedConversation(t, {
+              organizationId: tapOrgId,
+              pigeonholeId: tapHoleId,
+              customerName: name,
+              customerEmail: `${name.split(' ')[0]!.toLowerCase()}-banner3@walkthrough.example`,
+              channel: 'gmail',
+              body: PROBLEM,
+            }),
+          );
+        }
+        await t.db.insert(message).values(
+          buildMessage({
+            organizationId: tapOrgId,
+            conversationId: writtenIds[0]!,
+            direction: 'incoming',
+            channel: 'gmail',
+            body: PROBLEM,
+          }),
+        );
+        const raised = await raiseHunch(t.db, {
+          organizationId: tapOrgId,
+          messageTexts: writtenIds.map(() => PROBLEM),
+          distinctCustomers: 3,
+          conversationIds: writtenIds,
+        });
+        expect(raised.raised).toBe(true);
+
+        const open = await listOpenHunches(t.db, tapOrgId);
+        const invoiceHunch = open.find((row) => row.id === raised.hunchId)!;
+        expect(invoiceHunch).toBeDefined();
+        expect(await hunchHasWrittenEvidenceForFingerprint(t.db, tapOrgId, invoiceHunch)).toBe(
+          true,
+        );
+        const renderable = await firstRenderableHunch(t.db, { organizationId: tapOrgId }, open);
+        expect(renderable?.id).toBe(raised.hunchId);
       });
     });
   });
