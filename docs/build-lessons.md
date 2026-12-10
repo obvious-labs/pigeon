@@ -172,3 +172,15 @@ What follows are the lessons that keep applying to this repo.
   concurrent winner between the loser's read and its insert. When a production-only minified error has
   no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing
   the client tree.
+- **The public marketing site is the one place that does not use the design
+  system (owner direction, PR #258 · todo_xPj7zDvr).** The sweep's drift
+  finding (S-2) read the site's hand-rolled buttons, cards and chips as a
+  refactor target, but the owner ruled the marketing pages may keep their own
+  `pg-*` rules and layout CSS — the site's fidelity bar is the prototype, not
+  the component library. Sweep fixes there still ship, as site CSS (the
+  hero's full-width button stack below 480px) and shared markup (one 404
+  screen both sessions draw). Check which fidelity bar governs a surface
+  before refactoring it; and when a shared screen must render outside its
+  layout (the 404 in the app shell), the component imports its own
+  stylesheets — layout CSS cannot reach a route Next renders without the
+  group layout.

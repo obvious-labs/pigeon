@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { DocPage } from '../_components/DocPage';
 
 export const metadata: Metadata = {
-  title: 'Pigeon privacy',
+  title: 'Privacy · Pigeon',
 };
 
 /** The privacy page, drawn from visit.html's site-privacy state (P-8), plus the AI-key and self-hosting sections of the open-source launch. */
