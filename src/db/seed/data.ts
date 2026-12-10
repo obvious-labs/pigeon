@@ -122,13 +122,16 @@ export const CONNECTORS = [
 /**
  * The chat widget's allowed sites ("Installed on app and docs", W-57), plus the
  * deployed Pigeon host itself (trypigeon.app), where the checker embeds the
- * widget to verify the launcher (C-6).
+ * widget to verify the launcher (C-6). localhost is the sandbox/dev host: the
+ * checker's own public/widget-test.html page, served from the app at
+ * http://localhost:3000 (TODO 1.3).
  */
 export const CHAT_WIDGET_SITES = [
   'https://app.birdseed.example',
   'https://docs.birdseed.example',
   'https://trypigeon.app',
   'https://www.trypigeon.app',
+  'http://localhost:3000',
 ];
 
 /**
