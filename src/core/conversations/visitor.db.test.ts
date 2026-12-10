@@ -18,6 +18,7 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
+import { getConversationDetail } from './detail';
 import { listInboxRows, listPigeonholeRows } from './queue';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
@@ -222,6 +223,66 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       role: 'ami',
       body: 'Here is a starting point for your reply.',
     });
+  });
+
+  it('stores the chat subject as the first line up to 120 characters (D-15)', async () => {
+    // The old 60-char cut left the conversation H1 mid-thought
+    // ("[Pigeon test, Draft only le\u2026"); the stored subject now keeps
+    // the whole first line to 120, and the list truncates its own row.
+    const longLine =
+      'How do I pause Ami for a day? [Pigeon test, Draft only lets Ami draft, never send, while I am away from the studio entirely]';
+    expect(longLine.length).toBeGreaterThan(120);
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-d15',
+      text: longLine,
+    });
+    const stored = await db
+      .select({ subject: conversation.subject })
+      .from(conversation)
+      .where(eq(conversation.id, state.conversationId));
+    // Over 120: kept to the 120-char cut, mid-thought ellipsis included.
+    expect(stored[0]?.subject.startsWith('How do I pause Ami for a day?')).toBe(true);
+    expect(stored[0]?.subject.length).toBe(120);
+    expect(stored[0]?.subject.endsWith('\u2026')).toBe(true);
+
+    // A first line that fits stays whole — the H1 shows the visitor's
+    // full words, uncut at the old 60.
+    const fits = 'How do I pause Ami for a day? [Pigeon test, Draft only lets Ami draft]';
+    const short = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-d15-short',
+      text: fits,
+    });
+    const shortStored = await db
+      .select({ subject: conversation.subject })
+      .from(conversation)
+      .where(eq(conversation.id, short.conversationId));
+    expect(shortStored[0]?.subject).toBe(fits);
+  });
+
+  it('keeps the synthetic visitor address out of the conversation detail (D-16)', async () => {
+    // A fresh chat visitor carries the marker address; the detail mapper
+    // hands the panel null until a real address replaces it (C-9).
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-d16',
+      text: 'How do I import my seed catalog?',
+    });
+    const detail = await getConversationDetail(db, orgId, state.conversationId);
+    expect(detail?.customer.email).toBeNull();
+
+    // Once the visitor saves a real address, the panel shows it.
+    await attachVisitorEmail(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-d16',
+      email: 'imani@birdseed.example',
+    });
+    const after = await getConversationDetail(db, orgId, state.conversationId);
+    expect(after?.customer.email).toBe('imani@birdseed.example');
   });
 
   it('leaves the holding line instead of drafting when the hole is not at Send (W-28)', async () => {

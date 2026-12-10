@@ -30,6 +30,12 @@ export interface ConversationRowProps {
  * label-content-name-mismatch fails when the name reorders or renames the
  * visible text. The pigeonhole needs no spelling out: the queue's own
  * heading carries it.
+ *
+ * D-11 (Dec 9 sweep): a chat row's stored subject IS its first message, so
+ * it renders once — as the subject, on up to two lines (`snippetSolo`),
+ * with the snippet slot left empty. A row whose chips would stack (D-12:
+ * "Sent by Ami" beside "Ami stepped back") wraps them in one
+ * `.pg-row-chips` row instead.
  */
 export function ConversationRow({
   href,
@@ -41,6 +47,7 @@ export function ConversationRow({
   chip,
   current,
 }: ConversationRowProps) {
+  const snippetSolo = snippet === '';
   return (
     <SlotLink
       className="pg-row"
@@ -54,9 +61,11 @@ export function ConversationRow({
         </span>
         <span className="pg-row-time">{time}</span>
       </span>
-      <span className="pg-row-subject">{subject}</span>
-      <span className="pg-row-snip">{snippet}</span>
-      {chip}
+      <span className={snippetSolo ? 'pg-row-subject pg-row-subject--solo' : 'pg-row-subject'}>
+        {subject}
+      </span>
+      {snippetSolo ? null : <span className="pg-row-snip">{snippet}</span>}
+      {chip ? <span className="pg-row-chips">{chip}</span> : null}
     </SlotLink>
   );
 }

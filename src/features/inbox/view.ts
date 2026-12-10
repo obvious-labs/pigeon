@@ -58,6 +58,14 @@ export function toQueueRowView(
       (address.filter && address.filter !== 'all' ? `?filter=${address.filter}` : '')
     : `/inbox/${hole.nameKey}/${row.id}`;
   const time = formatRowTime(row.at, now);
+  // D-11 (Dec 9 sweep): a chat's stored subject IS its first message —
+  // the row showed those words twice. A chat row shows the first message
+  // once, as the subject line; email and Slack rows keep the snippet.
+  const lines = chatRowLines({
+    subject: row.subject,
+    messageStart: row.messageStart,
+    fromChat: row.fromChat,
+  });
   const snoozedUntil =
     row.snoozedUntil !== null && row.snoozedUntil.getTime() > now.getTime()
       ? row.snoozedUntil
@@ -77,8 +85,8 @@ export function toQueueRowView(
     markerKind: markerForHole(hole.nameKey),
     markerTitle: hole.name,
     time,
-    subject: row.subject,
-    snippet: row.messageStart,
+    subject: lines.subject,
+    snippet: lines.snippet,
     chipLabel,
     chipTone: snoozedUntil ? 'neutral' : chipToneFor(row.chip),
     reasonChip: row.reasonChip,
@@ -327,10 +335,7 @@ export function toLowConfidenceView(detail: ConversationDetail): { words: string
 }
 
 /** The plan line the prototype words: "Studio, 2 seats" (answer.html). */
-function planLine(plan: string | null, seats: number | null): string {
-  if (!plan) {
-    return 'Not checked yet';
-  }
+function planLine(plan: string, seats: number | null): string {
   const named = plan.charAt(0).toUpperCase() + plan.slice(1);
   return seats === null ? named : `${named}, ${seats} seats`;
 }
@@ -339,19 +344,29 @@ function planLine(plan: string | null, seats: number | null): string {
  * The customer panel's facts, worded as answer.html draws them: the plan
  * with its seats, customer since, the conversation count, and the last
  * rating. The company shows in the person block, not here.
+ *
+ * D-17 (Dec 9 sweep): a fact the inbox cannot know stays off the panel —
+ * plan and customer since ride the Stripe connector and last rating the
+ * review flow, so every chat visitor's panel filled with "Not checked
+ * yet"/"None yet" placeholders. Only the conversation count is always
+ * known; a Connect-Stripe line is the owner's alternative, not taken —
+ * hiding is the honest default while no connector exists.
  */
 export function customerFactRows(customer: CustomerSummary): { label: string; value: string }[] {
-  return [
-    { label: 'Plan', value: planLine(customer.plan, customer.seats) },
-    {
+  const rows = [{ label: 'Conversations', value: String(customer.conversationCount) }];
+  if (customer.plan) {
+    rows.unshift({ label: 'Plan', value: planLine(customer.plan, customer.seats) });
+  }
+  if (customer.customerSince) {
+    rows.push({
       label: 'Customer since',
-      value: customer.customerSince
-        ? formatCustomerSince(customer.customerSince)
-        : 'Not checked yet',
-    },
-    { label: 'Conversations', value: String(customer.conversationCount) },
-    { label: 'Last rating', value: customer.lastRating ?? 'None yet' },
-  ];
+      value: formatCustomerSince(customer.customerSince),
+    });
+  }
+  if (customer.lastRating) {
+    rows.push({ label: 'Last rating', value: customer.lastRating });
+  }
+  return rows;
 }
 
 /** The panel's Connected section; null when the customer shows no accounts. */
@@ -410,6 +425,27 @@ export function toHandoffNoteView(detail: ConversationDetail): HandoffNoteView |
     rule: handoff.theRule,
     facts: handoff.theFacts,
     worth: handoff.worthKnowing,
+  };
+}
+
+/**
+ * D-11 (Dec 9 sweep): a chat conversation stores its first message's first
+ * line as the subject, so the row showed the same words twice — cut, then
+ * again as the snippet. A chat row shows the first message ONCE, as the
+ * subject line (the CSS wraps it on up to two lines); the snippet slot
+ * goes empty. A conversation with a real subject (email, Slack) keeps the
+ * subject over the first message's snippet, as the prototype's rows draw.
+ * The subject-equality check covers chats whose rows predate D-15's longer
+ * stored subject and whose first message outgrew the old 60-char cut.
+ */
+export function chatRowLines(row: Pick<ConversationRow, 'subject' | 'messageStart' | 'fromChat'>): {
+  subject: string;
+  snippet: string;
+} {
+  const isChatRow = row.fromChat || row.messageStart.trim() === row.subject.trim();
+  return {
+    subject: row.subject,
+    snippet: isChatRow ? '' : row.messageStart,
   };
 }
 

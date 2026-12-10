@@ -15,6 +15,7 @@ import { SlotLink } from '@design/components/slot-link';
 import { AMI_COPY } from '@/core/ami/copy';
 import { ThreadMessage } from '@design/patterns/inbox/thread-message/ThreadMessage';
 import { ReopenButton } from './ReopenButton';
+import { linkMessageBody } from './message-links';
 import type { QueueScreenProps } from './QueueScreen';
 import type { ConversationToolsProps } from './ConversationTools';
 import type { AnswerAreaProps } from './AnswerArea';
@@ -111,7 +112,23 @@ export function ConversationScreen({
         <QueueScreen {...queue} />
       </div>
       <SlotLink className="pg-btn pg-btn--quiet pg-back" href={backHref}>
-        Back to {queue.title}
+        {/* D-20 (Dec 9 sweep): the phone back link carries the back arrow
+         * and names the list it returns to (D-1's routing keeps that list
+         * beside the thread). */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 3 L5 8 L10 13" />
+        </svg>
+        <span>Back to {queue.title}</span>
       </SlotLink>
       <section className="pg-inbox-conversation" aria-label="The conversation">
         <header className="pg-conversation-hd">
@@ -137,6 +154,10 @@ export function ConversationScreen({
               context={message.context}
               time={message.time}
               body={message.body}
+              // D-18 (Dec 9 sweep): URLs in messages are links — the
+              // design system renders segments; the app owns the
+              // segmentation so no message text is ever raw HTML.
+              segments={linkMessageBody(message.body)}
             />
           ))}
           {conversation.logLines.map((line) => (
@@ -193,7 +214,14 @@ export function ConversationScreen({
             <span className="conv-person-words">
               <b>{details.name}</b>
               {details.company ? <span>{details.company}</span> : null}
-              {details.email ? <span className="conv-person-email">{details.email}</span> : null}
+              {/* D-16 (Dec 9 sweep): the placeholder visitor address is
+               * hidden at the data seam; with no saved email the panel
+               * says so instead of showing internal plumbing. */}
+              {details.email ? (
+                <span className="conv-person-email">{details.email}</span>
+              ) : (
+                <span className="conv-person-email">No email yet</span>
+              )}
             </span>
           </div>
           <dl className="conv-facts">
@@ -234,16 +262,23 @@ export function ConversationScreen({
         {details.whosOnIt ? (
           <div className="conv-details-group" data-testid="whos-on-it">
             <b>{details.whosOnIt.label}</b>
-            <ul className="conv-whos-on-it">
-              {details.whosOnIt.rows.map((row) => (
-                <li
-                  key={row.name}
-                  className={row.role === AMI_COPY.suggestedByAmiRole ? 'suggested' : ''}
-                >
-                  <b>{row.name}</b> <span>{row.role}</span>
-                </li>
-              ))}
-            </ul>
+            {details.whosOnIt.rows.length === 0 ? (
+              // D-17 (Dec 9 sweep): the heading never stands over nothing —
+              // an unstaffed handoff says so and offers the Assign act,
+              // which lives in the header's tools.
+              <p className="conv-whos-on-it-empty">No one yet. Assign someone from the header.</p>
+            ) : (
+              <ul className="conv-whos-on-it">
+                {details.whosOnIt.rows.map((row) => (
+                  <li
+                    key={row.name}
+                    className={row.role === AMI_COPY.suggestedByAmiRole ? 'suggested' : ''}
+                  >
+                    <b>{row.name}</b> <span>{row.role}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : null}
       </aside>

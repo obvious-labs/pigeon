@@ -51,6 +51,17 @@
   font-weight: 500;
 }
 
+/* D-11 (Dec 9 sweep): a chat row's subject stands alone (no snippet under
+ * it), so it may wrap to two lines before cutting. Rows with a snippet
+ * keep the single-line cut the prototype draws. */
+.pg-row-subject--solo {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  word-break: break-word;
+}
+
 .pg-row-snip {
   overflow: hidden;
   white-space: nowrap;
@@ -59,7 +70,22 @@
   font-size: 13px;
 }
 
-/* The status chip sits at the row's start edge, sized for the row. */
+/* D-11: a chat row renders no snippet — the empty span collapses away. */
+.pg-row-snip:empty {
+  display: none;
+}
+
+/* D-12 (Dec 9 sweep): a row's chips share one wrapping row — a handoff
+ * row carries "Sent by Ami" and "Ami stepped back", and stacking them
+ * made the row taller than its neighbours. */
+.pg-row-chips {
+  gap: var(--space-1h);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+/* The status chips sit at the row's start edge, sized for the row. */
+.pg-row > .pg-row-chips > .pg-chip,
 .pg-row > .pg-chip {
   align-self: flex-start;
   padding: 3px var(--space-2h);
