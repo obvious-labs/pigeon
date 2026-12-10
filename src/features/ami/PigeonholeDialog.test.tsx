@@ -157,6 +157,29 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
     expect(markup).not.toContain('Send');
   });
 
+  it("the reserved behavior line renders hole's with a curly apostrophe (Q-10)", () => {
+    // Q-10: template copy carries typographic apostrophes (U+2019), like
+    // copy.ts. React escapes a straight apostrophe in text as &#x27;, so
+    // the pinned curly form fails loudly if the straight one comes back —
+    // pinned for both reserved variants, which share this one templated
+    // line (the chip word is the only part that differs).
+    for (const hole of [holeWith('never'), holeWith('no_reply', 'shooed')]) {
+      const markup = renderToStaticMarkup(
+        <PigeonholeDialog
+          hole={hole}
+          members={members}
+          goesToOptions={[]}
+          addPigeonhole={noopAction}
+          editPigeonhole={noopAction}
+          onClose={noop}
+          onSaved={noop}
+        />,
+      );
+      expect(markup).toContain('hole\u2019s behavior');
+      expect(markup).not.toContain('&#x27;');
+    }
+  });
+
   it("a legacy stored 'draft_only' on a reserved hole still shows the chip, no control (#247)", () => {
     // The production finding: Trypigeon stored 'draft' on Needs a human
     // before the server guard existed, and the stored-level read brought
