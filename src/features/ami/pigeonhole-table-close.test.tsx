@@ -22,6 +22,7 @@ import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
 const row: PigeonholeRowView = {
   id: 'hole-1',
   name: 'Bug',
+  nameKey: 'bug',
   description: 'Something in the product is broken or behaving wrongly.',
   marker: 'bug',
   goesTo: 'Unassigned',

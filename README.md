@@ -80,7 +80,12 @@ Please don't open public issues for vulnerabilities. See
 
 ## License
 
-<!-- TODO(open-source): choose a license, add LICENSE, and update this line. -->
-
-License to be decided. The bundled fonts (Inter, JetBrains Mono, Bricolage
-Grotesque) are under the SIL Open Font License 1.1.
+Pigeon is licensed under the [GNU Affero General Public License, Version
+3](LICENSE) (copyright "Pigeon contributors"). Contributions are inbound =
+outbound: by submitting a contribution you agree it is licensed under the
+AGPL-3.0, and no rights beyond that are claimed — no CLA, no copyright
+assignment ([decision 0024](docs/decisions/0024-open-source-phase-0.md), item
+6; DCO sign-off per [decision
+0026](docs/decisions/0026-contributor-terms-dco.md)). The bundled fonts
+(Inter, JetBrains Mono, Bricolage Grotesque) are under the SIL Open Font
+License 1.1.

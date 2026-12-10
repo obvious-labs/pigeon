@@ -5,7 +5,7 @@
  * only for previews that pass no counts at all.
  */
 import { getInboxSidebar } from '@/core/conversations/queue';
-import { amiMayDraft, parseAutonomyLevel } from '@/core/ami/autonomy';
+import { amiMayDraft, effectiveAutonomy } from '@/core/ami/autonomy';
 import { countActiveAmiDrafts, countAmiSentSince } from '@/data-access/inbox';
 import { amiStatsAnchorDay, getLatestAmiWorkAt, getOrganizationRow } from '@/data-access/ami';
 import { countFlocksInAir } from '@/data-access/flocks';
@@ -66,8 +66,10 @@ export async function getShellCounts(
       slug: hole.nameKey,
       open: hole.open,
       // The sidebar's Ami status derives from the same autonomy row the
-      // conversation page reads — one source of truth (anomaly a, T5).
-      amiMayDraft: amiMayDraft(parseAutonomyLevel(hole.autonomy)),
+      // conversation page reads — one source of truth (anomaly a, T5) —
+      // resolved by identity, so a legacy stored level on a reserved hole
+      // cannot show it as working (the Dec 10 production finding on #247).
+      amiMayDraft: amiMayDraft(effectiveAutonomy(hole.nameKey, hole.autonomy)),
     })),
     flocksInAir,
     amiDrafts,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, parseEnv } from './env';
+import { EnvError, parseEnv, parseTrustedOrigins } from './env';
 
 describe('parseEnv', () => {
   it('defaults to a sandbox-shaped local environment', () => {
@@ -115,5 +115,44 @@ describe('parseEnv', () => {
   it('demands none of them in ci or sandbox', () => {
     expect(() => parseEnv({})).not.toThrow();
     expect(() => parseEnv({ SANDBOX_MARKER: 'abc123' })).not.toThrow();
+  });
+
+  it('parses BETTER_AUTH_TRUSTED_ORIGINS into the env (todo_EtYEkTOx)', () => {
+    const env = parseEnv({
+      BETTER_AUTH_TRUSTED_ORIGINS: ' https://trypigeon.app/ ,https://preview.trypigeon.app',
+    });
+    expect(env.authTrustedOrigins).toEqual([
+      'https://trypigeon.app',
+      'https://preview.trypigeon.app',
+    ]);
+    expect(parseEnv({}).authTrustedOrigins).toEqual([]);
+  });
+
+  it('refuses a malformed BETTER_AUTH_TRUSTED_ORIGINS entry at boot', () => {
+    expect(() => parseEnv({ BETTER_AUTH_TRUSTED_ORIGINS: 'trypigeon.app' })).toThrow(EnvError);
+    expect(() =>
+      parseEnv({ BETTER_AUTH_TRUSTED_ORIGINS: 'https://trypigeon.app/sign-in' }),
+    ).toThrow(/bare origin/);
+  });
+});
+
+describe('parseTrustedOrigins (BETTER_AUTH_TRUSTED_ORIGINS)', () => {
+  it('is empty when unset or blank', () => {
+    expect(parseTrustedOrigins(undefined)).toEqual([]);
+    expect(parseTrustedOrigins('')).toEqual([]);
+    expect(parseTrustedOrigins('  ')).toEqual([]);
+  });
+
+  it('splits on commas, trims and strips a trailing slash', () => {
+    expect(parseTrustedOrigins(' https://trypigeon.app, https://preview.trypigeon.app/')).toEqual([
+      'https://trypigeon.app',
+      'https://preview.trypigeon.app',
+    ]);
+  });
+
+  it('refuses entries that are not bare origins', () => {
+    expect(() => parseTrustedOrigins('trypigeon.app')).toThrow(/not a URL/);
+    expect(() => parseTrustedOrigins('https://trypigeon.app/sign-in')).toThrow(/bare origin/);
+    expect(() => parseTrustedOrigins('javascript:alert(1)')).toThrow(/bare origin/);
   });
 });

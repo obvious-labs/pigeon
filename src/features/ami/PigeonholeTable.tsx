@@ -7,7 +7,8 @@ import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { Marker } from '@design/components/Marker';
 import { Toast } from '@design/components/Toast';
-import { autonomyLabel, isReservedHoleAutonomy } from '@/core/ami/settings';
+import { reservedAutonomyFor } from '@/core/ami/autonomy';
+import { autonomyLabel } from '@/core/ami/settings';
 import type { PigeonholeRowView, PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 import { PigeonholeDialog } from './PigeonholeDialog';
 import { useSavedPigeonholeToast } from './useSavedPigeonholeToast';
@@ -62,13 +63,12 @@ export function PigeonholeTable({
       <Card>
         <div className="pigeonhole-settings-table">
           {holes.map((hole) => {
-            // A-11: the chip word for a reserved behavior comes from the
-            // hole's own raw value — the same value the server's
-            // ReservedAutonomyError refusal reads — never a display string
-            // that could drift from the server's truth.
-            const reservedChipLabel = isReservedHoleAutonomy(hole.autonomyValue)
-              ? autonomyLabel(hole.autonomyValue)
-              : null;
+            // A-11: the chip word for a reserved hole comes from the
+            // behavior its slug carries — the same words the server's
+            // ReservedAutonomyError refusal uses — never from the stored
+            // level, which a pre-guard workspace may have left at Draft
+            // only (the Dec 10 production finding on #247).
+            const reservedChipLabel = reservedAutonomyFor(hole.nameKey);
             return (
               <button
                 key={hole.id}
@@ -90,7 +90,11 @@ export function PigeonholeTable({
                 </span>
                 <span className="pigeonhole-settings-chip">
                   <Chip tone={autonomyTone(reservedChipLabel ?? hole.autonomy)}>
-                    {reservedChipLabel ?? hole.autonomy}
+                    {reservedChipLabel
+                      ? // The reserved chip speaks the behavior's words
+                        // (Never Ami, No reply), from the slug's identity.
+                        autonomyLabel(reservedChipLabel)
+                      : hole.autonomy}
                   </Chip>
                 </span>
               </button>

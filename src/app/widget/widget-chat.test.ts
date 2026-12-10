@@ -119,19 +119,19 @@ describe('the reply toast words (the checker\u2019s row H, W-39 at the widget)',
 });
 
 describe('the send-failure line (the error wording pattern, woc_er7)', () => {
-  // The line is module copy: pin the words and the pattern's three parts
-  // directly from the source, since the line renders only after a real
-  // network failure in the browser.
+  // woc_er5: the failure words are the shared ACTION_FAILED sentence,
+  // drawn beside the composer — pin the import and the render, since the
+  // notice shows only after a real network failure in the browser.
   const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
 
-  it('says what happened, what was kept, and the one action', () => {
-    expect(source).toContain(
-      'Your message did not go through. It is still in this chat. Try again in a moment.',
-    );
+  it('draws the shared beside-the-control sentence, not a hand-built copy', () => {
+    expect(source).toContain("from '@/core/shared/error-words'");
+    expect(source).toContain('ACTION_FAILED.title');
+    expect(source).toContain('ACTION_FAILED.words');
+    expect(source).toContain('data-testid="widget-action-failed"');
   });
 
   it('never blames the visitor and keeps the apostrophes curly (Q-10)', () => {
-    expect(source).not.toContain("didn’t go through. Try again in a moment.'");
     expect(source).not.toMatch(/you (entered|typed|chose)/i);
   });
 });

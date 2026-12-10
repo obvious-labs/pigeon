@@ -299,6 +299,47 @@ describe('Ami obeys its controls from the next message (T6 regressions)', () => 
     expect(secondDrafts[0]?.status).toBe('draft');
   });
 
+  it("#247: a reserved hole with a legacy stored 'draft_only' gets no draft", async () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed, and the stored-level read let Ami
+    // draft there. The slug — not the stored level — must close the gate.
+    const [reservedRows] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Needs a human',
+          nameKey: 'needs-a-human',
+          description: 'Contracts, legal questions, or anyone upset twice.',
+          sortOrder: 1,
+          autonomy: 'draft_only',
+        }),
+      )
+      .returning();
+    const reservedId = must(reservedRows, 'pigeonhole').id;
+
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: reservedId, confidence: 95 },
+      draftText: 'Here is the docs link: https://pigeon.app/docs',
+    });
+    const result = await intakeEmail(db, emailEvent(), ami);
+    expect(result).toMatchObject({ ok: true, created: true });
+    if (!result.ok) return;
+
+    // Sorted into the reserved hole…
+    const conv = must(
+      (await db.select().from(conversation).where(eq(conversation.id, result.conversationId)))[0],
+      'conversation',
+    );
+    expect(conv.pigeonholeId).toBe(reservedId);
+    // …and no draft was written, whatever the stored level says.
+    const drafts = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, result.conversationId));
+    expect(drafts).toHaveLength(0);
+  });
+
   it('W-42: a person action in the log carries who acted', async () => {
     const convRows = await db
       .insert(conversation)

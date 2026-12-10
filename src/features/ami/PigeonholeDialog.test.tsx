@@ -40,7 +40,7 @@ import { PigeonholeDialog } from './PigeonholeDialog';
 
 const members = [{ id: 'm1', name: 'Wren Castellanos' }];
 
-function holeWith(autonomyValue: string): PigeonholeRowView {
+function holeWith(autonomyValue: string, nameKey = 'needs-a-human'): PigeonholeRowView {
   return {
     id: 'hole-1',
     name: 'Needs a human',
@@ -48,6 +48,7 @@ function holeWith(autonomyValue: string): PigeonholeRowView {
     marker: 'bug',
     goesTo: 'Unassigned',
     autonomy: 'Never Ami',
+    nameKey,
     goesToValue: null,
     autonomyValue,
   };
@@ -143,7 +144,7 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
   it("Shooed's No reply chip word renders the same way", () => {
     const markup = renderToStaticMarkup(
       <PigeonholeDialog
-        hole={holeWith('no_reply')}
+        hole={holeWith('no_reply', 'shooed')}
         members={members}
         goesToOptions={[]}
         addPigeonhole={noopAction}
@@ -156,10 +157,31 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
     expect(markup).not.toContain('Send');
   });
 
-  it('a normal hole still offers the three levels', () => {
+  it("a legacy stored 'draft_only' on a reserved hole still shows the chip, no control (#247)", () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed, and the stored-level read brought
+    // the segmented control back. The slug — not the level — decides.
     const markup = renderToStaticMarkup(
       <PigeonholeDialog
         hole={holeWith('draft_only')}
+        members={members}
+        goesToOptions={[]}
+        addPigeonhole={noopAction}
+        editPigeonhole={noopAction}
+        onClose={noop}
+        onSaved={noop}
+      />,
+    );
+    expect(markup).toContain('Never Ami');
+    expect(markup).toContain('no autonomy level to set');
+    expect(markup).not.toContain('Draft only');
+    expect(markup).not.toContain('Ask first');
+  });
+
+  it('a normal hole still offers the three levels', () => {
+    const markup = renderToStaticMarkup(
+      <PigeonholeDialog
+        hole={holeWith('draft_only', 'billing')}
         members={members}
         goesToOptions={[]}
         addPigeonhole={noopAction}
@@ -252,6 +274,81 @@ describe('the create flow honors the Autonomy picker (W-47, Dec 10 decision)', (
     await act(async () => {});
     dialog.unmount();
     expect(sent).toEqual([{ autonomy: 'draft_only' }]);
+  });
+});
+
+describe("the New dialog's Goes to starts Unassigned (todo_wpWBWhoh, Dec 10 retest after #253)", () => {
+  // The retest defect: the New dialog preselected the first member (the
+  // creating user), so saving silently assigned every new queue to them,
+  // while every existing row reads Unassigned. Pinned at the dialog's edge:
+  // the untouched select shows the Unassigned special, its guide line says
+  // no one is assigned, and the untouched save sends 'nobody' — which the
+  // domain stores ownerless, so the saved row reads Unassigned.
+  function renderNewDialog(addPigeonhole: PigeonholeSettingsScreenProps['addPigeonhole']) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <PigeonholeDialog
+          hole={null}
+          members={members}
+          goesToOptions={[
+            { value: 'm1', label: 'Wren Castellanos' },
+            { value: 'ami', label: 'Ami' },
+            { value: 'everyone', label: 'Everyone' },
+            { value: 'nobody', label: 'Unassigned' },
+          ]}
+          addPigeonhole={addPigeonhole}
+          editPigeonhole={noopAction}
+          onClose={noop}
+          onSaved={noop}
+        />,
+      );
+    });
+    return {
+      select(): HTMLSelectElement {
+        const select = container.querySelector('#pigeonhole-settings-goes-to');
+        if (!select) throw new Error('no Goes to select');
+        return select as HTMLSelectElement;
+      },
+      save() {
+        const button = [...container.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === 'Add pigeonhole',
+        );
+        if (!button) throw new Error('no Add pigeonhole button');
+        act(() => {
+          button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+      },
+      unmount() {
+        act(() => root.unmount());
+        container.remove();
+      },
+    };
+  }
+
+  it('the untouched dialog shows Unassigned, with the no-one guide line', () => {
+    const dialog = renderNewDialog(noopAction);
+    const select = dialog.select();
+    expect(select.value).toBe('nobody');
+    expect(select.selectedOptions[0]?.textContent).toBe('Unassigned');
+    expect(document.getElementById('pigeonhole-settings-goes-to-guide')?.textContent).toBe(
+      'No one is assigned new conversations here.',
+    );
+    dialog.unmount();
+  });
+
+  it('saving untouched sends the Unassigned destination, not the first member', async () => {
+    const sent: Array<{ goesTo: string | null }> = [];
+    const dialog = renderNewDialog(async (input) => {
+      sent.push({ goesTo: input.goesTo });
+      return { ok: true as const, data: null };
+    });
+    dialog.save();
+    await act(async () => {});
+    dialog.unmount();
+    expect(sent).toEqual([{ goesTo: 'nobody' }]);
   });
 });
 

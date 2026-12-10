@@ -152,8 +152,10 @@ describe('migration 0027: re-arm backfill claims re-stranded after the 0026 re-a
       `SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at`,
     );
     const createdAts = journal.rows.map((row) => BigInt(row.created_at));
+    // 0027 applied. (It was the journal's last entry when this test was
+    // written; later migrations — 0029's reserved-hole backfill — now
+    // follow it, so position is not asserted.)
     expect(createdAts).toContain(REPAIR_0027_WHEN);
-    expect(createdAts[createdAts.length - 1]).toBe(REPAIR_0027_WHEN);
 
     // The re-stranded marker is cleared: the next sweep's rerun re-claims
     // and finishes the window under the deployed bounded logic.

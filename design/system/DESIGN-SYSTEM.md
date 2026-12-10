@@ -208,6 +208,6 @@ flag a screen as prototype drift for conforming to these rules.
 
 Adopted so far: the rename-workspace dialog, the settings page's rename
 form, the flock update composer, the draft card's Edit/Take over/Approve
-rows (AnswerArea), the design system's Confirm story. The pigeonhole
-create/edit dialog adopts with its owning package (see docs/BUILD-NOTES.md).
+rows (AnswerArea), the design system's Confirm story, and the pigeonhole
+create/edit dialog (adopted and pinned by PR #260's interaction tests).
 

@@ -15,8 +15,9 @@ import { AmiWaiting } from '@design/patterns/inbox/ami-waiting/AmiWaiting';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
 import { Button } from '@design/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
-import { SESSION_ENDED } from '@/core/shared/error-words';
+import { SESSION_ENDED, ACTION_FAILED } from '@/core/shared/error-words';
 import { actionOk, type ActionResult } from '@/core/shared/action-result';
+import { runAction } from '@/core/shared/run-action';
 import type { DraftCardView, EvidenceView, LoopInView } from './view';
 import type { HumanReplyView } from './view';
 import type { AnswerActionOutcome } from './actions';
@@ -106,6 +107,10 @@ export function AnswerArea({
   // over-cap refund — each get their own notice (Q-4).
   const [tooLate, setTooLate] = useState(false);
   const [refundOverCap, setRefundOverCap] = useState(false);
+  // woc_er5: an action that threw unexpectedly (a bug, a dropped request)
+  // answers with the one shared beside-the-control sentence — never the
+  // page boundary, never the conflict copy.
+  const [actionFailed, setActionFailed] = useState(false);
   // AL-1: the Draft only refusal — the approve tap cannot send Ami's
   // draft there, and the notice says what does.
   const [draftOnlySend, setDraftOnlySend] = useState(false);
@@ -170,10 +175,15 @@ export function AnswerArea({
     setPending(true);
     setAsking(kind === 'ask');
     try {
-      const result = await action();
-      // A refused envelope (a malformed payload the action's schema caught)
-      // has no screen of its own here; the drawn states are the outcome's.
-      const outcome = result.ok ? result.data : 'not_found';
+      // woc_er5: the shared runner turns an unexpected throw into the one
+      // beside-the-control sentence; the action's own envelope (the
+      // outcome union, or a refusal) rides through untouched.
+      const result = await runAction(action);
+      if (!result.ok) {
+        setActionFailed(true);
+        return 'not_found';
+      }
+      const outcome = result.data;
       if (outcome === 'cant_be_done') setConflict(true);
       if (outcome === 'model_down') setModelDown(true);
       // A-15: a late Undo and a refused over-cap refund are answers the
@@ -190,6 +200,7 @@ export function AnswerArea({
         setRefundOverCap(false);
         setDraftOnlySend(false);
         setSendNotice(false);
+        setActionFailed(false);
         setEditing(false);
         setComposerOpen(false);
       }
@@ -374,6 +385,12 @@ export function AnswerArea({
         </div>
       ) : null}
 
+      {actionFailed ? (
+        <p className="pg-notice" role="alert" data-testid="action-failed-notice">
+          <b>{ACTION_FAILED.title}</b> {ACTION_FAILED.words}
+        </p>
+      ) : null}
+
       {conflict ? (
         <p className="pg-notice" role="alert" data-testid="conflict-notice">
           <b>{AMI_COPY.cantBeDoneTitle}</b> {AMI_COPY.cantBeDoneWords}
@@ -547,6 +564,9 @@ export function AnswerArea({
               ? {
                   label: AMI_COPY.askStartingPointAction,
                   disabled: paused,
+                  // woc_er4: the spinner rides the library Button's busy
+                  // prop while the model round trip runs.
+                  busy: asking,
                   onClick: () => void run(() => askAmiAction({ conversationId }), 'ask'),
                 }
               : undefined
@@ -562,6 +582,7 @@ export function AnswerArea({
           <Button onClick={() => setComposerOpen(true)}>{AMI_COPY.writeReplyAction}</Button>
           <Button
             tone="secondary"
+            busy={asking}
             onClick={() => void run(() => askAmiAction({ conversationId }), 'ask')}
           >
             {AMI_COPY.askStartingPointAction}

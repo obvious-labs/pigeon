@@ -16,9 +16,9 @@ import {
   autonomyPickGuide,
   autonomyLabel,
   isAutonomyLevel,
-  isReservedHoleAutonomy,
   type AutonomyLevel,
 } from '@/core/ami/settings';
+import { reservedAutonomyFor } from '@/core/ami/autonomy';
 import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
 import type { PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 
@@ -51,21 +51,26 @@ export function PigeonholeDialog({
   const isNew = hole === null;
   const [name, setName] = useState(hole?.name ?? '');
   const [description, setDescription] = useState(hole?.description ?? '');
-  // The prototype preselects the first member (Wren); a hole keeps its own
-  // destination, and an unassigned hole starts on the special Unassigned
-  // destination (CK-9: one word for the empty assignee, here and in the row).
-  const [goesTo, setGoesTo] = useState<string>(
-    hole ? (hole.goesToValue ?? 'nobody') : (members[0]?.id ?? 'ami'),
-  );
+  // A hole keeps its own destination; an unassigned hole starts on the
+  // special Unassigned destination (CK-9: one word for the empty assignee,
+  // here and in the row). A new hole starts Unassigned too (todo_wpWBWhoh,
+  // Dec 10 retest after #253): the creator does not silently become the
+  // owner of every new queue, and the saved row reads Unassigned like the
+  // existing ones. (An earlier comment claimed the prototype preselects the
+  // first member; no prototype holds a new-hole dialog — only edit screens
+  // prefilling the hole's own destination.)
+  const [goesTo, setGoesTo] = useState<string>(hole ? (hole.goesToValue ?? 'nobody') : 'nobody');
   const [level, setLevel] = useState<AutonomyLevel>(
     hole && isAutonomyLevel(hole.autonomyValue) ? hole.autonomyValue : 'draft_only',
   );
   // A-11: a reserved hole's behavior is the product's chip word (Never Ami,
   // No reply), not a level. The dialog echoes it back untouched on save and
   // shows the chip in place of the segmented control, so no edit of a
-  // reserved hole can ever ask the domain to write a real level.
-  const reservedAutonomy =
-    hole?.autonomyValue && isReservedHoleAutonomy(hole.autonomyValue) ? hole.autonomyValue : null;
+  // reserved hole can ever ask the domain to write a real level. The slug
+  // decides reservedness, not the stored level: a pre-guard workspace's
+  // Draft only on a reserved hole must not bring the control back (the
+  // Dec 10 production finding on #247).
+  const reservedAutonomy = hole ? reservedAutonomyFor(hole.nameKey) : null;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const nameId = 'pigeonhole-name';

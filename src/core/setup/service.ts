@@ -42,7 +42,7 @@ import {
   seedAutonomyFor,
 } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
-import { isReservedHoleAutonomy } from '@/core/ami/settings';
+import { isReservedHole } from '@/core/ami/autonomy';
 import {
   isValidSupportAddress,
   SUPPORT_ADDRESS_ERROR,
@@ -195,23 +195,40 @@ export async function ensureWorkspaceForUser(
   const slug = await firstFreeSlug(db, slugifyWorkspaceName(name));
   // W-5: org, owner membership and the eight pigeonholes commit together —
   // a half-created workspace would sign nobody in and break every count.
-  const organization = await db.transaction(async (tx) => {
-    const created = await insertOrganization(tx, { name, slug });
-    await insertOwnerMember(tx, { organizationId: created.id, userId: user.id });
-    await insertPigeonholes(
-      tx,
-      created.id,
-      BUILTIN_PIGEONHOLES.map((hole, index) => ({
-        name: hole.name,
-        nameKey: builtinPigeonholeNameKey(hole.key),
-        description: hole.description,
-        color: hole.color,
-        autonomy: hole.defaultAutonomy,
-        sortOrder: index,
-      })),
-    );
-    return created;
-  });
+  let organization: OrganizationRow;
+  try {
+    organization = await db.transaction(async (tx) => {
+      const created = await insertOrganization(tx, { name, slug });
+      await insertOwnerMember(tx, { organizationId: created.id, userId: user.id });
+      await insertPigeonholes(
+        tx,
+        created.id,
+        BUILTIN_PIGEONHOLES.map((hole, index) => ({
+          name: hole.name,
+          nameKey: builtinPigeonholeNameKey(hole.key),
+          description: hole.description,
+          color: hole.color,
+          autonomy: hole.defaultAutonomy,
+          sortOrder: index,
+        })),
+      );
+      return created;
+    });
+  } catch (error) {
+    // The S-1 parallel render can race this create against itself: the
+    // (app) layout and the page (or two requests in a sign-in's redirect
+    // chain) each read no workspace, each pick the same first free slug,
+    // and the loser's insert hits the slug unique index — a Postgres 23505
+    // that used to escape the server render as a client React #441 (the
+    // Dec 10 settings-screen console error). The winner's membership is
+    // the answer: re-read and resolve to it instead of crashing the
+    // render. The alert below stays on the true creator only.
+    if (isUniqueViolation(error)) {
+      const winner = await listOrganizationsForUser(db, user.id);
+      if (winner[0]) return winner[0];
+    }
+    throw error;
+  }
 
   // The sign-up alert (OD-3) fires only on creation, strictly after the
   // workspace rows are committed: a Slack delay never delays workspace
@@ -793,7 +810,10 @@ export async function releaseAmi(
     (hole) =>
       !hole.tuned &&
       hole.autonomy === seedAutonomyFor(hole.nameKey) &&
-      !isReservedHoleAutonomy(hole.autonomy),
+      // A-11 by identity, not stored level: a legacy Draft only on a
+      // reserved hole must not let the starting choice overwrite it (the
+      // Dec 10 production finding on #247).
+      !isReservedHole(hole.nameKey),
   );
   await db.transaction(async (tx) => {
     for (const hole of atSeedDefault) {

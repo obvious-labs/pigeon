@@ -155,6 +155,39 @@ describe('Ami settings domain actions (PGlite)', () => {
     expect(await activityRows()).toHaveLength(0);
   });
 
+  it('setPigeonholeAutonomy refuses a reserved hole with a LEGACY stored level (#247)', async () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed, and the stored-level read let the
+    // write through. The slug — not the stored level — must refuse.
+    const [legacy] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Needs a human',
+          nameKey: 'needs-a-human',
+          autonomy: 'draft_only',
+          sortOrder: 1,
+        }),
+      )
+      .returning();
+    const legacyId = must(legacy, 'legacy reserved hole').id;
+
+    await expect(
+      setPigeonholeAutonomy(db, {
+        organizationId: orgId,
+        pigeonholeId: legacyId,
+        pigeonholeName: 'Needs a human',
+        level: 'send',
+        userId,
+      }),
+    ).rejects.toThrow(/^Needs a human is Never Ami\. Ami never drafts or sends there/);
+    // The stored level is untouched, still awaiting the backfill migration.
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, legacyId));
+    expect(must(row, 'legacy reserved hole').autonomy).toBe('draft_only');
+    expect(await activityRows()).toHaveLength(0);
+  });
+
   it('setPigeonholeAutonomy refuses a stale pigeonhole id', async () => {
     await expect(
       setPigeonholeAutonomy(db, {
@@ -287,23 +320,70 @@ describe('Ami settings domain actions (PGlite)', () => {
   });
 
   it('editPigeonhole refuses to give a reserved hole a real level (A-11)', async () => {
-    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
+    // A genuine reserved hole by slug (W-8): the audit finding was that a
+    // forged or stale request could hand Send to a hole Ami must never
+    // reply from. The edit dialog never offers it.
+    const [shooed] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Shooed',
+          nameKey: 'shooed',
+          autonomy: 'no_reply',
+          sortOrder: 1,
+        }),
+      )
+      .returning();
+    const shooedId = must(shooed, 'shooed hole').id;
 
-    // The audit finding: a forged or stale request could hand Send to a
-    // hole Ami must never reply from. The edit dialog never offers it.
     await expect(
       editPigeonhole(db, {
         organizationId: orgId,
-        pigeonholeId: holeId,
-        name: 'Billing',
-        description: 'Money questions',
+        pigeonholeId: shooedId,
+        name: 'Shooed',
+        description: 'Spam and cold sales pitches. Nobody is notified.',
         goesTo: null,
         autonomy: 'send',
         userId,
       }),
     ).rejects.toBeInstanceOf(ReservedAutonomyError);
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    expect(must(row, 'hole').autonomy).toBe('never');
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, shooedId));
+    expect(must(row, 'shooed hole').autonomy).toBe('no_reply');
+  });
+
+  it('editPigeonhole refuses a real level on a reserved hole with a LEGACY stored level (#247)', async () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed. The slug — not the stored level —
+    // must refuse the write.
+    const [legacy] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Needs a human',
+          nameKey: 'needs-a-human',
+          autonomy: 'draft_only',
+          sortOrder: 1,
+        }),
+      )
+      .returning();
+    const legacyId = must(legacy, 'legacy reserved hole').id;
+
+    await expect(
+      editPigeonhole(db, {
+        organizationId: orgId,
+        pigeonholeId: legacyId,
+        name: 'Needs a human',
+        description: 'Contracts, legal questions, or anyone upset twice.',
+        goesTo: null,
+        autonomy: 'send',
+        userId,
+      }),
+    ).rejects.toThrow(/^Needs a human is Never Ami\. Ami never drafts or sends there/);
+    // The stored level is untouched, still awaiting the backfill migration.
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, legacyId));
+    expect(must(row, 'legacy reserved hole').autonomy).toBe('draft_only');
   });
 
   it('editPigeonhole never rewrites the nameKey, even on a rename (A-2)', async () => {

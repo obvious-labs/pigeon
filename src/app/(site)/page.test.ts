@@ -28,6 +28,13 @@ async function renderHomePage(): Promise<string> {
   return html;
 }
 
+/** The announcement bar's own markup, from its opening tag to the hero. */
+function sliceBanner(html: string): string {
+  const start = html.indexOf('class="site-announce"');
+  if (start === -1) throw new Error('the announcement bar is not on the page');
+  return html.slice(start, html.indexOf('class="site-hero"'));
+}
+
 describe('the home page after the open-source launch (P-1, P-7)', () => {
   let html: string;
 
@@ -55,5 +62,31 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     expect(html).toContain('id="open-source"');
     expect(html).toContain('View on GitHub');
     expect(html).not.toContain('Five people in Brooklyn');
+  });
+
+  it('announces the autonomous open-source product between the header and the hero', () => {
+    expect(html).toContain('Pigeon is an autonomous, open-source product, managed by Obvious.');
+    // Above the hero, below the header: the banner is the first thing the page
+    // says after the brand.
+    const banner = html.indexOf('Pigeon is an autonomous, open-source product');
+    expect(banner).toBeGreaterThan(html.indexOf('class="site-header"'));
+    expect(banner).toBeLessThan(html.indexOf('class="site-hero"'));
+  });
+
+  it('links the announcement to Obvious, the repository, and the explainer', () => {
+    // Sliced to the banner: both the repository and obvious.ai already appear
+    // elsewhere on the page, so a page-wide toContain would pass with the
+    // banner's own links deleted.
+    const banner = sliceBanner(html);
+    expect(banner).toContain('>Obvious</a>');
+    expect(banner).toContain('>The source repository</a>');
+    expect(banner).toContain('>What an autonomous product is</a>');
+    for (const href of [
+      'href="https://obvious.ai"',
+      'href="https://github.com/obvious-labs/pigeon"',
+      'href="https://obvious.ai/autonomous-faq"',
+    ]) {
+      expect(banner).toContain(href);
+    }
   });
 });

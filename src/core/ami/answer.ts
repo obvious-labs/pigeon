@@ -9,7 +9,6 @@ import type { AnyDb } from '@/data-access/types';
 import type { AmiModel, LookupProvider } from '@/integrations/ami/types';
 import type { PlanId } from '@/integrations/billing/types';
 import { canAmiWork } from '@/core/billing/conversations';
-import { HANDOFF_HOLE_NAME_KEYS } from '@/core/conversations/intake-handoff';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import { getOrganization } from '@/data-access/workspace';
 import {
@@ -28,7 +27,7 @@ import {
 } from '@/data-access/inbox';
 
 import { listHouseRules } from '@/data-access/ami';
-import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
+import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from './autonomy';
 
 /** W-30: below this confidence Ami does not draft. */
 const CONFIDENCE_FLOOR = 60;
@@ -157,21 +156,17 @@ export async function answerConversation(
   }
   // W-29: prices, contracts and legal matters always go to a person, and a
   // hole at Never Ami or No reply never gets a draft — whatever the level.
+  // Reservedness is the hole's identity (its slug), not its stored level:
+  // a legacy Draft only on a reserved hole must not open the gate (the
+  // Dec 10 production finding on #247).
   // W-7, ask mode only: the person pressed "Ask Ami for a starting point"
   // on a thread they own — including a handed-off one. Ami still refuses
   // to SEND (mode 'ask' can never send alone below), but it drafts from
   // the full thread — the person's own reply included — instead of
   // refusing and leaving them with nothing. Arrival mode keeps the
   // absolute refusal: nothing Ami does on arrival may touch a handoff.
-  // A thread already sitting in the Needs a human hole is a handoff the
-  // visitor or a promise made, whatever its autonomy (W-3, retest defect
-  // 7): Trypigeon tuned that hole to Draft only, so the unsorted empty
-  // handoff — whose row records no reason — was sorted and drafted here.
-  // The hole pins it; ask mode still drafts from the full thread on demand.
   const handoffOrForbidden =
-    conversationRow.handoffReason ||
-    (mode === 'arrival' && HANDOFF_HOLE_NAME_KEYS.includes(hole.nameKey)) ||
-    !amiMayDraft(parseAutonomyLevel(hole.autonomy));
+    conversationRow.handoffReason || !amiMayDraft(effectiveAutonomy(hole.nameKey, hole.autonomy));
   if (mode === 'arrival' && handoffOrForbidden) {
     return { ok: true, outcome: 'skipped' };
   }
@@ -290,9 +285,11 @@ export async function answerConversation(
     return { ok: true, outcome: 'no_draft' };
   }
 
-  const autonomy = parseAutonomyLevel(destination.autonomy);
+  const autonomy = effectiveAutonomy(destination.nameKey, destination.autonomy);
   // W-29/W-46: a hole at Never Ami or No reply gets no draft — including
   // the hole the message just landed in, not only the one it started in.
+  // The slug decides reservedness, not the stored level (the Dec 10
+  // production finding on #247).
   if (!amiMayDraft(autonomy)) {
     return { ok: true, outcome: 'skipped' };
   }
