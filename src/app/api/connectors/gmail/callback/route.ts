@@ -30,10 +30,15 @@ export async function GET(request: NextRequest) {
   // URLs, so the route (which knows the request origin) resolves the path.
   // A refusal sentence rides the ?error= param — dropping it (the original
   // behavior) turned every consent failure, including the wrong-account
-  // refusal, into a silent trip back to step 1 (2026-12-09).
+  // refusal, into a silent trip back to step 1 (2026-12-09). The typed
+  // address (AL-10) rides ?address= the same way: step 1 re-fills the field
+  // with what the person already said instead of making them retype it.
   const target = new URL(result.redirectTo, request.nextUrl.origin);
   if (result.error) {
     target.searchParams.set('error', result.error);
+  }
+  if (result.typedAddress) {
+    target.searchParams.set('address', result.typedAddress);
   }
   return NextResponse.redirect(target);
 }

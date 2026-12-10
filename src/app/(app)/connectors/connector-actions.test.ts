@@ -19,25 +19,27 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
   };
 });
 vi.mock('@/core/connectors/page', () => ({
-  loadSupportAddress: async () => 'support@birdseed.example',
+  loadSupportAddress: vi.fn(async () => 'support@birdseed.example'),
 }));
 vi.mock('@/core/setup/service', () => ({
   // the cached wrapper in @/auth/workspace imports this binding at module
   // scope, so the factory must define it even though these tests never call it
   ensureWorkspaceForUser: vi.fn(),
-  startGmailConsent: async () => ({
+  startGmailConsent: vi.fn(async () => ({
     ok: true,
     url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=gmail&state=consent-state',
-  }),
+  })),
 }));
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
 
 import { getEnv } from '@/env';
 import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { startGmailConsent } from '@/core/setup/service';
 import {
   connectChatWidgetAction,
   connectGithubAction,
   connectGmailAction,
+  connectGmailWithAddressAction,
   connectNotionAction,
   connectSlackAction,
   connectStripeAction,
@@ -119,6 +121,96 @@ describe('connect actions carry their redirect URL at the envelope top level (W-
     const result = await connectGithubAction();
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain('GitHub is not configured');
+  });
+});
+
+describe('the Gmail connect refusals are logged and the missing address is survivable in place (AL-9, AL-11)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
+    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+    vi.mocked(getEnv).mockReturnValue({
+      appEnv: 'production',
+      appUrl: 'https://trypigeon.app',
+      betterAuthSecret: 'test-secret',
+      googleClientId: 'client-id',
+      googleClientSecret: 'client-secret',
+    } as never);
+  });
+
+  it('connectGmailAction without a support address refuses with the replay pointer and logs one warning with the workspace id (AL-9, AL-11)', async () => {
+    const { loadSupportAddress } = await import('@/core/connectors/page');
+    vi.mocked(loadSupportAddress).mockResolvedValue('');
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = await connectGmailAction();
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        // AL-9: the refusal names the path (account menu, then Replay setup),
+        // never a dead end without a destination.
+        expect(result.error).toContain('Replay setup');
+      }
+      // AL-11: the handled refusal leaves one warning with the workspace id.
+      expect(warned).toHaveBeenCalledTimes(1);
+      expect(warned.mock.calls[0]?.[0]).toContain('event=gmail_connect');
+      expect(warned.mock.calls[0]?.[0]).toContain('reason=missing_support_address');
+      expect(warned.mock.calls[0]?.[0]).toContain('org=org-1');
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
+  it('connectGmailWithAddressAction starts the consent with the typed address (AL-9)', async () => {
+    const formData = new FormData();
+    formData.set('address', 'support@birdseed.example');
+    const result = await connectGmailWithAddressAction(null, formData);
+    if (!result.ok) throw new Error(`action failed: ${result.error}`);
+    expect(result.url).toMatch(/^https:\/\/accounts\.google\.com\//);
+    expect(startGmailConsent).toHaveBeenCalledWith(
+      ownerContext.db,
+      expect.objectContaining({
+        organizationId: 'org-1',
+        supportAddress: 'support@birdseed.example',
+      }),
+    );
+  });
+
+  it('connectGmailWithAddressAction refuses a malformed address with the step-1 sentence and logs it, never the address (AL-11)', async () => {
+    const formData = new FormData();
+    formData.set('address', 'not-an-email');
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = await connectGmailWithAddressAction(null, formData);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toBe('Enter an email address, like name@example.com');
+      }
+      expect(warned).toHaveBeenCalledTimes(1);
+      expect(warned.mock.calls[0]?.[0]).toContain('reason=invalid_address');
+      // Privacy (AL-11): the malformed input must not ride the log line.
+      expect(warned.mock.calls[0]?.[0]).not.toContain('not-an-email');
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
+  it('connectGmailWithAddressAction surfaces a consent-start refusal through the field error and logs it (AL-11)', async () => {
+    vi.mocked(startGmailConsent).mockResolvedValueOnce({
+      ok: false,
+      error: 'Google sign-in is not configured in this environment.',
+    });
+    const formData = new FormData();
+    formData.set('address', 'support@birdseed.example');
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const result = await connectGmailWithAddressAction(null, formData);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toContain('not configured');
+      expect(warned).toHaveBeenCalledTimes(1);
+      expect(warned.mock.calls[0]?.[0]).toContain('reason=consent_start_refused');
+    } finally {
+      warned.mockRestore();
+    }
   });
 });
 

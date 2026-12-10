@@ -522,6 +522,63 @@ describe('connectors page (W-50..W-59)', () => {
     expect(theirs.nest.find((item) => item.key === 'pagerduty')?.votedByMe).toBe(false);
   });
 
+  /**
+   * The owner's live report (AL-12/task item 4, Dec 10): a workspace whose
+   * Gmail genuinely works — the sync sweep reads its mailbox every minute —
+   * showed Gmail as NOT connected on the Connectors page. The page and the
+   * sync read the same connector table, so a card that says Connected must
+   * be backed by exactly the row the sync's predicate would select: kind
+   * gmail, state connected, an access token present. A connected row with
+   * no token is the lie that report describes — sync never picks it, the
+   * card still said Connected. The page now tells the truth from the sync's
+   * own source: such a row renders as Needs attention (the credential is
+   * gone, not the connection), never as a false Connected.
+   */
+  it('a connected Gmail row without a token is Needs attention, never a false Connected (item 4)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    // The lie: state says connected, but the token the sync selects on is
+    // gone — and the connect-time lastSyncedAt a real consent writes is
+    // present, so this is a lost credential, not a demo display row.
+    await seedConnectorRow(db, orgId, 'gmail', {
+      state: 'connected',
+      scopes: null,
+      lastSyncedAt: new Date('2026-12-09T08:00:00.000Z'),
+    });
+    const data = await loadConnectorsPageData(db.db, orgId, userId);
+    // The page passes isDeployedEnv(appEnv); these pass the flag directly
+    // because CI's own appEnv resolves emulated.
+    const gmail = buildConnectorsView(data, new Date(), true)
+      .groups.flatMap((group) => group.cards)
+      .find((card) => card.kind === 'gmail');
+    expect(gmail?.state).toBe('needs_attention');
+
+    // And the truth: the same row with a token renders Connected.
+    await db.db
+      .update(connector)
+      .set({ accessToken: 'stored-token' })
+      .where(and(eq(connector.organizationId, orgId), eq(connector.kind, 'gmail')));
+    const fixed = await loadConnectorsPageData(db.db, orgId, userId);
+    const gmailFixed = buildConnectorsView(fixed, new Date(), true)
+      .groups.flatMap((group) => group.cards)
+      .find((card) => card.kind === 'gmail');
+    expect(gmailFixed?.state).toBe('connected');
+  });
+
+  it('the demo display row (no token, no lastSyncedAt) stays Connected in deployed mode (item 4)', async () => {
+    // The reseed's tokenless Gmail row is a display row: sync never selects
+    // it and never throws on it. In CI the page shows CI rows as they are;
+    // the demotion is a deployed-mode rule, so this row stays Connected.
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    await seedConnectorRow(db, orgId, 'gmail', { state: 'connected' });
+    const data = await loadConnectorsPageData(db.db, orgId, userId);
+    const gmail = buildConnectorsView(data, new Date(), true)
+      .groups.flatMap((group) => group.cards)
+      .find((card) => card.kind === 'gmail');
+    expect(gmail?.state).toBe('connected');
+  });
+
   it('the changelog vote line stays honest when the database cannot answer (CK-3)', async () => {
     // The public changelog prerenders, and the build has no database: a
     // failed read must render the same no-votes line as zero rows, never a

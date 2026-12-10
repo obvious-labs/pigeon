@@ -62,6 +62,46 @@ describe('signed OAuth state', () => {
   it('refuses a malformed state', () => {
     expect(() => verifyGmailState('garbage', SECRET)).toThrow('Malformed OAuth state.');
   });
+
+  it('round-trips the replay marker (AL-10) with the address, signed together', () => {
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-2', {
+      replay: true,
+    });
+    expect(verifyGmailState(state, SECRET)).toEqual({
+      nonce: 'nonce-2',
+      organizationId: ORG,
+      supportAddress: 'support@acme.example',
+      replay: true,
+    });
+    // The same trip without the marker decodes as a first-run consent.
+    const plain = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-3');
+    expect(verifyGmailState(plain, SECRET).replay).toBeUndefined();
+  });
+
+  it('refuses a tampered replay marker with a signature mismatch', () => {
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-4', {
+      replay: true,
+    });
+    // The address segment (4th) carries `address|replay` base64url; editing
+    // it drops the marker or the address — either way the signature check
+    // must catch it, the same as any other tamper.
+    const parts = state.split('.');
+    const tampered = [...parts];
+    tampered[3] = tampered[3]!.slice(0, -1) + (tampered[3]!.endsWith('A') ? 'B' : 'A');
+    expect(() => verifyGmailState(tampered.join('.'), SECRET)).toThrow(
+      'OAuth state signature mismatch.',
+    );
+  });
+
+  it('decodes a legacy address-only state unchanged (an in-flight consent survives a deploy)', () => {
+    // A state minted before AL-10 carried the address alone. verifyGmailState
+    // must still read it — the consent trip that started before the deploy
+    // completes on the new code.
+    const legacy = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-5');
+    const verified = verifyGmailState(legacy, SECRET);
+    expect(verified.supportAddress).toBe('support@acme.example');
+    expect(verified.replay).toBeUndefined();
+  });
 });
 
 describe('the consent URL (W-7 scopes)', () => {

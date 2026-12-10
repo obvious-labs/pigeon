@@ -10,7 +10,13 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
-import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import {
+  actionFail,
+  actionFailLogged,
+  actionOk,
+  type ActionResult,
+} from '@/core/shared/action-result';
+import { SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
 import {
   connectChatWidget,
   connectNotion,
@@ -28,6 +34,9 @@ import { CONNECTOR_KINDS } from '@/core/shared/enums';
 import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
 import { getEnv } from '@/env';
+
+/** The address schema setup step 1 parses with (OD10-10) — one rule, both edges. */
+const SupportAddressInput = z.string().email();
 
 /**
  * What a connector action carries in its data slot: a status line only. A
@@ -54,20 +63,77 @@ async function writableContext() {
   return context;
 }
 
-/** W-52: Connect Gmail. Reuses the setup flow's consent start, unchanged. */
+/**
+ * W-52: Connect Gmail from the Connectors page. When the workspace already
+ * holds a support address, the consent starts straight away. When it does
+ * not (AL-9's dead end: setup was skipped, and the page had no field to
+ * type one into), the client opens the Gmail dialog instead — the card
+ * asks for the address in place, the same words setup step 1 uses. The
+ * refusal here is the safety net for the address vanishing between the
+ * page render and the click, and it is logged (AL-11) like every other
+ * handled failure.
+ */
 export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId } = await writableContext();
   const env = getEnv();
   const supportAddress = await loadSupportAddress(db, organizationId);
   if (!supportAddress) {
-    return actionFail('Set the support address in setup first, then connect Gmail here.');
+    return actionFailLogged(
+      'Add your support address in setup (account menu, then Replay setup), then connect Gmail here.',
+      { event: 'gmail_connect', reason: 'missing_support_address', organizationId },
+    );
   }
   const consent = await startGmailConsent(db, {
     env,
     organizationId,
     supportAddress,
   });
-  if (!consent.ok) return actionFail(consent.error);
+  if (!consent.ok) {
+    return actionFailLogged(consent.error, {
+      event: 'gmail_connect',
+      reason: 'consent_start_refused',
+      organizationId,
+    });
+  }
+  return actionOk({}, { url: consent.url });
+}
+
+/**
+ * W-52's in-place path (AL-9): the Gmail dialog's submit. The card asks
+ * for the support address with setup step 1's words — "Support address",
+ * then "Connect Gmail" — and the consent starts with the typed address.
+ * A malformed address is refused before any provider call and logged
+ * (AL-11); the sentence goes back to the field, never into a log.
+ */
+export async function connectGmailWithAddressAction(
+  _state: unknown,
+  formData: FormData,
+): Promise<ActionResult<ConnectPayload>> {
+  const { db, organizationId } = await writableContext();
+  const env = getEnv();
+  const address = String(formData.get('address') ?? '');
+  // Zod first (OD10-10): the same address schema setup step 1 parses with —
+  // a malformed address is refused before anything opens, the sentence
+  // goes back to the field, and the refusal is logged without the address.
+  if (!SupportAddressInput.safeParse(address).success) {
+    return actionFailLogged(SUPPORT_ADDRESS_ERROR, {
+      event: 'gmail_connect',
+      reason: 'invalid_address',
+      organizationId,
+    });
+  }
+  const consent = await startGmailConsent(db, {
+    env,
+    organizationId,
+    supportAddress: address,
+  });
+  if (!consent.ok) {
+    return actionFailLogged(consent.error, {
+      event: 'gmail_connect',
+      reason: 'consent_start_refused',
+      organizationId,
+    });
+  }
   return actionOk({}, { url: consent.url });
 }
 
