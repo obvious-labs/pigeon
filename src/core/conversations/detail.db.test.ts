@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { getConversationDetail } from './detail';
+import { move } from './actions';
 import { conversation, customer, message, organization, pigeonhole, user } from '@/db/schema';
 import {
   buildConversation,
@@ -12,6 +13,7 @@ import {
   buildPigeonhole,
   buildUser,
 } from '@/testing/factories';
+import { recordActivity } from '@/data-access/inbox';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
@@ -179,5 +181,45 @@ describe('conversation detail (seeded PGlite)', () => {
     // A conversation in the other org with the same id is unreachable; an
     // unknown id is undefined too.
     expect(await getConversationDetail(db, otherOrgId, conversationId)).toBeUndefined();
+  });
+
+  it("surfaces the newest person's move for the header chip (the Dec 10 retest)", async () => {
+    // Before any routing act the chip has no mover to name.
+    const before = must(await getConversationDetail(db, orgId, conversationId), 'before detail');
+    expect(before.lastPersonMove).toBeNull();
+
+    // A person moves the Ami-sorted conversation to a second hole in the
+    // same workspace: the move appends the 'moved' act (W-18/W-42) and the
+    // detail must carry the mover's name for the "Moved by ..." chip.
+    const target = await db
+      .insert(pigeonhole)
+      .values(buildPigeonhole({ organizationId: orgId, name: 'How-to', nameKey: 'how-to' }))
+      .returning();
+    const targetId = must(target[0], 'target hole').id;
+    const wren = await db.select().from(user).where(eq(user.name, 'Wren Castellanos'));
+    expect(
+      await move(db, {
+        organizationId: orgId,
+        conversationId,
+        pigeonholeId: targetId,
+        userId: must(wren[0], 'Wren').id,
+      }),
+    ).toBe('done');
+    const moved = must(await getConversationDetail(db, orgId, conversationId), 'moved detail');
+    expect(moved.lastPersonMove).toEqual({ movedByName: 'Wren Castellanos' });
+
+    // Ami sorting again is the newest routing act, so the person's move no
+    // longer speaks for the conversation.
+    await recordActivity(db, {
+      organizationId: orgId,
+      conversationId,
+      action: 'sorted',
+      actorType: 'ami',
+    });
+    const resorted = must(
+      await getConversationDetail(db, orgId, conversationId),
+      'resorted detail',
+    );
+    expect(resorted.lastPersonMove).toBeNull();
   });
 });

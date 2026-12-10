@@ -15,8 +15,10 @@ import {
   createAmiDecision,
   createAmiDraft,
   createAmiFacts,
+  getActiveDraft,
   getConversation,
   getPigeonholeById,
+  listMessages,
   listOrganizationsWithUnsorted,
   listUnsorted,
   markDraftSendAlone,
@@ -29,6 +31,15 @@ import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
 
 /** W-30: below this confidence Ami does not draft. */
 const CONFIDENCE_FLOOR = 60;
+
+/**
+ * How the pipeline was invoked (audit A-10): `arrival` is intake and the
+ * catch-up cron — the pipeline may act with the hole's full autonomy,
+ * including sending alone at Send. `ask` is the Ask-Ami button (W-25,
+ * W-37): the person asked for a starting point, so the draft fills the
+ * composer and never sends, whatever the hole's level.
+ */
+export type AnswerMode = 'arrival' | 'ask';
 
 export type AnswerResult =
   | { ok: true; outcome: 'sorted' | 'drafted' | 'sent_alone' | 'no_draft' | 'skipped' | 'paused' }
@@ -50,6 +61,66 @@ export function askAmiOutcome(
 }
 
 /**
+ * The words Ami reads (audit A-4, build-owner W-7): the conversation's
+ * subject plus the FULL thread as a transcript — every message in order,
+ * labeled by who wrote it. Sorting, lookups and drafts from the subject
+ * alone answered "What is your pricing?" with the subject "Pricing
+ * question" and none of the customer's actual words; drafting from the
+ * latest incoming message alone ignored a person's reply already in the
+ * thread — Ami promised a follow-up the team had already given.
+ */
+export async function conversationText(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+  subject: string,
+): Promise<string> {
+  const rows = await listMessages(db, organizationId, conversationId);
+  if (rows.length === 0) {
+    return subject;
+  }
+  const transcript = rows
+    .map((row) => {
+      const who =
+        row.direction === 'incoming'
+          ? 'Customer'
+          : row.sentByType === 'user'
+            ? 'Support person'
+            : 'Ami';
+      return `${who}: ${row.body}`;
+    })
+    .join('\n\n');
+  return `${subject}\n\n${transcript}`;
+}
+
+/**
+ * Attempt what Ami can first (W-4, W-22): ground a reply in whatever the
+ * connected tools return before drafting. One connector down downgrades
+ * the context; it does not stop the draft. Both reply paths — the intake
+ * pipeline and the visitor chat — gather facts through here, so a
+ * connector the chat path can use never depends on which edge asked.
+ */
+export async function gatherFacts(
+  ami: AmiModel,
+  conversationId: string,
+  query: string,
+): Promise<Array<{ source: string; text: string }>> {
+  const facts: Array<{ source: string; text: string }> = [];
+  for (const provider of ['stripe', 'github', 'notion'] as LookupProvider[]) {
+    try {
+      const found = await ami.lookup({ provider, query });
+      for (const fact of found) {
+        facts.push({ source: fact.provider, text: fact.summary });
+      }
+    } catch (error) {
+      // Reported, not swallowed: the draft proceeds on what it has.
+      console.warn(`ami answer: ${provider} lookup failed for ${conversationId}`, error);
+    }
+  }
+  return facts;
+}
+
+/**
  * Answer one conversation. Never throws on a model fault — the caller
  * (intake edge or cron) keeps going and the catch-up cron re-runs this
  * conversation when the model is back (W-33).
@@ -57,8 +128,9 @@ export function askAmiOutcome(
 export async function answerConversation(
   db: AnyDb,
   ami: AmiModel,
-  input: { organizationId: string; conversationId: string; now?: Date },
+  input: { organizationId: string; conversationId: string; now?: Date; mode?: AnswerMode },
 ): Promise<AnswerResult> {
+  const mode: AnswerMode = input.mode ?? 'arrival';
   const now = input.now ?? new Date();
   const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
   if (!conversationRow) {
@@ -70,7 +142,35 @@ export async function answerConversation(
   }
   // W-29: prices, contracts and legal matters always go to a person, and a
   // hole at Never Ami or No reply never gets a draft — whatever the level.
-  if (conversationRow.handoffReason || !amiMayDraft(parseAutonomyLevel(hole.autonomy))) {
+  // W-7, ask mode only: the person pressed "Ask Ami for a starting point"
+  // on a thread they own — including a handed-off one. Ami still refuses
+  // to SEND (mode 'ask' can never send alone below), but it drafts from
+  // the full thread — the person's own reply included — instead of
+  // refusing and leaving them with nothing. Arrival mode keeps the
+  // absolute refusal: nothing Ami does on arrival may touch a handoff.
+  const handoffOrForbidden =
+    conversationRow.handoffReason || !amiMayDraft(parseAutonomyLevel(hole.autonomy));
+  if (mode === 'arrival' && handoffOrForbidden) {
+    return { ok: true, outcome: 'skipped' };
+  }
+  // A-5: taken-over state — a person pressed "Take it from here", so Ami
+  // stands down on this conversation entirely: no re-sort, no draft, no
+  // send. The person owns the reply until they say otherwise.
+  if (conversationRow.amiTakenOverAt) {
+    return { ok: true, outcome: 'skipped' };
+  }
+  // A-5: a reply already inside its 10-second undo window is on its way
+  // out under a person's approval. A new draft here would set it aside —
+  // the screen said Sent, and nothing would ever go out.
+  const activeDraft = await getActiveDraft(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+  });
+  if (
+    activeDraft?.status === 'pending_send' &&
+    activeDraft.undoDeadline &&
+    activeDraft.undoDeadline > now
+  ) {
     return { ok: true, outcome: 'skipped' };
   }
   // The leash (W-9, W-10): Ami works only after setup released it.
@@ -92,10 +192,16 @@ export async function answerConversation(
   }
   let confidence: number;
   let sortedIntoId: string;
+  const text = await conversationText(
+    db,
+    input.organizationId,
+    conversationRow.id,
+    conversationRow.subject,
+  );
   try {
     const outcome = await ami.sort({
       conversationId: conversationRow.id,
-      text: conversationRow.subject,
+      text,
     });
     confidence = outcome.confidence;
     sortedIntoId = outcome.pigeonholeId;
@@ -156,29 +262,14 @@ export async function answerConversation(
   }
   try {
     // Facts first (W-22): whatever the lookups return grounds the draft.
-    const facts: Array<{ source: string; text: string }> = [];
-    for (const provider of ['stripe', 'github', 'notion'] as LookupProvider[]) {
-      try {
-        const found = await ami.lookup({
-          provider,
-          query: conversationRow.subject,
-        });
-        for (const fact of found) {
-          facts.push({ source: fact.provider, text: fact.summary });
-        }
-      } catch (error) {
-        // One connector down downgrades the context; it does not stop the
-        // draft. The failure is reported, not swallowed.
-        console.warn(`ami answer: ${provider} lookup failed for ${conversationRow.id}`, error);
-      }
-    }
+    const facts = await gatherFacts(ami, conversationRow.id, text);
 
     // W-44: the rules are read here, per draft — a rule added a moment ago
     // binds this draft, with nothing cached between messages.
     const rules = await listHouseRules(db, input.organizationId);
     const draftOutcome = await ami.draft({
       conversationId: conversationRow.id,
-      text: conversationRow.subject,
+      text,
       context: facts.map((fact) => ({
         provider: fact.source as LookupProvider,
         summary: fact.text,
@@ -203,11 +294,14 @@ export async function answerConversation(
         action: 'drafted',
         actorType: 'ami',
       });
-      if (amiSendsAlone(autonomy)) {
+      if (amiSendsAlone(autonomy) && mode === 'arrival') {
         // W-28: at Send, Ami sends alone — no person taps anything first.
         // The pending-send stamp and the decision record ride the same
         // transaction: a sent_alone draft without its decision is a send
-        // nobody can account for.
+        // nobody can account for. A-10: the Ask-Ami button never lands
+        // here — its `ask` mode falls through to a plain draft that fills
+        // the composer and waits for the person, whatever the level
+        // (W-25, W-37).
         await markDraftSendAlone(tx, {
           organizationId: input.organizationId,
           draftId: created.id,

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The queue page's edges, stubbed so prerender runs without a request scope.
 vi.mock('next/navigation', () => ({
@@ -25,8 +25,12 @@ vi.mock('@/core/conversations/queue', () => ({
   listPigeonholeRows: async () => [],
   countInboxRows: async () => 0,
   countPigeonholeRows: async () => 0,
-  countWorkspaceConversations: async () => 0,
+  // The workspace's conversation total decides day one (woc_empty1); tests
+  // that need the established-workspace states move it off zero.
+  countWorkspaceConversations: async () => state.workspaceConversations,
 }));
+
+const state = vi.hoisted(() => ({ workspaceConversations: 0 }));
 // The over-limit notice (W-67) reads the workspace's meter; a Fledgling
 // subscription far under the limit keeps the notice out of these renders.
 vi.mock('@/data-access/billing', () => ({
@@ -44,12 +48,12 @@ vi.mock('@/core/inbox/data', () => ({
  * same way SiteFooter.test.ts renders a server page. Returns the HTML
  * string, so a test can prove the list renders without a banner above it.
  */
-async function renderQueuePage(): Promise<string> {
+async function renderQueuePage(hole: 'all' | 'bug' = 'all', filter?: string): Promise<string> {
   const { default: QueuePage } = await import('./page');
   const { prelude } = await prerender(
     createElement(QueuePage, {
-      params: Promise.resolve({ hole: 'all' }),
-      searchParams: Promise.resolve({}),
+      params: Promise.resolve({ hole }),
+      searchParams: Promise.resolve(filter ? { filter } : {}),
     }),
   );
   let html = '';
@@ -61,6 +65,31 @@ async function renderQueuePage(): Promise<string> {
   }
   return html;
 }
+
+// The Dec 10 retest: an empty pigeonhole has no filter to fail to match,
+// so the All filter names the hole ('No mail in Bug yet.') instead of the
+// generic filter words, matching the sidebar's empty-hole words.
+describe('the empty pigeonhole queue on the All filter', () => {
+  beforeEach(() => {
+    state.workspaceConversations = 0;
+  });
+
+  it('names the hole instead of the filter words', async () => {
+    // Past day one: the workspace holds mail elsewhere, the hole holds none.
+    state.workspaceConversations = 5;
+    const html = await renderQueuePage('bug');
+
+    expect(html).toContain('No mail in Bug yet.');
+    expect(html).not.toContain('No conversations match this filter yet.');
+  });
+
+  it('keeps the day-one checklist for a workspace with no mail at all', async () => {
+    const html = await renderQueuePage('bug');
+
+    // woc_empty1: day one outranks the hole's empty words on every queue.
+    expect(html).toContain('Your inbox is ready');
+  });
+});
 
 // The fidelity sweep (answer.html's inbox states) draws no hunch banner on
 // the inbox list: hunches belong to the Flocks screen alone (flock.html).

@@ -56,6 +56,8 @@ export interface AmiScreenProps {
   pausedAt: Date | null;
   stats: AmiStatsView;
   activity: AmiActivityView[];
+  /** Person rows (CK-4) — the "What the team did" section, empty when none. */
+  teamActivity: AmiActivityView[];
   autonomy: AmiAutonomyView[];
   connectors: AmiConnectorView[];
   rules: AmiRuleView[];
@@ -88,6 +90,7 @@ export function AmiScreen({
   pausedAt,
   stats,
   activity,
+  teamActivity,
   autonomy,
   connectors,
   rules,
@@ -161,6 +164,29 @@ export function AmiScreen({
             ))
           )}
         </section>
+
+        {teamActivity.length > 0 ? (
+          <section aria-label="What the team did" className="pg-card ami-log">
+            <div className="ami-log-head">
+              <h2>What the team did</h2>
+              <span className="ami-log-note">Every step is logged</span>
+            </div>
+            {teamActivity.map((row) => (
+              <div key={row.id} className="ami-log-row">
+                <span className="pg-row-time ami-log-time">{row.time}</span>
+                <span className="ami-log-words">
+                  <span className="ami-log-headline">{row.headline}</span>
+                  {row.evidence ? (
+                    <span className="ami-log-context">{row.evidence}</span>
+                  ) : row.context ? (
+                    <span className="ami-log-context">{row.context}</span>
+                  ) : null}
+                </span>
+                <Chip tone={row.chip.tone}>{row.chip.words}</Chip>
+              </div>
+            ))}
+          </section>
+        ) : null}
 
         <div className="ami-side">
           <div className="ami-autonomy">

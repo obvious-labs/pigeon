@@ -162,7 +162,7 @@ export default async function FlockDetailPage({
   const shownMembers = members.slice(0, 6);
 
   return (
-    <main className="fl-page">
+    <section className="fl-page">
       <header className="fl-detail-head">
         <div className="fl-detail-words">
           <nav aria-label="Breadcrumb" className="fl-crumb">
@@ -361,6 +361,6 @@ export default async function FlockDetailPage({
           </section>
         </div>
       </div>
-    </main>
+    </section>
   );
 }

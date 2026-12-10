@@ -179,6 +179,24 @@ export async function listCustomerEarlierConversations(
   });
 }
 
+/** The marker domain of the synthetic visitor email (C-6): not a real host. */
+const CHAT_VISITOR_EMAIL_MARKER = '@chat.pigeon.invalid';
+
+/** The synthetic email the visitor upsert starts from (C-6). */
+export function chatVisitorEmail(visitorToken: string): string {
+  return `chat-visitor-${visitorToken}${CHAT_VISITOR_EMAIL_MARKER}`;
+}
+
+/**
+ * Whether the email is an anonymous chat visitor's marker rather than a
+ * real address: such a customer is known only once they leave a real
+ * email (attachVisitorEmail replaces the marker). A missing email is
+ * treated the same way — nothing about the person is known.
+ */
+export function isAnonymousChatVisitorEmail(email: string | null | undefined): boolean {
+  return email === null || email === undefined || email.endsWith(CHAT_VISITOR_EMAIL_MARKER);
+}
+
 export async function upsertVisitorCustomer(
   db: AnyDb,
   organizationId: string,
@@ -188,7 +206,7 @@ export async function upsertVisitorCustomer(
   // visitor always resolves to one customer row (Postgres does not treat
   // NULL emails as duplicates). attachVisitorEmail replaces it when the
   // visitor gives a real address.
-  const syntheticEmail = `chat-visitor-${visitorToken}@chat.pigeon.invalid`;
+  const syntheticEmail = chatVisitorEmail(visitorToken);
   const rows = await db
     .insert(customer)
     .values({

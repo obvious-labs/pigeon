@@ -24,6 +24,22 @@ export function hunchDismissedNotice(sampleSize: number): string {
 /** Ami never raises that hunch again (K-2); the words say so once. */
 export const HUNCH_DISMISSED_FOREVER = 'Ami will not raise this hunch again.';
 
+/**
+ * The hunch banner's second line (K-2). "Teams" names the senders only
+ * when every counted message came from a known, connected identity —
+ * email, Slack, a signed-in customer. Anonymous chat visitors are never
+ * called teams (the Dec 10 retest's second rule): the neutral word
+ * "visitors" covers every other sample.
+ */
+export function hunchBannerLine(
+  sampleSize: number,
+  subject: string,
+  allKnownIdentities: boolean,
+): string {
+  const who = allKnownIdentities ? 'different teams' : 'different visitors';
+  return `"${subject}" from ${sampleSize} ${who}.`;
+}
+
 /** After "Make it a flock" (the prototype's flocks-hunch-made state). */
 export function flockMadeNotice(title: string, people: number): string {
   return `Flock made: "${title}", with ${people} people. It's in the air below.`;

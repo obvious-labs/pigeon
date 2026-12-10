@@ -19,6 +19,8 @@ import {
   updatePigeonhole,
 } from '@/data-access/ami';
 import type { AnyDb } from '@/data-access/types';
+import { and, eq } from 'drizzle-orm';
+import { pigeonhole } from '@/db/schema';
 
 /** The autonomy levels the settings dialogs offer (W-45, W-46). */
 export const AUTONOMY_LEVELS = ['draft_only', 'ask_first', 'send'] as const;
@@ -377,6 +379,24 @@ export async function editPigeonhole(
   // A reserved behavior (Never Ami, No reply) is not a level the dialog
   // offers; the edit keeps whatever the hole already had.
   const autonomy = isReservedAutonomy(input.autonomy) ? undefined : input.autonomy;
+  // CK-4: the log line says what actually changed. The old row decides —
+  // an autonomy-only edit must not read "edited … by the new description".
+  const existing = await db
+    .select()
+    .from(pigeonhole)
+    .where(
+      and(
+        eq(pigeonhole.organizationId, input.organizationId),
+        eq(pigeonhole.id, input.pigeonholeId),
+      ),
+    );
+  const before = existing[0];
+  if (!before) {
+    throw new Error(`no pigeonhole ${input.pigeonholeId} in workspace ${input.organizationId}`);
+  }
+  const descriptionChanged = before.description !== input.description.trim();
+  const nameChanged = before.name !== name;
+  const autonomyChanged = autonomy !== undefined && before.autonomy !== autonomy;
   // The edit and its log line commit together or not at all.
   await db.transaction(async (tx) => {
     // The Edit dialog submits the level on every save (CK-2 retest, Dec
@@ -399,11 +419,26 @@ export async function editPigeonhole(
             ...(current === null || current !== autonomy ? { tuned: true } : {}),
           }),
     });
+    const sentences: string[] = [];
+    if (descriptionChanged) {
+      sentences.push(`Pigeonhole ${name} edited. Ami sorts new messages by the new description.`);
+    }
+    if (autonomyChanged && autonomy !== undefined) {
+      sentences.push(`Autonomy for ${name} set to ${autonomyLabel(autonomy)}.`);
+    }
+    if (nameChanged) {
+      sentences.push(`Pigeonhole ${before.name} renamed to ${name}.`);
+    }
+    if (sentences.length === 0) {
+      // Only the destination changed (or nothing did): the line names the
+      // routing, not a description edit that never happened.
+      sentences.push(`Pigeonhole ${name} edited.`);
+    }
     await recordActivity(tx, {
       organizationId: input.organizationId,
       conversationId: null,
       action: 'edited',
-      detail: `Pigeonhole ${name} edited. Ami sorts new messages by the new description.`,
+      detail: sentences.join(' '),
       actorType: input.userId ? 'user' : 'ami',
       actorUserId: input.userId,
     });

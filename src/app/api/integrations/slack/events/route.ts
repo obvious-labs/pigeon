@@ -49,6 +49,7 @@ export async function POST(request: Request): Promise<Response> {
           organizationId: outcome.organizationId,
           conversationId: outcome.conversationId,
           messageText: event.text,
+          channel: 'slack',
         });
       } catch (error) {
         console.error('flock auto-join failed.', error);

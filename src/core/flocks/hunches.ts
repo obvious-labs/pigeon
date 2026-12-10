@@ -17,6 +17,9 @@ import {
   upsertHunch,
 } from '@/data-access/flocks';
 import type { AnyDb } from '@/data-access/types';
+import { isAnonymousChatVisitorEmail } from '@/data-access/customers';
+import { listConversationIdentities } from '@/data-access/flocks';
+import { isWidgetStarterTap } from '@/core/conversations/widget-starters';
 import { fingerprintFromText, isHunchWorthy } from './fingerprint';
 
 /**
@@ -67,6 +70,14 @@ export async function clusterHunches(
   const rows = await listIncomingMessagesSince(db, input.organizationId, since);
   const groups = new Map<string, { customers: Set<string>; conversationIds: string[] }>();
   for (const row of rows) {
+    // A suggested-starter tap is not a customer-written message (the
+    // retest's first rule): it adds no evidence to any group, so taps
+    // neither raise a hunch nor pad one's sample. Only a chat message
+    // can be a tap — the starters are the widget's own words — so the
+    // same sentence typed into an email still counts as written.
+    if (row.channel === 'chat' && isWidgetStarterTap(row.body)) {
+      continue;
+    }
     const fingerprint = fingerprintFromText(row.body);
     if (!fingerprint) {
       continue;
@@ -105,6 +116,25 @@ export async function clusterHunches(
     raised.push(hunch.fingerprint);
   }
   return { raised: raised.length > 0, fingerprints: raised };
+}
+
+/**
+ * Whether every identity behind a hunch's sample is known and connected —
+ * email, Slack or a signed-in customer, not an anonymous chat visitor's
+ * marker row. This is the retest's second rule's fact, not its words: the
+ * banner's line picks the word from it (hunchBannerLine), and an empty
+ * sample counts as anonymous, the neutral word's side.
+ */
+export async function hunchSampleIsAllKnownIdentities(
+  db: AnyDb,
+  organizationId: string,
+  conversationIds: string[],
+): Promise<boolean> {
+  const identities = await listConversationIdentities(db, organizationId, conversationIds);
+  return (
+    identities.length > 0 &&
+    identities.every((row) => !isAnonymousChatVisitorEmail(row.customerEmail))
+  );
 }
 
 /** "Not related" (K-2): the hunch is dismissed and never raised again. */

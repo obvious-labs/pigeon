@@ -18,11 +18,17 @@ describe('the Ami model double', () => {
     // The C-1 re-walk's exact subjects: both must reach Billing, the seed
     // row's hole, not the first hole in the list (Bug).
     const ami = createAmiDouble({ pigeonholes: seedHoles() });
+    // CK-12: the sort outcome carries the reason the panel shows; the stems
+    // are the double's real tokenizer output.
     await expect(
       ami.sort({ conversationId: 'c1', text: 'Duplicate charge on my November invoice' }),
-    ).resolves.toEqual({ pigeonholeId: 'ph-billing', confidence: 95 });
+    ).resolves.toEqual({
+      pigeonholeId: 'ph-billing',
+      confidence: 95,
+      reason: 'It mentions charg, invoic.',
+    });
     await expect(ami.sort({ conversationId: 'c1', text: 'You charged me twice' })).resolves.toEqual(
-      { pigeonholeId: 'ph-billing', confidence: 95 },
+      { pigeonholeId: 'ph-billing', confidence: 95, reason: 'It mentions charg.' },
     );
   });
 
@@ -41,6 +47,7 @@ describe('the Ami model double', () => {
     await expect(ami.sort({ conversationId: 'c1', text: 'hello there' })).resolves.toEqual({
       pigeonholeId: 'ph-bug',
       confidence: 95,
+      reason: 'Nothing in it matches a pigeonhole, so it lands in the first one.',
     });
   });
 
@@ -73,6 +80,7 @@ describe('the Ami model double', () => {
     await expect(ami.sort({ conversationId: 'c1', text: 'anything' })).resolves.toEqual({
       pigeonholeId: 'how-to',
       confidence: 95,
+      reason: 'Nothing in it matches a pigeonhole, so it lands in the first one.',
     });
   });
 

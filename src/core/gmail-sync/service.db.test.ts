@@ -377,7 +377,7 @@ describe('gmail history sync (PGlite)', () => {
         adapter: mailbox.adapter,
       });
 
-      expect(result).toEqual({ ran: true, imported: 1, skipped: 0 });
+      expect(result).toEqual({ ran: true, imported: 1, skipped: 0, completed: true });
       expect(mailbox.log).toContain('window:7');
       // The window query asked for the chosen days, nothing wider.
       expect(mailbox.log).not.toContain('window:30');
@@ -418,7 +418,7 @@ describe('gmail history sync (PGlite)', () => {
         adapter: mailbox.adapter,
       });
 
-      expect(result).toEqual({ ran: true, imported: 2, skipped: 0 });
+      expect(result).toEqual({ ran: true, imported: 2, skipped: 0, completed: true });
       expect(mailbox.log).toContain('window:30');
       expect((await db.select().from(message)).length).toBe(2);
     });
@@ -436,7 +436,7 @@ describe('gmail history sync (PGlite)', () => {
         adapter: mailbox.adapter,
       });
 
-      expect(result).toEqual({ ran: false, imported: 0, skipped: 0 });
+      expect(result).toEqual({ ran: false, imported: 0, skipped: 0, completed: true });
       expect((await db.select().from(message)).length).toBe(0);
       const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
       expect(rows[0]?.gmailHistoryId).toBeNull();
@@ -457,7 +457,7 @@ describe('gmail history sync (PGlite)', () => {
       const first = await runPastMailBackfill(db, orgId, 'last_7_days', {
         adapter: mailbox.adapter,
       });
-      expect(first).toEqual({ ran: true, imported: 2, skipped: 0 });
+      expect(first).toEqual({ ran: true, imported: 2, skipped: 0, completed: true });
 
       // The re-callable action's second save (or a crashed first run's
       // retry) re-lists the window; every id is already stored, so the
@@ -465,7 +465,7 @@ describe('gmail history sync (PGlite)', () => {
       const second = await runPastMailBackfill(db, orgId, 'last_7_days', {
         adapter: mailbox.adapter,
       });
-      expect(second).toEqual({ ran: true, imported: 0, skipped: 2 });
+      expect(second).toEqual({ ran: true, imported: 0, skipped: 2, completed: true });
       expect((await db.select().from(message)).length).toBe(2);
       expect((await db.select().from(conversation)).length).toBe(2);
     });
@@ -482,7 +482,7 @@ describe('gmail history sync (PGlite)', () => {
       const backfill = await runPastMailBackfill(db, orgId, 'last_7_days', {
         adapter: mailbox.adapter,
       });
-      expect(backfill).toEqual({ ran: true, imported: 1, skipped: 0 });
+      expect(backfill).toEqual({ ran: true, imported: 1, skipped: 0, completed: true });
       // The cursor initialized to the mailbox's current history id before
       // the import, so mail arriving DURING the backfill is the sync's.
       mailbox.deliver(
@@ -501,7 +501,7 @@ describe('gmail history sync (PGlite)', () => {
       const rerun = await runPastMailBackfill(db, orgId, 'last_7_days', {
         adapter: mailbox.adapter,
       });
-      expect(rerun).toEqual({ ran: true, imported: 0, skipped: 2 });
+      expect(rerun).toEqual({ ran: true, imported: 0, skipped: 2, completed: true });
       expect((await db.select().from(message)).length).toBe(2);
 
       // And the two paths RACING on one id end as one row: the sync replays
@@ -547,7 +547,7 @@ describe('gmail history sync (PGlite)', () => {
       const mailbox = fakeMailbox('700');
       const backfill = vi
         .fn<typeof runPastMailBackfill>()
-        .mockResolvedValue({ ran: true, imported: 0, skipped: 0 });
+        .mockResolvedValue({ ran: true, imported: 0, skipped: 0, completed: true });
 
       await savePastMailChoice(db, {
         organizationId: orgId,
@@ -775,6 +775,99 @@ describe('gmail history sync (PGlite)', () => {
         .from(connector)
         .where(eq(connector.id, 'cnx-gmail-birdseed'));
       expect(marked[0]?.gmailBackfillRanAt).not.toBeNull();
+    });
+
+    it('a pass the budget stops releases the claim; the next cycle completes the remaining window and stamps once (the 2026-12-09 incident)', async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      await seedConsumedWorkspace('last_7_days', now);
+      const mailbox = fakeMailbox('100');
+      // The incident's shape: a window the deployed rerun only got its
+      // newest prefix through before its function was hard-killed —
+      // 39 ids, 9 stored, the marker left set, the rest silently lost.
+      mailbox.deliver('g-inc-1', 'g-t1', 'Newest window mail.', '2026-12-08T12:00:00.000Z');
+      mailbox.deliver('g-inc-2', 'g-t2', 'Middle window mail.', '2026-12-05T12:00:00.000Z');
+      mailbox.deliver('g-inc-3', 'g-t3', 'Oldest window mail.', '2026-12-03T12:00:00.000Z');
+
+      // Cycle 1: the per-run budget stops the pass after one message.
+      // The claim is RELEASED — a partially imported window never keeps
+      // its marker, so the next cycle can re-claim and continue.
+      await syncGmailWorkspace(db, orgId, {
+        adapter: mailbox.adapter,
+        now,
+        maxMessages: 1,
+      });
+      const mid = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(mid[0]?.gmailBackfillRanAt).toBeNull();
+      const partial = await db.select().from(message);
+      expect(partial.map((row) => row.externalMessageId)).toEqual(['g-inc-1']);
+
+      // Cycle 2: re-claims, finishes the remaining window, stamps once.
+      await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+      const stored = await db.select().from(message);
+      expect(stored.map((row) => row.externalMessageId).sort()).toEqual([
+        'g-inc-1',
+        'g-inc-2',
+        'g-inc-3',
+      ]);
+      const done = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      // A completion stamp, never the in-flight sentinel.
+      expect(done[0]?.gmailBackfillRanAt?.getTime()).toBeGreaterThan(0);
+
+      // Cycle 3: the stamp is terminal — the window is not listed again.
+      await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+      expect(mailbox.log.filter((entry) => entry === 'window:7')).toHaveLength(2);
+      expect((await db.select().from(message)).length).toBe(3);
+    });
+
+    it('a hard kill between claim and stamp leaves a re-claimable sentinel — the next cycle recovers', async () => {
+      const now = new Date('2026-12-09T12:00:00.000Z');
+      await seedConsumedWorkspace('last_7_days', now);
+      const mailbox = fakeMailbox('100');
+      mailbox.deliver('g-kill-1', 'g-t1', 'Died mid-window.', '2026-12-05T12:00:00.000Z');
+      mailbox.deliver('g-kill-2', 'g-t2', 'Never fetched that cycle.', '2026-12-03T12:00:00.000Z');
+      // The hard kill's wake: the claim committed (the in-flight sentinel)
+      // and the process died before any cleanup could run — the catch that
+      // releases the claim never fired. (The pre-fix code left a real
+      // claim timestamp here, which stranded the marker permanently; that
+      // state is healed by migration 0023, see rearm-backfill-claims.)
+      await db
+        .update(connector)
+        .set({ gmailBackfillRanAt: new Date(0) })
+        .where(eq(connector.id, 'cnx-gmail-birdseed'));
+
+      await syncGmailWorkspace(db, orgId, { adapter: mailbox.adapter, now });
+
+      // The next cycle re-claimed over the dead sentinel and finished the
+      // window, stamping the real completion time.
+      const stored = await db.select().from(message);
+      expect(stored.map((row) => row.externalMessageId).sort()).toEqual(['g-kill-1', 'g-kill-2']);
+      const done = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(done[0]?.gmailBackfillRanAt?.getTime()).toBeGreaterThan(0);
+    });
+
+    it('a save-path pass the budget stops releases the marker instead of stamping it', async () => {
+      const mailbox = fakeMailbox('700');
+      mailbox.deliver('g-save-1', 'g-t1', 'First window mail.', '2026-12-03T12:00:00.000Z');
+      const backfill = vi
+        .fn<typeof runPastMailBackfill>()
+        .mockResolvedValue({ ran: true, imported: 0, skipped: 0, completed: false });
+
+      await savePastMailChoice(db, {
+        organizationId: orgId,
+        choice: 'last_7_days',
+        mode: 'production',
+        backfill,
+      });
+
+      expect(backfill).toHaveBeenCalledTimes(1);
+      // An incomplete pass never stamps — the sync cycle's rerun finishes
+      // the window once setup is finished.
+      const rows = await db.select().from(connector).where(eq(connector.id, 'cnx-gmail-birdseed'));
+      expect(rows[0]?.gmailBackfillRanAt).toBeNull();
+      // The choice itself still persisted: the user's click is not lost.
+      const orgs = await db.select().from(organization).where(eq(organization.id, orgId));
+      expect(orgs[0]?.setupPastMailChoices).toBe('last_7_days');
+      expect(orgs[0]?.setupStep).toBe(2);
     });
   });
 });

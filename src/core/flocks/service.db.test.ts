@@ -6,6 +6,7 @@ import {
   checkFlockLandings,
   clusterHunches,
   dismissHunchForever,
+  hunchSampleIsAllKnownIdentities,
   landFlock,
   linkIssue,
   makeFlockFromHunch,
@@ -14,6 +15,7 @@ import {
   sendFlockUpdate,
   setReturnFlight,
 } from './service';
+import { hunchBannerLine } from './copy';
 import { fingerprintFromText } from './fingerprint';
 import {
   createFlock,
@@ -182,6 +184,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: first,
       messageText: "can't paste images in the new editor",
+      channel: 'gmail',
     });
     expect(joined?.flockId).toBe(flock.id);
 
@@ -190,6 +193,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: first,
       messageText: 'still broken, pasting an image does nothing',
+      channel: 'gmail',
     });
     expect(joinedAgain).toBeUndefined();
 
@@ -206,6 +210,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: second,
       messageText: "can't paste images",
+      channel: 'gmail',
     });
     expect(joinedSecond?.flockId).toBe(flock.id);
 
@@ -222,6 +227,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: third,
       messageText: 'Dark mode, please',
+      channel: 'gmail',
     });
     expect(joinedThird).toBeUndefined();
   });
@@ -277,6 +283,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: myOrgId,
       conversationId: nell,
       messageText: 'the mobile app crashes on launch for me',
+      channel: 'gmail',
     });
     expect(joined?.flockId).toBe(made.flockId);
     const afterFirst = await listFlockMembers(t.db, myOrgId, made.flockId);
@@ -307,6 +314,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
         organizationId: myOrgId,
         conversationId: next,
         messageText: text,
+        channel: 'gmail',
       });
     }
     const afterThird = await listFlockMembers(t.db, myOrgId, made.flockId);
@@ -393,11 +401,13 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'Dark mode, please, my eyes hurt',
+      channel: 'gmail',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,
       conversationId: viktor,
       messageText: 'dark mode please',
+      channel: 'gmail',
     });
 
     const result = await landFlock(t.db, connectors, {
@@ -444,6 +454,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'export stalls on big workspaces',
+      channel: 'gmail',
     });
     await setReturnFlight(t.db, {
       organizationId: orgId,
@@ -503,11 +514,13 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'webhooks retry forever',
+      channel: 'gmail',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,
       conversationId: viktor,
       messageText: 'webhooks retry forever',
+      channel: 'gmail',
     });
 
     const result = await landFlock(t.db, connectors, {
@@ -561,11 +574,13 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'safari exports are blank',
+      channel: 'gmail',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,
       conversationId: viktor,
       messageText: 'safari exports are blank',
+      channel: 'gmail',
     });
 
     // The checker's lever (decision 0010): the email provider is down.
@@ -665,6 +680,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'avatar uploads fail',
+      channel: 'gmail',
     });
 
     // The checker's lever: the linked issue's fix is marked shipped, then
@@ -855,11 +871,13 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'search returns stale results',
+      channel: 'gmail',
     });
     await autoJoinFlock(t.db, {
       organizationId: orgId,
       conversationId: viktor,
       messageText: 'search returns stale results',
+      channel: 'gmail',
     });
 
     const landed = await landFlock(t.db, connectors, {
@@ -933,6 +951,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
       conversationId: nell,
       messageText: 'dark mode please',
+      channel: 'gmail',
     });
 
     const sent = await sendFlockUpdate(t.db, connectors, {
@@ -968,5 +987,182 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     expect(
       threadAfter.filter((row) => row.direction === 'outgoing' && row.body.startsWith('Hi Nell,')),
     ).toHaveLength(2);
+  });
+
+  describe('starter taps and anonymous visitors (todo_9ZUL3BxR)', () => {
+    // A dedicated organization: the tap and evidence counts below assume
+    // a workspace whose only traffic is what this test seeds.
+    let tapOrgId: string;
+    let tapHoleId: string;
+
+    beforeAll(async () => {
+      const org = await t.db.insert(organization).values(buildOrganization()).returning();
+      tapOrgId = org[0]!.id;
+      const hole = await t.db
+        .insert(pigeonhole)
+        .values(buildPigeonhole({ organizationId: tapOrgId }))
+        .returning();
+      tapHoleId = hole[0]!.id;
+    });
+
+    /** The widget's first suggested starter, tapped verbatim. */
+    const TAPPED_STARTER = 'I have a question about billing';
+
+    /**
+     * One anonymous chat visitor tapping a starter: a chat-visitor
+     * customer row (the upsert's synthetic email shape) whose incoming
+     * chat message is the starter's exact words.
+     */
+    async function seedStarterTap(n: number): Promise<string> {
+      return seedConversation(t, {
+        organizationId: tapOrgId,
+        pigeonholeId: tapHoleId,
+        customerName: `Chat visitor ${n}`,
+        customerEmail: `chat-visitor-token-${n}@chat.pigeon.invalid`,
+        channel: 'chat',
+        body: TAPPED_STARTER,
+      });
+    }
+
+    it('does not raise a hunch from five identical starter taps', async () => {
+      for (let n = 1; n <= 5; n += 1) {
+        await seedStarterTap(n);
+      }
+      const clustered = await clusterHunches(t.db, { organizationId: tapOrgId });
+      // Five taps are not five written reports: no hunch may gather.
+      expect(clustered.raised).toBe(false);
+      expect(await listOpenHunches(t.db, tapOrgId)).toHaveLength(0);
+    });
+
+    it('does not auto-join an open flock from a starter tap', async () => {
+      const flock = await createFlock(t.db, {
+        organizationId: tapOrgId,
+        title: 'Billing questions',
+        fingerprint: fingerprintFromText(TAPPED_STARTER),
+      });
+      const joined = await autoJoinFlock(t.db, {
+        organizationId: tapOrgId,
+        conversationId: await seedStarterTap(6),
+        messageText: TAPPED_STARTER,
+        channel: 'chat',
+      });
+      expect(joined).toBeUndefined();
+      const members = await listFlockMembers(t.db, tapOrgId, flock.id);
+      expect(members).toHaveLength(0);
+    });
+
+    it('counts only the written messages when taps and real reports mix', async () => {
+      const mixedOrg = await t.db.insert(organization).values(buildOrganization()).returning();
+      const mixedOrgId = mixedOrg[0]!.id;
+      const mixedHole = await t.db
+        .insert(pigeonhole)
+        .values(buildPigeonhole({ organizationId: mixedOrgId }))
+        .returning();
+      const mixedHoleId = mixedHole[0]!.id;
+      // Two written reports: below the threshold on their own.
+      for (const name of ['Ada Lin', 'Marco Diaz']) {
+        await seedConversation(t, {
+          organizationId: mixedOrgId,
+          pigeonholeId: mixedHoleId,
+          customerName: name,
+          customerEmail: `${name.split(' ')[0]!.toLowerCase()}-mixed@walkthrough.example`,
+          channel: 'gmail',
+          body: 'I have a question about billing',
+        });
+      }
+      for (let n = 7; n <= 9; n += 1) {
+        await seedConversation(t, {
+          organizationId: mixedOrgId,
+          pigeonholeId: mixedHoleId,
+          customerName: `Chat visitor ${n}`,
+          customerEmail: `chat-visitor-token-${n}@chat.pigeon.invalid`,
+          channel: 'chat',
+          body: TAPPED_STARTER,
+        });
+      }
+      const below = await clusterHunches(t.db, { organizationId: mixedOrgId });
+      // Two real messages plus three taps: the taps add no evidence, so
+      // the hunch threshold is not met.
+      expect(below.raised).toBe(false);
+
+      // A third written report carries the group over the threshold on
+      // its own, and the sample counts people, not taps: three.
+      await seedConversation(t, {
+        organizationId: mixedOrgId,
+        pigeonholeId: mixedHoleId,
+        customerName: 'Selin Aksoy',
+        customerEmail: 'selin-mixed@walkthrough.example',
+        channel: 'gmail',
+        body: 'I have a question about billing',
+      });
+      const at = await clusterHunches(t.db, { organizationId: mixedOrgId });
+      expect(at.raised).toBe(true);
+      let open = await listOpenHunches(t.db, mixedOrgId);
+      expect(open).toHaveLength(1);
+      // The sample counts people, not taps: three written reports, all
+      // from known identities, so the honest word is teams.
+      expect(open[0]!.customerCount).toBe(3);
+      expect(open[0]!.sampleSize).toBe(3);
+      const knownSample = open[0]!.sampleConversationIds ?? [];
+      expect(await hunchSampleIsAllKnownIdentities(t.db, mixedOrgId, knownSample)).toBe(true);
+      expect(hunchBannerLine(open[0]!.sampleSize, open[0]!.fingerprint, true)).toContain(
+        'from 3 different teams.',
+      );
+
+      // A fourth person joins by typing in the chat — the same content
+      // words, so the same fingerprint, but not the starter's exact
+      // string, so it is a written sentence, not a tap — and they are an
+      // anonymous visitor. The refreshed sample mixes known identities
+      // with an anonymous one, so the neutral word covers it: never teams.
+      await seedConversation(t, {
+        organizationId: mixedOrgId,
+        pigeonholeId: mixedHoleId,
+        customerName: 'Chat visitor 10',
+        customerEmail: 'chat-visitor-token-10@chat.pigeon.invalid',
+        channel: 'chat',
+        body: 'I have a question about billing!',
+      });
+      await clusterHunches(t.db, { organizationId: mixedOrgId });
+      open = await listOpenHunches(t.db, mixedOrgId);
+      expect(open).toHaveLength(1);
+      expect(open[0]!.customerCount).toBe(4);
+      const mixedSample = open[0]!.sampleConversationIds ?? [];
+      const allKnown = await hunchSampleIsAllKnownIdentities(t.db, mixedOrgId, mixedSample);
+      expect(allKnown).toBe(false);
+      const line = hunchBannerLine(open[0]!.sampleSize, open[0]!.fingerprint, allKnown);
+      expect(line).not.toContain('teams');
+      expect(line).toContain('from 4 different visitors.');
+    });
+
+    it('says teams only when every sample identity is known (todo_9ZUL3BxR)', async () => {
+      const knownOrg = await t.db.insert(organization).values(buildOrganization()).returning();
+      const knownOrgId = knownOrg[0]!.id;
+      const knownHole = await t.db
+        .insert(pigeonhole)
+        .values(buildPigeonhole({ organizationId: knownOrgId }))
+        .returning();
+      for (const email of ['ada@lumen.example', 'marco@acme.example', 'selin@vh.example']) {
+        await seedConversation(t, {
+          organizationId: knownOrgId,
+          pigeonholeId: knownHole[0]!.id,
+          customerName: email.split('@')[0]!,
+          customerEmail: email,
+          channel: 'gmail',
+          body: 'the mobile app crashes on launch',
+        });
+      }
+      const clustered = await clusterHunches(t.db, { organizationId: knownOrgId });
+      expect(clustered.raised).toBe(true);
+      const open = await listOpenHunches(t.db, knownOrgId);
+      const allKnown = await hunchSampleIsAllKnownIdentities(
+        t.db,
+        knownOrgId,
+        open[0]!.sampleConversationIds ?? [],
+      );
+      expect(allKnown).toBe(true);
+      expect(hunchBannerLine(open[0]!.sampleSize, open[0]!.fingerprint, allKnown)).toContain(
+        'from 3 different teams.',
+      );
+    });
   });
 });
