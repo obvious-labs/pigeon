@@ -17,6 +17,7 @@ import {
 } from '@/data-access/flocks';
 import { getConversation } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
+import { isWidgetStarterTap } from '@/core/conversations/widget-starters';
 import { fingerprintsMatch, fingerprintFromText } from './fingerprint';
 import { UNKNOWN_ISSUE_COPY } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
@@ -30,8 +31,15 @@ import type { IssueStatus } from '@/core/shared/enums';
  */
 export async function autoJoinFlock(
   db: AnyDb,
-  input: { organizationId: string; conversationId: string; messageText: string },
+  input: { organizationId: string; conversationId: string; messageText: string; channel: string },
 ): Promise<{ flockId: string } | undefined> {
+  // A suggested-starter tap is not a customer-written message (the
+  // retest's first rule): it never reinforces a flock. Only a chat
+  // message can be a tap — the starters are the widget's own words — so
+  // the same sentence typed into an email still counts as written.
+  if (input.channel === 'chat' && isWidgetStarterTap(input.messageText)) {
+    return undefined;
+  }
   const membership = await getFlockMembership(db, input.organizationId, input.conversationId);
   if (membership) {
     return undefined; // Already in a flock; the count stays once per person.
@@ -140,5 +148,11 @@ export {
   simulateFlockMerge,
 } from './landings';
 export type { FlockDeliveryConnectors } from './landings';
-export { raiseHunch, clusterHunches, dismissHunchForever, makeFlockFromHunch } from './hunches';
+export {
+  raiseHunch,
+  clusterHunches,
+  dismissHunchForever,
+  makeFlockFromHunch,
+  hunchSampleIsAllKnownIdentities,
+} from './hunches';
 export { sendFlockUpdate } from './updates';

@@ -5,6 +5,7 @@
 
 - **"Sticky header" on a pinned sidebar means pinning the blocks, not the bar.** At 800px+ the shell's top bar IS the sidebar, and it was already `position: sticky` — but as one scrolling block (`overflow-y: auto` on `.shell-side`), so a workspace with enough pigeonholes pushed the brand and the account trigger below the fold. The fix pins the two ends (brand at top, `.shell-me` at the foot, outside the scroll region so the account popover can never be clipped) and scrolls only the middle (`.shell-side-scroll`, `min-height: 0` so the flex child can shrink). When a request outranks the prototypes, write the divergence into `DESIGN-SYSTEM.md` with its date, or the next builder restores the prototype from the reference stories.
 
+
 ### Learned by P1 NOW — gates & contracts (todo_Ox7Qyl6V, 2026-12-09)
 
 - **Drizzle migration numbers are a shared race.** Two branches generating migrations on the same base both claim `0020_*.sql` + the same `meta/0020_snapshot.json` slot; the first to merge wins and the loser must renumber (SQL file, `meta/<n>_snapshot.json`, and the journal entry) with `prevId` repointed at the winner's snapshot id. Mine landed as `0021_furry_ben_urich`. Same race hit the decisions directory: the spec's planned "decision 0020" was taken by OD-9, so the verification record landed as 0023.
@@ -643,3 +644,7 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 ### Learned by the retest batch-2 small fixes (landmarks, empty-hole copy, move attribution · todo_GJVsr8WG, 2026-12-10)
 
 - **Full-width queues are the owner's Dec 10 override, not prototype drift: the queue's list area spans its whole column with no outer padding — no 80px gutters, no 1240px cap — on every queue (the pigeonhole pages and the conversation view's middle list column), so the design-fidelity sweep must not re-flag it.** The scoped app override lives in `src/features/inbox/inbox.css` (`.pg-inbox-list .pg-queue { max-width: none; padding: 0 }`; the phone layout restores 16px, where the column is the screen itself).
+
+### Learned by the flock hunch integrity fix (todo_9ZUL3BxR, 2026-12-10)
+
+- **A suggested-starter tap is not a customer-written message, and an anonymous chat visitor is never a team.** The widget sends a starter tap as a plain incoming chat message, so the flock grouping counted five taps on "I have a question about billing" as five teams' written reports. The exact starter words now live in one place (`src/core/conversations/widget-starters.ts`, `WIDGET_STARTERS` + `isWidgetStarterTap`, imported by the widget itself), the grouping path (`autoJoinFlock`, `clusterHunches`) drops messages that are a tap — channel-aware: only a chat message can be a tap, so the same sentence typed into an email still counts — and the hunch banner's "teams" word is derived (`hunchBannerLine`'s `allKnownIdentities`, fed by `hunchSampleIsAllKnownIdentities` over the customer-email marker `chat-visitor-*@chat.pigeon.invalid`): every counted identity known says teams, any anonymous one says visitors. When copy names a kind of sender, derive that kind from the evidence rows — never assert it in a template string.

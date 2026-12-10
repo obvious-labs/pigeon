@@ -533,6 +533,27 @@ export async function getHunch(
   return rows[0] ?? null;
 }
 
+/** The customer email behind each named conversation, for identity checks. */
+export async function listConversationIdentities(
+  db: AnyDb,
+  organizationId: string,
+  conversationIds: string[],
+): Promise<{ conversationId: string; customerEmail: string | null }[]> {
+  if (conversationIds.length === 0) {
+    return [];
+  }
+  return db
+    .select({ conversationId: conversation.id, customerEmail: customer.email })
+    .from(conversation)
+    .innerJoin(customer, eq(customer.id, conversation.customerId))
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        inArray(conversation.id, conversationIds),
+      ),
+    );
+}
+
 /** The subjects of a set of conversations, in the order given. */
 export async function listConversationSubjects(
   db: AnyDb,
@@ -759,6 +780,8 @@ export interface IncomingMessageRow {
   conversationId: string;
   customerId: string;
   body: string;
+  /** The channel the message arrived on (chat taps are excluded from evidence). */
+  channel: string;
   createdAt: Date;
 }
 
@@ -772,6 +795,7 @@ export async function listIncomingMessagesSince(
       conversationId: message.conversationId,
       customerId: conversation.customerId,
       body: message.body,
+      channel: message.channel,
       createdAt: message.createdAt,
     })
     .from(message)
