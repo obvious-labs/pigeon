@@ -10,6 +10,12 @@ import type { AmiModel } from './types';
  * src/emulated; the real model calls the Vercel AI Gateway (decision
  * 0005), with the gateway key and model id passed in from validated env.
  *
+ * DB-6 (OD-11 D-07): a real mode no longer demands credentials here. The
+ * gateway request itself falls back to Vercel OIDC when no key is given,
+ * and the model id defaults (DEFAULT_GATEWAY_MODEL) — AI_GATEWAY_MODEL is
+ * the only AI setting, and even it is optional. Failures surface at request
+ * time (gatewayBearer), loudly, never as a silent fallback to the double.
+ *
  * `lookup` is the real connector-lookup adapter (W-22, todo_JIh9oJ6x):
  * the workspace's connected credentials gathered by the caller, replacing
  * the gateway model's refusal. The gateway model only classifies and
@@ -39,21 +45,14 @@ export function createAmiModel(
       options?.pigeonholes?.length ? { pigeonholes: options.pigeonholes } : {},
     );
   }
-  if (!options?.apiKey || !options.model) {
-    // A missing credential must fail loudly, not silently fall back to the double.
-    throw new Error(
-      'The real Ami model needs an AI gateway key and model id (AI_GATEWAY_API_KEY, AI_GATEWAY_MODEL). ' +
-        'Set them in this environment, or run setup in emulated mode.',
-    );
-  }
   const model = createGatewayAmiModel(
     {
-      apiKey: options.apiKey,
-      model: options.model,
-      pigeonholes: options.pigeonholes ?? [],
+      apiKey: options?.apiKey,
+      model: options?.model,
+      pigeonholes: options?.pigeonholes ?? [],
     },
     mode,
   );
-  if (!options.lookup) return model;
+  if (!options?.lookup) return model;
   return { ...model, lookup: options.lookup };
 }

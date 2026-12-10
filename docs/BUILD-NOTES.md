@@ -2,6 +2,11 @@
 
 ## Learned
 
+### Learned by the self-host mode work (OD-11 P1c, DB-5/DB-6/DB-7, 2026-12-10)
+
+- **The mode lever is one env's presence, judged in one predicate.** There is no SITE_MODE (research confirmed it never existed). Self-hosted means `appEnv === 'production' && siteWidgetKey === undefined` (`isSelfHostedLanding` in src/env.ts) — the same SITE_WIDGET_KEY whose presence gates the widget script. Hosted sets the key, so its landing page and widget are unchanged; a fork sets none, so `/` redirects to /sign-in. Do not add a second mode env; extend the predicate if a third behavior ever needs the lever.
+- **Gateway auth fails at request time, not at boot.** The real Ami adapter no longer throws when AI_GATEWAY_API_KEY/AI_GATEWAY_MODEL are unset: the fetch falls back to `getVercelOidcToken()` per request (never cache it — tokens rotate within the hour) and the model id defaults in gateway.ts. Off Vercel there is no OIDC token, so the refusal names the fix. If you add another gateway call, it inherits this for free; never cache the token at module scope.
+
 ### Learned by the fork-boot env work (OD-11 P1a, DB-1/DB-2, 2026-12-10)
 
 - **Sender identity is one env-sourced constant, not a string to copy.** Five send sites carried their own `'Pigeon <hello@trypigeon.app>'` (auth's magic link, team invitations, and three billing emails); a self-hoster's EMAIL_FROM would have followed none of them. All five now read `pigeonSender()` (src/emails/pigeon.tsx) → `getEnv().emailFrom`, validated by `parseEmailFrom` in src/env.ts. New senders: import `pigeonSender`, never hardcode.

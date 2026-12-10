@@ -406,3 +406,36 @@ export function setRepoIsPublicForTests(value: '1' | undefined): void {
     process.env.NEXT_PUBLIC_REPO_IS_PUBLIC = value;
   }
 }
+
+/**
+ * The self-hosted landing lever (DB-5, OD-11 decision D-06): there is no
+ * SITE_MODE env. A deployment is self-hosted when it serves production
+ * without the hosted product's SITE_WIDGET_KEY — the same var whose
+ * presence is the widget launcher's only gate. Hosted (trypigeon.app) sets
+ * the key, so its landing page and widget are unchanged; a fork sets none,
+ * so its / redirects to /sign-in and it loads no widget. Previews and local
+ * dev keep the marketing page either way: the lever reads only deployments.
+ */
+export function isSelfHostedLanding(env: Pick<Env, 'appEnv' | 'siteWidgetKey'>): boolean {
+  return env.appEnv === 'production' && env.siteWidgetKey === undefined;
+}
+
+/**
+ * Test hook for the landing lever (same rule as setRepoIsPublicForTests):
+ * undefined restores the lever's own judgment from the parsed env.
+ */
+export function setSelfHostedLandingForTests(value: boolean | undefined): void {
+  selfHostedLandingOverride = value;
+}
+
+let selfHostedLandingOverride: boolean | undefined;
+
+/**
+ * The lever as the edges read it, override applied. The override is a
+ * module variable, not process.env, because the lever's inputs are parsed
+ * env values, not raw variables.
+ */
+export function selfHostedLanding(env: Pick<Env, 'appEnv' | 'siteWidgetKey'>): boolean {
+  if (selfHostedLandingOverride !== undefined) return selfHostedLandingOverride;
+  return isSelfHostedLanding(env);
+}

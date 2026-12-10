@@ -5,7 +5,17 @@
  * when the model writes one anyway — the deterministic strip guarantees
  * what the prompt rule only asks for.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The OIDC seam, mocked at its module: the auth tests below pin the order
+// (explicit key first, OIDC per request when absent) without a network.
+const oidcState = { calls: 0, failure: null as Error | null };
+vi.mock('@vercel/oidc', () => ({
+  getVercelOidcToken: async () => {
+    if (oidcState.failure) throw oidcState.failure;
+    return `oidc-token-${oidcState.calls++}`;
+  },
+}));
 
 import { createGatewayAmiModel, PRODUCT_HELP_STEPS, stripDashes, typographicPass } from './gateway';
 
@@ -296,6 +306,76 @@ describe('the product-help audit (AF-1)', () => {
  * the reserved hole, so the handoff rule cannot read as "sort every
  * question to the human queue" on a model that takes it literally.
  */
+describe('gateway auth (DB-6, D-07)', () => {
+  it('sends the explicit AI_GATEWAY_API_KEY when one is given, and never calls OIDC', async () => {
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [{ message: { content: JSON.stringify({ text: 'plain reply' }) } }],
+    });
+    const ami = createGatewayAmiModel(
+      { apiKey: 'explicit-key', model: 'test-model', pigeonholes: [], fetchImpl },
+      'development',
+    );
+    await ami.draft({ conversationId: 'cnv-1', text: 'hello', context: [] });
+    const headers = new Headers(must(requests[0], 'recorded request').init.headers);
+    expect(headers.get('authorization')).toBe('Bearer explicit-key');
+    expect(oidcState.calls).toBe(0);
+  });
+
+  it('falls back to a Vercel OIDC token per request when no API key is given (DB-6, D-07)', async () => {
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [{ message: { content: JSON.stringify({ text: 'plain reply' }) } }],
+    });
+    const ami = createGatewayAmiModel(
+      { model: 'test-model', pigeonholes: [], fetchImpl },
+      'development',
+    );
+    await ami.draft({ conversationId: 'cnv-1', text: 'hello', context: [] });
+    await ami.draft({ conversationId: 'cnv-2', text: 'hello again', context: [] });
+    // Per request, not cached at module scope: tokens rotate within the hour.
+    expect(oidcState.calls).toBe(2);
+    expect(new Headers(must(requests[0], 'first request').init.headers).get('authorization')).toBe(
+      'Bearer oidc-token-0',
+    );
+    expect(new Headers(must(requests[1], 'second request').init.headers).get('authorization')).toBe(
+      'Bearer oidc-token-1',
+    );
+  });
+
+  it('refuses loudly when neither a key nor an OIDC token is available (never a silent send)', async () => {
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [{ message: { content: JSON.stringify({ text: 'plain reply' }) } }],
+    });
+    const ami = createGatewayAmiModel(
+      { model: 'test-model', pigeonholes: [], fetchImpl },
+      'development',
+    );
+    oidcState.failure = new Error('no OIDC token in this environment');
+    try {
+      await expect(
+        ami.draft({ conversationId: 'cnv-1', text: 'hello', context: [] }),
+      ).rejects.toThrow(/gateway credentials/);
+    } finally {
+      oidcState.failure = null;
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it('applies the documented default model when none is configured (AI_GATEWAY_MODEL stays the only AI setting)', async () => {
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [{ message: { content: JSON.stringify({ text: 'plain reply' }) } }],
+    });
+    const ami = createGatewayAmiModel(
+      { apiKey: 'explicit-key', model: undefined, pigeonholes: [], fetchImpl },
+      'development',
+    );
+    await ami.draft({ conversationId: 'cnv-1', text: 'hello', context: [] });
+    const body = JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
+      model: string;
+    };
+    expect(body.model).toBe('openai/gpt-4.1-mini');
+  });
+});
+
 describe('the gateway sort prompt (todo_G7zCw97E, W-29)', () => {
   /** One sort call against a model that answers with the given outcome. */
   async function sortWithModelReply(reply: Record<string, unknown>): Promise<{

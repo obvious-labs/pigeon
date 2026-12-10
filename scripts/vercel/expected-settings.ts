@@ -31,6 +31,11 @@ export const expectedSettings: ExpectedSettings = {
     // Notion OAuth credentials for the live read-only adapter (W-55, decision 0018); all three targets so previews and local dev connect for real too.
     { name: 'NOTION_OAUTH_CLIENT_ID', targets: ['production', 'preview', 'development'] },
     { name: 'NOTION_OAUTH_CLIENT_SECRET', targets: ['production', 'preview', 'development'] },
+    // The open-source launch flip (DB-7, OD-11 D-08): the GitHub repository is
+    // public, so production renders the repo links (header, footer, docs,
+    // the deploy button's gate, part 2). Set once on the live project; the
+    // doctor verifies it stays.
+    { name: 'NEXT_PUBLIC_REPO_IS_PUBLIC', targets: ['production'] },
   ],
   git: {
     createDeployments: 'enabled',
