@@ -4,7 +4,7 @@
  * `resetWorkspace` truncates every table, which is the right mechanism on a
  * disposable database and the wrong one on the shared production Neon: the
  * production demo database carries other live workspaces (the T2 checkers'
- * workspaces and real customer sessions), and BUILD-NOTES forbids db:reset
+ * workspaces and real customer sessions), and db:reset is forbidden
  * there. When the build owner sanctions a demo reseed on production, this
  * function does the narrow thing instead: it removes only org-birdseed's
  * rows and re-seeds that one workspace, leaving every other workspace's

@@ -126,7 +126,7 @@ before asking the same question again.
   dimensions".
 
 - **2026-12-10 — Dialog form directive outranks the prototypes (build
-  owner, in chat, todo_B9zKPdtC).** Three new rules in DESIGN-SYSTEM.md,
+  owner, in chat).** Three new rules in DESIGN-SYSTEM.md,
   "Dialog forms and action rows": form controls inside a dialog span the
   dialog's full content width (`.pg-field--narrow` is the explicit opt-out);
   stacked-form gaps are the named `--form-gap-*` tokens (label→control 8px,

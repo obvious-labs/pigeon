@@ -558,8 +558,8 @@ export async function checkAllFlockLandings(
 }
 
 /**
- * The checker's simulation of a merged pull request (BUILD-NOTES
- * recipe): mark the flock's linked issue shipped — what a merged PR
+ * The checker's simulation of a merged pull request: mark the flock's
+ * linked issue shipped — what a merged PR
  * writes — then run the landing check for its workspace on the spot.
  * Refuses a flock that is not in the air or has no linked issue, so a
  * checker sees the mistake instead of a silent no-op.

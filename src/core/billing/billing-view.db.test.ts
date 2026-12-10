@@ -39,7 +39,7 @@ const CHECKOUT_CONTEXT = {
   returnUrl: 'https://app.trypigeon.test/billing',
 };
 
-/** The card the emulated in-process checkout returns (W-70, BUILD-NOTES). */
+/** The card the emulated in-process checkout returns (W-70). */
 const TEST_CARD = { stripePaymentMethodId: 'pm_double_visa', brand: 'Visa', last4: '4242' };
 
 const NOW = new Date('2026-12-09T12:00:00.000Z');

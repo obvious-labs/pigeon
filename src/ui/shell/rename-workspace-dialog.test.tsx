@@ -1,5 +1,5 @@
 /**
- * The build-owner dialog directive (Dec 10 2026, todo_B9zKPdtC): in every
+ * The build-owner dialog directive (Dec 10 2026): in every
  * dialog and action row the primary action sits rightmost, cancel/secondary
  * to its left. Pinned statically (react-dom/server, no DOM) on the rename
  * dialog: the row's DOM order is its tab order, and the directive keeps it

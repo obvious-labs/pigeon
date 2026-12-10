@@ -2,7 +2,7 @@
  * The "Try the sorting" sandbox (W-48, the tune prototype's dark panel):
  * the sample messages, the initial example verdict, and the words a live
  * verdict draws. The three samples and the first sample's verdict are the
- * prototype's own copy (noted in BUILD-NOTES); a sort the visitor runs
+ * prototype's own copy; a sort the visitor runs
  * draws the hole's real description as the why and its autonomy guide as
  * the next step, so every live word is backed by the workspace's rows.
  * Pure functions only.

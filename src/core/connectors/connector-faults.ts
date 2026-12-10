@@ -10,7 +10,8 @@ import type { FaultKind } from '@/integrations/faults';
  * adapter call fails with the
  * fault, the flow marks the connector `needs_attention`, and the card
  * shows the state with its prototype words — the path a checker walks
- * to prove W-59. The checker recipe lives in docs/BUILD-NOTES.md.
+ * to prove W-59. The recipe lives in docs/getting-started.md
+ * ("Useful extras").
  *
  * The gate is the route's `sharedFaultDecision` refusal: it never
  * exists on a deployed environment, so there is no secret to leak —
