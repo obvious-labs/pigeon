@@ -196,6 +196,7 @@ export function seedDrawnConversations(ctx: SeedContext): void {
         channel: 'gmail',
         body: spec.handoff.holdingBody,
         sentByType: 'ami',
+        isHoldingReply: true,
         createdAt: at(spec.handoff.holdingAt),
       });
     }
@@ -528,6 +529,7 @@ export function seedHandedDone(ctx: SeedContext): void {
       channel: 'gmail',
       body: `Hi ${spec.name.split(' ')[0]}, this one goes to a person on our team, and you will hear from them here today.`,
       sentByType: 'ami',
+      isHoldingReply: true,
       createdAt: heldAt,
     });
     activityRows.push(

@@ -16,7 +16,8 @@ import { displayCustomerName } from './format';
  * seed's Wren stays "Sent by Wren", and Imani's reply reads "Sent by
  * Imani" — the row never pins a name the thread does not carry.
  */
-export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | `Sent by ${string}`;
+export type StatusChip =
+  'Ami drafted' | 'Needs you' | 'Sent by Ami' | 'Ami stepped back' | `Sent by ${string}`;
 
 /** The inputs a chip is derived from (see the module comment). */
 export interface StatusInputs {
@@ -24,6 +25,11 @@ export interface StatusInputs {
   lastOutgoingSender: 'ami' | 'user' | null;
   /** The sender's name, when the last outgoing reply was a person's (U-21). */
   lastOutgoingSenderName?: string | null;
+  /**
+   * True when that reply is Ami's holding line — Ami's voice, but a step
+   * back, not an answer (AL-7). Checked only when the sender is Ami.
+   */
+  lastOutgoingIsHolding?: boolean | null;
 }
 
 /**
@@ -36,7 +42,9 @@ export function deriveStatusChip(input: StatusInputs): StatusChip {
     return 'Ami drafted';
   }
   if (input.lastOutgoingSender === 'ami') {
-    return 'Sent by Ami';
+    // AL-7: the holding line is Ami's voice but not an answer — the list
+    // must not mistake a handoff for a send while scanning.
+    return input.lastOutgoingIsHolding ? 'Ami stepped back' : 'Sent by Ami';
   }
   if (input.lastOutgoingSender === 'user') {
     // U-21: the chip names the person who actually sent the reply. A
@@ -102,6 +110,7 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
       hasActiveDraft: raw.hasActiveDraft,
       lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
       lastOutgoingSenderName: raw.lastOutgoingSenderName,
+      lastOutgoingIsHolding: raw.lastOutgoingIsHolding,
     }),
     reasonChip: handoffReasonChip(raw.conversation.handoffReason),
     snoozedUntil: raw.conversation.snoozedUntil,
