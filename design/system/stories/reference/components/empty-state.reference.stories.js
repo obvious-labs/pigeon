@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"A queue or page with nothing in it.\n\n**Rules.** Say what is empty in a sentence, then give the one next action.\n\n**When to use something else.** For errors, say what went wrong and how to fix it instead.\n\n**Do**\n\n- Say why it is empty and what to do next, with one action.\n- Tell apart \"nothing yet\", \"all done\" and \"nothing matches\".\n\n**Don't**\n\n- Don't leave a blank area.\n- Don't blame the person.\n\n**Accessibility.** A heading and a line; the action is a real button.\n\n**Keyboard.** The next-step action is the first tab stop in the empty area.\n\n**Roles and names.** Plain text with a heading; announce a new empty search result in a live region.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a empty state (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"A queue or page with nothing in it.\n\n**Rules.** Say what is empty in a sentence, then give the one next action.\n\n**Accessibility.** A heading and a line; the action is a real button."}, components: { Controls: () => null }}},
 };
 
 export const QueueEmpty = {

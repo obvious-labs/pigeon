@@ -1,18 +1,21 @@
+import type { Metadata } from 'next';
 import './onboarding.css';
 
 import { redirect } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
+import { ensureWorkspaceForUser } from '@/auth/workspace';
 import {
   asSetupStep,
   isAutonomyLevel,
   isPastMailChoice,
-  ensureWorkspaceForUser,
   getSetupState,
 } from '@/core/setup/service';
 import { replayEntryStep } from './wizard-view';
 import { getDb } from '@/db';
 import { SetupWizard } from './setup-wizard';
+
+export const metadata: Metadata = { title: 'Set up Pigeon' };
 
 /**
  * /onboarding — the four-step setup from the first-run prototype (W-6..W-9),

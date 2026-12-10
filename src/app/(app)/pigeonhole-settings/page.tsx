@@ -22,6 +22,7 @@ import {
   suggestionLine,
 } from '@/core/ami/suggest';
 import { markerForSlug } from '@/ui/shell/navigation';
+import { countWorkspaceConversations } from '@/core/conversations/queue';
 import {
   addPigeonholeAction,
   addSuggestedPigeonholeAction,
@@ -29,7 +30,7 @@ import {
   trySortingAction,
 } from './actions';
 
-export const metadata: Metadata = { title: 'Pigeonholes · Pigeon' };
+export const metadata: Metadata = { title: 'Pigeonholes' };
 
 /**
  * The Pigeonholes settings page (T6, W-45..W-48): the tune prototype's
@@ -54,17 +55,22 @@ export default async function PigeonholeSettingsPage({
 
   // The suggestion banner (W-47) shows while the workspace lacks the
   // Partnerships hole; the teammate it names is the Feature request owner.
+  // Day one (woc_empty2): an empty workspace has no mail to sort, so the
+  // suggestion never appears — there is nothing it could act on yet.
+  const firstDay = (await countWorkspaceConversations(db, organizationId)) === 0;
   const featureRequestName = holes.find(
     (hole) => hole.hole.nameKey === 'feature-request',
   )?.ownerName;
-  const suggestion = suggestionApplies(nameKeys.map((row) => row.nameKey))
-    ? {
-        headline: suggestionHeadline(),
-        line: suggestionLine(firstName(featureRequestName ?? 'your teammate')),
-        name: SUGGESTION_NAME,
-        description: SUGGESTION_DESCRIPTION,
-      }
-    : null;
+  const suggestion = firstDay
+    ? null
+    : suggestionApplies(nameKeys.map((row) => row.nameKey))
+      ? {
+          headline: suggestionHeadline(),
+          line: suggestionLine(firstName(featureRequestName ?? 'your teammate')),
+          name: SUGGESTION_NAME,
+          description: SUGGESTION_DESCRIPTION,
+        }
+      : null;
 
   return (
     <PigeonholeSettingsScreen

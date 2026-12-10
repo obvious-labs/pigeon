@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getConnector, upsertConnector } from './setup';
 import { buildOrganization } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { organization } from '@/db/schema';
 
@@ -14,11 +15,21 @@ import { organization } from '@/db/schema';
  */
 describe('upsertConnector over PGlite', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let organizationId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const [org] = await db.insert(organization).values(buildOrganization()).returning();
     organizationId = org!.id;
   });

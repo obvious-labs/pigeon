@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
+import { Brand } from '@design/components/Brand';
 import { PhoneFrame } from './PhoneFrame';
 import { Sidebar } from './Sidebar';
-import { currentPigeonholeSlug, type ShellSidebarCounts } from './navigation';
+import { ShellCountsSlot, type ShellCountsValue } from './ShellCounts';
+import { currentPigeonholeSlug } from './navigation';
 import type { ShellPerson } from './account';
 import type { SidebarActiveView } from './Sidebar';
 import type { ActionResult } from '@/core/shared/action-result';
@@ -16,8 +18,13 @@ export interface AppShellProps {
   pathname: string;
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
-  /** The workspace's live counts (W-13); without it the demo numbers show. */
-  sidebar?: ShellSidebarCounts;
+  /**
+   * The workspace's live counts (W-13), or the promise for them (OD10-08):
+   * the layout streams the reads, this boundary suspends on them, so the
+   * page's own content renders while the sidebar finishes. Without it the
+   * demo numbers show.
+   */
+  sidebar?: ShellCountsValue;
   /** Find's results panel, replacing the idle sidebar field. */
   find?: ReactNode;
   /** Find's results for the phone sheet, replacing its placeholder copy. */
@@ -31,7 +38,9 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-/** Which sidebar view a pathname opens, for the current-item marker. */
+/**
+ * Which sidebar view a pathname opens, for the current-item marker.
+ */
 function activeView(pathname: string): SidebarActiveView {
   if (pathname.startsWith('/inbox')) return 'inbox';
   if (pathname.startsWith('/flocks')) return 'flocks';
@@ -45,6 +54,10 @@ function activeView(pathname: string): SidebarActiveView {
  * views, pigeonholes, the Ami status line and the account menu at 800px and
  * up; the phone bar (brand, centered Pages) and the Find and Menu dock below
  * it. The menus hold the same destinations at both widths.
+ *
+ * The live sidebar counts arrive as a promise from the layout (OD10-08) and
+ * resolve inside Suspense boundaries — one around the desktop sidebar, one
+ * inside the phone sheets — so the page's own content streams first.
  */
 export function AppShell({
   pathname,
@@ -65,16 +78,20 @@ export function AppShell({
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Sidebar
-        activeView={view}
-        activePigeonholeSlug={hole}
-        onSignOut={onSignOut}
-        counts={sidebar}
-        find={find}
-        person={person}
-        onResumeAmi={onResumeAmi}
-        onRenameWorkspace={onRenameWorkspace}
-      />
+      <ShellCountsSlot counts={sidebar} fallback={<SidebarFallback />}>
+        {(counts) => (
+          <Sidebar
+            activeView={view}
+            activePigeonholeSlug={hole}
+            onSignOut={onSignOut}
+            counts={counts}
+            find={find}
+            person={person}
+            onResumeAmi={onResumeAmi}
+            onRenameWorkspace={onRenameWorkspace}
+          />
+        )}
+      </ShellCountsSlot>
       <PhoneFrame
         onSignOut={onSignOut}
         counts={sidebar}
@@ -87,5 +104,18 @@ export function AppShell({
         {children}
       </main>
     </div>
+  );
+}
+
+/**
+ * The sidebar's streaming placeholder: the brand renders immediately and the
+ * lists land with the counts reads. A lie-free skeleton — no fake rows to
+ * flash and be replaced.
+ */
+function SidebarFallback() {
+  return (
+    <aside className="shell-side" aria-hidden="true">
+      <Brand href="/inbox/all" />
+    </aside>
   );
 }

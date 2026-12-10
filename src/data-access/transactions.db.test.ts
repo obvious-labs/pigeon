@@ -5,7 +5,7 @@
  * if any write ran outside the transaction, its row would survive the
  * abort. Test setup only — no migration (decision 0010).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { moveConversation, listActivity } from '@/data-access/inbox';
@@ -19,6 +19,7 @@ import {
   buildPigeonhole,
   buildUser,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   activityLog,
@@ -58,11 +59,18 @@ describe('paired writes are transactional (OD4-03)', () => {
   let userId: string;
   let customerId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
 
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values(buildUser()).returning();
     userId = users[0]!.id;
     const orgs = await db

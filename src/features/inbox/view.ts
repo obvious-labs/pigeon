@@ -143,7 +143,17 @@ export type DraftCardView =
    * the pause note, and the actions go. */
   | { kind: 'paused'; setting: string }
   /** W-24/W-25: approved, holding the undo window — the banner reads sent. */
-  | { kind: 'sending'; draftId: string; body: string; title: string; undoSeconds: number | null }
+  | {
+      kind: 'sending';
+      draftId: string;
+      body: string;
+      title: string;
+      /** The server clock's seed for the first paint; the running countdown
+       * derives from the deadline on the client (OD10-09). */
+      undoSeconds: number | null;
+      /** The persisted instant the undo window closes (ISO). */
+      undoDeadline: string | null;
+    }
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
   | { kind: 'sent'; sentBy: 'ami' | 'user'; refundNotice: { title: string; words: string } | null }
   /** W-31: Gmail refused the send; the draft stays with a Try again action. */
@@ -234,6 +244,7 @@ export function toDraftCardView(
       body: draft.body,
       title: refundOffer && draft.refundApproved ? AMI_COPY.sentBanner : AMI_COPY.sentReplyBanner,
       undoSeconds,
+      undoDeadline: draft.undoDeadline ? draft.undoDeadline.toISOString() : null,
     };
   }
   if (draft.status === 'set_aside') {

@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"One teammate on the team page.\n\n**Rules.** Initials avatar, name, role; their state in words.\n\n**When to use something else.** For a few rich items, use cards. For data to compare across columns, use a table.\n\n**Do**\n\n- Put the most important words first, and keep each row's structure the same.\n- Show where the list ends, and what an empty list means with a next step.\n- Show the selected or open row clearly, beyond color.\n\n**Don't**\n\n- Don't truncate the one thing people need to tell rows apart.\n- Don't load more rows without saying so.\n\n**Accessibility.** Read as \"name, role, state\".\n\n**Keyboard.** Each row's main link is a tab stop, or arrow keys move through a grid with one tab stop.\n\n**Roles and names.** A <ul> of links, or a table with headers; aria-current on the open row.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a list row (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"One teammate on the team page.\n\n**Rules.** Initials avatar, name, role; their state in words.\n\n**Accessibility.** Read as \"name, role, state\"."}, components: { Controls: () => null }}},
 };
 
 export const Default = {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import {
@@ -30,6 +30,7 @@ import {
 } from '@/data-access/setup';
 import { getOrganizationBySupportAddress } from '@/data-access/email-intake';
 import { buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
 import { organization } from '@/db/schema';
@@ -59,11 +60,21 @@ const REAL_ENV = {
 
 describe('setup service over PGlite with the scripted doubles', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let userId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values(buildUser()).returning();
     userId = users[0]!.id;
   });

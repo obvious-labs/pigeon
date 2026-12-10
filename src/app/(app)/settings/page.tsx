@@ -6,7 +6,7 @@ import { getOrganization } from '@/core/workspace';
 import { WorkspaceSettingsScreen } from '@/features/settings/WorkspaceSettingsScreen';
 import { renameWorkspaceAction } from '../pigeonhole-settings/actions';
 
-export const metadata: Metadata = { title: 'Rename workspace · Pigeon' };
+export const metadata: Metadata = { title: 'Rename workspace' };
 
 /**
  * The workspace settings page (fidelity sweep row 2): the tune prototype's

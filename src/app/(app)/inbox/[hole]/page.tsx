@@ -5,20 +5,27 @@ import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   EMPTY_QUEUE_TITLE,
   emptyQueueWords,
+  FILTER_EMPTY_WORDS,
+  FIRST_DAY_CHECKLIST,
+  FIRST_DAY_TITLE,
   GENERIC_EMPTY_QUEUE,
   NEEDS_A_HUMAN_QUEUE_SUB,
   NO_CONVERSATION_OPEN,
+  firstDayMailto,
+  gmailFreshnessWords,
 } from '@/core/conversations/copy';
 import { FILTERS, parseFilter } from '@/core/conversations/filters';
 import {
   countInboxRows,
   countPigeonholeRows,
+  countWorkspaceConversations,
   getInboxSidebar,
   listInboxRows,
   listPigeonholeRows,
 } from '@/core/conversations/queue';
 import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversations';
 import { getOrCreateSubscription } from '@/core/billing/data';
+import { getConnectorByKind } from '@/core/inbox/data';
 import type { PlanId } from '@/core/billing/plans';
 import { EmptyState } from '@design/components/EmptyState';
 import { QueueScreen } from '@/features/inbox/QueueScreen';
@@ -48,7 +55,7 @@ function toLimit(value: string | undefined): number {
 export async function generateMetadata({ params }: QueuePageProps): Promise<Metadata> {
   const { hole } = await params;
   const name = hole === 'all' ? 'Inbox' : hole;
-  return { title: `${name} - Pigeon` };
+  return { title: name };
 }
 
 export default async function QueuePage({ params, searchParams }: QueuePageProps) {
@@ -69,15 +76,17 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   }
   const holeView = holeSummary ?? { id: '', name: 'Inbox', nameKey: 'all', color: '', open: 0 };
 
-  const [rows, count, subscription] = await Promise.all([
+  const [rows, count, heldConversations, subscription] = await Promise.all([
     isAll
       ? listInboxRows(db, organizationId, filter, limit)
       : listPigeonholeRows(db, organizationId, holeSummary!.id, filter, limit),
     isAll
       ? countInboxRows(db, organizationId, filter)
       : countPigeonholeRows(db, organizationId, holeSummary!.id, filter),
+    countWorkspaceConversations(db, organizationId),
     getOrCreateSubscription(db, organizationId),
   ]);
+  const firstDay = heldConversations === 0;
 
   // The over-limit notice (W-67): messages keep arriving, but Ami stops
   // sorting and drafting past Fledgling's limit. It rides the main inbox
@@ -101,27 +110,49 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   // flock.html draws them below the title; answer.html's inbox draws
   // none) — the inbox list renders the queue rows alone.
 
+  // CK-13: the pill and Show-more addresses carry the hyphenated filter
+  // spelling, matching the pigeonholes' address style.
   const filters = FILTERS.map((choice) => ({
     key: choice.key,
     label: choice.label,
     pressed: choice.key === filter,
-    href: `/inbox/${hole}?filter=${choice.key}`,
+    href: `/inbox/${hole}?filter=${choice.urlKey}`,
   }));
 
-  // The prototype's #inbox-empty-queue draws a pigeonhole's queue empty on
-  // the Needs-you filter with its own words, the count naming the hole's
-  // open conversations. The pairs it does not draw keep the generic words.
-  const empty =
-    !isAll && filter === 'needs_you'
+  // Day one (woc_empty1): the workspace has never held a conversation, so
+  // the main inbox draws the checklist instead of the generic empty words
+  // — the three ways first mail arrives, and the Gmail freshness line when
+  // Gmail is connected. A pigeonhole's queue keeps its own empty words.
+  const gmail = firstDay ? ((await getConnectorByKind(db, organizationId, 'gmail')) ?? null) : null;
+  const empty = firstDay
+    ? {
+        title: FIRST_DAY_TITLE,
+        words: FILTER_EMPTY_WORDS[filter],
+        checklist: [
+          {
+            words: 'Send yourself a message',
+            hint: 'A test message follows the same road as real mail and lands here, sorted.',
+            href: firstDayMailto(gmail?.externalAccount ?? null),
+            action: 'Open a draft',
+          },
+          ...FIRST_DAY_CHECKLIST,
+        ],
+        fresh: gmail?.lastSyncedAt
+          ? gmailFreshnessWords(new Date(gmail.lastSyncedAt), now)
+          : undefined,
+      }
+    : !isAll && filter === 'needs_you'
       ? {
           title: EMPTY_QUEUE_TITLE,
           words: emptyQueueWords(holeView.name, holeView.open),
         }
-      : GENERIC_EMPTY_QUEUE;
+      : { title: GENERIC_EMPTY_QUEUE.title, words: GENERIC_EMPTY_QUEUE.words };
 
   const nextLimit = limit + DEFAULT_LIMIT;
   const showMoreHref =
-    rows.length >= limit ? `/inbox/${hole}?filter=${filter}&limit=${nextLimit}` : undefined;
+    rows.length >= limit
+      ? `/inbox/${hole}?filter=${FILTERS.find((choice) => choice.key === filter)!.urlKey}&limit=${nextLimit}`
+      : undefined;
 
   return (
     <div className="pg-inbox" data-open="list">

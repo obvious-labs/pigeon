@@ -10,6 +10,7 @@ import { MenuPopover, MenuItem } from '@design/components/Menu';
 import { Marker } from '@design/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
+import { ShellCountsSlot, type ShellCountsValue } from './ShellCounts';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import type { ShellSidebarCounts } from './AppShell';
 import type { ActionResult } from '@/core/shared/action-result';
@@ -163,8 +164,12 @@ type Sheet = 'pages' | 'find' | null;
 export interface PhoneFrameProps {
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
-  /** Live workspace counts (W-13); without it the demo numbers show. */
-  counts?: ShellSidebarCounts;
+  /**
+   * Live workspace counts (W-13), or the promise for them (OD10-08) — the
+   * Pages sheet suspends on it behind its own boundary, so the phone bar and
+   * dock render immediately. Without it the demo numbers show.
+   */
+  counts?: ShellCountsValue;
   /** Find's results for the sheet (W-19); without it the placeholder shows. */
   findSheet?: ReactNode;
   /** The signed-in session person; without it the demo person shows. */
@@ -285,7 +290,9 @@ export function PhoneFrame({
       {sheet ? <div className="scrim" data-state="open" onClick={close} /> : null}
 
       {sheet === 'pages' ? (
-        <PagesSheet counts={counts} onResumeAmi={onResumeAmi} onClose={close} />
+        <ShellCountsSlot counts={counts} fallback={null}>
+          {(live) => <PagesSheet counts={live} onResumeAmi={onResumeAmi} onClose={close} />}
+        </ShellCountsSlot>
       ) : null}
 
       {renaming && onRenameWorkspace ? (

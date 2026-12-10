@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -57,6 +58,8 @@ import { retryMissedNotesAction } from '../retry-missed-notes-action';
 import '@/features/flocks/flocks.css';
 import { sendFlockUpdateAction } from '../send-update-action';
 import { setReturnFlightAction } from '../set-return-flight-action';
+
+export const metadata: Metadata = { title: 'Flock' };
 
 /**
  * The flock detail page (K-4 to K-12): the people and teams in the flock

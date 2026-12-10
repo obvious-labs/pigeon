@@ -169,6 +169,15 @@ export function asSetupStep(value: number): SetupStep {
  * the flow is idempotent across sign-ins. On creation (never on the
  * untouched return) the team channel gets the OD-3 sign-up alert.
  */
+/**
+ * The first-sign-in workspace bootstrap (W-5): find the person's workspace
+ * or create it with its owner membership and pigeonholes.
+ *
+ * Plain here — core stays framework-free (the boundary rule). The request-
+ * scoped cache() wrapper that the layout and pages share lives in
+ * src/auth/workspace.ts (OD10-08); outside a server render it calls
+ * straight through, so tests keep their fresh behavior.
+ */
 export async function ensureWorkspaceForUser(
   db: AnyDb,
   user: { id: string; email: string },

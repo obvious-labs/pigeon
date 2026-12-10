@@ -26,6 +26,7 @@ import { findSlackThreadForConversation } from '@/data-access/slack-intake';
 import type { AnyDb } from '@/data-access/types';
 import { githubConnectorForWorkspace } from './connectors';
 import { getEnv } from '@/env';
+import { AdapterFaultError } from '@/integrations/faults';
 import { returnFlightEmailSubject } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
 import type { SlackConnector } from '@/integrations/slack/types';
@@ -68,11 +69,16 @@ function personalNote(input: { firstName: string; flockTitle: string; firstMessa
 }
 
 /**
- * Deliver one person's note on the channel they used (K-9). Email goes
- * through the email connector; Slack through postReply in their thread;
- * chat falls back to email when an address exists. A channel with no
- * live connector fails with a reason the partial card can show (K-11).
+ * A provider that throws — the emulated fault switch (decision 0010), a
+ * network drop — is a named delivery failure, not a crash: the note
+ * ledger records the reason and the retry affordance can run (K-11).
+ * Unknown errors are rethrown; they are bugs, not faults.
  */
+function deliveryFailureReason(error: unknown): string | undefined {
+  if (error instanceof AdapterFaultError) return error.message;
+  throw error;
+}
+
 /** Deliver one person's note on the channel they used (K-9); shared with the flock-wide update. */
 export async function deliverNote(
   connectors: FlockDeliveryConnectors,
@@ -90,11 +96,16 @@ export async function deliverNote(
       if (!connectors.slack || !input.slackThreadId) {
         return { delivered: false, reason: 'the Slack thread was not found' };
       }
-      const posted = await connectors.slack.postReply({
-        channelId: input.slackChannelId,
-        threadId: input.slackThreadId,
-        text: input.body,
-      });
+      let posted;
+      try {
+        posted = await connectors.slack.postReply({
+          channelId: input.slackChannelId,
+          threadId: input.slackThreadId,
+          text: input.body,
+        });
+      } catch (error) {
+        return { delivered: false, reason: deliveryFailureReason(error) };
+      }
       return posted.ok
         ? { delivered: true }
         : { delivered: false, reason: 'Slack refused the reply' };
@@ -108,13 +119,18 @@ export async function deliverNote(
       if (!input.customerEmail) {
         return { delivered: false, reason: 'the person left no email address' };
       }
-      const sent = await connectors.email.send({
-        from: PIGEON_SENDER,
-        to: input.customerEmail,
-        subject: input.subject,
-        html: '',
-        text: input.body,
-      });
+      let sent;
+      try {
+        sent = await connectors.email.send({
+          from: PIGEON_SENDER,
+          to: input.customerEmail,
+          subject: input.subject,
+          html: '',
+          text: input.body,
+        });
+      } catch (error) {
+        return { delivered: false, reason: deliveryFailureReason(error) };
+      }
       return sent.ok ? { delivered: true } : { delivered: false, reason: 'the email was refused' };
     }
   }

@@ -7,7 +7,7 @@
  * leash was not Send), the domain read 'ami', and the widget never checked
  * again — the person's reply landed in the thread the visitor never saw.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 
@@ -32,6 +32,7 @@ import {
   buildPigeonhole,
   buildUser,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   chatWidgetSite,
@@ -62,10 +63,14 @@ describe('the widget API phase rule (W-1, PGlite)', () => {
   let heldHoleId: string;
   const token = 'visitor-token-1';
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     testState.db = db;
 
     const orgRows = await db

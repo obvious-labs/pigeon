@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"The first focusable thing on every signed-in page.\n\n**Rules.** Visible only on focus; jumps to the main content.\n\n**When to use something else.** Nothing replaces it on a page with navigation. To jump within one long page, use in-page links to its headings instead.\n\n**Do**\n\n- Show it when it has focus.\n\n**Don't**\n\n- Don't hide it from keyboard users with display: none.\n\n**Accessibility.** A real anchor to #main; focus:true sample shows its focus state.\n\n**Keyboard.** First tab stop on the page; Enter moves focus to the main content.\n\n**Roles and names.** A link to the main landmark's id; the main region can take focus (tabindex=\"-1\").\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a skip link (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"The first focusable thing on every signed-in page.\n\n**Rules.** Visible only on focus; jumps to the main content.\n\n**Accessibility.** A real anchor to #main; focus:true sample shows its focus state."}, components: { Controls: () => null }}},
 };
 
 export const Focused = {

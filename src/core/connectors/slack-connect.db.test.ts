@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { and, eq } from 'drizzle-orm';
 
@@ -6,6 +6,7 @@ import { completeSlackConnect, startSlackConnect } from './connect';
 import { buildSlackState, verifySlackState } from '@/integrations/slack/real';
 import { connector, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
 import type { Env } from '@/env';
@@ -53,12 +54,16 @@ async function slackRow(db: TestDb, organizationId: string) {
 describe('Slack connect OAuth state (regression: crafted install links)', () => {
   let db: TestDb;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     db = await testDb();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db.db);
     vi.mocked(exchangeSlackCode).mockReset();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await db.client.close();
   });
 
@@ -249,12 +254,16 @@ describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
   // CI keep the emulated path unchanged.
   let db: TestDb;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     db = await testDb();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db.db);
     vi.mocked(exchangeSlackCode).mockReset();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await db.client.close();
   });
 

@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"The timeline of what happened in a flock.\n\n**Rules.** Each step: when, then what, shortest first.\n\n**When to use something else.** To confirm a finished action, use a toast. For a field error, use the field's error.\n\n**Do**\n\n- Lead with what happened, then what to do, and give the action as a button or link.\n- Match the tone to the stakes: warning only for real risk.\n\n**Don't**\n\n- Don't stack several notices; combine or prioritize.\n- Don't rely on color or an icon alone to show the severity.\n\n**Accessibility.** An ordered list; times are read as words.\n\n**Keyboard.** Its actions are in the normal tab order.\n\n**Roles and names.** role=\"status\" for information, role=\"alert\" only for urgent problems that appear without the person asking.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a notice (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"The timeline of what happened in a flock.\n\n**Rules.** Each step: when, then what, shortest first.\n\n**Accessibility.** An ordered list; times are read as words."}, components: { Controls: () => null }}},
 };
 
 export const Default = {

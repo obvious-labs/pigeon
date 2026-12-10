@@ -4,7 +4,7 @@
  * mapped workspace, thread replies join it, redelivery changes nothing,
  * and the approved answer routes back into the same Slack thread.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
@@ -18,6 +18,7 @@ import {
   buildPigeonhole,
 } from '@/testing/factories';
 import { createSlackDouble } from '@/emulated/slack-double';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   conversation,
@@ -43,11 +44,14 @@ describe('slack intake (PGlite, Slack connector double)', () => {
   let otherOrgId: string;
   let holeId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
 
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgRows = await db
       .insert(organization)
       .values([buildOrganization(), buildOrganization()])
