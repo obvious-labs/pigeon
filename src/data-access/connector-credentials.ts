@@ -199,3 +199,19 @@ export async function updateConnectorAccessToken(
     })
     .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
 }
+
+/**
+ * Overwrites only the stored access-token value for one connector row,
+ * leaving expiry and sync bookkeeping untouched. The credential fault
+ * switch (core/connectors/credential-faults.ts) uses it to corrupt a
+ * stored ciphertext; nothing else writes through it.
+ */
+export async function overwriteConnectorAccessToken(
+  db: AnyDb,
+  input: { organizationId: string; kind: ConnectorKind; accessToken: string },
+): Promise<void> {
+  await db
+    .update(connector)
+    .set({ accessToken: input.accessToken })
+    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
+}

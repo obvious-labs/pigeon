@@ -147,6 +147,14 @@ const envSchema = z.object({
   // serves only when this is set AND the environment is not deployed.
   allowTestSignIn: z.boolean(),
   allowFaultSwitches: z.boolean(),
+  /**
+   * Preview-only checker mechanism: arms the dev fault route on Vercel
+   * preview deployments (with real provider credentials behind it), so a
+   * checker can force a needs-attention state without the provider
+   * dashboard. Sandbox keeps ALLOW_FAULT_SWITCHES; production refuses
+   * regardless — there the route's literal 404 is the whole defense.
+   */
+  allowPreviewFaultSwitches: z.boolean(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -436,6 +444,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     stripeWebhookSecret: raw.STRIPE_WEBHOOK_SECRET ?? raw.SECRET_STRIPE_WEBHOOK_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
     allowFaultSwitches: raw.ALLOW_FAULT_SWITCHES === '1',
+    allowPreviewFaultSwitches: raw.ALLOW_PREVIEW_FAULT_SWITCHES === '1',
     googleOauthVerified: raw.GOOGLE_OAUTH_VERIFIED === '1',
   });
   if (!parsed.success) {

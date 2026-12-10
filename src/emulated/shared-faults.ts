@@ -10,8 +10,9 @@ import type { Env } from '@/env';
  * accounting and retry affordance.
  *
  * The gate lives in `sharedFaultDecision`, exported so its refusal is
- * unit-provable. It never exists on a deployed environment, so there is
- * no secret to leak — the 404 is the whole defense.
+ * unit-provable. Sandbox arms with ALLOW_FAULT_SWITCHES; preview arms
+ * only with ALLOW_PREVIEW_FAULT_SWITCHES; production never exists — the
+ * 404 is the whole defense, so there is no secret to leak.
  */
 
 /** The armed shared fault, or undefined when sends pass through. */
@@ -35,11 +36,18 @@ function globalStore(): { armed?: ArmedFault } {
   return host[STORE_KEY];
 }
 
-/** 'allow' only off every deployed environment and only with the flag set. */
+/**
+ * 'allow' only where the environment's own flag says so: the sandbox with
+ * ALLOW_FAULT_SWITCHES, a preview with ALLOW_PREVIEW_FAULT_SWITCHES.
+ * Production and CI refuse even with every flag set — preview-only, never
+ * 'deployed'-scoped.
+ */
 export function sharedFaultDecision(
-  env: Pick<Env, 'appEnv' | 'allowFaultSwitches'>,
+  env: Pick<Env, 'appEnv' | 'allowFaultSwitches' | 'allowPreviewFaultSwitches'>,
 ): 'allow' | 'refuse' {
-  return env.appEnv === 'sandbox' && env.allowFaultSwitches ? 'allow' : 'refuse';
+  if (env.appEnv === 'sandbox') return env.allowFaultSwitches ? 'allow' : 'refuse';
+  if (env.appEnv === 'preview') return env.allowPreviewFaultSwitches ? 'allow' : 'refuse';
+  return 'refuse';
 }
 
 /** Arm the shared fault: every gated send fails with it until reset. */

@@ -12,9 +12,10 @@ import type { FaultKind } from '@/integrations/faults';
  * failure mode (decision 0005: the model is down), so a checker can
  * walk W-33's unsorted inbox and W-37's model-down refusal in the UI.
  *
- * The gate is the route's `sharedFaultDecision` refusal: it never
- * exists on a deployed environment, so there is no secret to leak —
- * the 404 is the whole defense.
+ * The gate is the route's `sharedFaultDecision` refusal: the sandbox arms
+ * it with ALLOW_FAULT_SWITCHES and a preview only with
+ * ALLOW_PREVIEW_FAULT_SWITCHES; production never exists, so there is no
+ * secret to leak — the 404 is the whole defense.
  */
 
 /** The armed AI fault, or undefined when model calls pass through. */

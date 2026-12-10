@@ -13,9 +13,10 @@ import type { FaultKind } from '@/integrations/faults';
  * to prove W-59. The recipe lives in docs/getting-started.md
  * ("Useful extras").
  *
- * The gate is the route's `sharedFaultDecision` refusal: it never
- * exists on a deployed environment, so there is no secret to leak —
- * the 404 is the whole defense.
+ * The gate is the route's `sharedFaultDecision` refusal: the sandbox arms
+ * it with ALLOW_FAULT_SWITCHES and a preview only with
+ * ALLOW_PREVIEW_FAULT_SWITCHES; production never exists, so there is no
+ * secret to leak — the 404 is the whole defense.
  */
 
 /**
