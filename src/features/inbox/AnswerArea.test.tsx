@@ -25,6 +25,12 @@ vi.mock('./actions', () => ({
   undoDraftAction: async () => 'ok' as const,
 }));
 
+// The countdown's post-dispatch refresh reads the app router (OD10-09);
+// the test renders outside one, so it stubs the router.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: () => {} }),
+}));
+
 import { AnswerArea } from './AnswerArea';
 import type { AnswerAreaProps } from './AnswerArea';
 import { Composer } from '@design/patterns/inbox/composer/Composer';

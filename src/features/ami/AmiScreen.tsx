@@ -1,37 +1,12 @@
-'use client';
-
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
-
-import { Button } from '@design/components/Button';
-import { Card } from '@design/components/Card';
 import { Chip, type ChipTone } from '@design/components/Chip';
-import { Field } from '@design/components/Field';
+import { Card } from '@design/components/Card';
+import { SlotLink } from '@design/components/slot-link';
 import { Stat } from '@design/components/Stat';
-import { Switch } from '@design/components/Switch';
-import { Toast } from '@design/components/Toast';
-import {
-  RuleEmptyError,
-  RuleNotOneSentenceError,
-  RuleTooLongError,
-  RULE_MAX_LENGTH,
-  ruleHasSecondSentence,
-} from '@/core/ami/settings';
 import type { ActionResult } from '@/core/shared/action-result';
-import { showRuleAddedNote } from './view';
+import { AmiAutonomyCard } from './AmiAutonomyCard';
+import { AmiHeaderActions } from './AmiHeaderActions';
+import { AmiHouseRules } from './AmiHouseRules';
 import './ami.css';
-
-/**
- * The rule-refusal words the prototype draws (W-44), one per refusal: the
- * domain classes' own messages, imported so the field error is the same
- * words whichever side caught it — the form pre-checks for instant
- * feedback, the server stays the source of truth.
- */
-const RULE_REFUSALS = {
-  empty: new RuleEmptyError().message,
-  notOneSentence: new RuleNotOneSentenceError().message,
-  tooLong: new RuleTooLongError().message,
-} as const;
 
 interface AmiStatsView {
   answeredAlone: number;
@@ -68,18 +43,17 @@ interface AmiConnectorView {
   detail: string;
 }
 
-export interface AmiRuleView {
+interface AmiRuleView {
   id: string;
   text: string;
 }
 
-interface AmiScreenProps {
+export interface AmiScreenProps {
   paused: boolean;
   /** The person the paused header names (W-43); Ami's own pause never shows. */
   pausedBy: string;
   pausedAt: Date | null;
   stats: AmiStatsView;
-  /** Ami's own rows — the "What Ami did this morning" section. */
   activity: AmiActivityView[];
   /** Person rows (CK-4) — the "What the team did" section, empty when none. */
   teamActivity: AmiActivityView[];
@@ -94,9 +68,6 @@ interface AmiScreenProps {
   removeRule: (ruleId: string) => Promise<void>;
 }
 
-const AUTONOMY_PILLS = ['Draft', 'Ask first', 'Send'] as const;
-const LEVEL_FOR_PILL = ['draft_only', 'ask_first', 'send'] as const;
-
 /** The connector kind's display name, as the prototypes capitalize it. */
 function connectorName(kind: string): string {
   if (kind === 'chat_widget') return 'Chat widget';
@@ -105,9 +76,12 @@ function connectorName(kind: string): string {
 
 /**
  * The Ami screen (T6, W-41..W-44): the tune prototype's /ami, drawn from
- * the workspace's own rows. Pause and resume flip the header and every
- * screen's status line; the autonomy pills and house rules write through
- * the domain layer, so the activity log records each change (W-42).
+ * the workspace's own rows. A server component (OD10-09): its interactive
+ * parts — the header's pause/resume, the autonomy pills, the house rules
+ * with their Undo toast — are the client leaves it composes. Pause and
+ * resume flip the header and every screen's status line; the autonomy
+ * pills and house rules write through the domain layer, so the activity
+ * log records each change (W-42).
  */
 export function AmiScreen({
   paused,
@@ -125,109 +99,6 @@ export function AmiScreen({
   addRule,
   removeRule,
 }: AmiScreenProps) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [ruleFormOpen, setRuleFormOpen] = useState(false);
-  const [ruleText, setRuleText] = useState('');
-  const [ruleError, setRuleError] = useState<string | null>(null);
-  const [ruleAddedAt, setRuleAddedAt] = useState<number | null>(null);
-  // The removed rule held for Undo (W-44): text plus the seconds left.
-  const [removed, setRemoved] = useState<{ text: string; seconds: number } | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (undoTimer.current) clearInterval(undoTimer.current);
-    };
-  }, []);
-
-  const pauseOrResume = () => {
-    startTransition(async () => {
-      if (paused) {
-        await onResume();
-      } else {
-        await onPause();
-      }
-      router.refresh();
-    });
-  };
-
-  const changeAutonomy = (pigeonholeId: string, level: string) => {
-    startTransition(async () => {
-      await setAutonomy(pigeonholeId, level);
-      router.refresh();
-    });
-  };
-
-  const startUndoCountdown = (text: string) => {
-    if (undoTimer.current) clearInterval(undoTimer.current);
-    setRemoved({ text, seconds: 5 });
-    undoTimer.current = setInterval(() => {
-      setRemoved((current) => {
-        if (!current) return current;
-        if (current.seconds <= 1) {
-          if (undoTimer.current) clearInterval(undoTimer.current);
-          return null;
-        }
-        return { ...current, seconds: current.seconds - 1 };
-      });
-    }, 1000);
-  };
-
-  const submitRule = async () => {
-    const text = ruleText.trim();
-    // Every refusal has its own words (W-44's checker findings: an empty
-    // submit and a two-sentence rule drew nothing at all). The pre-checks
-    // answer instantly; the action re-refuses with the same words.
-    if (text.length === 0) {
-      setRuleError(RULE_REFUSALS.empty);
-      return;
-    }
-    if (ruleHasSecondSentence(text)) {
-      setRuleError(RULE_REFUSALS.notOneSentence);
-      return;
-    }
-    if (text.length > RULE_MAX_LENGTH) {
-      setRuleError(RULE_REFUSALS.tooLong);
-      return;
-    }
-    const result = await addRule(text);
-    if (!result.ok) {
-      setRuleError(result.error);
-      return;
-    }
-    setRuleText('');
-    setRuleError(null);
-    // CK-10: the note derives from the list, so it can never outlive the
-    // act it described — a removal shrinks the list and the note goes.
-    setRuleAddedAt(rules.length);
-    router.refresh();
-  };
-
-  const remove = (rule: AmiRuleView) => {
-    startTransition(async () => {
-      await removeRule(rule.id);
-      // CK-10: no imperative clearing — the note derives from the list
-      // (showRuleAddedNote), so the removal itself retires it.
-      router.refresh();
-      startUndoCountdown(rule.text);
-    });
-  };
-
-  const undoRemove = () => {
-    const text = removed?.text;
-    if (undoTimer.current) clearInterval(undoTimer.current);
-    setRemoved(null);
-    if (!text) return;
-    startTransition(async () => {
-      await addRule(text);
-      // CK-10: an undo re-adds the rule, so the snapshot refreshes with it
-      // and the note reads true again.
-      setRuleAddedAt(rules.length);
-      router.refresh();
-    });
-  };
-
   return (
     <div className="ami">
       <header className="ami-head">
@@ -248,26 +119,7 @@ export function AmiScreen({
             )}
           </div>
         </div>
-        <div className="ami-header-actions">
-          {paused ? (
-            <div className="ami-pause-row">
-              <Switch checked={false} aria-label="Ami on duty" onToggle={pauseOrResume} />
-              <span className="ami-pause-word">Ami is paused</span>
-              <Button onClick={pauseOrResume} disabled={pending}>
-                Resume Ami
-              </Button>
-            </div>
-          ) : (
-            <Button
-              tone="secondary"
-              className="ami-header-button"
-              onClick={pauseOrResume}
-              disabled={pending}
-            >
-              Pause Ami
-            </Button>
-          )}
-        </div>
+        <AmiHeaderActions paused={paused} onPause={onPause} onResume={onResume} />
       </header>
 
       <div className="ami-stats">
@@ -337,38 +189,7 @@ export function AmiScreen({
 
         <div className="ami-side">
           <div className="ami-autonomy">
-            <Card surface="strong">
-              <h2>Autonomy, by pigeonhole</h2>
-              {autonomy.map((hole) => {
-                const active = LEVEL_FOR_PILL.indexOf(
-                  (hole.level as (typeof LEVEL_FOR_PILL)[number]) ?? 'draft_only',
-                );
-                return (
-                  <div key={hole.id} className="ami-autonomy-row">
-                    <span className="ami-autonomy-name">{hole.name}</span>
-                    <fieldset
-                      aria-label={`Autonomy for ${hole.name}`}
-                      className="ami-autonomy-pills"
-                    >
-                      {AUTONOMY_PILLS.map((pill, index) => (
-                        <Button
-                          key={pill}
-                          size="sm"
-                          tone={index === active ? 'primary' : 'secondary'}
-                          pressed={index === active}
-                          onClick={() =>
-                            changeAutonomy(hole.id, LEVEL_FOR_PILL[index] ?? 'draft_only')
-                          }
-                          disabled={pending}
-                        >
-                          {pill}
-                        </Button>
-                      ))}
-                    </fieldset>
-                  </div>
-                );
-              })}
-            </Card>
+            <AmiAutonomyCard autonomy={autonomy} setAutonomy={setAutonomy} />
           </div>
 
           <div className="ami-connectors">
@@ -380,110 +201,15 @@ export function AmiScreen({
                   <span className="ami-connector-detail">{connector.detail}</span>
                 </div>
               ))}
-              <a className="pg-btn pg-btn--secondary pg-btn--sm" href="/connectors">
+              <SlotLink className="pg-btn pg-btn--secondary pg-btn--sm" href="/connectors">
                 Manage connectors
-              </a>
+              </SlotLink>
             </Card>
           </div>
         </div>
       </div>
 
-      <div className="ami-rules">
-        <Card surface="wash">
-          <h2>House rules</h2>
-          {rules.length > 0 ? (
-            <ul className="ami-rule-list">
-              {rules.map((rule) => (
-                <li key={rule.id}>
-                  {rule.text}
-                  <Button
-                    tone="quiet"
-                    size="sm"
-                    aria-label={`Remove rule: ${rule.text}`}
-                    className="ami-rule-remove"
-                    onClick={() => remove(rule)}
-                    disabled={pending}
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ami-rule-empty">No rules yet. Ami follows the ones you add here.</p>
-          )}
-          {ruleFormOpen ? (
-            <form
-              className="ami-rule-form"
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                void submitRule();
-              }}
-            >
-              <Field
-                label="New rule"
-                id="ami-rule-new"
-                size="sm"
-                state={ruleError ? 'error' : 'default'}
-                error={ruleError ?? undefined}
-                hint={
-                  <>
-                    One sentence, up to 200 characters.{' '}
-                    <span className="pg-t-data">
-                      {ruleText.length} of {RULE_MAX_LENGTH}
-                    </span>
-                  </>
-                }
-              >
-                <input
-                  id="ami-rule-new"
-                  className="pg-input"
-                  placeholder="Never offer a discount."
-                  value={ruleText}
-                  aria-invalid={ruleError ? true : undefined}
-                  onChange={(event) => {
-                    setRuleText(event.target.value);
-                    setRuleError(null);
-                    // Typing retires the note; the list derivation keeps it
-                    // honest for every other path (CK-10).
-                    setRuleAddedAt(null);
-                  }}
-                />
-              </Field>
-              {/* type submit: the pointer click submits the form, exactly
-                  what Enter already did (W-44's checker finding). */}
-              <Button tone="secondary" size="sm" type="submit" disabled={pending}>
-                Add rule
-              </Button>
-            </form>
-          ) : (
-            <div className="ami-rule-add">
-              <Button tone="secondary" size="sm" onClick={() => setRuleFormOpen(true)}>
-                Add a rule in plain words
-              </Button>
-            </div>
-          )}
-          {showRuleAddedNote(ruleAddedAt, rules.length) && !ruleError ? (
-            <p className="pg-t-meta ami-rule-status" role="status">
-              Rule added. Ami follows it from the next message on.
-            </p>
-          ) : null}
-        </Card>
-      </div>
-
-      {removed ? (
-        <Toast
-          line={removed.text}
-          action={
-            <Button tone="quiet" size="sm" onClick={undoRemove}>
-              Undo ({removed.seconds})
-            </Button>
-          }
-        >
-          Rule removed
-        </Toast>
-      ) : null}
+      <AmiHouseRules rules={rules} addRule={addRule} removeRule={removeRule} />
     </div>
   );
 }

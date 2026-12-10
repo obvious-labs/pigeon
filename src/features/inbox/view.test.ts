@@ -152,6 +152,7 @@ describe('toDraftCardView across the answer states', () => {
   });
 
   it('maps a pending send to the sent/undo banner with the seconds left (W-24)', () => {
+    const undoDeadline = new Date(Date.now() + 8 * 1000);
     const view = toDraftCardView(
       answerDetail({
         draft: {
@@ -161,7 +162,7 @@ describe('toDraftCardView across the answer states', () => {
           senderType: 'ami',
           refundAmountCents: null,
           refundApproved: true,
-          undoDeadline: new Date(Date.now() + 8 * 1000),
+          undoDeadline,
           refundChargeId: null,
           failureMessage: null,
           approvedBy: null,
@@ -173,6 +174,7 @@ describe('toDraftCardView across the answer states', () => {
       kind: 'sending',
       draftId: 'dft-2',
       undoSeconds: 8,
+      undoDeadline: undoDeadline.toISOString(),
       title: 'Sent',
     });
   });

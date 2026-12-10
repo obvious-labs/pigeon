@@ -1,5 +1,9 @@
+import type { Metadata } from 'next';
+
 import { SignInScreen } from './sign-in-screen';
 import { safeNextPath } from '@/core/shared/safe-path';
+
+export const metadata: Metadata = { title: 'Sign in' };
 
 /**
  * /sign-in — the first-run prototype's sign-in screen, word for word (W-1).

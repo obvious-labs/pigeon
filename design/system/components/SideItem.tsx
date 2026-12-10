@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { CountBadge } from './CountBadge';
+
+import { SlotLink } from './slot-link';
 import './side-item.css';
 
 export type SideItemKind = 'view' | 'pigeonhole';
@@ -33,17 +35,23 @@ export function SideItem({
   ]
     .filter(Boolean)
     .join(' ');
-  return (
-    <a
-      className={className}
-      href={href}
-      aria-current={current ? 'page' : undefined}
-    >
+  const content = (
+    <>
       {marker}
       <span>{children}</span>
       {count !== undefined ? (
         <CountBadge variant={kind === 'pigeonhole' ? 'hole' : 'default'}>{count}</CountBadge>
       ) : null}
-    </a>
+    </>
+  );
+  // href stays optional on the API (the previews draw non-navigating
+  // rows); without one the row renders the plain anchor it always was.
+  if (href === undefined) {
+    return <a className={className}>{content}</a>;
+  }
+  return (
+    <SlotLink className={className} href={href} aria-current={current ? 'page' : undefined}>
+      {content}
+    </SlotLink>
   );
 }

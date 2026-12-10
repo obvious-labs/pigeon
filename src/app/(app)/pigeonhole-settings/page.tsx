@@ -31,7 +31,7 @@ import {
 } from './actions';
 import { countPartnershipPitchesInHowTo } from '@/core/ami/data';
 
-export const metadata: Metadata = { title: 'Pigeonholes · Pigeon' };
+export const metadata: Metadata = { title: 'Pigeonholes' };
 
 /**
  * The Pigeonholes settings page (T6, W-45..W-48): the tune prototype's
