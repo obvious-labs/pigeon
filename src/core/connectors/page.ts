@@ -5,6 +5,7 @@
  */
 import type { PageDataInput, ConnectorRowInput } from './view';
 import { NEST_ITEMS, nestLeaderLine } from './copy';
+import { resolveAdapterMode } from '@/integrations/modes';
 import {
   countConnectorVotes,
   listConnectorsForPage,
@@ -48,6 +49,8 @@ export async function loadConnectorsPageData(
     connectedByName: row.connectedByName ?? null,
     createdAt: row.createdAt ?? null,
     lastSyncedAt: row.lastSyncedAt ?? null,
+    // Item 4: token presence rides as a boolean, never the credential.
+    hasAccessToken: row.hasAccessToken,
   }));
 
   return {

@@ -3,7 +3,7 @@
  * organizationId by construction (AGENTS.md, W-63). Core's service composes
  * these; route handlers never touch the db directly.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
 
@@ -12,6 +12,7 @@ import { newestMembershipFirst } from './scoping';
 import { connector, member, organization, pigeonhole, verification } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
 import { CONNECTOR_KINDS } from '@/core/shared/enums';
+import { honestConnectorState } from '@/core/shared/connector-state';
 
 /** The fields the workspace-creation flow reads off the organization row. */
 export type OrganizationRow = typeof organization.$inferSelect;
@@ -171,14 +172,24 @@ export type ConnectorRow = typeof connector.$inferSelect;
 export async function countConnectors(
   db: AnyDb,
   organizationId: string,
+  deployed = false,
 ): Promise<{ connected: number; total: number }> {
   const rows = await db
-    .select({ kind: connector.kind, state: connector.state })
+    .select({
+      kind: connector.kind,
+      state: connector.state,
+      hasAccessToken: sql<boolean>`(${connector.accessToken} is not null)`,
+      lastSyncedAt: connector.lastSyncedAt,
+    })
     .from(connector)
     .where(eq(connector.organizationId, organizationId));
   const kinds = CONNECTOR_KINDS as readonly string[];
+  // The same honest-state rule the Connectors page's cards render (item 4,
+  // core/shared/connector-state) — CK-8's invariant: the sidebar's count
+  // and the page's count are the same number, so a demoted Gmail row
+  // cannot be counted Connected here and Needs attention there.
   const connected = rows.filter(
-    (row) => row.state === 'connected' && kinds.includes(row.kind),
+    (row) => honestConnectorState(row, deployed) === 'connected' && kinds.includes(row.kind),
   ).length;
   return { connected, total: kinds.length };
 }

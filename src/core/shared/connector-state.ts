@@ -1,0 +1,61 @@
+/**
+ * The one honest connector-state rule (item 4, the owner's live report of
+ * Dec 10: "the connectors page doesn't show gmail is connected" while the
+ * sync worked). The Connectors page card, the page's connected count and
+ * the sidebar's count must all read a connected row through THIS predicate,
+ * so no two renderers can disagree about what "Connected" means.
+ *
+ * The sync's own predicate (listGmailSyncWorkspaces) selects connected
+ * Gmail rows WITH an access token, and syncGmailWorkspace throws on a
+ * connected row without one — a card saying Connected over a row the sync
+ * can never use is the lie that report describes. Layer-neutral on purpose
+ * (AGENTS.md): core/connectors' view and data-access/setup's count both
+ * import it from here.
+ */
+
+/** The row fields the honest-state rule reads. Never a credential itself. */
+export interface ConnectorStateRow {
+  kind: string;
+  state: string;
+  /** Whether the row holds the access token its consumers need. Undefined
+   * for callers that predate the field (the rule then cannot demote). */
+  hasAccessToken?: boolean;
+  /** The connect/sync stamp: present on rows a real consent wrote. */
+  lastSyncedAt?: Date | null;
+}
+
+export type HonestConnectorState =
+  | 'connected'
+  | 'needs_attention'
+  | 'refused'
+  | 'not_connected';
+
+/**
+ * The state a connected row may honestly claim. In a deployed environment
+ * a connected Gmail row that lost its credential — no token, but the
+ * lastSyncedAt a real consent writes — is Needs attention, not Connected:
+ * the sync's selection rejects it and the per-workspace cycle throws on
+ * it. The demo reseed's tokenless display row (no lastSyncedAt) and
+ * emulated CI rows (tokenless by design) stay Connected — sync never
+ * selects them, so calling them Needs attention would be its own lie.
+ */
+export function honestConnectorState(
+  row: ConnectorStateRow,
+  deployed: boolean,
+): HonestConnectorState {
+  if (row.state === 'connected') {
+    if (
+      deployed &&
+      row.kind === 'gmail' &&
+      row.hasAccessToken === false &&
+      row.lastSyncedAt !== null &&
+      row.lastSyncedAt !== undefined
+    ) {
+      return 'needs_attention';
+    }
+    return 'connected';
+  }
+  if (row.state === 'needs_attention') return 'needs_attention';
+  if (row.state === 'refused') return 'refused';
+  return 'not_connected';
+}

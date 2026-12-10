@@ -5,6 +5,7 @@
  */
 import type { ConnectorKind, ConnectorCardState, NestConnectorKey } from './copy';
 import { CONNECTOR_NAMES, NEST_ITEMS } from './copy';
+import { honestConnectorState } from '@/core/shared/connector-state';
 
 export interface ConnectorCardVm {
   kind: ConnectorKind;
@@ -57,6 +58,10 @@ export interface ConnectorRowInput {
   connectedByName: string | null;
   createdAt: Date | null;
   lastSyncedAt: Date | null;
+  /** Whether the row holds the access token its consumers need (item 4):
+   * the page's Connected chip must be backed by the same thing the sync
+   * selects on. Undefined for rows whose consumer predates the field. */
+  hasAccessToken?: boolean;
 }
 
 export interface PageDataInput {
@@ -187,11 +192,10 @@ function needsAttentionScopeLine(row: ConnectorRowInput, _now: Date): string {
   return `Access was revoked in ${where}. ${stopped} Connect ${where} again on this card.`;
 }
 
-function stateFor(row: ConnectorRowInput): ConnectorCardState {
-  if (row.state === 'connected') return 'connected';
-  if (row.state === 'needs_attention') return 'needs_attention';
-  if (row.state === 'refused') return 'refused';
-  return 'not_connected';
+function stateFor(row: ConnectorRowInput, deployed: boolean): ConnectorCardState {
+  // The one honest-state rule (item 4), shared with the sidebar's count
+  // (data-access/setup's countConnectors) so no two renderers disagree.
+  return honestConnectorState(row, deployed);
 }
 
 function cardFor(
@@ -201,13 +205,14 @@ function cardFor(
   channelNames: readonly string[],
   starterPrompts: readonly string[],
   now: Date,
+  deployed: boolean,
 ): ConnectorCardVm {
   const kind = row.kind as ConnectorKind;
   const isWidget = kind === 'chat_widget';
   return {
     kind,
     name: CONNECTOR_NAMES[kind] ?? row.kind,
-    state: stateFor(row),
+    state: stateFor(row, deployed),
     account: row.externalAccount,
     scopeLine:
       row.state === 'connected'
@@ -243,13 +248,21 @@ const GROUP_ORDER: readonly { title: string; blurb: string; kinds: readonly Conn
 ];
 
 /** Builds the page's view model from the loaded rows. Pure. */
-export function buildConnectorsView(data: PageDataInput, now: Date = new Date()): ConnectorsView {
+export function buildConnectorsView(
+  data: PageDataInput,
+  now: Date = new Date(),
+  deployed = false,
+): ConnectorsView {
   const byKind = new Map<string, ConnectorRowInput>();
   for (const row of data.rows) byKind.set(row.kind, row);
 
   let countConnected = 0;
   for (const kind of ['gmail', 'slack', 'chat_widget', 'stripe', 'notion', 'github'] as const) {
-    if (byKind.get(kind)?.state === 'connected') countConnected += 1;
+    // Item 4: the count uses the same honest state the cards render, so the
+    // sidebar chip and the Gmail card can never disagree.
+    if (byKind.get(kind) && stateFor(byKind.get(kind)!, deployed) === 'connected') {
+      countConnected += 1;
+    }
   }
 
   const widgetSites = data.widgetSites;
@@ -274,6 +287,7 @@ export function buildConnectorsView(data: PageDataInput, now: Date = new Date())
         data.slackChannelNames,
         data.starterPrompts,
         now,
+        deployed,
       );
     }),
   }));
