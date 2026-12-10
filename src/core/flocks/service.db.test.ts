@@ -523,6 +523,119 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     expect(email.outbox).toHaveLength(1);
   });
 
+  it('records a named failure per note and retries when the provider is down (K-11 fault path)', async () => {
+    const email = createEmailDouble();
+    const connectors: FlockDeliveryConnectors = { email }; // no Slack connector
+    const github = createGithubDouble();
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Safari exports are blank',
+      fingerprint: 'safari exports are blank',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'birdseed/app',
+      issueNumber: 212,
+      linkedById: userId,
+    });
+    const nell = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Nell Abara',
+      customerEmail: `nell+${++seedCounter}+@fieldnote.example`,
+      channel: 'gmail',
+      body: 'safari exports are blank',
+    });
+    const viktor = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Viktor Reyes',
+      customerEmail: null,
+      channel: 'slack',
+      body: 'safari exports are blank',
+      externalThreadId: 'T1.thread4',
+      externalChannelId: 'C-flocks',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: nell,
+      messageText: 'safari exports are blank',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: viktor,
+      messageText: 'safari exports are blank',
+    });
+
+    // The checker's lever (decision 0010): the email provider is down.
+    email.switches.failWith('down');
+
+    // A thrown fault is not a crash: the landing completes, every person
+    // gets a ledger row, and the failures are named.
+    const result = await landFlock(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.told).toBe(0);
+    expect(result.failed).toBe(2);
+    expect(result.notes.find((note) => note.conversationId === nell)?.reason).toContain(
+      'not responding',
+    );
+    expect(result.notes.find((note) => note.conversationId === viktor)?.reason).toBeTruthy();
+
+    const flight = await getReturnFlight(t.db, orgId, flock.id);
+    expect(flight?.outcome).toBe('partial');
+    expect(flight?.failedCount).toBe(2);
+    const notes = await listReturnFlightNotes(t.db, orgId, flight!.id);
+    expect(notes).toHaveLength(2);
+    expect(notes.every((note) => !note.delivered)).toBe(true);
+    expect(notes.find((note) => note.conversationId === nell)?.failureReason).toContain(
+      'not responding',
+    );
+    const missed = await listUndeliveredReturnFlightNotes(t.db, orgId, flight!.id);
+    expect(missed).toHaveLength(2);
+
+    // The provider comes back: the retry re-lands the failed notes only.
+    email.switches.reset();
+    const retry = await retryMissedReturnFlightNotes(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+    });
+    expect(retry.ok).toBe(true);
+    if (retry.ok) {
+      expect(retry.sent).toBe(1); // Nell, on the recovered email provider
+      expect(retry.failed).toBe(1); // Viktor, still no Slack connector
+    }
+    expect(email.outbox).toHaveLength(1);
+    const afterRetry = await getReturnFlight(t.db, orgId, flock.id);
+    expect(afterRetry?.outcome).toBe('partial');
+    expect(afterRetry?.failedCount).toBe(1);
+
+    // Viktor's channel connects: the last missed note goes out and the
+    // flock's outcome becomes the fully-landed one.
+    const slack = createSlackDouble();
+    const retryConnectors: FlockDeliveryConnectors = { email, slack };
+    const final = await retryMissedReturnFlightNotes(t.db, retryConnectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+    });
+    expect(final.ok).toBe(true);
+    if (final.ok) {
+      expect(final.sent).toBe(1);
+      expect(final.failed).toBe(0);
+    }
+    expect(slack.outbox).toHaveLength(1);
+    expect(slack.outbox[0]!.threadId).toBe('T1.thread4');
+    const afterFinal = await getReturnFlight(t.db, orgId, flock.id);
+    expect(afterFinal?.outcome).toBe('flock_landed');
+    expect(afterFinal?.failedCount).toBe(0);
+    const told = await listReturnFlightNotes(t.db, orgId, flight!.id);
+    expect(told.filter((note) => note.delivered)).toHaveLength(2);
+  });
+
   it('the landing check lands every shipped flock and counts its notes (K-9)', async () => {
     const email = createEmailDouble();
     const connectors: FlockDeliveryConnectors = { email };
