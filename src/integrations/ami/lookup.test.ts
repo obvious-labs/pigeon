@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
 
 import {
+  billingFactsFromSnapshot,
   createConnectorLookup,
   githubIssueFacts,
   notionPageFacts,
-  stripeChargeFacts,
 } from './lookup';
 
 /**
@@ -61,31 +61,18 @@ describe('createConnectorLookup: a not-connected or skipped provider', () => {
 
   it('skips one silent provider while a connected one still answers', async () => {
     const { fetchImpl } = recordingFetch((url) => {
-      expect(url).toBe('https://api.stripe.com/v1/charges?limit=10');
-      return {
-        status: 200,
-        body: {
-          data: [
-            {
-              id: 'ch_1',
-              amount: 5800,
-              status: 'succeeded',
-              description: 'Bird Seed order, refund policy says no',
-            },
-          ],
-        },
-      };
+      // The snapshot read: three list calls, each answered with no settled rows.
+      expect([
+        'https://api.stripe.com/v1/charges?limit=10',
+        'https://api.stripe.com/v1/subscriptions?limit=10',
+        'https://api.stripe.com/v1/invoices?limit=10',
+      ]).toContain(url);
+      return { status: 200, body: { data: [] } };
     });
     const lookup = createConnectorLookup({ stripeKey: 'rk_test_key', fetchImpl });
     await expect(lookup({ provider: 'github', query: 'refund' })).resolves.toEqual([]);
     await expect(lookup({ provider: 'notion', query: 'refund' })).resolves.toEqual([]);
-    const facts = await lookup({ provider: 'stripe', query: 'refund the order' });
-    expect(facts).toEqual([
-      {
-        provider: 'stripe',
-        summary: 'charge ch_1 for $58.00, succeeded — Bird Seed order, refund policy says no',
-      },
-    ]);
+    await expect(lookup({ provider: 'stripe', query: 'refund the order' })).resolves.toEqual([]);
   });
 });
 
@@ -142,23 +129,42 @@ describe('the GitHub leg (W-56, issues only, read-only)', () => {
   });
 });
 
-describe('the Stripe leg (W-54, charge reads only)', () => {
-  it('lists the latest charges and keeps the ones matching the customer’s words', async () => {
+describe('the Stripe leg (SR-2: the real adapter snapshot is the fact source)', () => {
+  it('answers the billing snapshot charges, subscriptions and invoices from the stored key', async () => {
     const { fetchImpl, requests } = recordingFetch((url) => {
-      expect(url).toBe('https://api.stripe.com/v1/charges?limit=10');
+      if (url === 'https://api.stripe.com/v1/charges?limit=10') {
+        return {
+          status: 200,
+          body: {
+            data: [
+              {
+                id: 'ch_1',
+                amount: 5800,
+                status: 'succeeded',
+                description: 'Bird Seed order for Nell Abara',
+              },
+            ],
+          },
+        };
+      }
+      if (url === 'https://api.stripe.com/v1/subscriptions?limit=10') {
+        return {
+          status: 200,
+          body: {
+            data: [
+              {
+                id: 'sub_1',
+                status: 'active',
+                items: { data: [{ plan: { nickname: 'Flock' } }] },
+              },
+            ],
+          },
+        };
+      }
+      expect(url).toBe('https://api.stripe.com/v1/invoices?limit=10');
       return {
         status: 200,
-        body: {
-          data: [
-            {
-              id: 'ch_1',
-              amount: 5800,
-              status: 'succeeded',
-              description: 'Bird Seed order for Nell Abara',
-            },
-            { id: 'ch_2', amount: 1200, status: 'succeeded', description: 'Unrelated' },
-          ],
-        },
+        body: { data: [{ id: 'in_1', number: 'INV-1', total: 2900, status: 'paid' }] },
       };
     });
     const facts = await createConnectorLookup({
@@ -170,20 +176,58 @@ describe('the Stripe leg (W-54, charge reads only)', () => {
         provider: 'stripe',
         summary: 'charge ch_1 for $58.00, succeeded — Bird Seed order for Nell Abara',
       },
+      { provider: 'stripe', summary: 'subscription sub_1, active — Flock' },
+      { provider: 'stripe', summary: 'invoice INV-1 for $29.00, paid' },
     ]);
-    expect(requests[0]?.init.headers).toMatchObject({
-      Authorization: 'Bearer rk_test_key',
-    });
+    // The reads ride the workspace's stored key, all three of them.
+    expect(requests).toHaveLength(3);
+    for (const request of requests) {
+      expect(request.init.headers).toMatchObject({ Authorization: 'Bearer rk_test_key' });
+    }
   });
 
-  it('answers no facts when no charge description matches the query', async () => {
+  it('answers no facts when the snapshot holds nothing settled', async () => {
     const { fetchImpl } = recordingFetch(() => ({
       status: 200,
-      body: { data: [{ id: 'ch_2', amount: 1200, description: 'Unrelated' }] },
+      body: { data: [] },
     }));
     await expect(
-      stripeChargeFacts({ key: 'rk_test_key', query: 'refund policy', fetchImpl }),
+      createConnectorLookup({ stripeKey: 'rk_test_key', fetchImpl })({
+        provider: 'stripe',
+        query: 'refund policy',
+      }),
     ).resolves.toEqual([]);
+  });
+
+  it('throws when Stripe refuses the snapshot read, so the fault is reported', async () => {
+    const { fetchImpl } = recordingFetch(() => ({ status: 403, body: {} }));
+    await expect(
+      createConnectorLookup({ stripeKey: 'rk_test_key', fetchImpl })({
+        provider: 'stripe',
+        query: 'refund policy',
+      }),
+    ).rejects.toThrow(/Stripe refused the read/);
+  });
+});
+
+describe('billingFactsFromSnapshot (the snapshot → fact lines)', () => {
+  it('every settled row becomes a fact line with its amount', () => {
+    expect(
+      billingFactsFromSnapshot({
+        customerId: 'cus_1',
+        charges: [
+          { id: 'ch_1', amountUsd: 58, status: 'refunded' },
+          { id: 'ch_2', amountUsd: 12, status: 'failed', description: 'Card declined' },
+        ],
+        subscriptions: [{ id: 'sub_1', planName: 'Flock', status: 'trialing' }],
+        invoices: [{ id: 'in_1', number: 'INV-9', totalUsd: 29, status: 'open' }],
+      }),
+    ).toEqual([
+      'charge ch_1 for $58.00, refunded',
+      'charge ch_2 for $12.00, failed — Card declined',
+      'subscription sub_1, trialing — Flock',
+      'invoice INV-9 for $29.00, open',
+    ]);
   });
 });
 

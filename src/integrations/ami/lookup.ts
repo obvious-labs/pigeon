@@ -3,8 +3,8 @@
  * half of the Ami answer pipeline in real modes. Same shape as the emulated
  * double's lookup — one provider query in, facts out — but the facts come
  * from the workspace's connected tools through the providers' read-only
- * endpoints. Every leg is a query: charges are listed, issues are searched;
- * nothing here can write anywhere.
+ * endpoints. Every leg is a query: the billing snapshot is read, issues are
+ * searched; nothing here can write anywhere.
  *
  * Notion is queried like the other legs (the owner's Dec 10 reversal of
  * decision 0025's skip): a connected workspace's synced pages are searched
@@ -22,6 +22,8 @@
 import type { LookupRequest } from './types';
 import { searchInstallationIssues } from '../github/api';
 import { searchNotionPages } from '../notion/real';
+import { createStripeRealConnector } from '../stripe/real';
+import type { CustomerBillingSnapshot } from '../stripe/types';
 
 export type ConnectorLookup = (
   request: LookupRequest,
@@ -30,8 +32,8 @@ export type ConnectorLookup = (
 export interface ConnectorLookupOptions {
   /**
    * The workspace's Stripe restricted test key, when the connection stored
-   * one. The connect flow does not persist it yet (2026-12-10); until it
-   * does, this leg stays a silent skip on every real workspace.
+   * one (the paste flow persists it on the connector row). The billing
+   * facts come from the real adapter's snapshot on this key (SR-2).
    */
   stripeKey?: string;
   /** The GitHub App installation credentials, when the workspace connected one. */
@@ -52,44 +54,6 @@ function queryTokens(query: string): string[] {
     .toLowerCase()
     .split(/[^a-z0-9']+/)
     .filter((token) => token.length > 2);
-}
-
-interface StripeCharge {
-  id?: string;
-  amount?: number;
-  status?: string;
-  description?: string | null;
-}
-
-/**
- * Read-only Stripe charge list (W-54's scope: charges, subscriptions and
- * invoices; only reads here). The Search API needs scopes a restricted key
- * rarely carries, so the leg lists the account's latest charges and keeps
- * the ones whose description matches the customer's words.
- */
-export async function stripeChargeFacts(options: {
-  key: string;
-  query: string;
-  fetchImpl?: typeof fetch;
-}): Promise<string[]> {
-  const doFetch = options.fetchImpl ?? fetch;
-  const response = await doFetch('https://api.stripe.com/v1/charges?limit=10', {
-    headers: { Authorization: `Bearer ${options.key}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Stripe refused the charge read (HTTP ${response.status}).`);
-  }
-  const body = (await response.json().catch(() => undefined)) as
-    { data?: StripeCharge[] } | undefined;
-  const tokens = queryTokens(options.query);
-  const charges = (body?.data ?? []).filter((charge) => {
-    const description = (charge.description ?? '').toLowerCase();
-    return tokens.some((token) => description.includes(token));
-  });
-  return charges.slice(0, 3).map((charge) => {
-    const amount = typeof charge.amount === 'number' ? charge.amount / 100 : 0;
-    return `charge ${charge.id ?? '(no id)'} for $${amount.toFixed(2)}, ${charge.status ?? 'status unknown'}${charge.description ? ` — ${charge.description}` : ''}`;
-  });
 }
 
 /**
@@ -146,6 +110,31 @@ export async function notionPageFacts(options: {
 }
 
 /**
+ * The billing snapshot → the facts a draft grounds on (SR-2): the real
+ * adapter's getCustomerSnapshot is the one source of customer billing
+ * facts in a real mode — never the seed's scripted rows. Each settled
+ * charge, subscription and invoice becomes one fact line.
+ */
+export function billingFactsFromSnapshot(snapshot: CustomerBillingSnapshot): string[] {
+  const lines: string[] = [];
+  for (const charge of snapshot.charges) {
+    lines.push(
+      `charge ${charge.id} for $${charge.amountUsd.toFixed(2)}, ${charge.status}` +
+        (charge.description ? ` — ${charge.description}` : ''),
+    );
+  }
+  for (const subscription of snapshot.subscriptions) {
+    lines.push(`subscription ${subscription.id}, ${subscription.status} — ${subscription.planName}`);
+  }
+  for (const invoice of snapshot.invoices) {
+    lines.push(
+      `invoice ${invoice.number} for $${invoice.totalUsd.toFixed(2)}, ${invoice.status}`,
+    );
+  }
+  return lines;
+}
+
+/**
  * The real lookup the workspace's connected credentials produce. Each leg
  * stands alone: a provider without a stored credential answers no facts,
  * and one provider's fault never blocks the others (the answer pipeline
@@ -155,13 +144,27 @@ export function createConnectorLookup(options: ConnectorLookupOptions): Connecto
   return async (request: LookupRequest) => {
     switch (request.provider) {
       case 'stripe': {
+        // No stored key is a not-connected workspace: no facts, silently —
+        // the same answer the emulated double's demo path gives, so the
+        // demo path is untouched (SR-8).
         if (!options.stripeKey) return [];
-        const summaries = await stripeChargeFacts({
-          key: options.stripeKey,
-          query: request.query,
+        // SR-2: the facts come from the real adapter's snapshot on the
+        // workspace's stored key — charges, subscriptions and invoices in
+        // one read — never from a bare charge list or seeded rows. The
+        // adapter is built per call with the key as its only state, so no
+        // credential is cached between lookups (D-4: on demand).
+        const stripe = createStripeRealConnector({
+          accountKey: options.stripeKey,
           fetchImpl: options.fetchImpl,
         });
-        return summaries.map((summary) => ({ provider: request.provider, summary }));
+        const snapshot = await stripe.getCustomerSnapshot(request.query);
+        // An unknown customer id is no facts, not a fault — the same
+        // silent answer a not-connected workspace gives.
+        if (!snapshot) return [];
+        return billingFactsFromSnapshot(snapshot).map((summary) => ({
+          provider: request.provider,
+          summary,
+        }));
       }
       case 'github': {
         if (!options.github) return [];

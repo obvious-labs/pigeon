@@ -11,6 +11,7 @@ import { createConnectorLookup, type ConnectorLookup } from '@/integrations/ami/
 import { createGmailConnector } from '@/integrations/gmail';
 import { createSlackConnector } from '@/integrations/slack';
 import { createStripeConnector } from '@/integrations/stripe';
+import { createStripeRealConnector } from '@/integrations/stripe/real';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { AdapterNotImplementedError, CredentialModeError } from '@/integrations/errors';
 import type { GmailConnector } from '@/integrations/gmail/types';
@@ -81,25 +82,44 @@ export function amiLiveConnectors(options?: {
 /**
  * The live connectors for one organization's send, built from the tokens
  * its connector rows hold (Gmail's consent token W-39, Slack's bot token
- * C-11). The catch-all cron dispatches drafts across organizations, so it
- * cannot pass one fixed set — each draft's send builds its own.
+ * C-11, Stripe's restricted key D-2). The catch-all cron dispatches drafts
+ * across organizations, so it cannot pass one fixed set — each draft's
+ * send builds its own.
  */
 export async function amiLiveConnectorsForOrganization(
   db: Parameters<typeof getConnector>[0],
   organizationId: string,
 ): Promise<AmiLiveConnectors> {
-  const [gmailConnection, slackConnection] = await Promise.all([
+  const [gmailConnection, slackConnection, stripeConnection] = await Promise.all([
     getConnector(db, { organizationId, kind: 'gmail' }),
     getConnector(db, { organizationId, kind: 'slack' }),
+    getConnector(db, { organizationId, kind: 'stripe' }),
   ]);
   // 2026-12-09: the stored Gmail access token is about an hour of consent;
   // an expired one is refreshed through the row's refresh token here, so a
   // day-old connection still sends.
   const gmailAccessToken = await ensureFreshGmailToken(db, gmailConnection);
-  return amiLiveConnectors({
+  const mode = resolveAdapterMode(getEnv());
+  const connectors = amiLiveConnectors({
     gmailAccessToken,
     slackBotToken: slackConnection?.accessToken ?? undefined,
   });
+  // D-2: the dispatch's refund reads and writes with the workspace's own
+  // stored restricted key — without it the real adapter answers every
+  // refund key_refused and a person-approved refund could never run. The
+  // same seam Gmail's consent token and Slack's bot token ride. Emulated
+  // mode keeps the scripted double: the demo path is untouched (SR-8).
+  const stripeKey =
+    mode !== 'emulated' && stripeConnection?.state === 'connected'
+      ? (stripeConnection.accessToken ?? undefined)
+      : undefined;
+  if (stripeKey) {
+    return {
+      ...connectors,
+      stripe: createStripeRealConnector({ accountKey: stripeKey }),
+    };
+  }
+  return connectors;
 }
 
 /**
