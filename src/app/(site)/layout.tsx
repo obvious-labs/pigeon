@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import './site.css';
 
 export const metadata: Metadata = {
-  title: 'Pigeon',
+  // AL-8: absolute, not plain — a plain title here composes through the
+  // root template and the home tab reads "Pigeon · Pigeon". Same shape as
+  // the #210 404 fix: the pinned words bypass the template.
+  title: { absolute: 'Pigeon' },
   description:
     'Pigeon sorts every customer message into the right pigeonhole, drafts the answer, and tells people the moment their fix ships.',
 };
