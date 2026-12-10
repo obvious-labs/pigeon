@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/**/*.test.ts", "scripts/vercel/*.ts"],
+  "entry": ["src/**/*.test.ts", "scripts/vercel/*.ts", "scripts/docs-build.ts"],
   "project": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.css"],
   "ignore": ["src/db/index.ts"],
   "ignoreDependencies": ["better-auth", "resend"],

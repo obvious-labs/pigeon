@@ -1324,3 +1324,189 @@ img {
   flex-wrap: wrap;
   display: flex;
 }
+
+/* Docs (the public docs pages, src/app/(site)/docs). The layout reuses the
+   document sheet's cl-section/cl-column rhythm; the sidebar and article
+   styles follow the same token rules, collapsing under 900px. */
+
+.docs-section {
+  padding-bottom: clamp(56px, 7vw, 104px);
+}
+.docs-layout {
+  gap: var(--space-8);
+  max-width: var(--content-max-changelog);
+  margin: 0 auto;
+  padding-top: clamp(32px, 4vw, 56px);
+  display: flex;
+  align-items: flex-start;
+}
+.docs-sidebar {
+  flex: 0 0 240px;
+  position: sticky;
+  top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.docs-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.docs-nav-heading {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  margin: 0;
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.docs-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.docs-nav-link {
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  display: block;
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+.docs-nav-link:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.docs-nav-link[aria-current='page'] {
+  background: var(--surface);
+  color: var(--violet);
+  font-weight: 600;
+}
+.docs-nav-link--github::after {
+  content: ' ↗';
+  font-size: var(--text-sm);
+}
+.docs-body {
+  min-width: 0;
+  flex: 1 1 0;
+}
+.docs-article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--content-max-copy);
+}
+.docs-h {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+  margin: var(--space-4) 0 0;
+  line-height: 1.15;
+}
+.docs-h1 {
+  font-size: clamp(34px, 4vw, 48px);
+  font-weight: 800;
+  margin-top: 0;
+}
+.docs-h2 {
+  border-top: var(--hairline) solid var(--line-strong);
+  font-size: clamp(24px, 2.6vw, 30px);
+  font-weight: 700;
+  padding-top: var(--space-5);
+  margin-top: var(--space-6);
+}
+.docs-h3 {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+.docs-h4 {
+  font-size: var(--text-md-plus);
+  font-weight: 700;
+}
+.docs-p {
+  color: var(--text-secondary);
+  margin: 0;
+  max-width: var(--content-max-copy);
+  font-size: var(--text-md-plus);
+  line-height: 1.65;
+}
+.docs-list {
+  color: var(--text-secondary);
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-md-plus);
+  line-height: 1.6;
+}
+.docs-code {
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0 var(--space-1h);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.docs-pre {
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  margin: 0;
+  overflow-x: auto;
+  padding: var(--space-3);
+}
+.docs-pre code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.docs-table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  font-size: var(--text-md);
+  width: 100%;
+}
+.docs-table th,
+.docs-table td {
+  border: var(--border);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+}
+.docs-table th {
+  font-weight: 600;
+}
+.docs-hr {
+  border: none;
+  border-top: var(--hairline) solid var(--line-strong);
+  margin: var(--space-4) 0;
+  width: 100%;
+}
+.docs-strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.docs-edit {
+  border-top: var(--hairline) solid var(--line-strong);
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-4);
+}
+.docs-edit a {
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+}
+@media (max-width: 899px) {
+  .docs-layout {
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .docs-sidebar {
+    position: static;
+    flex: none;
+    width: 100%;
+  }
+}
