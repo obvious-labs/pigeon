@@ -166,11 +166,38 @@ export function stripDashes(text: string): string {
  * is for Ami's own holding replies, not drafts, and stays untouched. The
  * rule rides the draft prompt only: sorting decides where a message goes,
  * and the rule says nothing about that. gateway.test.ts pins the words.
+ *
+ * Bug D-1 (todo_Mtujo9tE, the Dec 10 owner report): the rule's old second
+ * branch, "or hand the question to a person", read as a license to claim
+ * a handoff, and the model wrote "I am handing that question to a person"
+ * into a draft whose pipeline triggers no handoff (a Draft-only how-to
+ * thread stays in How-to; only the visitor-chat send path hands off).
+ * The rule now offers a person instead of promising one — "a person on
+ * the team can help" — and bans every claim of an action nobody takes,
+ * including the "Honest answer:" opener the same draft once carried
+ * (stripped deterministically by stripHonestyOpener below).
  */
 export const DRAFT_HONESTY_WORDS =
-  'When you do not know the answer, say so plainly in the draft or hand the question to a ' +
-  'person. Never promise a future follow-up you will not send: a person sends this draft ' +
-  'under their own name, and nothing tracks a promise written into it.';
+  'When you do not know the answer, say so plainly in one line and offer a person instead, ' +
+  'for example: I do not know this one; a person on the team can help. Do not claim an ' +
+  'action nobody takes: never write that you are handing the question to a person, passing ' +
+  'it along, or escalating it, and never promise to follow up, to check with the team, or ' +
+  'to get back to anyone later. A person sends this draft under their own name, and nothing ' +
+  'tracks a promise written into it: saying that a person can help is honest, saying that ' +
+  'you are handing it to one is not. Begin the draft with the reply itself, never with a ' +
+  'label such as Honest answer:.';
+
+/**
+ * The honesty-opener backstop (todo_Mtujo9tE): the prompt bans the label
+ * opener; this deterministic pass guarantees it — a leading "Honest
+ * answer:" label (any casing, optional markdown bold) is stripped before
+ * the person reads the draft. The house pattern of Q-5 and Q-10: the
+ * prompt asks, the pass guarantees. Module-private: the regression test
+ * exercises it through the full draft pass, like the opener itself.
+ */
+function stripHonestyOpener(text: string): string {
+  return text.replace(/^\s*\*{0,2}\s*honest answer\s*\*{0,2}\s*:\s*/i, '');
+}
 
 /**
  * Q-10: the house voice sets curly apostrophes and quote pairs (’ “ ”) —
@@ -352,8 +379,9 @@ async function draftWithGateway(
   }
   // Q-5's backstop: the prompt asks, this guarantees — no dash a model
   // wrote anyway ever reaches a person (AL-4). Q-10 rides the same pass:
-  // the model's straight quotes curl, its code stays byte-identical.
-  const text = typographicPass(stripDashes(parsed.text));
+  // the model's straight quotes curl, its code stays byte-identical. The
+  // honesty opener (todo_Mtujo9tE) is stripped on the same guarantee.
+  const text = typographicPass(stripHonestyOpener(stripDashes(parsed.text)));
   // The Dec 10 tracing rule: report which hard-coded product-help steps
   // the draft's words repeat, so the pipeline records them as facts.
   return { text, productHelpSteps: usedProductHelpSteps(text) };
