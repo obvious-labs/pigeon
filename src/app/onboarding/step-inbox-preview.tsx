@@ -21,8 +21,9 @@ export type MailPreviewState =
 
 export const MAIL_PREVIEW_LOOKING = 'Looking for your recent messages.';
 export const MAIL_PREVIEW_EMPTY = 'No recent messages in this mailbox yet.';
+/** woc_er7's pattern: what happened, what was kept, and the step stays usable. */
 export const MAIL_PREVIEW_FAILED =
-  'We could not read your recent messages just now. You can still continue.';
+  'Your recent messages could not be read just now. Nothing was stored, and you can still continue.';
 
 export function RecentMailPreview({ state }: { state: MailPreviewState }) {
   if (state.phase === 'ready' && state.rows.length === 0) {

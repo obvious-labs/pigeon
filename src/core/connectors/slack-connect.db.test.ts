@@ -107,7 +107,8 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
     });
     expect(result.ok).toBe(false);
     expect(result).toMatchObject({
-      reason: 'That connection was started in a different workspace. Try again.',
+      reason:
+        'That connection was started in a different workspace. Nothing was connected. Start the connection from this workspace.',
     });
     const row = await slackRow(db, organizationId);
     expect(row?.state).toBe('connected');
