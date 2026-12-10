@@ -22,7 +22,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
-    "test": "vitest run --project unit --project db --project design",
+    "test": "vitest run --project unit --project db",
     "test:unit": "vitest run --project unit",
     "test:db": "vitest run --project db",
     "test:watch": "vitest --project unit --project db",

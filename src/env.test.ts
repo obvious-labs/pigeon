@@ -18,6 +18,24 @@ describe('parseEnv', () => {
     expect(env.appEnv).toBe('ci');
   });
 
+  it('pins the feedback and widget env gates off when unset (todo_UrUPmVH0)', () => {
+    const env = parseEnv({});
+    expect(env.feedbackIssueRepo).toBeUndefined();
+    expect(env.siteWidgetKey).toBeUndefined();
+  });
+
+  it('accepts FEEDBACK_ISSUE_REPO as owner/repo and SITE_WIDGET_KEY as the widget key', () => {
+    const env = parseEnv({ FEEDBACK_ISSUE_REPO: 'acme/pigeon-feedback', SITE_WIDGET_KEY: 'k' });
+    expect(env.feedbackIssueRepo).toBe('acme/pigeon-feedback');
+    expect(env.siteWidgetKey).toBe('k');
+  });
+
+  it('refuses a FEEDBACK_ISSUE_REPO that is not owner/repo', () => {
+    expect(() => parseEnv({ FEEDBACK_ISSUE_REPO: 'https://github.com/acme/pigeon' })).toThrow(
+      /owner\/repo/,
+    );
+  });
+
   it('derives preview and production from VERCEL_ENV', () => {
     // Deployed environments now demand their credentials at boot; the raw
     // envs here carry the full deployed set so the test keeps testing

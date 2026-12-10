@@ -18,7 +18,7 @@ import { findSlackThreadForConversation } from '@/data-access/slack-intake';
 import { addMessage } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { deliverNote } from './landings';
-import type { FlockDeliveryConnectors } from './landings';
+import type { FlockDeliveryProvider } from './landings';
 
 /**
  * The flock-wide update (K-12): one message, sent once per person, from
@@ -30,7 +30,7 @@ import type { FlockDeliveryConnectors } from './landings';
  */
 export async function sendFlockUpdate(
   db: AnyDb,
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
   input: {
     organizationId: string;
     flockId: string;
@@ -60,6 +60,9 @@ export async function sendFlockUpdate(
         ? await findSlackThreadForConversation(db, input.organizationId, member.conversationId)
         : undefined;
     const delivery = await deliverNote(connectors, {
+      db,
+      organizationId: input.organizationId,
+      conversationId: member.conversationId,
       channel: member.channel,
       customerEmail: member.customerEmail,
       slackThreadId: slackRoute?.threadId ?? null,

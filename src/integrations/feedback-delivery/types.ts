@@ -1,9 +1,9 @@
 /**
  * The feedback delivery intents (change order, woc_feedbackDeliv1): when a
  * teammate sends a feedback note, Pigeon also delivers it to the people who
- * make Pigeon — one GitHub issue on obvious-labs/pigeon and one post to the
- * #feedback-bugs Slack channel. Delivery is best-effort: a failure never
- * loses the note or breaks submitting it.
+ * make Pigeon — one GitHub issue on the repo FEEDBACK_ISSUE_REPO names and
+ * one post to the #feedback-bugs Slack channel. Delivery is best-effort: a
+ * failure never loses the note or breaks submitting it.
  */
 
 /** What one saved note carries to both destinations. */

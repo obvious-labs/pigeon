@@ -56,7 +56,10 @@ export function HunchBanner({
         router.refresh();
         return;
       }
-      setNotice(hunchDismissedNotice(sampleSize));
+      // A refusal is not a dismissal: the failure line the edge sends is
+      // the honest reason (the starter-tap refusal, the already-made
+      // line), so the notice draws those words, never the dismissed copy.
+      setNotice(result.error);
     } finally {
       setBusy(false);
     }

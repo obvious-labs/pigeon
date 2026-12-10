@@ -12,6 +12,7 @@ import {
   listConversationCustomers,
   listConversationSubjects,
   listHunches,
+  listIncomingMessagesInConversations,
   listIncomingMessagesSince,
   attachHunchToFlock,
   upsertHunch,
@@ -162,13 +163,35 @@ export async function makeFlockFromHunch(
     hunchId: string;
   },
 ): Promise<
-  { ok: true; flockId: string; title: string; people: number } | { ok: false; reason: 'not_found' }
+  | { ok: true; flockId: string; title: string; people: number }
+  | { ok: false; reason: 'not_found' | 'starter_taps_only' }
 > {
   const hunch = await getHunch(db, input.organizationId, input.hunchId);
   if (!hunch) {
     return { ok: false, reason: 'not_found' };
   }
-  const conversationIds = hunch.sampleConversationIds ?? [];
+  const sampleIds = hunch.sampleConversationIds ?? [];
+  const sampleMessages = await listIncomingMessagesInConversations(
+    db,
+    input.organizationId,
+    sampleIds,
+  );
+  // The evidence re-check (the Dec 10 retest's third rule): a hunch raised
+  // before the clustering excluded starter taps, or sampled by any other
+  // seam, is judged again here, on what its sample actually says. A
+  // conversation counts only if some incoming message in it is written —
+  // not a chat message that is the starter's exact words. What the code
+  // can distinguish is per conversation, so a hunch that mixes real
+  // evidence with tap-only conversations keeps the written ones and drops
+  // the rest; the flock is built from the written evidence alone.
+  const writtenMessages = sampleMessages.filter(
+    (row) => !(row.channel === 'chat' && isWidgetStarterTap(row.body)),
+  );
+  const writtenConversationIds = new Set(writtenMessages.map((row) => row.conversationId));
+  const conversationIds = sampleIds.filter((id) => writtenConversationIds.has(id));
+  if (conversationIds.length === 0) {
+    return { ok: false, reason: 'starter_taps_only' };
+  }
   const subjects = await listConversationSubjects(db, input.organizationId, conversationIds);
   // The sample's first subject is the problem's name (K-2's banner line).
   const title = subjects[0] ?? 'A problem Ami spotted';

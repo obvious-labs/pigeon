@@ -5,9 +5,6 @@ import type { FeedbackDeliveryNote } from './types';
  * both adapters compose the exact same content.
  */
 
-/** The GitHub repo the makers' issues land on (change order, woc_feedbackDeliv1). */
-export const FEEDBACK_ISSUE_REPO = 'obvious-labs/pigeon';
-
 /** Issue titles are cut off in every list view; 80 characters reads well everywhere. */
 const MAX_TITLE_LENGTH = 80;
 

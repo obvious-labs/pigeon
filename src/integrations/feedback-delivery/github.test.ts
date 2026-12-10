@@ -75,7 +75,9 @@ describe('createGithubFeedbackIssueCreator', () => {
   it('skips when the App credentials are unset', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
-      const create = createGithubFeedbackIssueCreator({});
+      // The repo is set, so the credential gate is what fires; the
+      // no-repo-at-all case is pinned by the test above.
+      const create = createGithubFeedbackIssueCreator({ repo: 'obvious-labs/pigeon' });
       const result = await create(note);
       expect(result).toEqual({
         ok: false,
@@ -88,13 +90,63 @@ describe('createGithubFeedbackIssueCreator', () => {
     }
   });
 
+  it('skips, without calling GitHub, when the destination repo is unset (todo_UrUPmVH0)', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { requests, fetchImpl } = githubStub({
+      installations: [{ id: 42, account: { login: 'obvious-labs' } }],
+    });
+    try {
+      // Credentials present, but no FEEDBACK_ISSUE_REPO: delivery stays off —
+      // the destination is never guessed.
+      const create = createGithubFeedbackIssueCreator({
+        appId: '12345',
+        privateKey,
+        fetchImpl,
+      });
+      const result = await create(note);
+      expect(result).toEqual({
+        ok: false,
+        reason: 'The feedback issue repo is not configured.',
+        skipped: true,
+      });
+      expect(spy).toHaveBeenCalled();
+      expect(requests).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('mints the token from the installation that owns the destination repo', async () => {
+    const { requests, fetchImpl } = githubStub({
+      installations: [
+        { id: 7, account: { login: 'someone-else' } },
+        { id: 42, account: { login: 'obvious-labs' } },
+      ],
+      token: 'install-token',
+    });
+    const create = createGithubFeedbackIssueCreator({
+      appId: '12345',
+      privateKey,
+      repo: 'obvious-labs/pigeon',
+      fetchImpl,
+    });
+    await create(note);
+    expect(requests.some((r) => r.url.includes('/app/installations/42/access_tokens'))).toBe(true);
+    expect(requests.some((r) => r.url.includes('/app/installations/7/access_tokens'))).toBe(false);
+  });
+
   it('mints an installation token and creates the labeled issue with the right content', async () => {
     const { requests, fetchImpl } = githubStub({
       installations: [{ id: 42, account: { login: 'obvious-labs' } }],
       token: 'install-token',
       labelStatus: 200,
     });
-    const create = createGithubFeedbackIssueCreator({ appId: '12345', privateKey, fetchImpl });
+    const create = createGithubFeedbackIssueCreator({
+      appId: '12345',
+      privateKey,
+      repo: 'obvious-labs/pigeon',
+      fetchImpl,
+    });
     const result = await create(note);
     expect(result).toEqual({
       ok: true,
@@ -120,7 +172,12 @@ describe('createGithubFeedbackIssueCreator', () => {
       token: 'install-token',
       labelStatus: 404,
     });
-    const create = createGithubFeedbackIssueCreator({ appId: '12345', privateKey, fetchImpl });
+    const create = createGithubFeedbackIssueCreator({
+      appId: '12345',
+      privateKey,
+      repo: 'obvious-labs/pigeon',
+      fetchImpl,
+    });
     await create(note);
     const issuePost = requests.find((r) => r.url.endsWith('/repos/obvious-labs/pigeon/issues'));
     expect(JSON.parse(issuePost!.body!).labels).toBeUndefined();
@@ -135,7 +192,12 @@ describe('createGithubFeedbackIssueCreator', () => {
         items: [{ html_url: 'https://github.com/obvious-labs/pigeon/issues/99' }],
       },
     });
-    const create = createGithubFeedbackIssueCreator({ appId: '12345', privateKey, fetchImpl });
+    const create = createGithubFeedbackIssueCreator({
+      appId: '12345',
+      privateKey,
+      repo: 'obvious-labs/pigeon',
+      fetchImpl,
+    });
     const result = await create(note);
     expect(result).toEqual({
       ok: true,
@@ -147,7 +209,12 @@ describe('createGithubFeedbackIssueCreator', () => {
     const fetchImpl = (async () => {
       throw new Error('connection refused');
     }) as typeof fetch;
-    const create = createGithubFeedbackIssueCreator({ appId: '12345', privateKey, fetchImpl });
+    const create = createGithubFeedbackIssueCreator({
+      appId: '12345',
+      privateKey,
+      repo: 'obvious-labs/pigeon',
+      fetchImpl,
+    });
     const result = await create(note);
     expect(result).toMatchObject({
       ok: false,

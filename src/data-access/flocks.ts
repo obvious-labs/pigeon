@@ -554,6 +554,40 @@ export async function listConversationIdentities(
     );
 }
 
+/**
+ * The incoming messages of the named conversations, one row each — the
+ * hunch path's evidence re-check at "Make it a flock" time: the sample
+ * was fixed when the hunch raised, but what counts as written evidence
+ * is decided when a person acts on it.
+ */
+export async function listIncomingMessagesInConversations(
+  db: AnyDb,
+  organizationId: string,
+  conversationIds: string[],
+): Promise<IncomingMessageRow[]> {
+  if (conversationIds.length === 0) {
+    return [];
+  }
+  return db
+    .select({
+      conversationId: message.conversationId,
+      customerId: conversation.customerId,
+      body: message.body,
+      channel: message.channel,
+      createdAt: message.createdAt,
+    })
+    .from(message)
+    .innerJoin(conversation, eq(conversation.id, message.conversationId))
+    .where(
+      and(
+        eq(message.organizationId, organizationId),
+        eq(message.direction, 'incoming'),
+        inArray(message.conversationId, conversationIds),
+      ),
+    )
+    .orderBy(message.createdAt);
+}
+
 /** The subjects of a set of conversations, in the order given. */
 export async function listConversationSubjects(
   db: AnyDb,

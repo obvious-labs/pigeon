@@ -118,12 +118,16 @@ export function PigeonholeDialog({
         alert={error !== null}
         describedBy={error ? `${nameId}-error` : undefined}
         actions={
+          // The dialog directive (Dec 10 2026, DESIGN-SYSTEM.md): cancel/
+          // secondary left of the primary, which sits rightmost — its DOM
+          // order is its tab order (PR #228's pattern; see BUILD-NOTES.md's
+          // handback on this dialog).
           <>
-            <Button onClick={() => void save()} disabled={saving}>
-              {isNew ? 'Add pigeonhole' : 'Save pigeonhole'}
-            </Button>
             <Button tone="quiet" onClick={onClose}>
               Cancel
+            </Button>
+            <Button onClick={() => void save()} disabled={saving}>
+              {isNew ? 'Add pigeonhole' : 'Save pigeonhole'}
             </Button>
           </>
         }
@@ -149,7 +153,14 @@ export function PigeonholeDialog({
             />
           </Field>
 
-          <Field label="Description" id={descriptionId}>
+          <Field
+            label="Description"
+            id={descriptionId}
+            // The sorting note is helper text (the dialog directive: helper
+            // text hugs its control at --form-gap-control-hint), not its own
+            // full-gap row.
+            hint="Ami sorts by this description, so changing the words changes the sorting."
+          >
             <Textarea
               id={descriptionId}
               rows={3}
@@ -158,11 +169,6 @@ export function PigeonholeDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           </Field>
-          <div className="pigeonhole-settings-description-meta">
-            <span className="pg-t-meta">
-              Ami sorts by this description, so changing the words changes the sorting.
-            </span>
-          </div>
 
           <div className="pg-field">
             <label className="pg-t-ui" htmlFor={goesToId}>
