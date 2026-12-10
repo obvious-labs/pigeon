@@ -44,13 +44,13 @@ src/ui, design/system   presentational only; import no layer
 | `src/features/<area>/` | Components bound to data, plus their server actions                                            | `core`, `ui`                   |
 | `src/core/<area>/`     | The domain: services, policies, Zod schemas, and each area's `data.ts` facade                  | `data-access`, `integrations`  |
 | `src/data-access/`     | Queries. The only place Drizzle tables are imported.                                           | `db`                           |
-| `src/db/`              | Schema, migrations runner, client, and the seed                                                | —                              |
+| `src/db/`              | Schema, migrations runner, client, and the seed                                                | Nothing but types from the layers above |
 | `src/integrations/`    | One adapter per provider. The only place a provider SDK or API is called.                      | `emulated` (in `index.ts` only) |
-| `src/emulated/`        | Scripted doubles for every provider and for Ami                                                | —                              |
+| `src/emulated/`        | Scripted doubles for every provider and for Ami                                                | The integration contracts its doubles implement |
 | `src/auth/`            | Better Auth setup, session and workspace helpers                                               | `core`                         |
 | `src/emails/`          | Email templates (React Email) and the renderer                                                 | `ui`                           |
 | `src/ui/`, `design/system/` | Design-system components, presentational only                                             | `core/shared` only             |
-| `src/env.ts`           | The only file that reads `process.env`                                                         | —                              |
+| `src/env.ts`           | The only file that reads `process.env`                                                         | Nothing                        |
 
 The rules that matter most:
 
