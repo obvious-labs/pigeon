@@ -198,35 +198,49 @@ export async function answerConversation(
     conversationRow.id,
     conversationRow.subject,
   );
-  try {
-    const outcome = await ami.sort({
-      conversationId: conversationRow.id,
-      text,
-    });
-    confidence = outcome.confidence;
-    sortedIntoId = outcome.pigeonholeId;
-    // The sort and its log line commit together or not at all (W-33): a
-    // half-applied sort would leave a sorted conversation with no line.
-    await db.transaction(async (tx) => {
-      await setConversationSort(tx, {
-        organizationId: input.organizationId,
+  if (mode === 'ask') {
+    // AL-6: asking for a draft must not re-sort the conversation. The
+    // person was looking at it where arrival put it (95% in its hole); a
+    // fresh sort here moved it under them (78% elsewhere) as a side
+    // effect of their own button press. The stored sort governs: the
+    // draft is written from the hole arrival chose, at the confidence
+    // arrival recorded. A conversation that never got a sort (asked
+    // straight from the unsorted pile) drafts in the hole it sits in,
+    // at the floor, because the person asked for the starting point
+    // themselves.
+    confidence = conversationRow.sortConfidence ?? CONFIDENCE_FLOOR;
+    sortedIntoId = hole.id;
+  } else {
+    try {
+      const outcome = await ami.sort({
         conversationId: conversationRow.id,
-        pigeonholeId: outcome.pigeonholeId,
-        sortConfidence: outcome.confidence,
+        text,
       });
-      await recordActivity(tx, {
-        organizationId: input.organizationId,
-        conversationId: conversationRow.id,
-        action: 'sorted',
-        actorType: 'ami',
-        detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+      confidence = outcome.confidence;
+      sortedIntoId = outcome.pigeonholeId;
+      // The sort and its log line commit together or not at all (W-33): a
+      // half-applied sort would leave a sorted conversation with no line.
+      await db.transaction(async (tx) => {
+        await setConversationSort(tx, {
+          organizationId: input.organizationId,
+          conversationId: conversationRow.id,
+          pigeonholeId: outcome.pigeonholeId,
+          sortConfidence: outcome.confidence,
+        });
+        await recordActivity(tx, {
+          organizationId: input.organizationId,
+          conversationId: conversationRow.id,
+          action: 'sorted',
+          actorType: 'ami',
+          detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+        });
       });
-    });
-  } catch (error) {
-    // W-33: the message still arrived; the catch-up cron re-runs the
-    // pipeline when the model is back. The fault is reported, not swallowed.
-    console.warn(`ami answer: model down for ${conversationRow.id}`, error);
-    return { ok: false, reason: 'model_down' };
+    } catch (error) {
+      // W-33: the message still arrived; the catch-up cron re-runs the
+      // pipeline when the model is back. The fault is reported, not swallowed.
+      console.warn(`ami answer: model down for ${conversationRow.id}`, error);
+      return { ok: false, reason: 'model_down' };
+    }
   }
 
   // W-46: the level that acts on this message is the destination hole's —

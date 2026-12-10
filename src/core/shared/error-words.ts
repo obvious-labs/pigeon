@@ -26,7 +26,11 @@ export const SCREEN_FAILED = {
  * kept either way, and the one action is Try again.
  */
 export function notSentWords(reason: string | null): string {
-  const lead = reason ?? 'Gmail did not accept the reply.';
+  // The checker (woc_er7 defect 1) caught a raw adapter error reaching
+  // the screen: a reason is the product's own words only when it carries
+  // no internal ids. Anything else falls back to the designed sentence.
+  const internalId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const lead = reason && !internalId.test(reason) ? reason : 'Gmail did not accept the reply.';
   return `${lead} Your draft is still here. ${TRY_AGAIN}.`;
 }
 
@@ -35,8 +39,8 @@ export function notSentWords(reason: string | null): string {
  * what happened, that nothing was lost, and the one thing to do.
  */
 export const MODEL_DOWN = {
-  title: "Ami isn't responding right now",
-  words: "Ami's model is not answering. Nothing was lost.",
+  title: 'Ami isn’t responding right now',
+  words: 'Ami’s model is not answering. Nothing was lost.',
   action: 'Try again in a moment',
 } as const;
 

@@ -34,6 +34,7 @@ function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
     holeOwnerName: 'Wren Castellanos',
     draftRefundCents: null,
     assigneeName: null,
+    draftApprovedByName: null,
     ...overrides,
   } as ActivityRow;
 }
@@ -264,6 +265,13 @@ describe('activityChip', () => {
       tone: 'solid',
     });
     expect(activityChip('handed_off', 'ami', null)).toEqual({ words: 'Handed off', tone: 'solid' });
+  });
+
+  it('names the approval instead of claiming a send-alone (AL-5)', () => {
+    expect(activityChip('sent', 'ami', null, 'Imani Okoro')).toEqual({
+      words: 'Sent after Imani approved',
+      tone: 'green',
+    });
   });
 
   it('notes a skipped message instead of staying silent (woc_er6)', () => {

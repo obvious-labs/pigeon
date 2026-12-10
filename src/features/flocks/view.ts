@@ -11,6 +11,7 @@ import { runtimeTimeZone, zoneDayName, zoneDayShort, zoneDaysBetween } from '@/c
 import {
   NO_ISSUE_META,
   RETURN_FLIGHT_NO_ISSUE_WORDS,
+  UPDATE_NOT_SENT_WORDS,
   issueStatusLabel,
   RETURN_FLIGHT_OFF_WORDS,
   returnFlightArmedWords,
@@ -333,6 +334,11 @@ export function flockUpdateLine(input: {
   createdAt: Date;
   now: Date;
 }): string {
+  // A failed update never reads as a send (woc_er7 defect 2): with no
+  // one told, the record line says the honest failure words, not a count.
+  if (input.toldCount === 0) {
+    return `“${input.body}” ${UPDATE_NOT_SENT_WORDS}`;
+  }
   const fresh = input.now.getTime() - input.createdAt.getTime() < 3_600_000;
   const when = fresh
     ? `by ${input.sentByName} just now`

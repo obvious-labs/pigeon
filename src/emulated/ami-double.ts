@@ -49,6 +49,8 @@ export interface AmiDouble extends AmiModel {
   lastDraftText(): string | undefined;
   /** The query the last lookup request carried (A-4's test seam). */
   lastLookupQuery(): string | undefined;
+  /** How many times sort() ran (AL-6's seam: an ask must not sort at all). */
+  sortCallCount(): number;
 }
 
 const DEFAULT_SORTING: AmiSorting = { pigeonholeId: 'how-to', confidence: 95 };
@@ -189,6 +191,7 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   let lastSortText: string | undefined;
   let lastDraftText: string | undefined;
   let lastLookupQuery: string | undefined;
+  let sortCallCount = 0;
   if (sorting) assertValidSorting(sorting);
 
   // The shared AI fault (armed through the dev fault route with
@@ -227,9 +230,13 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     lastLookupQuery() {
       return lastLookupQuery;
     },
+    sortCallCount() {
+      return sortCallCount;
+    },
 
     async sort(request: SortRequest): Promise<SortOutcome> {
       await gated();
+      sortCallCount += 1;
       lastSortText = request.text;
       return sorting ? { ...sorting } : scriptedSort(request.text, pigeonholes);
     },

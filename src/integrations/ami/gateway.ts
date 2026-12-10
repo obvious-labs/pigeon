@@ -37,6 +37,37 @@ const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
  */
 const GATEWAY_TIMEOUT_MS = 10_000;
 
+/**
+ * AL-4: the product context every draft reads. A visitor asking "how do I
+ * add a teammate" used to get a stalling question, because the model had
+ * no idea what the product can do. These are the steps the product itself
+ * gives (the docs' own answers), so the model can answer instead of ask.
+ * Notion lookups are deliberately out (the audit's note) — this constant
+ * is the grounding, not a lookup.
+ */
+const PRODUCT_HELP_WORDS = [
+  'Product how-to you may answer from directly:',
+  '- Add a teammate: Settings > Team, enter their email, pick a role, send the invite.',
+  '- Rename a pigeonhole: Sidebar, hover the pigeonhole, choose Rename, save the new name.',
+  '- Pause or resume Ami: the Ami screen, the Pause button; Paused Ami still sorts but never drafts or sends.',
+  '- Move a conversation: open it, use Transfer, pick the destination pigeonhole or person.',
+  '- Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+].join('\n');
+
+/**
+ * Q-5: the house voice never uses em or en dashes — a person writes the
+ * words with plain punctuation. The prompt rule asks the model; the
+ * deterministic strip below catches the draft that ignores it.
+ */
+const NO_DASH_RULE_WORDS =
+  'Never use em dashes or en dashes in the reply. Write plain sentences with commas, ' +
+  'colons or periods instead.';
+
+/** The Q-5 backstop: every em or en dash becomes a plain hyphen. */
+export function stripDashes(text: string): string {
+  return text.replace(/\u2013|\u2014/g, '-');
+}
+
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string } }[];
 }
@@ -104,10 +135,15 @@ async function draftWithGateway(
       content:
         'You draft replies for a customer support team. Ground the reply in the facts provided. ' +
         (rules ? `Obey these house rules exactly:\n${rules}\n` : '') +
+        // AL-4: the product's own how-to rides every draft, so a how-to
+        // question gets the actual steps instead of a stalling question.
+        `${PRODUCT_HELP_WORDS}\n` +
         // W-29/A-3: the handoff rule rides the draft prompt — the model must
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
         `${HANDOFF_RULE_WORDS}\n` +
+        // Q-5: the dash ban rides the prompt, for the models that obey.
+        `${NO_DASH_RULE_WORDS}\n` +
         'Answer with JSON only: {"text": string}.',
     },
     {
@@ -119,7 +155,9 @@ async function draftWithGateway(
   if (!parsed?.text) {
     throw new Error('The model returned no draft text.');
   }
-  return { text: parsed.text };
+  // Q-5's backstop: the prompt asks, this guarantees — no dash a model
+  // wrote anyway ever reaches a person (AL-4).
+  return { text: stripDashes(parsed.text) };
 }
 
 async function complete(

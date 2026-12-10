@@ -206,6 +206,14 @@ export const message = pgTable(
      * external channel (the chat widget).
      */
     externalChannelId: text('external_channel_id'),
+    /**
+     * True on the holding line (W-3): the outgoing "a person will follow
+     * up" note Ami leaves in the chat. The row is Ami's voice but not an
+     * answer — the queue reads it as "Ami stepped back", never "Sent by
+     * Ami" (AL-7), so scanning the list cannot mistake a handoff for a
+     * send. Every real Ami send leaves it false.
+     */
+    isHoldingReply: boolean('is_holding_reply').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

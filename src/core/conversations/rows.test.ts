@@ -54,4 +54,26 @@ describe('deriveStatusChip (W-15)', () => {
       'Ami drafted',
     );
   });
+
+  it('reads a holding line as a step back, never a send (AL-7)', () => {
+    expect(
+      deriveStatusChip({
+        hasActiveDraft: false,
+        lastOutgoingSender: 'ami',
+        lastOutgoingIsHolding: true,
+      }),
+    ).toBe('Ami stepped back');
+  });
+
+  it('a real Ami send after a holding line reads Sent by Ami (AL-7)', () => {
+    // The marker rides the LAST outgoing row: once Ami answers for real,
+    // the newest reply is a send and the chip says so again.
+    expect(
+      deriveStatusChip({
+        hasActiveDraft: false,
+        lastOutgoingSender: 'ami',
+        lastOutgoingIsHolding: false,
+      }),
+    ).toBe('Sent by Ami');
+  });
 });
