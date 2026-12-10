@@ -31,7 +31,7 @@ export const HUNCH_DISMISSED_FOREVER = 'Ami will not raise this hunch again.';
  * names the reason, in the banner's own voice, no banned words.
  */
 export const HUNCH_STARTERS_ONLY_REFUSAL =
-  "Not made. The messages in this hunch are all tapped starters, the chat widget's own words, not written problems. Starters are not evidence of a problem, so there is no flock to make.";
+  'Not made. The messages in this hunch are all tapped starters, the chat widget’s own words, not written problems. Starters are not evidence of a problem, so there is no flock to make.';
 
 /**
  * The hunch banner's second line (K-2). "Teams" names the senders only
@@ -51,7 +51,7 @@ export function hunchBannerLine(
 
 /** After "Make it a flock" (the prototype's flocks-hunch-made state). */
 export function flockMadeNotice(title: string, people: number): string {
-  return `Flock made: "${title}", with ${people} people. It's in the air below.`;
+  return `Flock made: "${title}", with ${people} people. It’s in the air below.`;
 }
 
 /** The list card's issue chips (K-1). */
@@ -110,7 +110,7 @@ export function returnFlightLandedWords(issueNumber: number, told: number): stri
   return `Sent. All ${told} people were told when #${issueNumber} shipped.`;
 }
 export function returnFlightPartialWords(issueNumber: number, told: number, total: number): string {
-  return `Sent when #${issueNumber} shipped. ${told} of ${total} people were told. ${total - told} of ${total} notes weren't delivered.`;
+  return `Sent when #${issueNumber} shipped. ${told} of ${total} people were told. ${total - told} of ${total} notes weren’t delivered.`;
 }
 export function returnFlightLandedSilentWords(issueNumber: number): string {
   return `The flock landed when #${issueNumber} shipped. Return flight was off, so nobody was sent a note.`;
@@ -142,12 +142,35 @@ export const SAID_SO_FAR_HEADING = 'Said to the flock so far';
 export const SAID_SO_FAR_EMPTY = 'No update yet';
 export const SAID_SO_FAR_EXPLAINER =
   'An update goes to every person in this flock, in the conversation they started.';
-export function updateSentNotice(people: number): string {
+function updateSentNotice(people: number): string {
   return `Update sent to ${people} people.`;
 }
 
+/**
+ * The words for a failed update (woc_er7 defect 2): what happened, that
+ * nothing was sent, and the one thing to do. Never a count, never a claim
+ * a send that did not happen.
+ */
+export const UPDATE_NOT_SENT_WORDS =
+  'The update did not go out. No one was told. Try writing it again.';
+
+/**
+ * The notice after an update send: the count when notes went out, the
+ * honest failure words when none did, and the missing count when only
+ * some did.
+ */
+export function updateResultWords(sent: number, failed: number): string {
+  if (sent === 0) {
+    return UPDATE_NOT_SENT_WORDS;
+  }
+  if (failed === 0) {
+    return updateSentNotice(sent);
+  }
+  return `${updateSentNotice(sent)} ${failed} ${failed === 1 ? 'note' : 'notes'} ${failed === 1 ? 'wasn’t' : 'weren’t'} delivered.`;
+}
+
 /** The detail page's section labels (K-4). */
-export const WHO_IS_IN_LABEL = "Who's in the flock";
+export const WHO_IS_IN_LABEL = 'Who’s in the flock';
 export const PEOPLE_IN_THIS_FLOCK = 'people in this flock';
 export const ARRIVALS_LABEL = 'Arrivals this week';
 export const OTHER_FLOCKS_LABEL = 'Other flocks';

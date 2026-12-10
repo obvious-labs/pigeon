@@ -66,3 +66,12 @@ What follows are the lessons that keep applying to this repo.
   it is a refusal wearing a costume — Resend rejects the domain outright. When a
   fallback chain ends, end it: return "nothing sent," write no marker, and let
   the next call try again.
+- **A failure sentence is never allowed to quote the machine (woc_er7 · todo_73XtgkNm).**
+  The reply-send alert led with whatever the provider adapter returned — the checker caught
+  "Gmail has no thread 0dffa1e2-…" on screen. `notSentWords` now refuses any reason
+  carrying an internal id and falls back to the designed sentence; and a record line that
+  reports a count must know whether that count is zero: `flockUpdateLine` said "Sent to
+  all 0" for a failed update because the same line template serves every tally. Copy that
+  counts things needs its zero case worded separately — the honest failure words
+  (`UPDATE_NOT_SENT_WORDS`) and the count words are not two tones of one message, they are
+  two messages.

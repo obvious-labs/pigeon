@@ -98,4 +98,19 @@ describe('flockUpdateLine', () => {
       }),
     ).toBe('“Shipped the fix.” Sent to all on Monday.');
   });
+
+  it('never claims a send when nothing went out (woc_er7 defect 2)', () => {
+    const line = flockUpdateLine({
+      body: 'Shipped the fix.',
+      sentByName: 'Wren',
+      toldCount: 0,
+      createdAt: MONDAY_0200Z,
+      now: TUESDAY_NOONZ,
+    });
+    expect(line).toBe(
+      '“Shipped the fix.” The update did not go out. No one was told. Try writing it again.',
+    );
+    expect(line).not.toContain('Sent');
+    expect(line).not.toContain('just now');
+  });
 });
