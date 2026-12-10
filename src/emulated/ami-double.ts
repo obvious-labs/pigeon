@@ -43,6 +43,12 @@ export interface AmiDouble extends AmiModel {
   setDraftText(text: string): void;
   /** The house rules the last draft request carried (W-44's test seam). */
   lastDraftHouseRules(): string[] | undefined;
+  /** The text the last sort request carried (A-4's test seam). */
+  lastSortText(): string | undefined;
+  /** The text the last draft request carried (A-4's test seam). */
+  lastDraftText(): string | undefined;
+  /** The query the last lookup request carried (A-4's test seam). */
+  lastLookupQuery(): string | undefined;
 }
 
 const DEFAULT_SORTING: AmiSorting = { pigeonholeId: 'how-to', confidence: 95 };
@@ -129,14 +135,15 @@ function tokenize(text: string): string[] {
  * reads — and answer the hole with the most distinct keyword matches. A tie
  * goes to the earlier match in the message, then to the hole listed first.
  * When nothing matches, the first hole stands in (the double must always
- * answer a real hole id).
+ * answer a real hole id). CK-12: the reason reports the matched words, so
+ * the panel's why line is backed by the same rows the sort read.
  */
 export function scriptedSort(
   text: string,
   pigeonholes: { id: string; name: string; description: string }[],
-): { pigeonholeId: string; confidence: number } {
+): { pigeonholeId: string; confidence: number; reason: string } {
   const tokens = tokenize(text);
-  let best: { id: string; matches: number; firstIndex: number } | undefined;
+  let best: { id: string; matches: number; firstIndex: number; words: string[] } | undefined;
   for (const hole of pigeonholes) {
     const keywords = new Set(
       tokenize(`${hole.name} ${hole.description}`).filter((word) => !STOP_WORDS.has(word)),
@@ -149,12 +156,18 @@ export function scriptedSort(
       matched.size > best.matches ||
       (matched.size === best.matches && firstIndex < best.firstIndex)
     ) {
-      best = { id: hole.id, matches: matched.size, firstIndex };
+      best = { id: hole.id, matches: matched.size, firstIndex, words: [...matched] };
     }
   }
+  const words = best?.words ?? [];
+  const reason =
+    words.length > 0
+      ? `It mentions ${words.slice(0, 4).join(', ')}.`
+      : 'Nothing in it matches a pigeonhole, so it lands in the first one.';
   return {
     pigeonholeId: best?.id ?? pigeonholes[0]?.id ?? DEFAULT_SORTING.pigeonholeId,
     confidence: SCRIPTED_CONFIDENCE,
+    reason,
   };
 }
 
@@ -173,6 +186,9 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   let draftText = config.draftText ?? DEFAULT_DRAFT_TEXT;
   const facts: CustomerFact[] = config.facts ?? [];
   let lastHouseRules: string[] | undefined;
+  let lastSortText: string | undefined;
+  let lastDraftText: string | undefined;
+  let lastLookupQuery: string | undefined;
   if (sorting) assertValidSorting(sorting);
 
   // The shared AI fault (armed through the dev fault route with
@@ -202,21 +218,32 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     lastDraftHouseRules() {
       return lastHouseRules;
     },
+    lastSortText() {
+      return lastSortText;
+    },
+    lastDraftText() {
+      return lastDraftText;
+    },
+    lastLookupQuery() {
+      return lastLookupQuery;
+    },
 
     async sort(request: SortRequest): Promise<SortOutcome> {
       await gated();
+      lastSortText = request.text;
       return sorting ? { ...sorting } : scriptedSort(request.text, pigeonholes);
     },
 
     async lookup(request: LookupRequest) {
       await gated();
+      lastLookupQuery = request.query;
       return facts.filter((fact) => fact.provider === request.provider);
     },
 
     async draft(request: DraftRequest): Promise<DraftOutcome> {
       await gated();
       lastHouseRules = request.houseRules;
-      void request;
+      lastDraftText = request.text;
       return { text: draftText };
     },
   };

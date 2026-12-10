@@ -14,7 +14,7 @@ import { getPigeonholeByNameKey, listPigeonholesWithCounts } from '@/data-access
 import type { QueueRowRaw } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from './rows';
-import { HANDOFF_HOLE_NAME_KEY } from './visitor';
+import { findNeedsHumanHole } from './intake-handoff';
 
 export type { QueueFilter };
 
@@ -26,7 +26,7 @@ export const SHOOED_NAME_KEY = 'shooed';
 
 /** The Needs a human hole's id in a workspace, undefined when none exists. */
 async function handoffHoleIdOf(db: AnyDb, organizationId: string): Promise<string | undefined> {
-  const hole = await getPigeonholeByNameKey(db, organizationId, HANDOFF_HOLE_NAME_KEY);
+  const hole = await findNeedsHumanHole(db, organizationId);
   return hole?.id;
 }
 

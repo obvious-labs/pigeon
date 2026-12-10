@@ -17,31 +17,36 @@ export const SORT_SAMPLES = [
   'Do you integrate with Jira?',
 ] as const;
 
-/** The prototype's example verdict for the first sample. */
-export const SORT_INITIAL_VERDICT = {
-  holeName: 'Billing',
-  why: 'It mentions a charge and a card, and asks for money back.',
-  next: 'Ami checks Stripe, drafts a reply, and asks Wren before sending.',
-} as const;
-
 /**
- * The verdict a live sort draws. The emulated model returns a hole and a
- * confidence but no rationale, so the why line states the sort and its
- * confidence ("95% sure", Q-5) and the next line is the hole's autonomy
- * guide — every word backed by the workspace's rows.
+ * The verdict a live sort draws (CK-12: the panel promises "and why", so
+ * the why line leads with the sort's own reason — the words the model or
+ * the scripted double reported — and keeps the confidence, per Q-5). A
+ * hole whose destination is nobody draws a no-draft next line instead of
+ * an autonomy guide that would promise a reply for a hole that sends to
+ * no one (Shooed). Pure functions only.
  */
 export function liveVerdict(
   holeName: string,
   confidence: number,
   autonomy: string,
+  reason?: string | null,
+  goesTo?: string | null,
 ): {
   holeName: string;
   why: string;
   next: string;
 } {
+  const reasonSentence = reason ? (reason.endsWith('.') ? reason : `${reason}.`) : null;
   return {
     holeName,
-    why: `Sorted by Ami, ${confidence}% sure.`,
-    next: isAutonomyLevel(autonomy) ? autonomyGuide(autonomy) : autonomyGuide('draft_only'),
+    why: reasonSentence
+      ? `${reasonSentence} Sorted by Ami, ${confidence}% sure.`
+      : `Sorted by Ami, ${confidence}% sure.`,
+    next:
+      goesTo === 'nobody'
+        ? 'No reply is drafted — messages here reach no one.'
+        : isAutonomyLevel(autonomy)
+          ? autonomyGuide(autonomy)
+          : autonomyGuide('draft_only'),
   };
 }

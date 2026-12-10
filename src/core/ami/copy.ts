@@ -79,6 +79,9 @@ export const AMI_COPY = {
     contract_question: 'Contract question',
     upset_twice: 'Upset twice',
     legal_and_security: 'Legal and security',
+    // W-3: Ami promised a person would follow up; a person owes the reply.
+    // A visitor-initiated handoff records no reason (PR #199).
+    ami_stepped_back: 'Ami stepped back',
   } as Record<string, string>,
 
   handoffNoteTitle: 'Why Ami stepped back',

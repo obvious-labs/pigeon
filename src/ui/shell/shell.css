@@ -30,11 +30,26 @@ body {
   height: 100dvh;
   position: sticky;
   top: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   background: var(--ink);
   color: var(--ground);
   padding: var(--space-4) var(--space-3);
+  gap: var(--space-4);
+  flex-direction: column;
+  display: flex;
+}
+
+/*
+ * Sticky shell (Dec 10 build-owner request, outranking the prototypes,
+ * which scroll the whole sidebar): the brand above and the account block
+ * below stay pinned while the sidebar's middle scrolls here. min-height: 0
+ * lets the flex child shrink below its content so overflow-y can bite.
+ */
+.shell-side-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: var(--space-4);
   flex-direction: column;
   display: flex;

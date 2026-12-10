@@ -48,10 +48,7 @@ describe('amiModel slug resolution (W-55 regression: the how-to FK violation)', 
       .select()
       .from(conversation)
       .where(
-        and(
-          eq(conversation.organizationId, 'org-birdseed'),
-          isNull(conversation.handoffReason),
-        ),
+        and(eq(conversation.organizationId, 'org-birdseed'), isNull(conversation.handoffReason)),
       )
       .orderBy(asc(conversation.id))
       .limit(1);

@@ -14,6 +14,7 @@ import {
   openFlockAria,
   trendAria,
   issueStatusLabel,
+  hunchBannerLine,
 } from '@/core/flocks/copy';
 import {
   listFlocks,
@@ -24,12 +25,12 @@ import {
   listReturnFlightNotes,
 } from '@/core/flocks/data';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
+import { hunchSampleIsAllKnownIdentities } from '@/core/flocks/service';
 
 export const metadata: Metadata = { title: 'Flocks' };
 import {
   arrivalCounts,
   flockCardMeta,
-  hunchBannerLine,
   landedLine,
   miniBarHeights,
   sinceChipWord,
@@ -122,21 +123,25 @@ export default async function FlocksPage() {
   const hunch = hunches[0];
   const banner = hunch
     ? await (async () => {
-        const subjects = await listConversationSubjects(
-          db,
-          organizationId,
-          hunch.sampleConversationIds ?? [],
-        );
+        const sampleIds = hunch.sampleConversationIds ?? [];
+        const [subjects, allKnownIdentities] = await Promise.all([
+          listConversationSubjects(db, organizationId, sampleIds),
+          hunchSampleIsAllKnownIdentities(db, organizationId, sampleIds),
+        ]);
         return {
           hunchId: hunch.id,
           sampleSize: hunch.sampleSize,
-          line: hunchBannerLine(hunch.sampleSize, subjects[0] ?? 'the same problem'),
+          line: hunchBannerLine(
+            hunch.sampleSize,
+            subjects[0] ?? 'the same problem',
+            allKnownIdentities,
+          ),
         };
       })()
     : null;
 
   return (
-    <main className="fl-page">
+    <section className="fl-page">
       <header className="fl-head">
         <h1 className="pg-t-page">Flocks</h1>
         <p className="fl-lead">{FLOCKS_LEAD}</p>
@@ -221,6 +226,6 @@ export default async function FlocksPage() {
           </ul>
         </section>
       ) : null}
-    </main>
+    </section>
   );
 }

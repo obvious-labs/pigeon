@@ -6,7 +6,7 @@
  * function takes `organizationId` and filters on it — scope by
  * construction, never by remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
@@ -94,6 +94,52 @@ export async function getHandoffForConversation(
     )
     .limit(1);
   return rows[0];
+}
+
+/**
+ * Write or revise the handoff note for one conversation (CK-4): the note
+ * is one per conversation, revised in place — until now only the seed
+ * wrote rows here, so the "handed to a human, with notes" stat read 0
+ * however many real handoffs happened. Every Ami step-back writes its
+ * note; the stat counts the rows, so the number says what happened.
+ */
+export async function upsertHandoffNote(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    theRule: string;
+    theFacts: string;
+    worthKnowing?: string | null;
+    holdingReplySentAt?: Date | null;
+    holdingReplyBody?: string | null;
+  },
+): Promise<void> {
+  const values = {
+    id: randomUUID(),
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    theRule: input.theRule,
+    theFacts: input.theFacts,
+    worthKnowing: input.worthKnowing ?? null,
+    holdingReplySentAt: input.holdingReplySentAt ?? null,
+    holdingReplyBody: input.holdingReplyBody ?? null,
+    createdAt: new Date(),
+  };
+  await db
+    .insert(handoff)
+    .values(values)
+    .onConflictDoUpdate({
+      target: handoff.conversationId,
+      set: {
+        theRule: values.theRule,
+        theFacts: values.theFacts,
+        worthKnowing: values.worthKnowing,
+        holdingReplySentAt: values.holdingReplySentAt,
+        holdingReplyBody: values.holdingReplyBody,
+        createdAt: values.createdAt,
+      },
+    });
 }
 
 /**
@@ -503,6 +549,41 @@ export async function listActivity(
     .orderBy(desc(activityLog.createdAt));
 }
 
+/**
+ * The conversation's newest routing act from the activity log — Ami's
+ * 'sorted' or a person's 'moved', whichever is newer — with the mover's
+ * name resolved when a person holds it. The header's sort chip credits
+ * whoever placed the conversation last (the Dec 10 retest): Ami's
+ * confidence must not stand as the last word after a person moves it.
+ */
+export async function getLatestRoutingAct(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<
+  { action: string; actorType: string; movedByName: string | null; at: Date } | undefined
+> {
+  const rows = await db
+    .select({
+      action: activityLog.action,
+      actorType: activityLog.actorType,
+      movedByName: user.name,
+      at: activityLog.createdAt,
+    })
+    .from(activityLog)
+    .leftJoin(user, eq(activityLog.actorUserId, user.id))
+    .where(
+      and(
+        eq(activityLog.organizationId, organizationId),
+        eq(activityLog.conversationId, conversationId),
+        inArray(activityLog.action, ['sorted', 'moved']),
+      ),
+    )
+    .orderBy(desc(activityLog.createdAt))
+    .limit(1);
+  return rows[0];
+}
+
 /** Pigeonholes with their open counts, for the sidebar (W-12). */
 export async function listPigeonholesWithCounts(
   db: AnyDb,
@@ -571,6 +652,35 @@ export async function addMessage(
     .set({ lastMessageAt: inserted.createdAt })
     .where(eq(conversation.id, inserted.conversationId));
   return inserted;
+}
+
+/**
+ * Mark the conversation taken over (W-27, audit A-5): the stamp arrival
+ * intake and the catch-up cron read to stand Ami down — no re-sort, no
+ * draft, no send — because a person owns the reply now. The write is
+ * scoped to the workspace like every other conversation write.
+ */
+export async function markConversationTakenOver(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    takenById: string;
+    takenAt: Date;
+  },
+): Promise<void> {
+  await db
+    .update(conversation)
+    .set({
+      amiTakenOverAt: input.takenAt,
+      amiTakenOverById: input.takenById,
+    })
+    .where(
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
+    );
 }
 
 /**

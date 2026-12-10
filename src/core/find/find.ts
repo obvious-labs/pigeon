@@ -9,7 +9,7 @@ import { findConversationRows } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from '../conversations/rows';
 import type { PigeonholeSummary } from '../conversations/queue';
-import { HANDOFF_HOLE_NAME_KEY } from '../conversations/visitor';
+import { findNeedsHumanHole } from '../conversations/intake-handoff';
 
 /** What the Find sheet shows when nothing matched (W-19). */
 export const NO_MATCHES = 'No matches';
@@ -31,7 +31,7 @@ export async function findInWorkspace(
   const [conversationRows, pigeonholeRows, handoffHole] = await Promise.all([
     findConversationRows(db, organizationId, text),
     findPigeonholesByName(db, organizationId, text),
-    getPigeonholeByNameKey(db, organizationId, HANDOFF_HOLE_NAME_KEY),
+    findNeedsHumanHole(db, organizationId),
   ]);
   return {
     // The handoff hole's id keeps a handed-off row's chip identical to its

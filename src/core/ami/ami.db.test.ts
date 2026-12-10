@@ -273,6 +273,100 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(result).toEqual({ ok: true, outcome: 'skipped' });
   });
 
+  it('sorts, looks up and drafts from the full thread, not the subject alone (A-4, W-7)', async () => {
+    const conv = await seedConversation({
+      sortConfidence: null,
+      subject: 'Pricing question',
+    });
+    // The body carries the actual question — the subject alone never did.
+    await seedIncomingGmailMessage(conv.id);
+    await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+
+    // The sort request read the subject AND the customer's words, labeled.
+    const sortText = must(ami.lastSortText(), 'sort text');
+    expect(sortText).toContain('Pricing question');
+    expect(sortText).toContain('Customer: Hi, I was charged twice this month.');
+
+    // The draft request read the same transcript, so the draft answers
+    // what was asked, not what the subject guessed.
+    const draftText = must(ami.lastDraftText(), 'draft text');
+    expect(draftText).toContain('Pricing question');
+    expect(draftText).toContain('Customer: Hi, I was charged twice this month.');
+
+    // The lookup query carried the thread too (A-4).
+    expect(ami.lastLookupQuery()).toContain('Customer: Hi, I was charged twice this month.');
+  });
+
+  it('Ask Ami drafts into the composer and never sends alone (A-10, W-37)', async () => {
+    // A Send-autonomy hole: on arrival Ami sends alone here (covered
+    // above); the person's Ask Ami press must only fill the composer.
+    const sendHoles = await db
+      .insert(pigeonhole)
+      .values([
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Instant answers',
+          nameKey: 'instant-answers',
+          autonomy: 'send',
+          sortOrder: 2,
+        }),
+      ])
+      .returning();
+    const sendHoleId = must(sendHoles[0], 'send hole').id;
+    const conv = await seedConversation({ pigeonholeId: sendHoleId, sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+      mode: 'ask',
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    // A plain draft: not marked send-alone, nothing in the thread.
+    const drafts = await db.select().from(amiDraft).where(eq(amiDraft.conversationId, conv.id));
+    expect(drafts).toHaveLength(1);
+    expect(must(drafts[0], 'draft').status).toBe('draft');
+    const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+    expect(thread.some((row) => row.sentByType === 'ami')).toBe(false);
+  });
+
+  it('Ask Ami on a handoff drafts from the thread the person already answered (W-7)', async () => {
+    const conv = await seedConversation({
+      sortConfidence: 95,
+      handoffReason: 'contract_question',
+    });
+    // The person already replied in the thread — the production bug had
+    // Ami promise a follow-up the team had already given.
+    await db.insert(message).values([
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        direction: 'outgoing',
+        sentByType: 'user',
+        sentByUserId: userId,
+        channel: 'gmail',
+        body: 'Wren here — the duplicate charge is already refunded.',
+      }),
+    ]);
+
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+      mode: 'ask',
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    // The draft saw the person's reply, so its starting point builds on it.
+    const draftText = must(ami.lastDraftText(), 'draft text');
+    expect(draftText).toContain(
+      'Support person: Wren here — the duplicate charge is already refunded.',
+    );
+  });
+
   it('a model fault leaves the conversation unsorted and the cron catches up (W-33)', async () => {
     const conv = await seedConversation({ sortConfidence: null });
     ami.switches.failWith('down');
@@ -359,6 +453,103 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
   });
 
   describe('send path (W-23..W-27, W-31, W-32)', () => {
+    it('one workspace’s broken token fails its own draft; the sweep continues (A-6)', async () => {
+      // Two workspaces, both with a due pending-send draft. The first
+      // workspace's Gmail token is broken — the refresh throws OUTSIDE the
+      // old per-draft guard (connectors.ts:97), which is what took down
+      // the whole sweep and every conversation page.
+      const brokenOrgs = await db
+        .insert(organization)
+        .values([buildOrganization({ setupFinishedAt: new Date() })])
+        .returning();
+      const brokenOrgId = must(brokenOrgs[0], 'broken workspace').id;
+      const brokenHoles = await db
+        .insert(pigeonhole)
+        .values([buildPigeonhole({ organizationId: brokenOrgId, sortOrder: 0 })])
+        .returning();
+      const brokenHoleId = must(brokenHoles[0], 'broken hole').id;
+      const brokenCustomers = await db
+        .insert(customer)
+        .values([buildCustomer({ organizationId: brokenOrgId })])
+        .returning();
+      const brokenCustomerId = must(brokenCustomers[0], 'broken customer').id;
+
+      const healthy = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(healthy.id);
+      const healthyDraft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: healthy.id,
+        body: 'The healthy workspace’s reply.',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: healthyDraft.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+
+      const brokenConvRows = await db
+        .insert(conversation)
+        .values([
+          buildConversation({
+            organizationId: brokenOrgId,
+            pigeonholeId: brokenHoleId,
+            customerId: brokenCustomerId,
+            sortConfidence: null,
+            subject: 'The broken workspace question',
+          }),
+        ])
+        .returning();
+      const brokenConv = must(brokenConvRows[0], 'broken conversation');
+      await db.insert(message).values([
+        buildMessage({
+          organizationId: brokenOrgId,
+          conversationId: brokenConv.id,
+          channel: 'gmail',
+          externalThreadId: 'thread-broken-org',
+        }),
+      ]);
+      const brokenDraft = await createAmiDraft(db, {
+        organizationId: brokenOrgId,
+        conversationId: brokenConv.id,
+        body: 'The broken workspace’s reply.',
+      });
+      await approveDraftForSend(db, {
+        organizationId: brokenOrgId,
+        draftId: brokenDraft.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+
+      // The connectors provider throws when it builds the broken
+      // workspace's Gmail connector — the token refresh that used to
+      // escape the sweep. The healthy workspace's provider succeeds.
+      const result = await dispatchDueDrafts(
+        db,
+        async (_db, organizationId) => {
+          if (organizationId === brokenOrgId) {
+            throw new Error('Google refused the refresh token');
+          }
+          return { stripe, gmail };
+        },
+        new Date('2026-12-09T10:00:11.000Z'),
+      );
+
+      // The broken token isolates to its own draft: counted failed, the
+      // sweep moved on, and the healthy workspace's send went out.
+      expect(result.sent).toBe(1);
+      const healthyRead = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, healthyDraft.id)).limit(1)
+      )[0];
+      expect(must(healthyRead, 'healthy draft').status).toBe('sent');
+      const brokenRead = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, brokenDraft.id)).limit(1)
+      )[0];
+      expect(must(brokenRead, 'broken draft').status).toBe('pending_send');
+    });
+
     it('approves into the undo window, dispatches once with the refund, and undo is refused after', async () => {
       const conv = await seedConversation({ sortConfidence: null });
       await seedIncomingGmailMessage(conv.id);

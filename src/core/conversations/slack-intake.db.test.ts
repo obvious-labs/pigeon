@@ -208,6 +208,25 @@ describe('slack intake (PGlite, Slack connector double)', () => {
     expect(await db.select().from(conversation)).toHaveLength(0);
   });
 
+  it('ignores bot messages (no subtype, but bot_id) so Ami never answers itself (A-7, C-11)', async () => {
+    // Ami's own Slack replies carry bot_id and NO subtype — the subtype
+    // filter alone let them back in as customer messages, and Ami then
+    // answered its own reply forever.
+    const outcome = await intakeSlackEvent(db, {
+      type: 'event_callback',
+      event: {
+        type: 'message',
+        channel: 'C-fieldnote-studio',
+        text: 'Here is a starting point for your reply.',
+        ts: '1728732000.000190',
+        bot_id: 'B0AMI',
+      },
+    });
+    expect(outcome).toMatchObject({ action: 'ignored', reason: 'bot_message_B0AMI' });
+    expect(await db.select().from(conversation)).toHaveLength(0);
+    expect(await db.select().from(message)).toHaveLength(0);
+  });
+
   it('persists the profile name from a real Slack event, not the raw user id', async () => {
     const outcome = await intakeSlackEvent(db, {
       type: 'event_callback',

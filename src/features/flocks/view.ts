@@ -268,11 +268,6 @@ export function landedLine(input: {
   return `${input.memberCount} people. Fixed ${when}.`;
 }
 
-/** The hunch banner's second line (K-2). */
-export function hunchBannerLine(sampleSize: number, subject: string): string {
-  return `"${subject}" from ${sampleSize} different teams.`;
-}
-
 /**
  * The header's teams chip (the prototype's "14 teams"): the distinct
  * companies in the flock. Null when no member names one — the prototype

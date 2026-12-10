@@ -73,94 +73,101 @@ export function Sidebar({
 
   return (
     <aside className="shell-side">
+      {/* Sticky shell (Dec 10 build-owner request): the brand and the account
+          trigger stay pinned while the middle — Find, views, pigeonholes, the
+          Ami status line, Feedback — scrolls in .shell-side-scroll. The
+          account menu's popover anchors here, outside the scroll region, so
+          the region's overflow can never clip it. */}
       <Brand href="/inbox/all" />
-      {find ?? <SideFind placeholder="Find" />}
-      <nav aria-label="Views">
-        {NAV_VIEWS.map((view) => {
-          // Live counts replace the demo numbers on every view (W-63),
-          // not just the Inbox; without counts (shell previews) the
-          // prototype's static words show.
-          const live = counts ? liveView(view.name, counts) : null;
-          return (
-            <SideItem
-              key={view.href}
-              href={view.href}
-              current={view.name.toLowerCase() === activeView}
-              count={live?.count ?? view.count}
-            >
-              {view.name}
-            </SideItem>
-          );
-        })}
-      </nav>
-      <nav aria-label="Pigeonholes">
-        <h2 className="side-head">
-          <span>Pigeonholes</span>
-          <a href="/pigeonhole-settings" aria-label="Edit pigeonholes">
-            Edit
-          </a>
-        </h2>
-        {/* The workspace's own holes, even when it has none yet; the demo's
+      <div className="shell-side-scroll">
+        {find ?? <SideFind placeholder="Find" />}
+        <nav aria-label="Views">
+          {NAV_VIEWS.map((view) => {
+            // Live counts replace the demo numbers on every view (W-63),
+            // not just the Inbox; without counts (shell previews) the
+            // prototype's static words show.
+            const live = counts ? liveView(view.name, counts) : null;
+            return (
+              <SideItem
+                key={view.href}
+                href={view.href}
+                current={view.name.toLowerCase() === activeView}
+                count={live?.count ?? view.count}
+              >
+                {view.name}
+              </SideItem>
+            );
+          })}
+        </nav>
+        <nav aria-label="Pigeonholes">
+          <h2 className="side-head">
+            <span>Pigeonholes</span>
+            <a href="/pigeonhole-settings" aria-label="Edit pigeonholes">
+              Edit
+            </a>
+          </h2>
+          {/* The workspace's own holes, even when it has none yet; the demo's
             list shows only in previews that pass no counts (W-63). */}
-        {(counts
-          ? counts.holes
-          : PIGEONHOLES.map((hole) => ({
-              id: hole.slug,
-              name: hole.name,
-              slug: hole.slug,
-              open: hole.openCount,
-            }))
-        ).map((hole) => (
-          <SideItem
-            key={hole.id}
-            kind="pigeonhole"
-            href={`/inbox/${hole.slug}`}
-            current={hole.slug === activePigeonholeSlug}
-            marker={<Marker kind={markerForSlug(hole.slug)} />}
-            count={holeCountWords(hole.open, counts?.firstDay)}
-          >
-            {hole.name}
+          {(counts
+            ? counts.holes
+            : PIGEONHOLES.map((hole) => ({
+                id: hole.slug,
+                name: hole.name,
+                slug: hole.slug,
+                open: hole.openCount,
+              }))
+          ).map((hole) => (
+            <SideItem
+              key={hole.id}
+              kind="pigeonhole"
+              href={`/inbox/${hole.slug}`}
+              current={hole.slug === activePigeonholeSlug}
+              marker={<Marker kind={markerForSlug(hole.slug)} />}
+              count={holeCountWords(hole.open, counts?.firstDay)}
+            >
+              {hole.name}
+            </SideItem>
+          ))}
+          <SideItem kind="pigeonhole" new href="/pigeonhole-settings?new=1">
+            <span className="side-new-mark" aria-hidden="true">
+              +
+            </span>
+            New pigeonhole
           </SideItem>
-        ))}
-        <SideItem kind="pigeonhole" new href="/pigeonhole-settings?new=1">
-          <span className="side-new-mark" aria-hidden="true">
-            +
-          </span>
-          New pigeonhole
-        </SideItem>
-      </nav>
-      {/* The status line's numbers come from the workspace's own day
+        </nav>
+        {/* The status line's numbers come from the workspace's own day
           (W-63); the prototype's "38 answered alone today" shows only in
           previews that pass no counts. A paused workspace shows "Ami is
           paused" with its resume action (W-43). On a pigeonhole whose
           autonomy pauses Ami, the line reads paused — derived from the same
           hole row the conversation page reads, one source of truth (T5
           anomaly a). The workspace pause wins when both apply. */}
-      {counts?.amiPaused ? (
-        <AmiStatus
-          state="paused"
-          detail="Messages are still sorted, and nothing is drafted or sent."
-          resumeLabel={onResumeAmi ? 'Resume Ami' : undefined}
-          onResume={onResumeAmi}
-        />
-      ) : (
-        <AmiStatus
-          state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
-          title={counts?.firstDay ? AMI_READY_TITLE : undefined}
-          detail={
-            counts
-              ? counts.firstDay
-                ? AMI_READY_DETAIL
-                : activeHole && !activeHole.amiMayDraft
-                  ? sidebarAmiPaused(activeHole.name)
-                  : amiStatusDetail(counts)
-              : '38 answered alone today. 6 drafts wait for you.'
-          }
-        />
-      )}
-      <SideItem href="/feedback" count="0">
-        Feedback
-      </SideItem>
+        {counts?.amiPaused ? (
+          <AmiStatus
+            state="paused"
+            detail="Messages are still sorted, and nothing is drafted or sent."
+            resumeLabel={onResumeAmi ? 'Resume Ami' : undefined}
+            onResume={onResumeAmi}
+          />
+        ) : (
+          <AmiStatus
+            state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
+            title={counts?.firstDay ? AMI_READY_TITLE : undefined}
+            detail={
+              counts
+                ? counts.firstDay
+                  ? AMI_READY_DETAIL
+                  : activeHole && !activeHole.amiMayDraft
+                    ? sidebarAmiPaused(activeHole.name)
+                    : amiStatusDetail(counts)
+                : '38 answered alone today. 6 drafts wait for you.'
+            }
+          />
+        )}
+        <SideItem href="/feedback" count="0">
+          Feedback
+        </SideItem>
+      </div>
       <div className="shell-me">
         <MenuPopover
           stretch

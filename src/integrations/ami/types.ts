@@ -12,6 +12,8 @@ export interface SortRequest {
 export interface SortOutcome {
   pigeonholeId: string;
   confidence: number;
+  /** The sort's own words for why (CK-12); optional, so older doubles hold. */
+  reason?: string;
 }
 
 export type LookupProvider = 'stripe' | 'github' | 'notion';
