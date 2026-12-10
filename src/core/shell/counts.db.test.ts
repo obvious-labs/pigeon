@@ -193,8 +193,11 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
       ],
       flocksInAir: 0,
       amiDrafts: 0,
+      // CK-8: the sidebar's connector count is the page's denominator —
+      // the six connectors every workspace can connect — not the count of
+      // saved rows, so a fresh workspace reads "0 of 6" like the page does.
       connectorsConnected: 0,
-      connectorsTotal: 0,
+      connectorsTotal: 6,
       amiAnsweredToday: 0,
       amiPaused: false,
       // The workspace holds one open conversation, so day one is over.
@@ -207,8 +210,10 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
     expect(counts.inboxOpen).toBe(2);
     expect(counts.flocksInAir).toBe(1);
     expect(counts.amiDrafts).toBe(1);
+    // CK-8: one saved connected row, six-connector denominator — the same
+    // "1 of 6" the Connectors page shows, not "1 of 2" over the saved rows.
     expect(counts.connectorsConnected).toBe(1);
-    expect(counts.connectorsTotal).toBe(2);
+    expect(counts.connectorsTotal).toBe(6);
     expect(counts.amiAnsweredToday).toBe(1);
   });
 });

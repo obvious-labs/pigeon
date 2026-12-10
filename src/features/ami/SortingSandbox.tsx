@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@design/components/Button';
 import { SORT_SAMPLES } from '@/core/ami/sandbox';
+import { SORT_TRY_FAILED } from '@/core/shared/error-words';
 
 /**
  * The "Try the sorting" sandbox (W-48): the tune prototype's dark panel
@@ -40,7 +41,7 @@ export function SortingSandbox({
     } catch {
       // Surface the failure in the panel; the visitor can retry or type
       // another message. The server action's words stay in the log.
-      setError('Ami could not sort that just now. Try again in a moment.');
+      setError(SORT_TRY_FAILED);
     } finally {
       setRunning(false);
     }

@@ -54,6 +54,19 @@ function toLimit(value: string | undefined): number {
 
 export async function generateMetadata({ params }: QueuePageProps): Promise<Metadata> {
   const { hole } = await params;
+  // A bad address renders the (app) 404 screen, but its tab title must not
+  // echo the URL (the Dec 9 retest): every bad signed-in address reads
+  // "Page not found - Pigeon", never the misspelling itself.
+  if (hole !== 'all') {
+    const { db, organizationId } = await requireWorkspaceContext();
+    const sidebar = await getInboxSidebar(db, organizationId);
+    if (!sidebar.pigeonholes.some((candidate) => candidate.nameKey === hole)) {
+      // The Dec 9 retest pins the exact tab title "Page not found - Pigeon"
+      // for every bad signed-in address, never the URL segment. Absolute,
+      // because the root template composes "· Pigeon" for every other page.
+      return { title: { absolute: 'Page not found - Pigeon' } };
+    }
+  }
   const name = hole === 'all' ? 'Inbox' : hole;
   return { title: name };
 }

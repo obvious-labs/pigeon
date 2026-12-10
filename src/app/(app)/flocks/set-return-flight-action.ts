@@ -20,7 +20,7 @@ export async function setReturnFlightAction(
     actorUserId: userId,
   });
   if (!result.ok) {
-    return actionFail('The switch could not be moved. Try again.');
+    return actionFail('The switch could not be moved. Nothing was changed. Try again.');
   }
   return actionOk(null);
 }

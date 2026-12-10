@@ -95,6 +95,24 @@ describe('the reply toast words (the checker\u2019s row H, W-39 at the widget)',
   });
 });
 
+describe('the send-failure line (the error wording pattern, woc_er7)', () => {
+  // The line is module copy: pin the words and the pattern's three parts
+  // directly from the source, since the line renders only after a real
+  // network failure in the browser.
+  const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
+
+  it('says what happened, what was kept, and the one action', () => {
+    expect(source).toContain(
+      'Your message did not go through. It is still in this chat. Try again in a moment.',
+    );
+  });
+
+  it('never blames the visitor and keeps the apostrophes curly (Q-10)', () => {
+    expect(source).not.toContain("didn’t go through. Try again in a moment.'");
+    expect(source).not.toMatch(/you (entered|typed|chose)/i);
+  });
+});
+
 describe('the tagline follows the widget key’s organization (checker finding B)', () => {
   it('names the connector’s workspace, not the demo workspace', () => {
     const html = render({ allowed: true }, 'Trypigeon');
@@ -133,14 +151,23 @@ describe('the accessible label follows the widget key’s organization', () => {
 });
 
 describe('the email-capture panel spacing (padding PR #175 defect class)', () => {
-  // The email form renders only in the person phase with a live
-  // conversation; pin the symmetric padding in the source, the same way
-  // widget-chat-layout.test.ts pins the form's panel placement.
+  // The styles moved from the component into chat-widget.css, so the pin
+  // reads the stylesheet, the same way widget-chat-layout.test.ts does.
+  const css = readFileSync(
+    new URL('../../../design/system/patterns/chat-widget/chat-widget.css', import.meta.url),
+    'utf8',
+  );
   const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
 
   it('gives the email form the actions row’s symmetric vertical padding', () => {
-    expect(source).toMatch(/padding:\s*'var\(--space-3\) var\(--space-4\) var\(--space-3\)'/);
-    // No zero-bottom-padding shape left anywhere in the file.
-    expect(source).not.toMatch(/padding:\s*'[^']*\s0'/);
+    // The panel form overrides the composer form's space-4 bottom padding
+    // with the actions row's symmetric space-3.
+    expect(css).toMatch(/\.pg-widget-form--panel\s*\{[^}]*padding-bottom:\s*var\(--space-3\)/);
+    // No zero-bottom-padding shape left anywhere in the stylesheet.
+    expect(css).not.toMatch(/padding(-bottom)?:\s*[^;]*\b0\b/);
+  });
+
+  it('renders the email form with the panel class', () => {
+    expect(source).toContain('pg-widget-form--panel');
   });
 });

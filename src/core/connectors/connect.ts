@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AnyDb } from '@/data-access/types';
 import {
+  addConnectorVote,
   deleteWidgetSites,
   getConnectorIdByKind,
   markConnectorNeedsAttention as markConnectorRowNeedsAttention,
@@ -39,6 +40,7 @@ import {
 import { DeadlineError } from '@/integrations/deadline';
 import { SignedStateError, buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import {
+  NEST_KEYS,
   NOTION_NOT_AVAILABLE_COPY,
   parseSiteList,
   parseStarterPrompts,
@@ -47,6 +49,7 @@ import {
 } from './copy';
 import type { ConnectorKind } from './copy';
 import { takeConnectorFault } from './connector-faults';
+import { CONNECT_WRONG_WORKSPACE, connectIncompleteWords } from '../shared/error-words';
 
 /** The widget's snippet key: 24 hex characters, unguessable in a URL. */
 function newWidgetKey(): string {
@@ -177,7 +180,7 @@ export async function completeNotionConnect(
   // verified, so nothing is written — a bare GET must not mark the
   // connector refused or wipe a stored token.
   if (!input.state || !input.code) {
-    return { ok: false, reason: 'Notion did not complete the connection. Try again.' };
+    return { ok: false, reason: connectIncompleteWords('Notion') };
   }
   if (!env.betterAuthSecret) {
     return { ok: false, reason: 'Notion is not configured in this environment yet.' };
@@ -196,7 +199,7 @@ export async function completeNotionConnect(
   if (verified.organizationId !== input.organizationId) {
     return {
       ok: false,
-      reason: 'That connection was started in a different workspace. Try again.',
+      reason: CONNECT_WRONG_WORKSPACE,
     };
   }
   if (!env.notionClientId || !env.notionClientSecret) {
@@ -331,7 +334,7 @@ export async function completeSlackConnect(
   // verified, so nothing is written — a bare GET must not mark the
   // connector refused or wipe a stored token.
   if (!input.state || !input.code) {
-    return { ok: false, reason: 'Slack did not complete the connection. Try again.' };
+    return { ok: false, reason: connectIncompleteWords('Slack') };
   }
   /** Never populated in v1: the double's channels arrive through the workspace seed. */
   const channels: { channelId: string; name: string }[] = [];
@@ -354,7 +357,7 @@ export async function completeSlackConnect(
     if (verified.organizationId !== input.organizationId) {
       return {
         ok: false,
-        reason: 'That connection was started in a different workspace. Try again.',
+        reason: CONNECT_WRONG_WORKSPACE,
       };
     }
   }
@@ -481,7 +484,7 @@ export async function completeGithubConnect(
       return {
         ok: false,
         code: 'state_workspace_mismatch',
-        reason: 'That connection was started in a different workspace. Try again.',
+        reason: CONNECT_WRONG_WORKSPACE,
       };
     }
   } catch (error) {
@@ -670,4 +673,21 @@ export async function saveStarterPrompts(
   }
   await setConnectorStarterPrompts(db, input.organizationId, parsed.prompts);
   return { ok: true, prompts: parsed.prompts };
+}
+
+/**
+ * Cast the signed-in person's one "I want this" vote for a nest connector
+ * (CK-3). The vote row is the only thing the counts on the nest and the
+ * changelog display. An unknown key is a programming error, so it throws
+ * rather than vanishing into a no-op; the database's unique index makes a
+ * double vote impossible either way.
+ */
+export async function castNestVote(
+  db: AnyDb,
+  input: { personId: string; connectorKey: string },
+): Promise<void> {
+  if (!(NEST_KEYS as readonly string[]).includes(input.connectorKey)) {
+    throw new Error(`Unknown nest connector: ${input.connectorKey}`);
+  }
+  await addConnectorVote(db, input);
 }

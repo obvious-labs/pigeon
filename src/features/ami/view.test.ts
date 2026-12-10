@@ -265,6 +265,18 @@ describe('activityChip', () => {
     });
     expect(activityChip('handed_off', 'ami', null)).toEqual({ words: 'Handed off', tone: 'solid' });
   });
+
+  it('notes a skipped message instead of staying silent (woc_er6)', () => {
+    expect(activityChip('skipped', 'ami')).toEqual({ words: 'Skipped', tone: 'neutral' });
+    expect(activityHeadline(row({ entry: { action: 'skipped', actorType: 'ami' } as never }))).toBe(
+      'Skipped "Invite a teammate"',
+    );
+    expect(
+      activityHeadline(
+        row({ entry: { action: 'skipped', actorType: 'ami' } as never, subject: null }),
+      ),
+    ).toBe('Skipped a message');
+  });
 });
 
 describe('splitActivityRows (CK-4)', () => {

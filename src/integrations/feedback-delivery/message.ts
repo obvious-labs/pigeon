@@ -12,15 +12,26 @@ export const FEEDBACK_ISSUE_REPO = 'obvious-labs/pigeon';
 const MAX_TITLE_LENGTH = 80;
 
 /**
- * The note's subject or first line, truncated on a word boundary with an
- * ellipsis when it has to give way.
+ * Cut at a word boundary, with no ellipsis: the old title ended in "…" and
+ * hid what the note was about (CK-14).
  */
-export function feedbackIssueTitle(body: string): string {
-  const firstLine = body.split('\n', 1)[0]?.trim() ?? '';
-  if (firstLine.length <= MAX_TITLE_LENGTH) return firstLine;
-  const cut = firstLine.slice(0, MAX_TITLE_LENGTH - 1);
+function firstWords(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
   const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd();
+}
+
+/**
+ * The issue title is a short summary (CK-14): who it is from, then the
+ * note's first sentence. A first sentence that will not fit gives way at a
+ * word boundary — it never ends in an ellipsis.
+ */
+export function feedbackIssueTitle(body: string, workspaceName: string): string {
+  const lead = `Feedback from ${workspaceName}: `;
+  const firstLine = body.split('\n', 1)[0]?.trim() ?? '';
+  const firstSentence = firstLine.split(/(?<=[.!?])\s/, 1)[0] ?? firstLine;
+  return `${lead}${firstWords(firstSentence, MAX_TITLE_LENGTH - lead.length)}`;
 }
 
 /** The note's local save time, as the makers read it in the issue or on Slack. */

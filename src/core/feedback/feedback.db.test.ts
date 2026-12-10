@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTeamNote, listTeamNotes } from './feedback';
+import { recordFeedbackIssue } from '@/data-access/feedback';
 import { feedbackNote, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
@@ -58,6 +59,32 @@ describe('feedback notes (W-81, W-82)', () => {
     if (result.ok) {
       expect(result.note.body).toBe('Dark mode, please');
     }
+  });
+
+  it('shows the makers’ GitHub issue link once delivery lands (CK-14)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const author = await db.db.insert(user).values(buildUser()).returning();
+    const organizationId = org[0]!.id;
+    const result = await createTeamNote(db.db, {
+      organizationId,
+      authorId: author[0]!.id,
+      body: 'The snooze picker forgets the half-hour options.',
+    });
+    if (!result.ok) throw new Error('the test note was refused');
+    const noteId = result.note.id;
+
+    // Before delivery lands the screen shows no link — only the status.
+    const before = await listTeamNotes(db.db, organizationId);
+    expect(before[0]!.issueUrl).toBeNull();
+
+    // Once the delivery records the issue, the screen can link to it and
+    // its later status; a failed delivery leaves the link off and the note
+    // still listed (never-lost rule).
+    const issueUrl = 'https://github.com/obvious-labs/pigeon/issues/187';
+    await recordFeedbackIssue(db.db, noteId, issueUrl);
+    const after = await listTeamNotes(db.db, organizationId);
+    expect(after[0]!.issueUrl).toBe(issueUrl);
+    expect(after[0]!.statusLabel).toBe('Received');
   });
 
   it('lists the workspace notes newest first, with each status label', async () => {

@@ -48,11 +48,18 @@ describe('the failure screen (woc_er1)', () => {
     expect(html).not.toContain('We sent a link');
   });
 
-  it('says what happened, that nothing was lost, and one thing to do', () => {
-    expect(html).toContain('We couldn&#x27;t send the link');
-    expect(html).toContain('failed to send, so nothing went out');
-    expect(html).toContain('Nothing was lost');
-    expect(html).toContain('send the link again');
+  it("says what happened and the two ways forward, in the owner's words", () => {
+    // The build owner's Dec 9 wording, word for word: one sentence naming
+    // the email, one offering the two ways forward.
+    expect(html).toContain('The email didn’t send');
+    expect(html).toContain(
+      'The email to wren.castellanos@birdseed.example didn’t send. Try again, or continue with Google.',
+    );
+  });
+
+  it('obeys Q-5: no em dash anywhere in the failure card', () => {
+    expect(html).not.toContain('—');
+    expect(html).not.toContain('–');
   });
 
   it('offers Try again and the Google option', () => {
@@ -81,7 +88,7 @@ describe('the success screen (woc_er1, unchanged)', () => {
   });
 
   it('renders no failure copy', () => {
-    expect(html).not.toContain("We couldn't send the link");
+    expect(html).not.toContain('The email didn’t send');
     expect(html).not.toContain('Try again');
   });
 });
@@ -98,7 +105,7 @@ describe('the unknown-address path (woc_er1, unchanged)', () => {
     expect(html).toContain('Check your email');
     expect(html).toContain('We sent a link to newcomer@no-account.example');
     expect(html).toContain('It works once, for 15 minutes.');
-    expect(html).not.toContain("We couldn't send the link");
+    expect(html).not.toContain('The email didn’t send');
   });
 });
 

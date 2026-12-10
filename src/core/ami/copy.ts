@@ -3,6 +3,7 @@
  * edited once). The quoted words come from the answer prototype's drawn
  * states; the undrawn pairs use the audit's built-generic-words rule.
  */
+import { MODEL_DOWN, notSentWords } from '@/core/shared/error-words';
 
 export const AMI_COPY = {
   evidenceTitle: 'What Ami checked',
@@ -35,19 +36,21 @@ export const AMI_COPY = {
 
   notSentTitle: 'The reply was not sent',
   /**
-   * The failure words carry the connector's real reason when it gave one
-   * (W-39); the generic words are only the fallback.
+   * The failure words follow the error wording pattern (woc_er7): the
+   * connector's real reason leads when it gave one (W-39), the generic
+   * words are only the fallback, and the honest cost clause and the one
+   * action follow. The words live in core/shared/error-words; this alias
+   * keeps the answer-screen call sites on the one module.
    */
-  notSentWords: (reason: string | null): string =>
-    reason ? `${reason} Try again.` : 'Gmail did not accept it. Try again.',
+  notSentWords,
 
   cantBeDoneTitle: "That can't be done now",
   cantBeDoneWords: 'Refresh to see where this stands.',
 
-  // W-44's honesty note: a model outage is not a refusal. The words say
-  // what happened and what to do, instead of the conflict card's words.
-  modelDownTitle: "Ami isn't responding right now",
-  modelDownWords: 'The AI model is not answering. Try again in a moment.',
+  // W-44's honesty note: a model outage is not a refusal. The words follow
+  // the error wording pattern (woc_er7) and live in core/shared/error-words.
+  modelDownTitle: MODEL_DOWN.title,
+  modelDownWords: MODEL_DOWN.words,
 
   lowConfidenceTitle: "Ami isn't sure where this belongs",
   lowConfidenceWords: (alternativeName: string | null, holeName: string): string =>

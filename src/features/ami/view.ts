@@ -81,6 +81,10 @@ export function activityChip(
   if (action === 'snoozed') return { words: 'Snoozed', tone: 'neutral' };
   if (action === 'done') return { words: 'Completed', tone: 'neutral' };
   if (action === 'reopened') return { words: 'Reopened', tone: 'neutral' };
+  // woc_er6: when Ami skips a message (house rules, the leash, a paused
+  // workspace), the log notes it rather than staying silent. The stored
+  // detail carries the why — the writer's rule is in BUILD-NOTES.
+  if (action === 'skipped') return { words: 'Skipped', tone: 'neutral' };
   return { words: 'Sorted', tone: 'neutral' };
 }
 
@@ -151,6 +155,10 @@ function headlineFromAction(row: {
       return `Reopened ${subject ?? 'a conversation'}`;
     case 'undone':
       return `Undid ${subject ?? 'the last step'}`;
+    case 'skipped':
+      // woc_er6: the skip is a log line, not a silence; the why rides in
+      // the stored detail (the evidence line), not the headline.
+      return `Skipped ${subject ?? 'a message'}`;
     case 'edited': {
       // A workspace-level edit (pigeonhole, rules, pause, rename) has no
       // conversation: its headline is the domain's own words for what was

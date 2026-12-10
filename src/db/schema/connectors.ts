@@ -151,3 +151,27 @@ export const feedbackNote = pgTable(
   },
   (table) => [index('feedback_note_org_idx').on(table.organizationId, table.createdAt)],
 );
+
+/**
+ * Connector votes (CK-3): one "I want this" vote per signed-in person per
+ * nest connector — the numbers the Connectors page's "Still in the nest"
+ * section and the changelog's "Next up" line display. Votes are a product
+ * demand signal, deliberately not organization-scoped: every count the
+ * screen shows is this table's rows, nothing else.
+ */
+export const connectorVote = pgTable(
+  'connector_vote',
+  {
+    id: text('id').primaryKey(),
+    /** The nest connector's stable key (NEST_KEYS in core/connectors/copy). */
+    connectorKey: text('connector_key').notNull(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('connector_vote_person_key_unique').on(table.personId, table.connectorKey),
+    index('connector_vote_key_idx').on(table.connectorKey),
+  ],
+);

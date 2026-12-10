@@ -19,15 +19,16 @@ vi.mock('@design/components/Button', () => ({
 
 import AppError from './error';
 import AppLoading from './loading';
+import { SCREEN_FAILED } from '@/core/shared/error-words';
 
 const boom = Object.assign(new Error('render failed'), { digest: 'd1g3st' });
 
 describe('(app) error boundary', () => {
-  it('names the failure with Q-11 words and offers Refresh, without the digest or cause', () => {
+  it('names the failure with the pattern words and offers the one action, without the digest or cause', () => {
     const html = renderToStaticMarkup(<AppError error={boom} retry={() => {}} />);
-    expect(html).toContain('Something went wrong on our side');
-    expect(html).toContain('Refresh to try again. Nothing you did was lost.');
-    expect(html).toContain('Refresh');
+    expect(html).toContain(SCREEN_FAILED.title);
+    expect(html).toContain(SCREEN_FAILED.words);
+    expect(html).toContain(SCREEN_FAILED.action);
     expect(html).not.toContain('d1g3st');
     expect(html).not.toContain('render failed');
   });
@@ -42,7 +43,7 @@ describe('(app) error boundary', () => {
         }}
       />,
     );
-    expect(html).toContain('Refresh');
+    expect(html).toContain(SCREEN_FAILED.action);
     expect(retried).toBe(false);
   });
 });
