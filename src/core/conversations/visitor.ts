@@ -13,11 +13,7 @@ import { randomUUID } from 'node:crypto';
 
 import { chatSubjectFromText } from './subject';
 import { PERSON_REPLY_PROMISE } from './copy';
-import {
-  HANDOFF_RULE_WORDS,
-  handoffReasonFor,
-  type HandoffReason,
-} from '@/core/shared/handoff';
+import { HANDOFF_RULE_WORDS, handoffReasonFor, type HandoffReason } from '@/core/shared/handoff';
 import {
   addMessage,
   createAmiDecision,
@@ -433,9 +429,7 @@ async function fileHoldingReply(
         handoffReason:
           input.conversation.pigeonholeId === input.handoffHoleId
             ? input.conversation.handoffReason
-            : (input.reasonOverride ??
-              input.conversation.handoffReason ??
-              'ami_stepped_back'),
+            : (input.reasonOverride ?? input.conversation.handoffReason ?? 'ami_stepped_back'),
       });
     }
     await addMessage(tx, {
