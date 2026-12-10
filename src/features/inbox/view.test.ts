@@ -11,6 +11,7 @@ import {
   assigneeChipOf,
   chatRowLines,
   customerFactRows,
+  customerSpokeLast,
   loopInLogTime,
   toDraftCardView,
   toEvidenceView,
@@ -770,5 +771,135 @@ describe('chatRowLines (D-11, the Dec 9 sweep)', () => {
         fromChat: false,
       }),
     ).toEqual({ subject: 'Same words', snippet: '' });
+  });
+});
+
+describe('customerSpokeLast (todo_bWWWRJr7, the Dec 10 retest)', () => {
+  // The retest's thread shape: the visitor asked, Imani replied as a
+  // person, the visitor wrote a follow-up — and the footer still read
+  // "Sent by Imani …" with no way to answer. The state must follow who
+  // spoke LAST, never "was a reply ever sent".
+  const personReply = {
+    id: 'msg-2',
+    direction: 'outgoing',
+    channel: 'chat',
+    body: 'Hi, Imani here — the refund is on its way.',
+    sentBy: 'Imani Brooks',
+    createdAt: new Date('2026-12-10T05:50:00Z'),
+    approvedBy: null,
+    holdingReply: false,
+  };
+  const customerFollowUp = {
+    id: 'msg-3',
+    direction: 'incoming',
+    channel: 'chat',
+    body: 'Thanks — any update?',
+    sentBy: null,
+    createdAt: new Date('2026-12-10T05:52:00Z'),
+    approvedBy: null,
+    holdingReply: false,
+  };
+
+  it('is true when the newest message is the customer follow-up after a person reply', () => {
+    const detail = answerDetail({
+      messages: [
+        {
+          id: 'msg-1',
+          direction: 'incoming',
+          channel: 'chat',
+          body: 'I was charged twice.',
+          sentBy: null,
+          createdAt: new Date('2026-12-10T05:48:00Z'),
+          approvedBy: null,
+          holdingReply: false,
+        },
+        personReply,
+        customerFollowUp,
+      ],
+    }) as unknown as ConversationDetail;
+    expect(customerSpokeLast(detail)).toBe(true);
+  });
+
+  it('is false while the person reply is the last word (W-39 keeps the bar up anyway)', () => {
+    const detail = answerDetail({
+      messages: [
+        {
+          id: 'msg-1',
+          direction: 'incoming',
+          channel: 'chat',
+          body: 'I was charged twice.',
+          sentBy: null,
+          createdAt: new Date('2026-12-10T05:48:00Z'),
+          approvedBy: null,
+          holdingReply: false,
+        },
+        personReply,
+      ],
+    }) as unknown as ConversationDetail;
+    expect(customerSpokeLast(detail)).toBe(false);
+  });
+
+  it('is false after the follow-up is answered — the state rolls forward', () => {
+    const detail = answerDetail({
+      messages: [
+        {
+          id: 'msg-1',
+          direction: 'incoming',
+          channel: 'chat',
+          body: 'I was charged twice.',
+          sentBy: null,
+          createdAt: new Date('2026-12-10T05:48:00Z'),
+          approvedBy: null,
+          holdingReply: false,
+        },
+        personReply,
+        customerFollowUp,
+        {
+          id: 'msg-4',
+          direction: 'outgoing',
+          channel: 'chat',
+          body: 'Just refunded it — check your email.',
+          sentBy: 'Imani Brooks',
+          createdAt: new Date('2026-12-10T05:54:00Z'),
+          approvedBy: null,
+          holdingReply: false,
+        },
+      ],
+    }) as unknown as ConversationDetail;
+    expect(customerSpokeLast(detail)).toBe(false);
+  });
+
+  it('never counts the holding reply as an answer (W-3): a holding line then a customer message is still open', () => {
+    const detail = answerDetail({
+      messages: [
+        {
+          id: 'msg-1',
+          direction: 'incoming',
+          channel: 'chat',
+          body: 'I was charged twice.',
+          sentBy: null,
+          createdAt: new Date('2026-12-10T05:48:00Z'),
+          approvedBy: null,
+          holdingReply: false,
+        },
+        {
+          id: 'msg-2',
+          direction: 'outgoing',
+          channel: 'chat',
+          body: 'Wren will follow up today.',
+          sentBy: 'Ami',
+          createdAt: new Date('2026-12-10T05:49:00Z'),
+          approvedBy: null,
+          holdingReply: true,
+        },
+        customerFollowUp,
+      ],
+    }) as unknown as ConversationDetail;
+    expect(customerSpokeLast(detail)).toBe(true);
+  });
+
+  it('is false on an empty thread', () => {
+    const detail = answerDetail({ messages: [] }) as unknown as ConversationDetail;
+    expect(customerSpokeLast(detail)).toBe(false);
   });
 });

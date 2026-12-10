@@ -22,6 +22,7 @@ import { firstNameOf } from '@/core/shared/names';
 import { chipToneFor } from './chip-tone';
 import { HOLDING_REPLY_CONTEXT } from '@/core/conversations/copy';
 import { markerForHole } from './holes';
+import { latestOpenCustomerMessage } from '@/core/shared/thread';
 import type { ChipTone } from '@design/components/Chip';
 import type { MarkerKind } from '@design/components/Marker';
 
@@ -582,4 +583,25 @@ export function toHumanReplyView(
     return null;
   }
   return { who: firstNameOf(sent.sentBy), time: formatMessageTime(sent.createdAt, timeZone) };
+}
+
+/**
+ * Whether the customer's newest word is still unanswered (todo_bWWWRJr7,
+ * the Dec 10 retest): the thread's answer surface follows WHO SPOKE LAST,
+ * never "was a reply ever sent" — a customer follow-up after a person's
+ * reply must re-open the reply bar, or the newest message can only be
+ * answered by pressing Done. The domain's own open-question rule
+ * (latestOpenCustomerMessage, AMI-2) decides: a reply after a customer
+ * message closes it, the holding line never does (W-3). Pure.
+ */
+export function customerSpokeLast(detail: ConversationDetail): boolean {
+  // The detail's thread rows carry the resolved sender name (W-16); the
+  // domain rule reads the sender type, so the view adapts between them.
+  const rows = detail.messages.map((message) => ({
+    direction: message.direction,
+    body: message.body,
+    sentByType: message.sentBy === 'Ami' ? 'ami' : message.sentBy !== null ? 'user' : null,
+    isHoldingReply: message.holdingReply,
+  }));
+  return latestOpenCustomerMessage(rows) !== null;
 }

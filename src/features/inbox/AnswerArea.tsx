@@ -57,19 +57,31 @@ export interface AnswerAreaProps {
   holeName: string;
   /** The human reply that went out, for the chip and status line (W-39). */
   humanReply: HumanReplyView | null;
+  /** The customer's newest word is still unanswered (todo_bWWWRJr7): the
+   * reply bar re-opens on it, whatever was sent before. */
+  customerSpokeLast: boolean;
   /** Ami's suggested teammate and the recorded loop-ins (W-38). */
   loopIn: LoopInView | null;
 }
 
 /**
  * Whether this thread's answer surface is open to the person: no card is
- * showing, or the last card is their own sent reply (W-39 keeps the reply
- * bar up after a person replies). One predicate for the reply bar AND the
- * composer (defect 9): W-39 kept the bar up after a person's reply but the
- * composer still keyed on `!card`, so Write the reply hid the bar and no
- * textarea ever rendered — a person could not send a second reply.
+ * showing, the last card is their own sent reply (W-39 keeps the reply
+ * bar up after a person replies), or the customer spoke last and their
+ * newest word is still unanswered (todo_bWWWRJr7 — a follow-up after a
+ * person's reply re-opens the surface; the state follows who spoke last,
+ * never "was a reply ever sent"). One predicate for the reply bar AND the
+ * composer (defect 9): W-39 kept the bar up after a person's reply but
+ * the composer still keyed on `!card`, so Write the reply hid the bar and
+ * no textarea ever rendered — a person could not send a second reply.
  */
-export function personCanReply(card: DraftCardView | null): boolean {
+export function personCanReply(card: DraftCardView | null, customerSpokeLast = false): boolean {
+  if (customerSpokeLast) {
+    // An unanswered customer message re-opens the surface — except while
+    // a send is in flight (the undo window owns the screen until it
+    // lands) or Ami's draft awaits the person's act.
+    return card?.kind !== 'sending' && card?.kind !== 'ready';
+  }
   return !card || (card.kind === 'sent' && card.sentBy === 'user');
 }
 
@@ -95,6 +107,7 @@ export function AnswerArea({
   personFirstName,
   holeName,
   humanReply,
+  customerSpokeLast,
   loopIn,
 }: AnswerAreaProps) {
   const [pending, setPending] = useState(false);
@@ -285,8 +298,10 @@ export function AnswerArea({
   }
 
   // W-39: after a person's reply has gone out, the reply bar stays up so
-  // they can write again; the sent-by line under it says where things stand.
-  const showReplyBar = personCanReply(card) && !composerOpen && !paused;
+  // they can write again; the sent-by line under it says where things
+  // stand. todo_bWWWRJr7: the bar also re-opens when the customer spoke
+  // last — a follow-up after a person's reply must be answerable.
+  const showReplyBar = personCanReply(card, customerSpokeLast) && !composerOpen && !paused;
   const refundNotice = card?.kind === 'sent' ? card.refundNotice : null;
   const takenCard = card?.kind === 'taken' ? card : null;
 
@@ -515,12 +530,16 @@ export function AnswerArea({
         />
       ) : null}
 
-      {paused && !card && !composerOpen ? (
+      {paused && !composerOpen && personCanReply(card, customerSpokeLast) ? (
         handoff ? (
           // W-37: the handoff screen's reply bar — the prototype's default
           // state (handoff.html). Write the reply opens the composer; Ask
           // Ami stays honestly disabled while the hole pauses Ami, and the
           // bar hides while the composer is open (the write state).
+          // todo_bWWWRJr7: the bar stays up (or re-opens) whenever the
+          // person can reply — a customer follow-up after a person's
+          // reply draws it again, beside the sent-by line exactly as the
+          // prototype's sent-by-wren state draws them together.
           <div className="pg-reply-bar" role="status" data-testid="reply-bar">
             <Button onClick={() => setComposerOpen(true)}>{AMI_COPY.writeReplyAction}</Button>
             <Button tone="secondary" disabled>
@@ -547,13 +566,13 @@ export function AnswerArea({
         </p>
       ) : null}
 
-      {humanReply && personCanReply(card) ? (
+      {humanReply && personCanReply(card, customerSpokeLast) ? (
         <p className="pg-t-meta" data-testid="sent-by-line">
           {AMI_COPY.sentByLine(humanReply.who, humanReply.time, holeName)}
         </p>
       ) : null}
 
-      {personCanReply(card) && composerOpen ? (
+      {personCanReply(card, customerSpokeLast) && composerOpen ? (
         <Composer
           kind="reply"
           label={AMI_COPY.composerLabel(replyAddressee)}

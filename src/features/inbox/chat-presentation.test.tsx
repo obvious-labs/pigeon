@@ -25,6 +25,12 @@ vi.mock('./actions', () => ({
   loopInTeammateAction: async () => undefined,
 }));
 
+// An open thread mounts AnswerArea, whose undo countdown reads the app
+// router (OD10-09); the test renders outside one, so it stubs the router.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: () => {} }),
+}));
+
 import { ConversationRow } from '@design/patterns/inbox/conversation-row/ConversationRow';
 import { ThreadMessage } from '@design/patterns/inbox/thread-message/ThreadMessage';
 import { ConversationScreen } from './ConversationScreen';
@@ -67,6 +73,7 @@ const screenProps: ConversationScreenProps = {
       personFirstName: 'Wren',
       holeName: 'Chats',
       humanReply: null,
+      customerSpokeLast: false,
       loopIn: null,
     },
     snoozedNotice: null,
@@ -170,6 +177,36 @@ describe('the customer panel words (D-16, D-17)', () => {
     const html = renderToStaticMarkup(<ConversationScreen {...screenProps} />);
     expect(html).not.toContain('Not checked yet');
     expect(html).not.toContain('None yet');
+  });
+
+  it('renders no answer surface on a done thread even when the customer spoke last (todo_bWWWRJr7 iv)', () => {
+    // The retest bug must not reappear in reverse: Done closes the thread,
+    // and a closed thread draws no reply bar, no composer — the answer
+    // area is not rendered at all (ConversationScreen gates on isDone).
+    const html = renderToStaticMarkup(
+      <ConversationScreen
+        {...screenProps}
+        conversation={{
+          ...screenProps.conversation,
+          isDone: false,
+          answer: { ...screenProps.conversation.answer, customerSpokeLast: true },
+        }}
+      />,
+    );
+    expect(html).toContain('Write the reply');
+    // The done screen: the same props with isDone true draw none of it.
+    const doneHtml = renderToStaticMarkup(
+      <ConversationScreen
+        {...screenProps}
+        conversation={{
+          ...screenProps.conversation,
+          isDone: true,
+          answer: { ...screenProps.conversation.answer, customerSpokeLast: true },
+        }}
+      />,
+    );
+    expect(doneHtml).not.toContain('Write the reply');
+    expect(doneHtml).not.toContain('<textarea');
   });
 
   it('puts words under the Who\u2019s-on-it heading when nobody is assigned (D-17)', () => {

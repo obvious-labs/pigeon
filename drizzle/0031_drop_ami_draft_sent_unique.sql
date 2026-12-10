@@ -1,0 +1,1 @@
+DROP INDEX "ami_draft_sent_unique";
