@@ -111,22 +111,25 @@ export async function connectStripe(
         reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason,
       };
     }
+    await upsertConnectedConnector(db, input.organizationId, 'stripe', {
+      state: 'connected',
+      scopes: 'read charges, refund up to $200',
+      // Decision D-1: the account name the adapter just proved off
+      // GET /v1/account (the double answers its scripted name in emulated
+      // mode) — never a blank or fabricated name.
+      externalAccount: result.accountName,
+      // Decision 0025's follow-up: the validated restricted test key is the
+      // credential the real-mode connector lookup reads (the same seam the
+      // adapter's connect() just proved works). It lives in the row's
+      // accessToken column, read only by Ami's charge list; it is never
+      // logged, echoed in a response, or included in an error message.
+      accessToken: input.key.trim(),
+      connectedById: input.connectedById,
+    });
   } catch (error) {
     if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
     throw error;
   }
-  await upsertConnectedConnector(db, input.organizationId, 'stripe', {
-    state: 'connected',
-    scopes: 'read charges, refund up to $200',
-    externalAccount: 'Bird Seed, test mode',
-    // Decision 0025's follow-up: the validated restricted test key is the
-    // credential the real-mode connector lookup reads (the same seam the
-    // adapter's connect() just proved works). It lives in the row's
-    // accessToken column, read only by Ami's charge list; it is never
-    // logged, echoed in a response, or included in an error message.
-    accessToken: input.key.trim(),
-    connectedById: input.connectedById,
-  });
   return { ok: true };
 }
 

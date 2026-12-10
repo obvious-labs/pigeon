@@ -31,6 +31,7 @@ describe('the Stripe double', () => {
     await expect(stripe().connect('rk_test_newkey')).resolves.toEqual({
       ok: true,
       accountMode: 'test',
+      accountName: 'Bird Seed',
     });
   });
 

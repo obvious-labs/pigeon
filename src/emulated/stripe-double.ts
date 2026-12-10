@@ -78,7 +78,9 @@ export function createStripeDouble(config: StripeDoubleConfig = {}): StripeDoubl
       if (shape !== 'restricted_test') {
         return { ok: false, code: 'bad_key', reason: STRIPE_BAD_KEY_COPY };
       }
-      return { ok: true, accountMode: 'test' };
+      // The double's scripted account name (decision D-1's accountName
+      // field): the card shows the real adapter's fetched name in real mode.
+      return { ok: true, accountMode: 'test', accountName: 'Bird Seed' };
     },
 
     async getCustomerSnapshot(customerId) {

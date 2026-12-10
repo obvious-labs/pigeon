@@ -34,11 +34,16 @@ export interface CustomerBillingSnapshot {
   invoices: StripeInvoice[];
 }
 
+/**
+ * A successful connect names the account it proved (decision D-1): the real
+ * adapter reads it from GET /v1/account, the double answers its scripted
+ * name. Never blank — a nameless connect fails instead.
+ */
 export type StripeConnectResult =
-  | { ok: true; accountMode: 'test' }
+  | { ok: true; accountMode: 'test'; accountName: string }
   | {
       ok: false;
-      code: 'live_account' | 'secret_key' | 'bad_key' | 'unreachable';
+      code: 'live_account' | 'secret_key' | 'bad_key' | 'unreachable' | 'missing_permission';
       reason: string;
     };
 
@@ -49,11 +54,22 @@ export interface RefundRequest {
   approvedBy: string | null;
 }
 
+/**
+ * A refund that cannot run because the stored key is not a restricted test
+ * key (W-54: test mode only, ever) or none is stored. The reason carries the
+ * exact W-54 copy the connect refusals use.
+ */
 export type RefundOutcome =
   | { ok: true; refundId: string }
   | {
       ok: false;
-      code: 'over_cap' | 'not_approved' | 'unknown_charge' | 'over_charge';
+      code:
+        | 'over_cap'
+        | 'not_approved'
+        | 'unknown_charge'
+        | 'over_charge'
+        | 'key_refused'
+        | 'refund_failed';
       reason: string;
     };
 
