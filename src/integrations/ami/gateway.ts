@@ -22,7 +22,7 @@ import type {
 
 export interface GatewayAmiOptions {
   /**
-   * The AI Gateway key (AI_GATEWAY_API_KEY). Optional (DB-6, OD-11 D-07):
+   * The AI Gateway key (AI_GATEWAY_API_KEY). Optional (D-07):
    * unset, every request falls back to the deployment's Vercel OIDC token,
    * fetched per request — tokens rotate within the hour, so the token is
    * never cached at module scope. A self-host running off Vercel (the OIDC
@@ -30,7 +30,7 @@ export interface GatewayAmiOptions {
    */
   apiKey?: string;
   /**
-   * Model id from the gateway's catalog. Optional (DB-6, D-07):
+   * Model id from the gateway's catalog. Optional (D-07):
    * DEFAULT_GATEWAY_MODEL covers it, so AI_GATEWAY_MODEL stays the only AI
    * setting a self-hoster may need to think about — and even that one has a
    * default.
@@ -44,7 +44,7 @@ export interface GatewayAmiOptions {
 const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 
 /**
- * The model id used when AI_GATEWAY_MODEL is unset (DB-6, D-07). A chat
+ * The model id used when AI_GATEWAY_MODEL is unset (D-07). A chat
  * model from the gateway's catalog, read from https://ai-gateway.vercel.sh/v1/models
  * in December 2026; the hosted deployment pins its own id explicitly.
  * Owned by gateway-model.ts, which maps ids to the site's public names.
@@ -59,7 +59,7 @@ const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 const GATEWAY_TIMEOUT_MS = 10_000;
 
 /**
- * AL-4: the product context every draft reads. A visitor asking "how do I
+ * The product context every draft reads. A visitor asking "how do I
  * add a teammate" used to get a stalling question, because the model had
  * no idea what the product can do. These are the steps the product itself
  * gives (the docs' own answers), so the model can answer instead of ask.
@@ -170,7 +170,7 @@ export function stripDashes(text: string): string {
 }
 
 /**
- * The drafting honesty rule (todo_SC8xJem0, the Dec 10 retest): on a
+ * The drafting honesty rule (the Dec 10 retest): on a
  * Draft-only thread a draft once said "let me check with the team and get
  * back to you". A person approves and sends that draft under their own
  * name, and nothing tracks a promise written into it — no chip, no
@@ -180,7 +180,7 @@ export function stripDashes(text: string): string {
  * rule rides the draft prompt only: sorting decides where a message goes,
  * and the rule says nothing about that. gateway.test.ts pins the words.
  *
- * Bug D-1 (todo_Mtujo9tE, the Dec 10 owner report): the rule's old second
+ * Bug D-1 (the Dec 10 owner report): the rule's old second
  * branch, "or hand the question to a person", read as a license to claim
  * a handoff, and the model wrote "I am handing that question to a person"
  * into a draft whose pipeline triggers no handoff (a Draft-only how-to
@@ -267,7 +267,7 @@ function visitorKnowledgeWords(facts: string[]): string {
 }
 
 /**
- * The honesty-opener backstop (todo_Mtujo9tE): the prompt bans the label
+ * The honesty-opener backstop: the prompt bans the label
  * opener; this deterministic pass guarantees it — a leading "Honest
  * answer:" label (any casing, optional markdown bold) is stripped before
  * the person reads the draft. The house pattern of Q-5 and Q-10: the
@@ -423,7 +423,7 @@ async function draftWithGateway(
       content:
         'You draft replies for a customer support team. Ground the reply in the facts provided. ' +
         (rules ? `Obey these house rules exactly:\n${rules}\n` : '') +
-        // AL-4: the product's own how-to rides every draft, so a how-to
+        // The product's own how-to rides every draft, so a how-to
         // question gets the actual steps instead of a stalling question.
         `${PRODUCT_HELP_WORDS}\n` +
         // AMI-2 (PR #285 retest): when the thread names the open question,
@@ -440,7 +440,7 @@ async function draftWithGateway(
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
         `${HANDOFF_RULE_WORDS}\n` +
-        // todo_SC8xJem0: drafts never promise a follow-up the approving
+        // Drafts never promise a follow-up the approving
         // person would have to keep. The rule governs what a draft may say.
         // NA-2 (todo_veA3nV4z): on the widget the example names the
         // visitor's next step, the Talk control.
@@ -466,9 +466,9 @@ async function draftWithGateway(
     throw new Error('The model returned no draft text.');
   }
   // Q-5's backstop: the prompt asks, this guarantees — no dash a model
-  // wrote anyway ever reaches a person (AL-4). Q-10 rides the same pass:
+  // wrote anyway ever reaches a person. Q-10 rides the same pass:
   // the model's straight quotes curl, its code stays byte-identical. The
-  // honesty opener (todo_Mtujo9tE) is stripped on the same guarantee.
+  // honesty opener is stripped on the same guarantee.
   const text = typographicPass(stripHonestyOpener(stripDashes(parsed.text)));
   // The Dec 10 tracing rule: report which hard-coded product-help steps
   // the draft's words repeat, so the pipeline records them as facts.
@@ -486,7 +486,7 @@ async function complete(
     {
       method: 'POST',
       headers: {
-        // DB-6 (D-07): the explicit key wins; without one, this deployment's
+        // (D-07): the explicit key wins; without one, this deployment's
         // Vercel OIDC token is fetched per request (never cached — tokens
         // rotate within the hour).
         authorization: `Bearer ${await gatewayBearer(options)}`,
@@ -509,7 +509,7 @@ async function complete(
 }
 
 /**
- * The request's bearer token (DB-6, D-07): the explicit AI_GATEWAY_API_KEY
+ * The request's bearer token (D-07): the explicit AI_GATEWAY_API_KEY
  * when set, else the deployment's Vercel OIDC token. Neither available — a
  * non-Vercel self-host without a key, or a Vercel deployment whose OIDC
  * environment is broken — refuses loudly before any request leaves.

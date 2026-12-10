@@ -36,7 +36,7 @@ export interface DialogProps {
 }
 
 /**
- * A centered native `<dialog>` element over a DialogScrim (OD10-11): the
+ * A centered native `<dialog>` element over a DialogScrim: the
  * browser's top layer stacks it, traps focus, and exposes dialog semantics
  * for free — no hardcoded role=dialog or aria-modal. Under 800px wide it
  * docks to the bottom of the screen, exactly as the prototypes draw it.

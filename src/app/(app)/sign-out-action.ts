@@ -11,7 +11,7 @@ import { getAuth } from '@/auth';
  * resolves. A full reload to /sign-in afterwards keeps the back button from
  * resurrecting the inbox from cached client state.
  *
- * ActionResult exemption (OD10-10, written down): the action takes no
+ * ActionResult exemption (written down): the action takes no
  * input to parse and hands back no outcome to draw — the client navigates
  * to /sign-in after it resolves. There is nothing for an envelope to
  * carry.

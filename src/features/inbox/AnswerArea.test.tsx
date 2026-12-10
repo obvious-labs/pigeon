@@ -26,7 +26,7 @@ vi.mock('./actions', () => ({
   undoDraftAction: async () => ({ ok: true, data: 'ok' as const }),
 }));
 
-// The countdown's post-dispatch refresh reads the app router (OD10-09);
+// The countdown's post-dispatch refresh reads the app router;
 // the test renders outside one, so it stubs the router.
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {} }),
@@ -105,7 +105,7 @@ describe('the answer surface after a person has replied (defect 9)', () => {
   });
 });
 
-describe('the answer surface when the customer speaks last (todo_bWWWRJr7)', () => {
+describe('the answer surface when the customer speaks last', () => {
   const personSentCard: DraftCardView = { kind: 'sent', sentBy: 'user', refundNotice: null };
   const amiSentCard: DraftCardView = { kind: 'sent', sentBy: 'ami', refundNotice: null };
 
@@ -240,7 +240,7 @@ describe('the draft card action row (dialog directive, Dec 10 2026)', () => {
   });
 });
 
-describe('the Draft only draft card (AL-1)', () => {
+describe('the Draft only draft card', () => {
   const readyCard: AnswerAreaProps['card'] = {
     kind: 'ready',
     heading: 'Ami drafted a reply',
@@ -284,7 +284,7 @@ describe('the Draft only draft card (AL-1)', () => {
   });
 
   it('offers a Send path on the Draft only card — never a stranded draft (Dec 10 live bug)', () => {
-    // The live finding: PR #252's AL-1 change dropped Approve and send and
+    // The live finding: PR #252's change dropped Approve and send and
     // left nothing — personCanReply is false while a ready card shows, so
     // no composer rendered either. W-28 promises the person sends it AS
     // THEMSELVES; the card carries that send as the row's primary action.
@@ -299,7 +299,7 @@ describe('the Draft only draft card (AL-1)', () => {
 
   it('keeps the Send path on a failed Draft only card in place of Try again', () => {
     // Try again would send as Ami, which Draft only refuses at the server;
-    // the person's Send stays the way out (the same AL-1 shape).
+    // the person's Send stays the way out (the same shape).
     const failedCard: AnswerAreaProps['card'] = {
       kind: 'failed',
       heading: 'Ami drafted a reply',

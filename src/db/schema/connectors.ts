@@ -46,7 +46,7 @@ export const connector = pgTable(
      */
     accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
     /**
-     * Gmail only: the history cursor the sync poll resumes from (OD-5 D2).
+     * Gmail only: the history cursor the sync poll resumes from.
      * Gmail's history API replays every change after this id, so the cursor
      * — not the process — is the sync's memory: a redeploy between poll
      * cycles loses nothing. Null until the first sync cycle initializes it.
@@ -54,7 +54,7 @@ export const connector = pgTable(
     gmailHistoryId: text('gmail_history_id'),
     /**
      * Gmail only: when the chosen past-mail window's one-time backfill last
-     * ran (OD-5 P2). Null on two workspaces with different meanings: a new
+     * ran. Null on two workspaces with different meanings: a new
      * connection whose save has not backfilled yet, and a workspace whose
      * choice was consumed before the backfill code deployed (C2's race —
      * setup finished, cursor initialized, window never imported). The sync

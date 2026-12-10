@@ -32,7 +32,7 @@ export type IssueLinkResult =
        * True only when GitHub answered 404 for the repository itself (the
        * adapter probed `/repos/{owner}/{repo}` with the real response —
        * never inferred from the issue lookup alone, which 404s for both a
-       * missing repo and a missing number). GH-1, todo_OYwI6hF9.
+       * missing repo and a missing number).,.
        */
       repoUnreachable?: boolean;
     };

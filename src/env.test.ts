@@ -26,13 +26,13 @@ describe('parseEnv', () => {
     expect(env.appUrl).toBe('http://localhost:3000');
   });
 
-  // OD12-2: the Slack connect credentials are read and validated here, the
+  //: the Slack connect credentials are read and validated here, the
   // one file that reads process.env. They are optional at boot (a fork
   // boots without them); the fail-closed posture on deployed environments
   // lives at the connect flow (decision 0016, pinned in
   // src/core/connectors/slack-connect.db.test.ts) — parseEnv's job is to
   // surface whichever spelling the deployment uses, cleanly, to that gate.
-  it('surfaces the Slack connect credentials from either spelling, plain winning (OD12-2)', () => {
+  it('surfaces the Slack connect credentials from either spelling, plain winning', () => {
     expect(parseEnv({}).slackClientId).toBeUndefined();
     expect(parseEnv({}).slackClientSecret).toBeUndefined();
     expect(
@@ -60,7 +60,7 @@ describe('parseEnv', () => {
     ).toMatchObject({ slackClientId: '1234.pigeon', slackClientSecret: 'plain-wins' });
   });
 
-  it('still parses production without the optional Slack credentials (OD12-2)', () => {
+  it('still parses production without the optional Slack credentials', () => {
     // The deploy refuses the connect, not the boot: a production without
     // Slack credentials must come up and honestly refuse, per decision 0016.
     const env = parseEnv({
@@ -80,18 +80,18 @@ describe('parseEnv', () => {
     expect(env.appEnv).toBe('ci');
   });
 
-  it('falls back to the hosted sender when EMAIL_FROM is unset (DB-1)', () => {
+  it('falls back to the hosted sender when EMAIL_FROM is unset', () => {
     expect(parseEnv({}).emailFrom).toBe('Pigeon <hello@trypigeon.app>');
   });
 
-  it('accepts a self-hoster EMAIL_FROM as a bare address or a named sender (DB-1)', () => {
+  it('accepts a self-hoster EMAIL_FROM as a bare address or a named sender', () => {
     expect(parseEnv({ EMAIL_FROM: 'updates@acme.dev' }).emailFrom).toBe('updates@acme.dev');
     expect(parseEnv({ EMAIL_FROM: 'Acme Mailer <updates@acme.dev>' }).emailFrom).toBe(
       'Acme Mailer <updates@acme.dev>',
     );
   });
 
-  it('refuses a malformed EMAIL_FROM at boot (DB-1)', () => {
+  it('refuses a malformed EMAIL_FROM at boot', () => {
     expect(() => parseEnv({ EMAIL_FROM: 'not-an-email' })).toThrow(/EMAIL_FROM/);
     expect(() => parseEnv({ EMAIL_FROM: '<updates@acme.dev>' })).toThrow(/EMAIL_FROM/);
     expect(() => parseEnv({ EMAIL_FROM: 'Acme <updates@acme.dev> extra' })).toThrow(/EMAIL_FROM/);
@@ -102,7 +102,7 @@ describe('parseEnv', () => {
     expect(env.appEnv).toBe('ci');
   });
 
-  it('pins the feedback and widget env gates off when unset (todo_UrUPmVH0)', () => {
+  it('pins the feedback and widget env gates off when unset', () => {
     const env = parseEnv({});
     expect(env.feedbackIssueRepo).toBeUndefined();
     expect(env.siteWidgetKey).toBeUndefined();
@@ -114,7 +114,7 @@ describe('parseEnv', () => {
     expect(env.siteWidgetKey).toBe('k');
   });
 
-  it('defaults GOOGLE_OAUTH_VERIFIED to false and accepts a 1 while verification is pending (todo_CeWSYDVo)', () => {
+  it('defaults GOOGLE_OAUTH_VERIFIED to false and accepts a 1 while verification is pending', () => {
     expect(parseEnv({}).googleOauthVerified).toBe(false);
     expect(parseEnv({ GOOGLE_OAUTH_VERIFIED: '1' }).googleOauthVerified).toBe(true);
     expect(parseEnv({ GOOGLE_OAUTH_VERIFIED: 'true' }).googleOauthVerified).toBe(false);
@@ -181,14 +181,14 @@ describe('parseEnv', () => {
     expect(() => parseEnv(raw)).toThrow(/sk_test_/);
   });
 
-  it('demands auth, Resend, and credential encryption keys in preview (DB-2)', () => {
+  it('demands auth, Resend, and credential encryption keys in preview', () => {
     const raw = { VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app' };
     expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
     expect(() => parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret' })).toThrow(/RESEND_API_KEY/);
     expect(() =>
       parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret', RESEND_API_KEY: 're_abc123' }),
     ).toThrow(/CREDENTIAL_ENCRYPTION_KEYS/);
-    // Google is optional now (DB-2): a fork boots without it and hides the
+    // Google is optional now: a fork boots without it and hides the
     // button instead of refusing to start.
     expect(() =>
       parseEnv({
@@ -216,7 +216,7 @@ describe('parseEnv', () => {
     expect(DEV_ONLY_CREDENTIAL_KEY.key).toHaveLength(32);
   });
 
-  it('logs one boot line when Google is unset on a deploy, and none when it is set or local (DB-2)', () => {
+  it('logs one boot line when Google is unset on a deploy, and none when it is set or local', () => {
     const deployed = {
       VERCEL_ENV: 'production',
       DATABASE_URL: 'postgres://db/pigeon',
@@ -245,7 +245,7 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ SANDBOX_MARKER: 'abc123' })).not.toThrow();
   });
 
-  it('parses BETTER_AUTH_TRUSTED_ORIGINS into the env (todo_EtYEkTOx)', () => {
+  it('parses BETTER_AUTH_TRUSTED_ORIGINS into the env', () => {
     const env = parseEnv({
       BETTER_AUTH_TRUSTED_ORIGINS: ' https://trypigeon.app/ ,https://preview.trypigeon.app',
     });
@@ -264,7 +264,7 @@ describe('parseEnv', () => {
   });
 });
 
-describe('parseEmailFrom (EMAIL_FROM, DB-1)', () => {
+describe('parseEmailFrom (EMAIL_FROM)', () => {
   it('pins the hosted default (Q-10)', () => {
     expect(EMAIL_FROM_DEFAULT).toBe('Pigeon <hello@trypigeon.app>');
   });
@@ -307,7 +307,7 @@ describe('parseTrustedOrigins (BETTER_AUTH_TRUSTED_ORIGINS)', () => {
   });
 });
 
-describe('deriveAppUrl (DB-4)', () => {
+describe('deriveAppUrl', () => {
   it('an explicit APP_URL wins, so a self-hosted fork pins its own domain', () => {
     expect(
       deriveAppUrl(
@@ -368,7 +368,7 @@ describe('deriveAppUrl (DB-4)', () => {
   });
 });
 
-describe('isSelfHostedLanding (the SITE_WIDGET_KEY lever, DB-5 / D-06)', () => {
+describe('isSelfHostedLanding (the SITE_WIDGET_KEY lever, D-06)', () => {
   const hosted = {
     BETTER_AUTH_SECRET: 's3cret',
     RESEND_API_KEY: 're_abc123',
@@ -401,7 +401,7 @@ describe('isSelfHostedLanding (the SITE_WIDGET_KEY lever, DB-5 / D-06)', () => {
   });
 });
 
-describe('repoIsPublic (the NEXT_PUBLIC_REPO_IS_PUBLIC gate, DB-7 / D-08)', () => {
+describe('repoIsPublic (the NEXT_PUBLIC_REPO_IS_PUBLIC gate, D-08)', () => {
   afterEach(() => setRepoIsPublicForTests(undefined));
 
   it('is off when the flag is unset: the render gate starts closed', () => {

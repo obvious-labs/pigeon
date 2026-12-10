@@ -39,7 +39,7 @@ if (mode !== 'seed' && mode !== 'reset') {
 const sql = postgres(getEnv().databaseUrl, { max: 1 });
 const db = drizzle(sql, { schema });
 await migrate(db, { migrationsFolder: 'drizzle' });
-// GH-1 (todo_OYwI6hF9): the connector draw is mode-aware. This CLI is
+// the connector draw is mode-aware. This CLI is
 // documented for disposable databases, but if it is ever pointed at a
 // deployed one the GitHub row must not claim the fictional birdseed/app
 // connection. Inline the two-line deployed check (this layer cannot import

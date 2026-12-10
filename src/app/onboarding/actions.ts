@@ -26,7 +26,7 @@ import {
   type SortRead,
 } from '@/core/setup/service';
 import { ensureWorkspaceForUser } from '@/auth/workspace';
-// P4 (OD10-12) moves AUTONOMY_LEVELS into core/shared/enums.ts; until then
+// moves AUTONOMY_LEVELS into core/shared/enums.ts; until then
 // the one existing export lives in the Ami settings module.
 import { AUTONOMY_LEVELS } from '@/core/ami/settings';
 import { signInAddressError, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
@@ -38,7 +38,7 @@ import { getEnv } from '@/env';
  * and the setup domain. Each one resolves the session's workspace, calls one
  * domain function, and refreshes the setup screen — the wizard holds no
  * logic of its own, so a reload of any step renders the same row. Every
- * result rides the one ActionResult envelope (OD4-09); the navigation URL
+ * result rides the one ActionResult envelope; the navigation URL
  * is the success payload's `url`.
  */
 
@@ -52,7 +52,7 @@ async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organization
   return { db, organizationId: organization.id };
 }
 
-/** The setup domain's own value domains, parsed at the edge (OD10-10). */
+/** The setup domain's own value domains, parsed at the edge. */
 const SupportAddressInput = z.string().email();
 const PastMailChoiceInput = z.enum(PAST_MAIL_CHOICES);
 const StepInput = z.number().int().min(1).max(9);
@@ -62,14 +62,14 @@ const StartingAutonomyInput = z.enum(AUTONOMY_LEVELS);
  * Step 1's "Connect Gmail": validate the address and return the consent URL.
  * Emulated mode returns the local callback path; real mode returns Google's
  * authorize URL. A malformed address is refused with the criteria's words
- * before anything opens (W-7). `replay` (AL-10) marks a trip begun from a
+ * before anything opens (W-7). `replay` marks a trip begun from a
  * replayed wizard so a refusal's return keeps the replay on the address.
  */
 export async function startConsentAction(
   supportAddress: string,
   replay = false,
 ): Promise<ActionResult<null>> {
-  // Zod first (OD10-10): a malformed address is refused with the criteria's
+  // Zod first: a malformed address is refused with the criteria's
   // own words (W-7) before anything opens — the same sentence the service
   // refuses, so the field error is identical whichever side caught it.
   if (!SupportAddressInput.safeParse(supportAddress).success) {
@@ -114,7 +114,7 @@ export async function savePastMailChoiceAction(
  * is finished. The level rides with the release because the prototype's
  * step 4 is one choice for the whole workspace, not one per hole.
  *
- * The one privileged onboarding action (OD-9 S-2): a release rewrites every
+ * The one privileged onboarding action: a release rewrites every
  * pigeonhole's leash, so only the workspace's owner may call it — the same
  * requireRole gate every other edge uses (W-76). The remaining actions stay
  * owner-agnostic: moving through the steps and connecting Gmail are setup
@@ -177,7 +177,7 @@ export async function fetchRecentMailPreviewAction(): Promise<
  * adapter failure as a sentence — never an HTTP 500 (2026-12-09).
  */
 /**
- * ActionResult exemption (OD10-10, written down): the failure carries a
+ * ActionResult exemption (written down): the failure carries a
  * `notConnected` discriminator the one-error-line envelope has no room
  * for — the wizard's step draws it to offer the reconnect path.
  */

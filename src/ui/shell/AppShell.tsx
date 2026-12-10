@@ -19,7 +19,7 @@ export interface AppShellProps {
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
   /**
-   * The workspace's live counts (W-13), or the promise for them (OD10-08):
+   * The workspace's live counts (W-13), or the promise for them:
    * the layout streams the reads, this boundary suspends on them, so the
    * page's own content renders while the sidebar finishes. Without it the
    * demo numbers show.
@@ -55,7 +55,7 @@ function activeView(pathname: string): SidebarActiveView {
  * up; the phone bar (brand, centered Pages) and the Find and Menu dock below
  * it. The menus hold the same destinations at both widths.
  *
- * The live sidebar counts arrive as a promise from the layout (OD10-08) and
+ * The live sidebar counts arrive as a promise from the layout and
  * resolve inside Suspense boundaries — one around the desktop sidebar, one
  * inside the phone sheets — so the page's own content streams first.
  */

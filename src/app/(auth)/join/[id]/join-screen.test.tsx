@@ -25,7 +25,7 @@ const props = {
   workspaceName: 'Bird Seed',
 };
 
-describe('Google optionality on the join screen (DB-2)', () => {
+describe('Google optionality on the join screen', () => {
   it('writes the refusal line with ordinary punctuation — never an em dash (Q-5, the Dec 10 dogfood walk, defect 4c)', () => {
     // The walk found "to join — ask Wren Castellanos to send it again":
     // Q-5 bans em dashes in every word the product shows. The needles stop

@@ -15,7 +15,7 @@ import type { Env } from '@/env';
 
 // The real exchange and the real channel discovery hit Slack's API; the
 // state checks under test run before them, and the happy paths script both
-// so the connect flow can finish offline (Sa6qoabJ).
+// so the connect flow can finish offline.
 vi.mock('@/integrations/slack/real', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -110,7 +110,7 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
     );
   });
 
-  it('a real connect maps the channels Slack lists (Sa6qoabJ)', async () => {
+  it('a real connect maps the channels Slack lists', async () => {
     const { organizationId, userId } = await newWorkspace();
     vi.mocked(exchangeSlackCode).mockResolvedValue({
       ok: true,
@@ -422,7 +422,7 @@ describe('startSlackConnect state binding', () => {
   });
 });
 
-describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
+describe('the deployed-env refusal gate (decision 0016)', () => {
   // The double's token is a marker, never a credential: a deployed
   // environment must refuse before the emulated exchange can run, and no
   // connected row may land. Both deploy targets are walked; sandbox and

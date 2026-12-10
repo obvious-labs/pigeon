@@ -1,7 +1,7 @@
 /**
  * Pigeon's own emails: the sign-in link, the invitation, the trial ending,
  * a failed payment, and the receipt. Every one comes from the one sender
- * constant (Q-10, DB-1) and matches the emails prototype word for word.
+ * constant (Q-10) and matches the emails prototype word for word.
  */
 import { Html, Preview, Text } from '@react-email/components';
 
@@ -24,7 +24,7 @@ import {
 const ground = '#f2f3ef';
 
 /**
- * The one sender for every email Pigeon sends about itself (Q-10, DB-1):
+ * The one sender for every email Pigeon sends about itself (Q-10):
  * EMAIL_FROM, defaulting to the hosted product's address, so hosted behavior
  * is unchanged and a self-hoster's every sender follows their own address.
  * Read at send time, never at import, per the env.ts lazy contract.

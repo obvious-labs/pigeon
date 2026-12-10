@@ -73,7 +73,7 @@ describe('normalizePem (W-56: the flattened-secret fix)', () => {
   });
 
   it('fails loudly on a key that is not a PEM, never fakes success', () => {
-    // OD-8: a broken credential must throw out of the signer (the callback
+    // A broken credential must throw out of the signer (the callback
     // surfaces the honest github-failed card), not sign something quietly.
     expect(() => appJwt('12345', 'not-a-private-key')).toThrow();
     expect(() =>

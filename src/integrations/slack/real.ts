@@ -37,12 +37,13 @@ const SLACK_TIMEOUT_MS = 10_000;
 
 /**
  * Slack's requested scopes, in the authorize URL's order. The read scopes
- * are what let the connect flow map the workspace's channels (Sa6qoabJ):
+ * are what let the connect flow map the workspace's channels:
  * conversations.list and conversations.info need channels:read (public)
  * and groups:read (private) on the bot token, and without the map intake
  * refuses every real message as unknown_channel. The Slack app config
  * must allow these scopes too — the reviewed copy lives in
- * scripts/slack-app-manifest.json (OD12-D1), and its drift test asserts
+ * scripts/slack-app-manifest.json (the manifest decision record, D1), and
+ * its drift test asserts
  * this list and the manifest never part ways.
  */
 export const SLACK_SCOPES = [
@@ -191,7 +192,7 @@ interface SlackCursorResponse {
 }
 
 /**
- * The bot's shared channels (Sa6qoabJ): the connect flow calls this with
+ * The bot's shared channels: the connect flow calls this with
  * the freshly exchanged token so the channel-to-workspace map is true
  * from the first message, not only for channels a later join event
  * announces. Paginated; a channel is mapped only when the bot is a
@@ -243,7 +244,7 @@ interface SlackChannelInfoResponse {
 }
 
 /**
- * The one channel's name, as a given bot token sees it (Sa6qoabJ): the
+ * The one channel's name, as a given bot token sees it: the
  * join handler probes each connected workspace's token with this — the
  * token whose conversations.info answers is the workspace the channel
  * belongs to. A refused lookup (channel_not_found for a token that

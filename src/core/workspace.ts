@@ -7,7 +7,7 @@
 import { getOrganization, getWorkspaceIdForUser } from '@/data-access/workspace';
 import type { AnyDb } from '@/data-access/types';
 
-/** The workspace row, re-exported for the edges (OD4-11). */
+/** The workspace row, re-exported for the edges. */
 export { getOrganization };
 
 /** @public — the setup edge catches it by name (T2b's territory). */

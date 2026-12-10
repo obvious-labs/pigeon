@@ -392,7 +392,7 @@ describe('slack intake (PGlite, Slack connector double)', () => {
     ]);
   });
 
-  it('dedupes a re-delivered event on its envelope event_id (OD10-04)', async () => {
+  it('dedupes a re-delivered event on its envelope event_id', async () => {
     const delivery = {
       type: 'event_callback',
       event_id: 'Ev_delivery_001',
@@ -495,11 +495,11 @@ describe('slack intake (PGlite, Slack connector double)', () => {
 });
 
 /**
- * Sa6qoabJ: the second way the map fills. Slack's conversations.info is
+ * The second way the map fills. Slack's conversations.info is
  * scripted per test; the workspace whose token can see the joined channel
  * is the one that claims it.
  */
-describe('member_joined_channel: the map fills after the connect (Sa6qoabJ)', () => {
+describe('member_joined_channel: the map fills after the connect', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;

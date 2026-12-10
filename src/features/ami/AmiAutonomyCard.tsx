@@ -11,7 +11,7 @@ import { reservedAutonomyFor } from '@/core/ami/autonomy';
 import { autonomyLabel } from '@/core/ami/settings';
 
 /**
- * The autonomy card (OD10-09): the interactive leaf of the Ami screen's
+ * The autonomy card: the interactive leaf of the Ami screen's
  * side column. A hole's level writes through the domain layer and the
  * refresh records the change in the activity log (W-42).
  */

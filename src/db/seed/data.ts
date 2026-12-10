@@ -129,7 +129,7 @@ const CONNECTORS = [
 ] as const;
 
 /**
- * The connector rows for a seed run, mode-aware (GH-1, todo_OYwI6hF9).
+ * The connector rows for a seed run, mode-aware.
  *
  * Where the emulated double actually serves reads (CI, sandbox, the checker
  * venues and local db:seed), the demo draw is exact: all six connected,

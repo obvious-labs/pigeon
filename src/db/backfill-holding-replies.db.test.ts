@@ -179,7 +179,7 @@ describe('migration 0030: backfill the holding-line flag the first pass never wr
     expect(await holdingFlagFor(sendId)).toBe(false);
   });
 
-  it('reads the backfilled flag through the queue query (AL-7)', async () => {
+  it('reads the backfilled flag through the queue query', async () => {
     // The queue's last_outgoing_is_holding subquery is what the chip
     // derives from; the backfilled legacy row and the send row must read
     // true and false through it. The chip words and tone themselves are

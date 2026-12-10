@@ -490,7 +490,7 @@ async function fileHoldingReply(
       channel: 'chat',
       body: HOLDING_LINE,
       sentByType: 'ami',
-      // AL-7: the row is Ami's voice but not an answer — the persisted
+      // The row is Ami's voice but not an answer — the persisted
       // marker the queue row reads, so the list shows "Ami stepped back"
       // and never mistakes this handoff for a send while scanning.
       isHoldingReply: true,
@@ -682,15 +682,15 @@ async function replyWithinLeash(
     return;
   }
   // The reply, its log line and the identical-draft consumption commit
-  // together or not at all. AL-3: the gates above are the answer pipeline's
+  // together or not at all. The gates above are the answer pipeline's
   // gate set (A-9) and the draft step ran on the full thread with its facts
   // (W-4, W-22); the sent body posts straight to the chat because W-32's
   // one-sent-draft index reserves the draft row for the dispatch pipeline
-  // (the decision-record side of a chat send is the send-dispatch task's,
-  // todo_MS0BdZ0F). todo_HNmdtJkX: a pending draft carrying the same words
-  // — left there by a lower autonomy or an earlier ask — is consumed in the
-  // same transaction, so the composer cannot offer a second send of the
-  // sentence the visitor just received.
+  // (the decision-record side of a chat send is the send-dispatch task's).
+  // A pending draft carrying the same words — left there by a lower
+  // autonomy or an earlier ask — is consumed in the same transaction, so
+  // the composer cannot offer a second send of the sentence the visitor
+  // just received.
   await db.transaction(async (tx) => {
     const sentAt = new Date();
     await addMessage(tx, {
@@ -791,8 +791,7 @@ export async function handVisitorToPerson(
       pigeonholeId: hole.id,
       status: 'needs_you',
       // A visitor tap is not an Ami step-back, so no step-back reason
-      // applies: record null and no reason chip renders (build-owner
-      // decision on todo_iYQYLNRy).
+      // applies: record null and no reason chip renders (build-owner decision).
       handoffReason: null,
     });
   }
@@ -817,7 +816,7 @@ export async function handVisitorToPerson(
       channel: 'chat',
       body: handoffLine,
       sentByType: 'ami',
-      // W-3/AL-7: the tap's line is Ami's voice but not an answer — the
+      // W-3: the tap's line is Ami's voice but not an answer — the
       // same persisted marker the step-back writer stamps, so the queue
       // row reads "Ami stepped back" and never mistakes this handoff for
       // a send.
@@ -1024,7 +1023,7 @@ export async function emailFallbackIfClosed(
       return { sent: false };
     }
     // The idempotency check reads an existence query, not the log's rows:
-    // the log reads are paged now (todo_FcBLXcfK), and a check that only
+    // the log reads are paged now, and a check that only
     // saw the newest page could send the fallback email twice.
     const alreadySent = await hasLoggedDetail(
       tx,

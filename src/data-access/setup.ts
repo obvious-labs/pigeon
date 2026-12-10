@@ -65,8 +65,7 @@ export async function insertOwnerMember(
 }
 
 /**
- * The organizations a user belongs to, newest membership first (OD-9 S-4,
- * decision 0020) — the first is theirs, the same rule getWorkspaceIdForUser
+ * The organizations a user belongs to, newest membership first (decision decision 0020) — the first is theirs, the same rule getWorkspaceIdForUser
  * applies, so ensure's "existing" workspace and the shell's resolution can
  * never disagree.
  */
@@ -241,7 +240,7 @@ export async function getConnector(
 }
 
 /**
- * The Gmail consent callback's identity guard (todo_Z9fgFlHU): before the
+ * The Gmail consent callback's identity guard: before the
  * consented mailbox is stored, the callback checks whether its address
  * already belongs to a Pigeon user. The id comparison (not just existence)
  * is what lets a person connect their own mailbox — the same address as

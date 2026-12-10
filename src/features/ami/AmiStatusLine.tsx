@@ -28,7 +28,7 @@ export interface AmiStatusLineProps {
 
 /**
  * The Ami header's status line (the paused stamp or the on-duty line) as
- * a client leaf (todo_A5kNVApy): it starts on the server's words and
+ * a client leaf: it starts on the server's words and
  * re-words itself in the browser's own Intl zone after mount, because
  * Vercel's `x-vercel-ip-timezone` is the egress IP's geo zone — an
  * Eastern browser behind a datacenter egress reads the egress's zone,

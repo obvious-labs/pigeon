@@ -236,7 +236,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
   });
 
-  it('the chat edge curls Ami prose and leaves embedded code straight (Q-10, todo_zEkbFRpT)', async () => {
+  it('the chat edge curls Ami prose and leaves embedded code straight (Q-10)', async () => {
     // The double hands back straight-apostrophe prose with a fenced block,
     // exactly the model output the Dec 10 retest flagged. The edge at the
     // widget — the last road a visitor's words travel — must curl the
@@ -568,7 +568,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       .select()
       .from(message)
       .where(eq(message.conversationId, tapped.conversationId));
-    // AL-7: the persisted marker the queue chip reads — the row is Ami's
+    // The persisted marker the queue chip reads — the row is Ami's
     // voice but a step back, not a send.
     expect(tappedRows.filter((row) => row.sentByType === 'ami').at(-1)?.isHoldingReply).toBe(true);
     // W-8: the note pairs the line's body exactly — the body join the
@@ -732,8 +732,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)?.body).not.toBe('Here is a starting point for your reply.');
     const row = await getConversation(db, orgId, before.conversationId);
-    // A visitor tap is not an Ami step-back: no reason chip (build-owner
-    // decision on todo_iYQYLNRy, PR #199).
+    // A visitor tap is not an Ami step-back: no reason chip (build-owner decision, PR #199).
     expect(row?.handoffReason).toBeNull();
   });
 
@@ -881,7 +880,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(heldRow?.handoffReason).toBe('ami_stepped_back');
 
     // The Needs you pill counts it, and the row never reads the lying
-    // 'Sent by Ami' — AL-7 words a holding line as a step back.
+    // 'Sent by Ami' — words a holding line as a step back.
     expect(await countInboxRows(db, orgId, 'needs_you')).toBeGreaterThanOrEqual(1);
     const queueRows = await listInboxRows(db, orgId, 'needs_you');
     expect(queueRows.find((queueRow) => queueRow.id === held.conversationId)?.chip).toBe(
@@ -1262,7 +1261,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(emailDouble.outbox).toHaveLength(0);
   });
 
-  it('hands a price question to a person instead of answering it (AL-3, W-29)', async () => {
+  it('hands a price question to a person instead of answering it (W-29)', async () => {
     const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
     const state = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
@@ -1296,7 +1295,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(note?.theFacts).toContain('renewal cost');
   });
 
-  it('at Send, answers from the full thread and its facts, writing no draft row (AL-3, W-32)', async () => {
+  it('at Send, answers from the full thread and its facts, writing no draft row (W-32)', async () => {
     const ami = createAmiDouble({
       sorting: { pigeonholeId: 'how-to', confidence: 95 },
       facts: [{ provider: 'stripe', summary: 'Plan: Studio, 2 seats, $24.99 a month.' }],
@@ -1320,7 +1319,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     // No draft row: W-32's one-sent-draft-per-conversation index reserves
     // 'sent' for the dispatch pipeline, so the chat's send-alone path
     // posts the message directly (the decision-record side is the
-    // send-dispatch task's, todo_MS0BdZ0F).
+    // send-dispatch task's).
     const drafts = await db.select().from(amiDraft);
     expect(drafts).toHaveLength(0);
 
@@ -1330,12 +1329,12 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(row?.handoffReason).toBeNull();
   });
 
-  // todo_HNmdtJkX (the Dec 10 production finding): the chat's send-alone
+  // The Dec 10 production finding: the chat's send-alone
   // path posts the message straight to the thread and used to leave any
   // pending draft untouched — a draft drafted for the same question kept
   // its Approve-and-send control after the words had already gone out, one
   // approval away from a second send to the visitor.
-  it('a Send-alone chat reply consumes the pending draft carrying identical words (todo_HNmdtJkX)', async () => {
+  it('a Send-alone chat reply consumes the pending draft carrying identical words', async () => {
     const words = 'I do not know this one; a person on the team can help.';
     const ami = createAmiDouble({
       sorting: { pigeonholeId: 'how-to', confidence: 95 },
@@ -1380,7 +1379,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(thisRow?.chip).toBe('Sent by Ami');
   });
 
-  it('a Send-alone chat reply leaves a draft with different words pending (todo_HNmdtJkX)', async () => {
+  it('a Send-alone chat reply leaves a draft with different words pending', async () => {
     const ami = createAmiDouble({
       sorting: { pigeonholeId: 'how-to', confidence: 95 },
       draftText: 'Here is a starting point for your reply.',
@@ -1426,7 +1425,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
   });
 
-  it('approving at Ask first leaves one pending copy, never two (todo_HNmdtJkX)', async () => {
+  it('approving at Ask first leaves one pending copy, never two', async () => {
     const ami = createAmiDouble({
       sorting: { pigeonholeId: 'how-to', confidence: 95 },
       draftText: 'Here is a starting point for your reply.',

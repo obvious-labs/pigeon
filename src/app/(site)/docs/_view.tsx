@@ -239,7 +239,7 @@ function SpansView(span: InlineSpan, index: number) {
       );
     }
     case 'image': {
-      // The OD-11 deploy badge and any future doc image. A linked image
+      // The deploy badge and any future doc image. A linked image
       // (the badge's shape) wraps the img in its anchor; the img itself
       // needs no alt-bearing link text beyond the alt attribute.
       // The Deploy with Vercel badge is drawn as a real button on the site,

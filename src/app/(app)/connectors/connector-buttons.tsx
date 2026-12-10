@@ -123,7 +123,7 @@ function useConnectAction() {
 type OpenDialog = { kind: ConnectorKind; which: 'manage' | 'disconnect' | 'connect' } | null;
 
 /**
- * The Gmail card's Sync now (DB-3, OD-11 decision D-04): the person's
+ * The Gmail card's Sync now (decision D-04): the person's
  * freshness lever on Vercel Hobby, where the poll runs once a day. The
  * result line states the honest count — never a generic "done" — and a
  * refusal shows the action's plain words on the card, same as connect.
@@ -176,7 +176,7 @@ export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appU
       setOpen({ kind: card.kind, which: 'connect' });
       return;
     }
-    // AL-9: the Gmail card asks for the support address in place when the
+    // The Gmail card asks for the support address in place when the
     // workspace skipped setup — the same field, the same button words as
     // setup step 1 — instead of refusing with a sentence pointing at setup.
     if (card.kind === 'gmail') {
@@ -340,7 +340,7 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
 }
 
 /**
- * The Gmail card's in-place address ask (AL-9): the dialog the Connect
+ * The Gmail card's in-place address ask: the dialog the Connect
  * Gmail button opens. The field and the submit carry setup step 1's exact
  * words — "Support address", then "Connect Gmail" — so connecting from
  * here is the same flow as setup step 1, not a dead end pointing at it.
@@ -465,8 +465,8 @@ function StripeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** W-56: the GitHub permission dialog, then the install page. GH-2
- * (todo_ziCJWgKI, Dec 10): the dialog also offers the existing-installation
+/** W-56: the GitHub permission dialog, then the install page.
+ * The dialog also offers the existing-installation
  * path — for an org that already has the app installed, GitHub's install
  * page never returns, so the authorization trip is the way in. */
 function GithubDialog({

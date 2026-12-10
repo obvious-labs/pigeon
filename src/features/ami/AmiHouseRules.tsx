@@ -30,7 +30,7 @@ const RULE_REFUSALS = {
 } as const;
 
 /**
- * The house-rules card (OD10-09): the interactive leaf of the Ami screen's
+ * The house-rules card: the interactive leaf of the Ami screen's
  * bottom band. Rules add and remove through the domain layer, and the
  * remove holds an Undo toast with its five-second count (W-44).
  */

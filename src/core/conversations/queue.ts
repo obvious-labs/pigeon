@@ -61,7 +61,7 @@ export async function listInboxRows(
     excludePigeonholeId: shooed?.id,
     handoffPigeonholeId: handoffHoleId,
     filter,
-    // The queue's SQL LIMIT (OD10-05): the page asks for a page size,
+    // The queue's SQL LIMIT: the page asks for a page size,
     // the database stops there.
     limit,
   });

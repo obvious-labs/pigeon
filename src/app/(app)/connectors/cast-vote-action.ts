@@ -15,7 +15,7 @@ import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-re
  */
 export async function castConnectorVoteAction(key: string): Promise<ActionResult<null>> {
   const { db, userId } = await requireWorkspaceContext();
-  // Zod first (OD10-10): a bounded non-empty key before the service's own
+  // Zod first: a bounded non-empty key before the service's own
   // validation runs.
   if (!z.string().min(1).max(100).safeParse(key).success) {
     return actionFail('Unknown connector.');

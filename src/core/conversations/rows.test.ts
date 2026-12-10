@@ -57,7 +57,7 @@ describe('deriveStatusChip (W-15)', () => {
     );
   });
 
-  it('reads a holding line as a step back, never a send (AL-7)', () => {
+  it('reads a holding line as a step back, never a send', () => {
     expect(
       deriveStatusChip({
         hasActiveDraft: false,
@@ -67,7 +67,7 @@ describe('deriveStatusChip (W-15)', () => {
     ).toBe('Ami stepped back');
   });
 
-  it('a real Ami send after a holding line reads Sent by Ami (AL-7)', () => {
+  it('a real Ami send after a holding line reads Sent by Ami', () => {
     // The marker rides the LAST outgoing row: once Ami answers for real,
     // the newest reply is a send and the chip says so again.
     expect(
@@ -112,7 +112,7 @@ function rawRow(overrides: {
   } as unknown as QueueRowRaw;
 }
 
-describe('toConversationRow reason chip (AL-7, one chip per story)', () => {
+describe('toConversationRow reason chip (one chip per story)', () => {
   it('a holding-line row carries exactly one chip — the stepped-back words, never repeated', () => {
     // The ami_stepped_back handoff reason words the reason chip exactly
     // as the status chip does; on PR #249's first pass the row rendered

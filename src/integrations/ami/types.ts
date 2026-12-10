@@ -71,7 +71,7 @@ export interface DraftRequest {
 export interface DraftOutcome {
   text: string;
   /**
-   * The product-help steps (AL-4's hard-coded paragraph) the draft drew
+   * The product-help steps (the hard-coded paragraph) the draft drew
    * on, detected by each step's distinctive fragment. The answer pipeline
    * records them as facts (source "Pigeon docs") so the evidence card
    * shows what the draft's words stand on — the owner's Dec 10 tracing

@@ -5,7 +5,7 @@
  * Each resolves the signed-in person's workspace server-side — the client
  * never supplies an organization id — and lets core do the work; the
  * data-access layer writes the activity log line. Every action parses its
- * input with Zod and returns the one ActionResult envelope (OD10-10).
+ * input with Zod and returns the one ActionResult envelope.
  *
  * The route refresh comes from `next/cache`'s `refresh()` (the re-audit's
  * fix for the stale `revalidatePath('/inbox')` calls — `/inbox` has no
@@ -49,7 +49,7 @@ import { actionOk, actionInputFail, type ActionResult } from '@/core/shared/acti
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 
 /**
- * The seat lockout's edge (W-71, OD10-01): every reply action checks the
+ * The seat lockout's edge (W-71): every reply action checks the
  * gate first — after a downgrade to Fledgling only the owner and the person
  * who joined first may answer customers, so the gate runs before any core
  * call touches a row.
@@ -94,7 +94,7 @@ export type AnswerActionOutcome =
   | 'too_late'
   | 'model_down'
   | 'refund_over_cap'
-  /** AL-1: Draft only — the approve tap is refused; the person sends it. */
+  /** Draft only — the approve tap is refused; the person sends it. */
   | 'draft_only';
 
 export async function snoozeConversationAction(input: {
@@ -259,7 +259,7 @@ export async function approveDraftAction(input: {
     approvedById: userId,
     refundApproved: parsed.data.refundApproved,
   });
-  // The send kick (DB-3): the approval is the pipeline's beat on Vercel
+  // The send kick: the approval is the pipeline's beat on Vercel
   // Hobby — due sends flush now and again when this one's undo window
   // closes, instead of waiting for a clock Hobby does not allow.
   after(() => runSendKick(db));
@@ -317,7 +317,7 @@ export async function takeOverAction(input: {
 }
 
 /**
- * The person's send of Ami's draft under Draft only (AL-1): the draft goes
+ * The person's send of Ami's draft under Draft only: the draft goes
  * out under the person's name — never Ami's — through the same pending-send
  * undo window. The outcome union is the approve path's, so the card's
  * notices (the over-cap refund, the conflict) read unchanged.

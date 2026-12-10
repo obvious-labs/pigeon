@@ -1,5 +1,5 @@
 /**
- * OD4-03: the paired writes commit all-or-nothing. A test-only deferred
+ *: the paired writes commit all-or-nothing. A test-only deferred
  * constraint trigger aborts the transaction at commit time (after every
  * write has succeeded), which is the honest way to prove the boundary:
  * if any write ran outside the transaction, its row would survive the
@@ -50,7 +50,7 @@ const PROBE_DDL = (table: string, probeName: string) => `
     FOR EACH ROW EXECUTE FUNCTION ${probeName}_abort();
 `;
 
-describe('paired writes are transactional (OD4-03)', () => {
+describe('paired writes are transactional', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;

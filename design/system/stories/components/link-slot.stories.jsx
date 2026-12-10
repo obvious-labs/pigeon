@@ -6,7 +6,7 @@ import '../../link.css';
 import '../../side-item.css';
 
 /**
- * The link slot (OD10-07): without a provider, design-system links render
+ * The link slot: without a provider, design-system links render
  * plain anchors — stories and previews stand alone. An app provides its
  * link component through SlotLinkProvider (Pigeon's src/ui injects
  * next/link); the second story fakes one to show the wiring.

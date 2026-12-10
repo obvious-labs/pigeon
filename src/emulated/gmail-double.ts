@@ -30,7 +30,7 @@ export interface GmailDouble extends GmailConnector {
   readonly outbox: readonly SentEmail[];
   readonly supportAddress: string;
   /**
-   * The sync surface (OD-5): deliver a new inbound mail as Gmail would —
+   * The sync surface: deliver a new inbound mail as Gmail would —
    * into the inbox, with a history entry — then read history and full
    * messages the way the sync engine does. Tests drive time by calling
    * deliverInbound, not by sleeping out a poll.
@@ -88,7 +88,7 @@ export function createGmailDouble(config: GmailDoubleConfig = {}): GmailDouble {
   const inbox: IncomingEmail[] = config.inbox ?? defaultInbox(supportAddress);
   const outbox: SentEmail[] = [];
   const { gate, switches } = createFaultGate('Gmail');
-  // The sync's history ledger (OD-5): one entry per delivered mail, the
+  // The sync's history ledger: one entry per delivered mail, the
   // way Gmail's history records every messageAdded. Monotonic ids; the
   // cursor a test stores is one of these, and the entry carries the mail
   // itself so the full-body read answers what was delivered.

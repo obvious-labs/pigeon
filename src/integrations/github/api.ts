@@ -132,7 +132,7 @@ export function createGithubApiConnector(options: GithubApiOptions): GithubConne
       `/repos/${repoPath(repo)}/issues/${issueNumber}`,
     );
     if (!result.ok) {
-      // GH-1 (todo_OYwI6hF9): GitHub answers 404 for a missing repo AND for
+      // GitHub answers 404 for a missing repo AND for
       // a missing issue number, so the status alone cannot tell the flock
       // form which sentence to show. On a 404, probe the repository itself
       // once and let the REAL response decide — a 404 on /repos/{owner}/{repo}

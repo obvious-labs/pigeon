@@ -1,5 +1,5 @@
 /**
- * AL-8 (Dec 10 audit): the home page's browser tab read "Pigeon · Pigeon" —
+ * the home page's browser tab read "Pigeon · Pigeon" —
  * the (site) layout's plain title composes through the root template
  * (`%s · Pigeon`, PR #193), so the site name was applied twice. The layout
  * now pins an absolute title, the same shape as the #210 404 fix on
@@ -41,14 +41,14 @@ async function renderSiteLayout(): Promise<string> {
   return html;
 }
 
-describe('the (site) layout tab title (AL-8)', () => {
+describe('the (site) layout tab title', () => {
   it('is the absolute words "Pigeon", not a template composition', async () => {
     const { metadata } = await import('./layout');
     expect(metadata.title).toEqual({ absolute: 'Pigeon' });
   });
 });
 
-describe('the (site) layout widget script (DB-5, D-06)', () => {
+describe('the (site) layout widget script (D-06)', () => {
   it('loads no widget script for a fork: SITE_WIDGET_KEY unset omits it entirely', async () => {
     stubEnv(undefined);
     const html = await renderSiteLayout();
@@ -64,7 +64,7 @@ describe('the (site) layout widget script (DB-5, D-06)', () => {
   });
 });
 
-describe('the legal pages stay on trypigeon.app (DB-5, D-06)', () => {
+describe('the legal pages stay on trypigeon.app (D-06)', () => {
   it('the privacy page names trypigeon.app as the covered service and contact', async () => {
     const { default: PrivacyPage } = await import('./privacy/page');
     const { prelude } = await prerender(createElement(PrivacyPage, {}));

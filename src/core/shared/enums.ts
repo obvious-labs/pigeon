@@ -1,5 +1,5 @@
 /**
- * The closed word sets the schema columns hold, as const tuples (OD4-12):
+ * The closed word sets the schema columns hold, as const tuples:
  * each column's $type and every consumer derive their union from the one
  * tuple, so a new value is a one-line change the compiler checks everywhere.
  * Layer-neutral by design — db, core and integrations may all import from

@@ -1,5 +1,5 @@
 /**
- * The sync adapter (OD-5): the narrow read surface the sync cycle needs,
+ * The sync adapter: the narrow read surface the sync cycle needs,
  * bound to the Gmail REST helpers in `@/integrations/gmail/api`. Core calls
  * integrations through this seam so tests inject a double without any
  * network, and so the adapter's mode rules stay in the integration layer.
@@ -20,7 +20,7 @@ export interface GmailSyncAdapter {
     startHistoryId: string,
   ): Promise<{ messageIds: string[]; nextHistoryId: string | undefined }>;
   /**
-   * Message ids added within the last `days` days (OD-5 P2) — the
+   * Message ids added within the last `days` days — the
    * backfill's window, which runs before any cursor exists.
    */
   listWindow(days: number): Promise<string[]>;

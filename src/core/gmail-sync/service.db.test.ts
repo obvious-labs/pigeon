@@ -609,7 +609,7 @@ describe('gmail history sync (PGlite)', () => {
     });
   });
 
-  describe('the C2 rerun: a choice consumed before the backfill deployed (todo_1KGxAgII)', () => {
+  describe('the rerun: a choice consumed before the backfill deployed', () => {
     /** The consumed-without-backfill workspace: setup finished, choice stored, no marker. */
     async function seedConsumedWorkspace(choice: string, now: Date): Promise<void> {
       await db

@@ -66,7 +66,7 @@ export type { SeedSummary } from './helpers';
  * Fill an empty database with the demo workspace. With an empty database it
  * is idempotent by construction; to redo it, truncate first (resetWorkspace).
  *
- * `deployedConnectors` is the mode-aware switch (GH-1, todo_OYwI6hF9):
+ * `deployedConnectors` is the mode-aware switch:
  * false (the default, every test and emulated run) writes the full demo
  * draw with GitHub connected to birdseed/app; true — for a seed or reseed
  * deliberately run against a deployed database, where the gateway calls
@@ -128,7 +128,7 @@ export async function seedWorkspace(
     })),
   );
 
-  // Connectors (W-50), plus the widget's allowed sites. Mode-aware (GH-1):
+  // Connectors (W-50), plus the widget's allowed sites. Mode-aware:
   // in a deployed environment the GitHub row is written not_connected —
   // see connectorsForSeed. The prototype's manage dialog draws the
   // provenance line: "Connected Sep 14, 9:05 AM by Wren."

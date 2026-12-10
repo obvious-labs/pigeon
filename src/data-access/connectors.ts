@@ -1,7 +1,7 @@
 /**
  * Connector-table data access: the reads and writes the connectors page
  * loader (core/connectors/page) and the connect flows (core/connectors/
- * connect) are built from (OD4-11). Every function takes `organizationId`
+ * connect) are built from. Every function takes `organizationId`
  * and filters on it — scope by construction (AGENTS.md). The connect-flow
  * upsert stamps `lastSyncedAt` at write time, exactly as the moved helper
  * did; the state words are the row's own.

@@ -55,7 +55,7 @@ export interface AmiDouble extends AmiModel {
   lastDraftVisitorKnowledge(): string[] | undefined;
   /** The query the last lookup request carried (A-4's test seam). */
   lastLookupQuery(): string | undefined;
-  /** How many times sort() ran (AL-6's seam: an ask must not sort at all). */
+  /** How many times sort() ran (the seam: an ask must not sort at all). */
   sortCallCount(): number;
 }
 

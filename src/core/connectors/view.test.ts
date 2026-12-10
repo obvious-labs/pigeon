@@ -106,16 +106,16 @@ describe('stateChip (W-58: every card names its state, never an empty slot)', ()
   });
 });
 
-/** The Gmail card's unverified-app alert gate (todo_CeWSYDVo, DB-5): hosted
+/** The Gmail card's unverified-app alert gate: hosted
  * only, and only while Google's verification is pending. */
 /**
- * GH-1 (todo_OYwI6hF9): a connected GitHub row without the stored
+ * a connected GitHub row without the stored
  * installation id cannot serve a read in a deployed environment. The card
  * reads the honest rule, so it must render Not connected with no scope
  * line, no "Connected … by …" meta and no account, and the page's count
  * must drop with it — the same condition githubConnectorForWorkspace reads.
  */
-describe('the honest-state rule on a tokenless GitHub row (GH-1)', () => {
+describe('the honest-state rule on a tokenless GitHub row', () => {
   const seededGithubRow: ConnectorRowInput = {
     kind: 'github',
     state: 'connected',
@@ -171,7 +171,7 @@ describe('the honest-state rule on a tokenless GitHub row (GH-1)', () => {
   });
 });
 
-describe('showGoogleUnverifiedAlert (todo_CeWSYDVo)', () => {
+describe('showGoogleUnverifiedAlert', () => {
   const env = (overrides: Partial<{ googleOauthVerified: boolean; siteWidgetKey: string }>) => ({
     googleOauthVerified: false,
     siteWidgetKey: undefined,

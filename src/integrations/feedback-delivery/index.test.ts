@@ -28,7 +28,7 @@ describe('createFeedbackDelivery', () => {
 });
 
 describe('createRealFeedbackDelivery', () => {
-  it('skips the GitHub issue when the destination repo is unset (todo_UrUPmVH0)', async () => {
+  it('skips the GitHub issue when the destination repo is unset', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const delivery = createRealFeedbackDelivery({

@@ -11,7 +11,7 @@ import { makeFlockFromHunch } from '@/core/flocks/service';
 import { HUNCH_STARTERS_ONLY_REFUSAL } from '@/core/flocks/copy';
 import { z } from 'zod';
 
-/** A client-supplied id: a non-empty string (OD10-10). */
+/** A client-supplied id: a non-empty string. */
 const Id = z.string().min(1);
 
 /**

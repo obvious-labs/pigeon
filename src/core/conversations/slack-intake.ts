@@ -71,7 +71,7 @@ const slackEventPayload = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('event_callback'),
-    /** The envelope's delivery id: the intake idempotency key (OD10-04). */
+    /** The envelope's delivery id: the intake idempotency key. */
     event_id: z.string().min(1).optional(),
     event: z.discriminatedUnion('type', [
       z.object({
@@ -95,7 +95,7 @@ const slackEventPayload = z.discriminatedUnion('type', [
           })
           .optional(),
       }),
-      // Sa6qoabJ: the bot joining a channel after the connect — the second
+      // The bot joining a channel after the connect — the second
       // way the channel map fills. (member_left_channel needs nothing: the
       // map is routing configuration, kept on purpose.)
       z.object({
@@ -277,7 +277,7 @@ export async function intakeSlackMessage(
     return { ok: false, reason: 'connector_not_connected' };
   }
 
-  // Idempotency (OD10-04): a delivery that carries its envelope event_id
+  // Idempotency: a delivery that carries its envelope event_id
   // dedupes on it — the message_intake_identity_idx unique index makes the
   // storage refuse a second row for one event. The emulated seam and
   // pre-event-id rows carry none and dedupe on thread + text, as before.
@@ -291,7 +291,7 @@ export async function intakeSlackMessage(
   const sentAt = parseSentAt(event.sentAt);
 
   // The customer resolution, conversation, message row and thread touch
-  // land in one db.transaction (OD10-04): a failure leaves no half-filed
+  // land in one db.transaction: a failure leaves no half-filed
   // conversation, and a re-delivery that loses the unique-index race (two
   // deliveries of one event in flight) rolls back whole and answers a
   // replay. The meter count and Ami's arrival work follow the commit — a
@@ -402,7 +402,7 @@ export async function intakeSlackMessage(
  * handshake, intake a message, or map a joined channel. Later messages in
  * a known thread join the same conversation (C-3); edits and other
  * subtypes are ignored — Pigeon reads the thread's words, not its
- * revision history. A member_joined_channel fills the map (Sa6qoabJ);
+ * revision history. A member_joined_channel fills the map;
  * nothing is filed for it.
  */
 export async function intakeSlackEvent(db: AnyDb, payload: unknown): Promise<SlackEventOutcome> {

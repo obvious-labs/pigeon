@@ -5,7 +5,7 @@
  * timestamp (`when`) is newer than the newest row already in the ledger —
  * "is anything recorded after it". That assumption breaks whenever another
  * branch's deploy shares the database: a deploy of a not-yet-merged branch
- * (OD-10 P1's 0021, Dec 9) recorded a row newer than main's 0020, so 0020
+ * (decision 0021, Dec 9) recorded a row newer than main's 0020, so 0020
  * was skipped on every production deploy and every signed-in page died on
  * the missing `connector.gmail_backfill_ran_at` column. Matching by hash
  * instead asks "is this exact file applied", which a branch deploy cannot

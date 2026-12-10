@@ -1,6 +1,5 @@
 /**
- * The menu current-row color-contrast regression test (the phone Pages
- * sheet's axe serious finding, todo_6pOK42Sz): `.pg-menu-item` paints its
+ * The menu current-row color-contrast regression test (the phone Pages sheet's axe serious finding): `.pg-menu-item` paints its
  * aria-current row with the dark raised surface (--raised #2b2f38) but used
  * to leave the text at the inherited --ink (#15171c) — 1.34:1, against the
  * design system's WCAG AA target of 4.5:1. The prototype pairs that dark

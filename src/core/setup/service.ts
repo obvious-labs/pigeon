@@ -107,7 +107,7 @@ const STATE_MISSING_ADDRESS_ERROR =
 
 /**
  * The refusal when the consented mailbox is the sign-in identity of a
- * DIFFERENT Pigeon user (todo_Z9fgFlHU, the Dec 10 session-takeover repro):
+ * DIFFERENT Pigeon user (the Dec 10 session-takeover repro):
  * completing such a connect would hand another person's Google account to
  * this workspace, and the checker's walk showed the trip turning into a
  * sign-in as that user instead. Nothing is stored; the sentence is the
@@ -116,14 +116,14 @@ const STATE_MISSING_ADDRESS_ERROR =
 export const GMAIL_IDENTITY_IS_PIGEON_USER_ERROR =
   'That Google account is already a Pigeon account, so it cannot be a support mailbox. Nothing was stored — connect Gmail with a mailbox Google account, or sign in as that user first.';
 
-/** Where a Connectors-page consent trip returns (todo_Z9fgFlHU): the page
+/** Where a Connectors-page consent trip returns: the page
  * the Connect Gmail button lives on, not the setup wizard. Success carries
  * the same one-word flag pattern the Slack callback uses. */
 const CONNECTORS_RETURN_URL = '/connectors?connect=gmail-connected';
 const CONNECTORS_PAGE = '/connectors';
 
 /**
- * Where a sessionless consent trip began (todo_Z9fgFlHU): the callback route
+ * Where a sessionless consent trip began: the callback route
  * verifies the trip's signed state before sending the browser to sign-in, so
  * the sign-in that follows returns the person to the page the trip came from
  * instead of stranding the connect. Returns undefined when the state does
@@ -215,7 +215,7 @@ export function asSetupStep(value: number): SetupStep {
  * seeded with the eight built-in pigeonholes, owner-membered to the user,
  * parked on setup step 1. An existing membership is returned untouched, so
  * the flow is idempotent across sign-ins. On creation (never on the
- * untouched return) the team channel gets the OD-3 sign-up alert.
+ * untouched return) the team channel gets the sign-up alert.
  */
 /**
  * The first-sign-in workspace bootstrap (W-5): find the person's workspace
@@ -223,7 +223,7 @@ export function asSetupStep(value: number): SetupStep {
  *
  * Plain here — core stays framework-free (the boundary rule). The request-
  * scoped cache() wrapper that the layout and pages share lives in
- * src/auth/workspace.ts (OD10-08); outside a server render it calls
+ * src/auth/workspace.ts; outside a server render it calls
  * straight through, so tests keep their fresh behavior.
  */
 export async function ensureWorkspaceForUser(
@@ -277,7 +277,7 @@ export async function ensureWorkspaceForUser(
     throw error;
   }
 
-  // The sign-up alert (OD-3) fires only on creation, strictly after the
+  // The sign-up alert fires only on creation, strictly after the
   // workspace rows are committed: a Slack delay never delays workspace
   // creation, and the fail-safe sender never rejects, so it cannot fail
   // sign-up.
@@ -353,11 +353,11 @@ export async function startGmailConsent(
     >;
     organizationId: string;
     supportAddress: string;
-    /** The trip began from a replayed wizard (AL-10): the signed state
+    /** The trip began from a replayed wizard: the signed state
      * carries the marker so a refusal's return keeps the replay on the
      * address instead of dropping it onto the first-run flow. */
     replay?: boolean;
-    /** The trip began on the Connectors page (todo_Z9fgFlHU): the signed
+    /** The trip began on the Connectors page: the signed
      * state carries the marker so the callback returns to /connectors —
      * with the honest failure on a refusal — never into the setup wizard. */
     origin?: 'setup' | 'connectors';
@@ -410,7 +410,7 @@ export interface ConsentCallbackResult {
   redirectTo: string;
   error?: string;
   /**
-   * The typed support address the failed trip started with (AL-10): the
+   * The typed support address the failed trip started with: the
    * refusal hands it back so step 1 re-fills the field instead of leaving
    * the person to retype what they already said. Undefined on success (the
    * address is then the row's) and on refusals that predate state
@@ -420,7 +420,7 @@ export interface ConsentCallbackResult {
 }
 
 /**
- * The consent refusal logger (AL-11): every handled refusal writes ONE
+ * The consent refusal logger: every handled refusal writes ONE
  * warning — a stable event, a stable reason code, the workspace id — and
  * never the address or any token (the mismatch sentence names two real
  * addresses; a log line is copied into tickets, so it carries none).
@@ -431,14 +431,14 @@ function logConsentRefusal(reason: string, organizationId: string): void {
 }
 
 /**
- * The typed-address return's URL param (AL-10). The address is not secret
+ * The typed-address return's URL param. The address is not secret
  * (the person typed it), so it rides the return query for the page to
  * re-fill the field with.
  */
 const TYPED_ADDRESS_PARAM = 'address';
 
 /**
- * The refusal's return URL (AL-10): step 1, keeping the replay on the
+ * The refusal's return URL: step 1, keeping the replay on the
  * address when the trip began from a replayed wizard, carrying the typed
  * address back for the field. The replay marker rides `replay=1&resumed=1`
  * — the same shape the wizard's own moves use (CK-2) — so the re-render is
@@ -468,7 +468,7 @@ export async function completeGmailConsent(
       'appEnv' | 'googleClientId' | 'googleClientSecret' | 'betterAuthSecret' | 'appUrl'
     >;
     organizationId: string;
-    /** The signed-in person completing the consent (todo_Z9fgFlHU): the
+    /** The signed-in person completing the consent: the
      * identity guard compares the consented mailbox's Pigeon account against
      * this user — a DIFFERENT user's sign-in address is refused, never
      * stored, so a connect trip can never hand another person's Google
@@ -480,7 +480,7 @@ export async function completeGmailConsent(
   },
 ): Promise<ConsentCallbackResult> {
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
-  // AL-10: a refusal's return keeps the replay on the address and hands the
+  // A refusal's return keeps the replay on the address and hands the
   // typed address back for the field. Before the state verifies there is
   // nothing signed to read either from — that plain step-1 return is the
   // honest best (the page pins step 1 on an error landing regardless).
@@ -488,7 +488,7 @@ export async function completeGmailConsent(
   const refusalTo = (replay: boolean, typedAddress?: string): string =>
     consentRefusalUrl({ replay, typedAddress });
   // The verified state, hoisted so the catch's address-taken refusal can
-  // still hand the typed address and replay marker back (AL-10): the 23505
+  // still hand the typed address and replay marker back: the 23505
   // happens after verification, so both are known when it fires.
   let verifiedState: ReturnType<typeof verifyGmailState> | undefined;
   try {
@@ -497,7 +497,7 @@ export async function completeGmailConsent(
       // Google returned without the code (the person refused at the
       // chooser). Nothing was verified, so nothing can be handed back —
       // but the state, when it verifies, still knows where the trip began
-      // (todo_Z9fgFlHU): a Connectors-page trip returns to /connectors with
+      // A Connectors-page trip returns to /connectors with
       // the sentence, never into the setup wizard.
       logConsentRefusal('missing_code_or_state', input.organizationId);
       let missingTripUrl = step1;
@@ -557,7 +557,7 @@ export async function completeGmailConsent(
       });
       // Step 1 keeps the user for the past-mail choice; its Continue advances.
       // A Connectors-page trip returns to the Connectors page instead — the
-      // connection is made either way (todo_Z9fgFlHU).
+      // connection is made either way.
       return {
         ok: true,
         redirectTo: connectorsTrip ? CONNECTORS_RETURN_URL : '/onboarding?connected=1',
@@ -602,13 +602,13 @@ export async function completeGmailConsent(
       logConsentRefusal('state_missing_address', input.organizationId);
       return { ok: false, redirectTo: step1, error: STATE_MISSING_ADDRESS_ERROR };
     }
-    // From here the verified typed address survives every refusal (AL-10):
+    // From here the verified typed address survives every refusal:
     // the return lands on the replay (when the trip began as one) with the
     // field re-filled and the sentence next to it.
     const refusal = (error: string): ConsentCallbackResult => ({
       ok: false,
-      // A Connectors-page trip returns to the Connectors page (todo_Z9fgFlHU);
-      // a setup trip keeps the AL-10 replay-and-typed-address return.
+      // A Connectors-page trip returns to the Connectors page;
+      // a setup trip keeps the replay-and-typed-address return.
       redirectTo: connectorsTrip ? CONNECTORS_PAGE : refusalTo(state.replay === true, typedAddress),
       error,
       typedAddress: connectorsTrip ? undefined : typedAddress,
@@ -618,7 +618,7 @@ export async function completeGmailConsent(
       logConsentRefusal('account_mismatch', input.organizationId);
       return refusal(gmailAccountMismatchError(token.grantedEmail, typedAddress));
     }
-    // The identity guard (todo_Z9fgFlHU): the consented mailbox must not be
+    // The identity guard: the consented mailbox must not be
     // another Pigeon user's sign-in address. Completing such a connect would
     // hand that person's Google account to this workspace — the Dec 10
     // checker walk showed the trip ending in that user's session instead of
@@ -652,7 +652,7 @@ export async function completeGmailConsent(
     });
     // Step 1 keeps the user for the past-mail choice; its Continue advances.
     // A Connectors-page trip returns to the Connectors page instead — the
-    // connection is made either way (todo_Z9fgFlHU).
+    // connection is made either way.
     return {
       ok: true,
       redirectTo: connectorsTrip ? CONNECTORS_RETURN_URL : '/onboarding?connected=1',
@@ -664,11 +664,10 @@ export async function completeGmailConsent(
     // unique index (audit finding 4) — also a sentence, never a stack.
     if (isUniqueViolation(error)) {
       logConsentRefusal('address_taken', input.organizationId);
-      // AL-10: the address was verified against this workspace's signed
+      // The address was verified against this workspace's signed
       // state before the write was attempted, so the refusal hands it back
       // even though the 23505 came from the database, not the state check.
-      // A Connectors-page trip returns to the Connectors page instead
-      // (todo_Z9fgFlHU).
+      // A Connectors-page trip returns to the Connectors page instead.
       const state = verifiedState;
       const connectorsTrip = state?.connectors === true;
       return {
@@ -680,7 +679,7 @@ export async function completeGmailConsent(
         typedAddress: connectorsTrip ? undefined : state?.supportAddress,
       };
     }
-    // S-7 (OD-9): the raw exchange failure — a Google status line, a driver
+    // the raw exchange failure — a Google status line, a driver
     // message — stays in the server log; the person reads the fixed sentence.
     // A SignedStateError is our own designed copy (expired state, bad
     // signature) and keeps saying what actually happened.
@@ -689,8 +688,8 @@ export async function completeGmailConsent(
       return { ok: false, redirectTo: step1, error: GMAIL_CONSENT_ERROR };
     }
     // The state's own failure (expired, forged, malformed) is a handled
-    // refusal with its own code — AL-11: it must land in the log like the
-    // rest. AL-10: a failed state cannot be read for its address, so the
+    // refusal with its own code —: it must land in the log like the
+    // rest. A failed state cannot be read for its address, so the
     // return is the plain step 1.
     logConsentRefusal(error.code, input.organizationId);
     return { ok: false, redirectTo: step1, error: error.message };
@@ -765,7 +764,7 @@ export async function runSetupRead(
     // The read runs inside a server action: an uncaught adapter failure
     // (missing consent token, Gmail API error, Ami sort failure) becomes an
     // HTTP 500. Every failure here is a sentence for step 2, never a 500
-    // (the mailbox-read 500, 2026-12-09). S-7 (OD-9): the sentence is fixed
+    // (the mailbox-read 500, 2026-12-09). the sentence is fixed
     // — the raw provider or model error is logged, never surfaced.
     if (error instanceof CredentialDecryptionError) {
       console.error('setup mailbox read failed: credential decryption failed', {
@@ -825,7 +824,7 @@ export async function fetchRecentMailPreview(
     const messages = await connector.fetchMessages();
     return { messages: recentPreviewRows(messages) };
   } catch (error) {
-    // S-7 (OD-9): a fixed sentence for the person; the raw provider error
+    // a fixed sentence for the person; the raw provider error
     // goes to the server log.
     if (error instanceof CredentialDecryptionError) {
       console.error('past-mail preview fetch failed: credential decryption failed', {
@@ -861,7 +860,7 @@ export async function setAutonomy(
 /** The step-1 "Bring in past mail?" choices (W-6). */
 const PAST_MAIL_CHOICES = ['from_now_on', 'last_7_days', 'last_30_days'] as const;
 export type PastMailChoice = (typeof PAST_MAIL_CHOICES)[number];
-/** The tuple itself, for edge-side Zod enums (OD10-10). */
+/** The tuple itself, for edge-side Zod enums. */
 export { PAST_MAIL_CHOICES };
 
 export function isPastMailChoice(value: string): value is PastMailChoice {
@@ -870,7 +869,7 @@ export function isPastMailChoice(value: string): value is PastMailChoice {
 
 /**
  * The step-1 past-mail decision, recorded with the advance to step 2 (W-6),
- * with the window backfill it selects (OD-5 P2): a last-7/30-days choice
+ * with the window backfill it selects: a last-7/30-days choice
  * imports that window through the sync's intake path BEFORE the choice
  * persists — a saved choice means the backfill ran, so a failure surfaces
  * as the action's error and a re-click re-runs it, deduping on the provider
@@ -925,7 +924,7 @@ export async function savePastMailChoice(
  * every pigeonhole"), then the leash comes off and setup is finished.
  * Unknown levels are refused loudly — the UI only offers the three.
  *
- * OD-9 S-2: a replay never overwrites an autonomy level an owner set in
+ * A replay never overwrites an autonomy level an owner set in
  * Pigeonholes settings (W-45's edit dialog writes it straight onto the row,
  * away from its seed default) — the bulk set reaches only the untouched
  * defaults. The updates commit together with the setup-finished stamp.

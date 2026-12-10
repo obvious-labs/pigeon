@@ -1,5 +1,5 @@
 /**
- * The reply actions' seat lockout (OD10-01): every reply action — approve,
+ * The reply actions' seat lockout: every reply action — approve,
  * undo, edit, take over, retry, the composer send — checks
  * requireWritableSeat before anything touches a row, so a seat locked out
  * by the Fledgling downgrade (W-71) is refused with the seat-locked error
@@ -34,7 +34,7 @@ const context = {
   member: { role: 'member' },
 } as unknown as Parameters<typeof requireWritableSeat>[0];
 
-describe('every reply action refuses a locked-out seat (OD10-01)', () => {
+describe('every reply action refuses a locked-out seat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireWorkspaceContext).mockResolvedValue(context);

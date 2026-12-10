@@ -1,5 +1,5 @@
 /**
- * The activity feed's paging words (todo_FcBLXcfK), pinned word for word
+ * The activity feed's paging words, pinned word for word
  * (Q-5): the Show older button while pages remain, the honest end line
  * when no rows remain, and the day-one empty state when the log is empty.
  * Rendered server-side (react-dom/server) like the other UI tests — it
@@ -39,7 +39,7 @@ const noop = vi.fn((_cursor: string): Promise<ActionResult<AmiActivityPage>> =>
   Promise.resolve({ ok: true, data: { rows: [], nextCursor: null } }),
 );
 
-describe('the activity feed (todo_FcBLXcfK)', () => {
+describe('the activity feed', () => {
   it('offers Show older while older pages remain', () => {
     const html = renderToStaticMarkup(
       <AmiActivityFeed
@@ -72,7 +72,7 @@ describe('the activity feed (todo_FcBLXcfK)', () => {
 });
 
 /**
- * The deployed-runtime finding (todo_A5kNVApy): Vercel derives
+ * The deployed-runtime finding: Vercel derives
  * `x-vercel-ip-timezone` from the client IP's geo lookup, so a checker or
  * customer behind a datacenter or VPN egress gets the egress's zone — the
  * independent walk's Eastern browser rendered exactly UTC-8 because its
@@ -80,7 +80,7 @@ describe('the activity feed (todo_FcBLXcfK)', () => {
  * actual zone, so the feed adopts it after mount, starting from the
  * request header's zone so hydration matches the server render.
  */
-describe('the feed follows the browser zone when it differs from the request header (todo_A5kNVApy)', () => {
+describe('the feed follows the browser zone when it differs from the request header', () => {
   function renderFeed(timeZone: string) {
     const container = document.createElement('div');
     document.body.appendChild(container);

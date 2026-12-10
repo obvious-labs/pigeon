@@ -4,7 +4,7 @@ import type { FeedbackDeliveryNote, FeedbackSlackResult } from './types';
 /**
  * The real Slack half of the feedback delivery: the note posted to
  * #feedback-bugs over a plain incoming webhook (woc_feedbackDeliv1) — the
- * same pattern as the sign-up alert (OD-3). The webhook URL arrives from
+ * same pattern as the sign-up alert. The webhook URL arrives from
  * SLACK_FEEDBACK_WEBHOOK_URL; without it the post is skipped and logged,
  * which is fine in development and CI.
  */

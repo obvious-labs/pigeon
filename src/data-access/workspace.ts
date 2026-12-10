@@ -7,8 +7,7 @@ import type { OrganizationRow } from './setup';
 import type { AnyDb } from './types';
 
 /**
- * The person's workspace (W-10): newest membership wins (OD-9 S-4, decision
- * 0020) — the workspace whose invite they accepted last. When a user carries
+ * The person's workspace (W-10): newest membership wins (decision 0020) — the workspace whose invite they accepted last. When a user carries
  * more than one member row, every resolver must pick the same workspace —
  * the shell's rule, `newestMembershipFirst` from scoping.ts — or the billing
  * page shows one workspace's numbers while the header shows another's (W-76).

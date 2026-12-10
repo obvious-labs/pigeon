@@ -400,7 +400,7 @@ export async function markDraftSendAlone(
  * without a draft row, so a pending draft carrying the same words — drafted
  * earlier under a lower autonomy, or by Ask Ami — would stay behind with
  * its Approve-and-send control: one approval away from sending the sentence
- * a second time (the Dec 10 production finding, todo_HNmdtJkX). Those
+ * a second time (the Dec 10 production finding). Those
  * identical drafts read sent, stamped with the send's own time, so the
  * composer shows the sent state and the row stops reading "Ami drafted".
  * Drafts with different words stay pending — a person may still choose to

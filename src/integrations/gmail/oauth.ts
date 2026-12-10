@@ -42,10 +42,10 @@ export interface ConsentUrlOptions {
   secret: string;
   /** For tests: a fixed nonce instead of a random one. */
   nonce?: string;
-  /** The consent trip began from a replayed wizard (AL-10); the callback
+  /** The consent trip began from a replayed wizard; the callback
    * lands back on the replay, not the first-run flow. */
   replay?: boolean;
-  /** The consent trip began on the Connectors page (todo_Z9fgFlHU); the
+  /** The consent trip began on the Connectors page; the
    * callback lands back on /connectors, never the setup wizard. */
   connectors?: boolean;
 }
@@ -54,7 +54,7 @@ export interface ConsentUrlOptions {
  * forged states; the address rides signed so the callback can trust it (audit
  * finding 4 — start writes nothing, so the state is the only carrier).
  *
- * The replay marker (AL-10) rides the same claim: setup's Connect step is
+ * The replay marker rides the same claim: setup's Connect step is
  * the consent trip when the workspace is replaying the wizard, and the
  * callback must land the browser back on the replay, not the first-run
  * flow. Google's registered redirect URI cannot grow a query parameter,
@@ -65,7 +65,7 @@ export interface ConsentUrlOptions {
  * bar, so a raw one in the claim would fail the state verifier's alphabet
  * check). Legacy address-only states decode unchanged.
  *
- * The connectors marker (the Dec 10 session-takeover defect, todo_Z9fgFlHU)
+ * The connectors marker (the Dec 10 session-takeover defect)
  * rides the same claim: a consent trip begun on the Connectors page is not
  * a setup trip, and the callback must return the person to /connectors —
  * with the honest failure on a refusal — instead of dropping them into the
@@ -104,10 +104,10 @@ export interface VerifiedGmailState {
   organizationId: string;
   /** The typed support address, as bound at consent start. */
   supportAddress?: string;
-  /** True when the consent trip began from a replayed wizard (AL-10). */
+  /** True when the consent trip began from a replayed wizard. */
   replay?: boolean;
   /** True when the consent trip began on the Connectors page, not setup
-   * (todo_Z9fgFlHU): the callback returns to /connectors, never the wizard. */
+   *: The callback returns to /connectors, never the wizard. */
   connectors?: boolean;
 }
 
@@ -115,7 +115,7 @@ export interface VerifiedGmailState {
  * The anti-forgery state rides the shared signed-state scheme, the one the
  * GitHub connect flow uses too; the Gmail flow binds the typed support
  * address as the signed claim and decodes it back out. A legacy state
- * (address only, pre-AL-10) decodes with replay undefined — an in-flight
+ * (address only, pre-fix) decodes with replay undefined — an in-flight
  * consent from before a deploy still completes.
  */
 export function verifyGmailState(

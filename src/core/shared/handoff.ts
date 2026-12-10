@@ -12,7 +12,7 @@
  *  W-3 added `ami_stepped_back` for a holding reply — Ami promising a
  *  person will answer — so the queue shows why a person owes the reply.
  *  A visitor-initiated tap is not an Ami step-back: it records null and
- *  no chip renders (build-owner decision on todo_iYQYLNRy, PR #199). */
+ * no chip renders (build-owner decision on , PR #199). */
 export type HandoffReason =
   'contract_question' | 'upset_twice' | 'legal_and_security' | 'ami_stepped_back';
 

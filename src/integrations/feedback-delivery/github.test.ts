@@ -90,7 +90,7 @@ describe('createGithubFeedbackIssueCreator', () => {
     }
   });
 
-  it('skips, without calling GitHub, when the destination repo is unset (todo_UrUPmVH0)', async () => {
+  it('skips, without calling GitHub, when the destination repo is unset', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const { requests, fetchImpl } = githubStub({
       installations: [{ id: 42, account: { login: 'obvious-labs' } }],

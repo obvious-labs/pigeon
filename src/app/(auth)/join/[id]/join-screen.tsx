@@ -41,7 +41,7 @@ export function JoinScreen({
   email?: string;
   workspaceName?: string;
   /**
-   * False when the deployment has no Google OAuth credentials (DB-2): the
+   * False when the deployment has no Google OAuth credentials: the
    * Join with Google anchor and its or divider hide, and email sign-in
    * alone reaches the link — the same rule the sign-in screen applies.
    */

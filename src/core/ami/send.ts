@@ -57,7 +57,7 @@ export type ApproveOutcome =
   | 'not_found'
   | 'cant_be_done'
   | 'refund_over_cap'
-  /** AL-1: the hole is Draft only — the send is the person's, not Ami's. */
+  /** The hole is Draft only — the send is the person's, not Ami's. */
   | 'draft_only';
 
 /**
@@ -98,7 +98,7 @@ export async function approveDraftForSend(
   if (!draft) {
     return 'not_found';
   }
-  // AL-1: Draft only promises the person makes the send. An Ami-authored
+  // Draft only promises the person makes the send. An Ami-authored
   // draft in such a hole never goes out on an approve tap — the person
   // sends it themselves (sendDraftAsPerson), or takes over. The gate reads
   // the hole through effectiveAutonomy (the #247 class): a legacy stored
@@ -559,7 +559,7 @@ export async function takeOverDraft(
 export type EditOutcome = 'edited' | 'not_found';
 
 /**
- * The person's send of Ami's draft under Draft only (AL-1, W-28): the draft
+ * The person's send of Ami's draft under Draft only (W-28): the draft
  * is adopted as a person draft — senderType 'user' — and enters the same
  * pending-send undo window as any composer reply, so it goes out under the
  * person's name, never Ami's. The adoption is one transaction: Ami's row is
@@ -728,7 +728,7 @@ export async function retryFailedDraft(
   if (!draft) {
     return 'not_found';
   }
-  // AL-1: the same promise the approve tap carries — a Draft only hole
+  // The same promise the approve tap carries — a Draft only hole
   // never sends Ami's words, and a retry is an Ami send. The person's own
   // Send (sendDraftAsPerson) stays the way out; the draft stays failed.
   if (draft.senderType === 'ami') {

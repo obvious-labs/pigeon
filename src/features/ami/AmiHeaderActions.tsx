@@ -8,7 +8,7 @@ import { Button } from '@design/components/Button';
 import { Switch } from '@design/components/Switch';
 
 /**
- * The header's pause/resume acts (OD10-09): the interactive leaf of the
+ * The header's pause/resume acts: the interactive leaf of the
  * Ami screen's header. Pause and resume flip the header and every
  * screen's status line; the refresh re-renders the server screen with the
  * new state (W-43).

@@ -36,7 +36,7 @@ import { renameWorkspaceAction } from './pigeonhole-settings/actions';
  * while setup is incomplete — including the page a fresh sign-in lands on
  * (/inbox/all).
  *
- * Rendering practice (OD10-08): the independent reads — membership, setup
+ * Rendering practice: the independent reads — membership, setup
  * state, intent cookie — run in one Promise.all; the trial write leaves the
  * render path into after(); the sidebar counts stream as a promise that the
  * shell's Suspense boundaries resolve, so a page's own content renders while
@@ -65,7 +65,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     cookies().then((store) => store.get(SIGNUP_INTENT_COOKIE)?.value),
   ]);
   if (membership?.role === 'owner' && parseSignupIntent(intent) === 'flock_trial') {
-    // The write out of the render path (OD10-08): the response — even a
+    // The write out of the render path: the response — even a
     // redirect — is not held behind the trial write, and a failed write is
     // logged instead of failing the navigation. startTrial is idempotent,
     // so a retry through the pricing CTA re-runs it safely.
@@ -78,7 +78,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (state && isSetupIncomplete(state)) {
     redirect('/onboarding');
   }
-  // The counts are NOT awaited (OD10-08): the promise crosses into the
+  // The counts are NOT awaited: the promise crosses into the
   // shell and resolves inside its Suspense boundaries.
   const sidebar = getShellCounts(db, organization.id);
   // The account menu draws the signed-in person, not the demo person

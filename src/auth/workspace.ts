@@ -1,5 +1,5 @@
 /**
- * Workspace and role helpers (OD4-06): the one preamble every signed-in
+ * Workspace and role helpers: the one preamble every signed-in
  * edge used to hand-roll — session → db → workspace → member — plus the
  * refusals billing and the seat lockout need. Every edge resolves the
  * workspace server-side here; the client never supplies an organization id.
@@ -54,7 +54,7 @@ export class SeatLockedError extends Error {
  * visitor to /sign-in), the workspace (throwing the setup flow's own error
  * when none exists) and the person's member row in it.
  *
- * Wrapped in cache() (OD10-08): the layout and the page — or several leaves
+ * Wrapped in cache(): the layout and the page — or several leaves
  * on one screen — share the one resolution per request, so the S-1 parallel
  * render resolves once and the create-on-miss runs at most once per request.
  * Outside a server render (route handlers, tests) cache() calls straight
@@ -69,7 +69,7 @@ export const requireWorkspaceContext = cache(
 
 /**
  * The request-scoped cache() wrapper for setup's workspace bootstrap
- * (OD10-08): the layout and any page that also ensures the workspace share
+ *: the layout and any page that also ensures the workspace share
  * the one resolution per request, and the bootstrap is idempotent — repeated
  * calls with the same person and db hit the same transaction once. The
  * wrapper lives here, not in core, because core stays framework-free (the

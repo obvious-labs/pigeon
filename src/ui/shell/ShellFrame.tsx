@@ -12,7 +12,7 @@ import type { ActionResult } from '@/core/shared/action-result';
  * The client bridge between the App Router and the shell: layouts do not
  * receive the pathname, so this frame reads it and hands it to AppShell,
  * which marks the current sidebar item and pigeonhole. It mounts the app's
- * link provider (OD10-07), so every design-system link in the shell and its
+ * link provider, so every design-system link in the shell and its
  * screens client-navigates through next/link. `onSignOut` arrives from the
  * app layout as a server action; after it resolves the frame does a full
  * navigation to /sign-in so no cached app view survives the session (W-11:

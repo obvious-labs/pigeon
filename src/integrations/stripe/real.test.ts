@@ -9,7 +9,7 @@ import {
 } from './keys';
 
 /**
- * The real Stripe adapter (OD-15 Package A). Offline by the repo's
+ * The real Stripe adapter. Offline by the repo's
  * integration rule: a recording fetch double answers each endpoint, and the
  * tests assert on the requests the adapter actually sent — the account read
  * that names the account (D-1), the three snapshot list reads (D-4), and the

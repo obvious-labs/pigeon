@@ -1,5 +1,5 @@
 /**
- * The pigeonhole settings actions' seat lockout (OD10-01): every action
+ * The pigeonhole settings actions' seat lockout: every action
  * that changes the workspace's holes or name checks requireWritableSeat
  * first, so a seat locked out by the Fledgling downgrade (W-71) is refused
  * and never reaches the domain. One refusal test per mutating action;
@@ -32,7 +32,7 @@ const context = {
   member: { role: 'member' },
 } as unknown as Parameters<typeof requireWritableSeat>[0];
 
-describe('every pigeonhole settings action refuses a locked-out seat (OD10-01)', () => {
+describe('every pigeonhole settings action refuses a locked-out seat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireWorkspaceContext).mockResolvedValue(context);

@@ -1,5 +1,5 @@
 /**
- * The Gmail history-sync poll (OD-5, D3): every minute, every workspace
+ * The Gmail history-sync poll: every minute, every workspace
  * with a connected gmail connector reads its mailbox changes since its
  * stored cursor and files them through the shared intake. A checker runs
  * it on demand with the environment's CRON_SECRET as a bearer token

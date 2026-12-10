@@ -1,5 +1,5 @@
 /**
- * The gmail-sync cron route (OD-5, D3): guarded by the cron bearer, calls
+ * The gmail-sync cron route: guarded by the cron bearer, calls
  * the sweep, shapes the JSON — and rethrows an unexpected failure instead
  * of swallowing it.
  */

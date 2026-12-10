@@ -1,5 +1,5 @@
 /**
- * The (app) error and loading boundaries (OD4-13's boundary half),
+ * The (app) error and loading boundaries (the boundary half),
  * rendered server-side like the other UI tests: no DOM, no browser —
  * structure and words are what can drift. The words are the prototype's
  * kind voice; the reset affordance is pinned so a broken screen always

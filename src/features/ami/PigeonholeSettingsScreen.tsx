@@ -64,7 +64,7 @@ export interface PigeonholeSettingsScreenProps {
 /**
  * The Pigeonholes settings screen (T6, W-45..W-48): the tune prototype's
  * table of holes — description, destination, autonomy. A server component
- * (OD10-09): its interactive parts — the New and Edit dialogs, the
+ *: its interactive parts — the New and Edit dialogs, the
  * suggestion banner, the sorting sandbox — are the client leaves it
  * composes. A taken name is refused with the prototype's words; holes are
  * never deleted, merged or reordered (W-48).

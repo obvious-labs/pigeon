@@ -237,7 +237,7 @@ export interface PhoneFrameProps {
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
   /**
-   * Live workspace counts (W-13), or the promise for them (OD10-08) — the
+   * Live workspace counts (W-13), or the promise for them — the
    * Pages sheet suspends on it behind its own boundary, so the phone bar and
    * dock render immediately. Without it the demo numbers show.
    */

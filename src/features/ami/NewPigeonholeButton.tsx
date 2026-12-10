@@ -9,7 +9,7 @@ import { PigeonholeDialog } from './PigeonholeDialog';
 import { useSavedPigeonholeToast } from './useSavedPigeonholeToast';
 
 /**
- * The header's "New pigeonhole" act (OD10-09): the client leaf that opens
+ * The header's "New pigeonhole" act: the client leaf that opens
  * the same New dialog the table's add-row opens. Each side owns its own
  * dialog instance; the two never show together.
  */

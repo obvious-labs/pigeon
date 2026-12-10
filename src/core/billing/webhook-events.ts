@@ -78,7 +78,7 @@ export interface AppliedEvent {
 
 /**
  * The route's one classification of a failed delivery: a signature that
- * does not verify (OD10-02). The predicate itself lives with the Stripe
+ * does not verify. The predicate itself lives with the Stripe
  * SDK in the integration layer; the route reaches it through core, the
  * webhook's own front.
  */
@@ -294,7 +294,7 @@ async function applyBillingEventWrites(tx: AnyDb, event: BillingEvent): Promise<
 
 /**
  * Applies one event: the state changes and the event's record land in one
- * db.transaction (OD10-02) — an existing record proves the event was fully
+ * db.transaction — an existing record proves the event was fully
  * applied, a failed apply leaves none, so Stripe's replay re-runs the whole
  * event instead of resuming a half-applied one. The owner's receipt, if
  * any, fires after the commit: a provider call never sits in the
@@ -370,7 +370,7 @@ function defaultEmailConnector(): EmailConnector {
 /**
  * Verifies the delivery's signature against STRIPE_WEBHOOK_SECRET and
  * applies the events the endpoint subscribes to. Every delivery gets a
- * receipt row keyed by Stripe's event id (OD10-02): an existing row means
+ * receipt row keyed by Stripe's event id: an existing row means
  * the event was already applied and the delivery is a replay — confirmed
  * without touching state again. The checkout completion is read back
  * through the adapter, so the domain applies the same state the /billing

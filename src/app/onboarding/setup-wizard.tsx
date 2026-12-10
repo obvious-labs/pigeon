@@ -48,7 +48,7 @@ export interface SetupWizardProps {
   consentError?: string;
   /**
    * The typed support address the failed consent trip started with
-   * (?address=…, AL-10): step 1 re-fills the field with it so the person
+   * (?address=…): step 1 re-fills the field with it so the person
    * does not retype what they already said. The stored support address is
    * preferred when one exists (it is the proven one); this is for the
    * refusal returns where nothing was stored.

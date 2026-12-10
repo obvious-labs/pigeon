@@ -5,7 +5,7 @@ import type { SignupAlertSender, WorkspaceSignup } from '@/integrations/signup-a
 /**
  * The scripted double for the sign-up alert sender: records every accepted
  * notification in an outbox and shares the fault-gate switches, so a checker
- * can arm a Slack failure and watch the sender absorb it (OD-3 fail-safe).
+ * can arm a Slack failure and watch the sender absorb it (the fail-safe).
  */
 
 export interface SentSignupAlert {

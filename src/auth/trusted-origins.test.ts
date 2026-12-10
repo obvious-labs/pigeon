@@ -10,7 +10,7 @@ describe('trustedOriginsFor', () => {
       authTrustedOrigins: [],
     });
     // Pinned exactly: a served host must be trusted, and a host the app no
-    // longer serves must never sneak back in (todo_EtYEkTOx).
+    // longer serves must never sneak back in.
     expect(origins).toEqual(['https://pigeon.vercel.app', 'https://trypigeon.app']);
   });
 

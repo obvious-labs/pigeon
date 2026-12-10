@@ -51,7 +51,7 @@ describe('the Ami model double', () => {
     });
   });
 
-  // The Dec 10 production test (todo_G7zCw97E): the reported question class
+  // The Dec 10 production test: the reported question class
   // must sort away from the reserved hole, and its escalation complement
   // must still reach it — both at the classifier, whatever the leash does
   // with the sorted hole afterwards.

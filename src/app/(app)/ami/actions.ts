@@ -48,7 +48,7 @@ const HouseRuleInput = z.string().trim().max(RULE_MAX_LENGTH);
 const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
 
 /**
- * The seat lockout's edge (W-71, OD10-01): every settings action checks the
+ * The seat lockout's edge (W-71): every settings action checks the
  * gate first — after a downgrade to Fledgling only the owner and the person
  * who joined first may change how Ami works.
  */
@@ -97,7 +97,7 @@ export async function addHouseRuleAction(text: string): Promise<ActionResult<nul
 }
 
 export async function removeHouseRuleAction(ruleId: string): Promise<ActionResult<null>> {
-  // Zod, not a cast (OD10-10): the id is a non-empty string before the
+  // Zod, not a cast: the id is a non-empty string before the
   // domain sees it.
   if (!z.string().min(1).safeParse(ruleId).success) {
     return actionInputFail();
@@ -127,7 +127,7 @@ export async function setAutonomyAction(
   level: string,
 ): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await writableContext();
-  // Zod, not a cast (OD4-09): an unknown level never reaches the domain's
+  // Zod, not a cast: an unknown level never reaches the domain's
   // own guard.
   const parsed = z
     .object({ pigeonholeId: z.string().min(1), level: AutonomyLevelInput })
@@ -159,7 +159,7 @@ export async function setAutonomyAction(
 }
 
 /**
- * The Show older control's page (todo_FcBLXcfK): the next older page of
+ * The Show older control's page: the next older page of
  * the workspace's activity feed, decoded from the cursor the feed holds.
  * A read, not a mutation: no revalidation, so the rows the person has
  * already scrolled through stay on the screen and the page appends. The

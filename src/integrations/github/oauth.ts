@@ -24,7 +24,7 @@ const GITHUB_OAUTH_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const GITHUB_TIMEOUT_MS = 10_000;
 
 /**
- * The plain user-authorization trip (GH-2, todo_ziCJWgKI): the way in when
+ * The plain user-authorization trip: the way in when
  * the organization already has the app installed — GitHub's install page
  * offers a stateless Configure link there, so the install trip can never
  * complete. This is the web-application-flow authorize URL the app's
@@ -89,7 +89,7 @@ interface InstallationsResponse {
 /** One installation GET /user/installations lists for the user. */
 export interface GithubUserInstallation {
   id: number;
-  /** The installation's account login; GH-1 records it on the connector row. */
+  /** The installation's account login; records it on the connector row. */
   accountLogin: string | null;
 }
 
@@ -140,8 +140,7 @@ const INSTALLATION_CHECK_ATTEMPTS = 3;
 const INSTALLATION_CHECK_RETRY_DELAY_MS = 750;
 
 /**
- * The real gate, plus the account the connection belongs to (GH-1,
- * todo_OYwI6hF9): true only when GitHub lists the installation among the
+ * The real gate, plus the account the connection belongs to: true only when GitHub lists the installation among the
  * ones the user's own account may access, with the installation's account
  * login so the connector row records the REAL account — never the demo
  * draw's birdseed/app label. A user token from the exchanged code speaks

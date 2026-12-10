@@ -64,7 +64,7 @@ export function activityChip(
   if (action === 'drafted') return { words: 'Waiting for approval', tone: 'violet' };
   if (action === 'sent') {
     if (actorType === 'ami') {
-      // AL-5: a send a person approved names the approval, never "Sent
+      // A send a person approved names the approval, never "Sent
       // alone" — the approver rides the row through the draft's
       // approvedById; a send Ami truly made alone keeps its own words.
       return draftApprovedByName
@@ -238,7 +238,7 @@ export function activityContext(row: {
  * "4:19 AM" on the log (TZ-1). Pure in `timeZone`, which is required — a
  * clock that silently falls back to a runtime zone is the #302 defect
  * class. Exported because the Ami screen's client leaves
- * re-run it in the browser's own zone after mount (todo_A5kNVApy).
+ * re-run it in the browser's own zone after mount.
  */
 export function activityTime(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
@@ -280,7 +280,7 @@ export function onDutyLine(
 const AMI_NO_CLOCK_LINE = 'Your agent. On duty now, and not complaining.';
 
 /**
- * The header's status-line words in one zone (todo_A5kNVApy): the paused
+ * The header's status-line words in one zone: the paused
  * stamp or the on-duty line. Pure in `zone` and shared by the server page
  * (which draws the hydration-safe start) and the client leaf (which
  * re-words it in the browser's own zone after mount), so both paths
@@ -307,7 +307,7 @@ export function statusLineWords(
 export interface AmiActivityView {
   id: string;
   /** The row's raw instant (ISO) — the client leaf re-renders `time` in
-   * the browser's own zone from it (todo_A5kNVApy). */
+   * the browser's own zone from it. */
   at: string;
   time: string;
   headline: string;
@@ -326,7 +326,7 @@ export interface AmiActivityPage {
   nextCursor: string | null;
 }
 
-/** The log's end line (todo_FcBLXcfK): the honest end, in Q-5's words. */
+/** The log's end line: the honest end, in Q-5's words. */
 export const ACTIVITY_END_LINE = 'That is everything Ami has done.';
 
 /** The log row the workspace feed draws for one data row (page and action share it). */

@@ -38,7 +38,7 @@ describe('send-outcome routing (woc_er1)', () => {
   });
 });
 
-describe('Google optionality (DB-2)', () => {
+describe('Google optionality', () => {
   it('hides Continue with Google and the or divider when credentials are unset', () => {
     const html = renderToStaticMarkup(<SignInScreen googleEnabled={false} />);
     expect(html).not.toContain('Continue with Google');

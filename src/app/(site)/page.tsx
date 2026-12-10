@@ -163,7 +163,7 @@ function VercelMark() {
 }
 
 export default async function HomePage() {
-  // The self-hosted landing gate (DB-5, D-06): a fork serves production
+  // The self-hosted landing gate (D-06): a fork serves production
   // without SITE_WIDGET_KEY, and its / is the sign-in, not the hosted
   // marketing page. Hosted sets the key, so this never fires there — and
   // the same getEnv() read keeps the layout's widget line consistent with

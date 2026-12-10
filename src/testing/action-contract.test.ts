@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The server-action contract (OD10-10, the criterion's verifying test):
+ * The server-action contract (the criterion's verifying test):
  * every file with a `'use server'` directive is walked with the TypeScript
  * compiler API, and every exported async function must
  *
@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
  *      is `ActionResult` (the one envelope, `@/core/shared/action-result`).
  *
  * An action may be exempt from the envelope when its own doc comment
- * carries the marker `ActionResult exemption (OD10-10` — the audit's own
+ * carries the marker `ActionResult exemption (` — the audit's own
  * "migrate, or write down the exemptions" rule; the marker must say why.
  * There is no exemption from the Zod rule: an action with no input to
  * parse still names a schema trivially (see the no-input actions, which
@@ -75,7 +75,7 @@ function checkSourceFile(text: string, file: string): Finding[] {
       // trivia — the doc comment above the declaration.
       const doc = node.getFullText();
       if (!/ActionResult<T|ActionResult</.test(returnType.replace(/\s+/g, ' '))) {
-        if (!/ActionResult exemption \(OD10-10/.test(doc)) {
+        if (!/ActionResult exemption \(/.test(doc)) {
           findings.push({
             file,
             action: name,
@@ -107,7 +107,7 @@ function checkSourceFile(text: string, file: string): Finding[] {
   return findings;
 }
 
-describe('server-action contract (OD10-10)', () => {
+describe('server-action contract', () => {
   it('every use-server export parses with Zod and returns ActionResult', async () => {
     const files = await useServerFiles();
     expect(files.length).toBeGreaterThan(10);
@@ -154,7 +154,7 @@ export async function brokenAction(input: { id: string }): Promise<{ ok: boolean
   it('the written-down exemption satisfies the envelope rule', async () => {
     const exempt = `'use server';
 /**
- * ActionResult exemption (OD10-10, written down): every outcome is a
+ * ActionResult exemption (written down): every outcome is a
  * whole-page redirect — no envelope for a client to draw.
  */
 export async function redirectEdge(id: string): Promise<void> {

@@ -4,7 +4,7 @@
  * facts and the sort note; snooze, done and move come from
  * ConversationTools. Ami's answer work (draft, evidence, approve, undo,
  * take-over, failure, low-confidence, pause) renders under the thread
- * from AnswerArea (T4). The screen is a server component (OD10-09): its
+ * from AnswerArea (T4). The screen is a server component: its
  * interactive acts — the tools, the answer work, Reopen — are the client
  * leaves it composes.
  */

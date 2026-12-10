@@ -1,5 +1,5 @@
 /**
- * The Vercel deploy-button URL (OD-11, btn-url): the link behind every
+ * The Vercel deploy-button URL: the link behind every
  * Deploy with Vercel badge — the self-hosting doc, the README, and the home
  * page's open-source section. Pure and constant: the button must never link
  * a fork that cannot boot (out-of-scope wox_n3PbWxDJ), so the env keys it
@@ -22,8 +22,8 @@ export const PUBLIC_REPO_URL = 'https://github.com/obvious-labs/pigeon';
  *   credentials, STRIPE_*) is added in Project Settings when each service is
  *   connected, per the self-hosting doc's environment-variables table.
  * - `DATABASE_URL` — Neon's storage integration injects it (decision D-01).
- * - `SITE_WIDGET_KEY` — the hosted-mode lever (DB-5): a fork must not set it.
- * - `NEXT_PUBLIC_REPO_IS_PUBLIC` — the DB-7 gate the button itself renders
+ * - `SITE_WIDGET_KEY` — the hosted-mode lever: a fork must not set it.
+ * - `NEXT_PUBLIC_REPO_IS_PUBLIC` — the gate the button itself renders
  *   behind; hosted sets it, a fork's build stays unset.
  * - `ALLOW_TEST_SIGNIN`, `ALLOW_FAULT_SWITCHES` — dev-only checker
  *   mechanisms (decision 0010), never for a deployment.

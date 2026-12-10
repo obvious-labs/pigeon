@@ -51,7 +51,7 @@ describe('resolveAdapterMode', () => {
   });
 });
 
-describe('isDeployedEnv (OD-8, decision 0016)', () => {
+describe('isDeployedEnv (decision 0016)', () => {
   it('treats preview and production as deployed; CI and sandbox are not', () => {
     expect(isDeployedEnv('preview')).toBe(true);
     expect(isDeployedEnv('production')).toBe(true);
@@ -144,7 +144,7 @@ describe('adapter factories', () => {
     void adapter;
   });
 
-  it('builds a real Ami model with no credentials at all: the OIDC fallback and default model cover both (DB-6, D-07)', () => {
+  it('builds a real Ami model with no credentials at all: the OIDC fallback and default model cover both (D-07)', () => {
     // The work order's revision: the adapter is a hand-rolled fetch, so a
     // fork deploys without AI_GATEWAY_API_KEY and rides Vercel OIDC; the
     // model id defaults (AI_GATEWAY_MODEL stays the only AI setting).

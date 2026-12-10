@@ -12,7 +12,7 @@ import { runActionValue } from '@/core/shared/run-action';
  * verdict. The panel starts empty (CK-3: no verdict before anything is
  * tried); a sample click or "Try it" runs the workspace's real Ami model
  * through the passed edge and draws the hole's own words as the why. A
- * client leaf (OD10-09): the settings screen composes it from the server.
+ * client leaf: the settings screen composes it from the server.
  */
 export function SortingSandbox({
   trySorting,

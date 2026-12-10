@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { chipToneFor } from './chip-tone';
 
-describe('chipToneFor (AL-7)', () => {
+describe('chipToneFor', () => {
   it('reads a holding line as orange, never the green of a send', () => {
     // PR #249's production finding: the stepped-back chip reached the list
     // through the reason-chip path, which renders hardcoded solid — the

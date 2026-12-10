@@ -12,7 +12,7 @@ import { linkIssue } from '@/core/flocks/service';
 import { getEnv } from '@/env';
 import { z } from 'zod';
 
-/** A client-supplied id: a non-empty string (OD10-10). */
+/** A client-supplied id: a non-empty string. */
 const Id = z.string().min(1);
 
 /** The GitHub repo slug: owner/name, as the connector's lookup spells it. */

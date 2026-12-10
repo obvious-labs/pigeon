@@ -153,7 +153,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(holes).toHaveLength(8);
     });
 
-    it('alerts the team channel with the workspace name and actor email (OD-3)', async () => {
+    it('alerts the team channel with the workspace name and actor email', async () => {
       const signupAlert = createSignupAlertDouble();
       const organization = await ensureWorkspaceForUser(
         db,
@@ -183,7 +183,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(signupAlert.outbox).toHaveLength(1);
     });
 
-    it('fires no alert when the webhook is unset (the sender is inert, OD-3)', async () => {
+    it('fires no alert when the webhook is unset (the sender is inert)', async () => {
       // The default path builds the real sender from getEnv(); the vitest
       // environment derives appEnv ci with no SLACK_SIGNUP_WEBHOOK_URL
       // configured, so the sender is inert and fetch is never reached.
@@ -266,13 +266,13 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * AL-10: a consent trip begun from a replayed wizard must carry the
+     * A consent trip begun from a replayed wizard must carry the
      * replay marker in its signed state, so a refusal's return keeps the
      * replay on the address. The flag rides startGmailConsent's input; the
      * real start's consent URL embeds the same signed state the callback
      * verifies, so decoding it proves the binding.
      */
-    it('binds the replay marker into the state when the trip began from a replayed wizard (AL-10)', async () => {
+    it('binds the replay marker into the state when the trip began from a replayed wizard', async () => {
       const organization = await ensureWorkspaceForUser(db, {
         id: userId,
         email: 'ops@acme.example',
@@ -342,12 +342,12 @@ describe('setup service over PGlite with the scripted doubles', () => {
       });
       expect(result.ok).toBe(false);
       expect(result.redirectTo).toBe('/onboarding?step=1');
-      // The SignedStateError is designed copy for the person, not a leak
-      // (OD-9 S-7): the exact words survive the catch.
+      // The SignedStateError is designed copy for the person, not a leak;
+      // the exact words survive the catch.
       expect(result.error).toBe('OAuth state signature mismatch.');
     });
 
-    it('says the fixed sentence and logs the raw error when the token exchange fails (OD-9 S-7)', async () => {
+    it('says the fixed sentence and logs the raw error when the token exchange fails', async () => {
       const organization = await ensureWorkspaceForUser(db, {
         id: userId,
         email: 'ops@acme.example',
@@ -544,7 +544,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * The session-takeover regression (todo_Z9fgFlHU, the Dec 10 checker
+     * The session-takeover regression (the Dec 10 checker
      * repro): a Connectors-page consent trip whose granted identity belongs
      * to a DIFFERENT Pigeon user is refused — nothing is stored, and the
      * return is the Connectors page with the honest sentence, never the
@@ -595,7 +595,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         expect(stored).toBeUndefined();
         const after = await getSetupState(db, organization.id);
         expect(after?.organization.supportAddress).toBeNull();
-        // AL-11: the new branch logs once, with its reason code and the
+        // The new branch logs once, with its reason code and the
         // workspace id, and never the address.
         const refusalLines = warned
           .filter((line) => line.startsWith('gmail consent refused:'))
@@ -610,7 +610,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * The identity guard's allowed half (todo_Z9fgFlHU): the session user's
+     * The identity guard's allowed half: the session user's
      * OWN sign-in address stays connectable — a one-person workspace's
      * support mailbox is often its owner's address — and a Connectors-page
      * success lands back on /connectors, not in the setup wizard.
@@ -653,7 +653,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * AL-11 (Dec 10 audit): every handled refusal in completeGmailConsent
+     * every handled refusal in completeGmailConsent
      * writes exactly ONE warning — a stable reason code plus workspace id,
      * never the address or any token — so a production failure like the
      * owner's Dec 9 connect leaves a trace in the log.
@@ -746,7 +746,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         ]);
         for (const line of lines) {
           expect(line).toContain(`org=${organization.id}`);
-          // Privacy (AL-11): the refusal sentences name addresses; the log
+          // Privacy: the refusal sentences name addresses; the log
           // line must never carry one, nor any token.
           expect(line).not.toContain('support@acme.example');
           expect(line).not.toContain('ops@workspace.example');
@@ -762,7 +762,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * AL-10 (Dec 10 audit): a failed consent trip returns to step 1 with
+     * a failed consent trip returns to step 1 with
      * the typed address in the field and the replay still on the URL — the
      * owner's Dec 9 failure landed on an empty first-run step 1 instead.
      */
@@ -987,7 +987,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
-     * The demo-mailbox verdict (todo_O780tOC1, 2026-12-09): the emulated
+     * The demo-mailbox verdict (2026-12-09): the emulated
      * double must be unreachable for a mailbox read in a deployed
      * environment, even when a caller forces the mode past
      * resolveAdapterMode. Without the guard this test fails — the read
@@ -1035,7 +1035,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       });
       // REAL_ENV carries no AI gateway key, so the real Ami adapter
       // refuses at construction — the same escape hatch that 500ed before
-      // the catch. The read returns the fixed sentence (OD-9 S-7), and the
+      // the catch. The read returns the fixed sentence, and the
       // construction failure is logged, not surfaced.
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
       const result = await runSetupRead(db, { env: REAL_ENV, organizationId: organization.id });
@@ -1156,7 +1156,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       });
       const gmail = createGmailDouble();
       // A deliberately raw provider detail: none of it may reach the result
-      // (OD-9 S-7) — the person reads the fixed sentence, the log keeps the
+      // — the person reads the fixed sentence, the log keeps the
       // detail.
       gmail.switches.failWith('down', 'Gmail API 503: backendError trace-9931');
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});

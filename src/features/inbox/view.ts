@@ -98,7 +98,7 @@ export function toQueueRowView(
     chipLabel,
     chipTone: snoozedUntil ? 'neutral' : chipToneFor(row.chip),
     reasonChip: row.reasonChip,
-    // AL-7: the step-back words wear the holding line's orange whichever
+    // The step-back words wear the holding line's orange whichever
     // chip carries them; the other handoff reasons keep the W-34 solid.
     reasonChipTone: row.reasonChip === 'Ami stepped back' ? 'orange' : 'solid',
   };
@@ -166,7 +166,7 @@ export function toThreadMessageViews(
  * stand beside these; the screen composes them from the same detail.
  */
 export type DraftCardView =
-  /** W-23: Ami's draft waits for approval. `draftOnly` (AL-1) marks a hole
+  /** W-23: Ami's draft waits for approval. `draftOnly` marks a hole
    * at Draft only: the approve tap cannot send Ami's draft there, so the
    * card drops it and the person sends their own words instead. */
   | {
@@ -189,7 +189,7 @@ export type DraftCardView =
       body: string;
       title: string;
       /** The server clock's seed for the first paint; the running countdown
-       * derives from the deadline on the client (OD10-09). */
+       * derives from the deadline on the client. */
       undoSeconds: number | null;
       /** The persisted instant the undo window closes (ISO). */
       undoDeadline: string | null;
@@ -197,7 +197,7 @@ export type DraftCardView =
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
   | { kind: 'sent'; sentBy: 'ami' | 'user'; refundNotice: { title: string; words: string } | null }
   /** W-31: Gmail refused the send; the draft stays with a Try again action.
-   * `draftOnly` (AL-1) marks a Draft only hole: Try again would send as Ami,
+   * `draftOnly` marks a Draft only hole: Try again would send as Ami,
    * which the server refuses there, so the card offers the person's Send. */
   | {
       kind: 'failed';
@@ -276,7 +276,7 @@ export function toDraftCardView(
       refundOffer,
       approveChecked: draft.refundApproved,
     };
-    // W-39: a failed notice carries the connector's own reason. AL-1: a
+    // W-39: a failed notice carries the connector's own reason. A
     // Draft only hole refuses an Ami send on the retry too (the same gate
     // approveDraftForSend applies), so the card marks it and the person's
     // Send replaces Try again.
@@ -292,7 +292,7 @@ export function toDraftCardView(
       : {
           kind: 'ready',
           ...common,
-          // AL-1: a Draft only hole never sends Ami's words — the card
+          // A Draft only hole never sends Ami's words — the card
           // says so by dropping the approve act (AnswerArea reads this).
           draftOnly,
         };
@@ -587,8 +587,7 @@ export function toHumanReplyView(
 }
 
 /**
- * Whether the customer's newest word is still unanswered (todo_bWWWRJr7,
- * the Dec 10 retest): the thread's answer surface follows WHO SPOKE LAST,
+ * Whether the customer's newest word is still unanswered (the Dec 10 retest): the thread's answer surface follows WHO SPOKE LAST,
  * never "was a reply ever sent" — a customer follow-up after a person's
  * reply must re-open the reply bar, or the newest message can only be
  * answered by pressing Done. The domain's own open-question rule

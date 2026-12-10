@@ -1,7 +1,7 @@
 /**
  * The live catch-up token's aggregates (W-20): counts and latest
  * timestamps per workspace, one small indexed query the poll runs every
- * few seconds. The token's shape (OD4-11 moved the SQL here; core joins
+ * few seconds. The token's shape ( moved the SQL here; core joins
  * the pieces into the opaque string) stays core's vocabulary.
  */
 import { sql } from 'drizzle-orm';

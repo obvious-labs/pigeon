@@ -315,7 +315,7 @@ describe('the Questions section (the owner Dec 10 spec)', () => {
   });
 });
 
-describe('the self-hosted landing gate (DB-5, D-06)', () => {
+describe('the self-hosted landing gate (D-06)', () => {
   it('redirects / to /sign-in when the deployment is a fork', async () => {
     setSelfHostedLandingForTests(true);
     try {

@@ -4,7 +4,7 @@ import { pingDatabase } from '@/core/health';
 export const dynamic = 'force-dynamic';
 
 /**
- * The public site's health check (work order OD-1 rev 5): the database answers
+ * The public site's health check: the database answers
  * or it does not. The 503 body stays plain so a checker can read the status
  * code alone; the details live in the server logs, not the response.
  */

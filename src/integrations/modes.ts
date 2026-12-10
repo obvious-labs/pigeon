@@ -33,7 +33,7 @@ export function resolveAdapterMode(env: Pick<Env, 'appEnv'>): AdapterMode {
  * never serve a mailbox read through it — even if a caller passes `mode`
  * explicitly, bypassing `resolveAdapterMode`. Guard violations fail loudly
  * (the src/env.ts contract), never silently as scripted data in a real
- * render (the demo-mailbox verdict, todo_O780tOC1, 2026-12-09).
+ * render (the demo-mailbox verdict, 2026-12-09).
  */
 export function isDeployedEnv(appEnv: Env['appEnv']): boolean {
   return appEnv === 'preview' || appEnv === 'production';

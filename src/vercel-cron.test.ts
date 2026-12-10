@@ -1,5 +1,5 @@
 /**
- * The cron config's Hobby ceiling (DB-3, OD-11 decision D-04): Vercel Hobby
+ * The cron config's Hobby ceiling (decision D-04): Vercel Hobby
  * runs a cron at most once a day, so the manifest may carry no entry more
  * frequent than daily. The freshness-sensitive sweeps ride the intake
  * request through the kicks (`src/core/jobs/kicks.ts`) instead, and the
@@ -27,7 +27,7 @@ function dailyOrSlower(schedule: string): boolean {
   return fields.length === 5 && /^\d+$/.test(fields[0]!) && /^\d+$/.test(fields[1]!);
 }
 
-describe('the Vercel cron manifest (DB-3)', () => {
+describe('the Vercel cron manifest', () => {
   it('carries no entry more frequent than daily', () => {
     for (const cron of manifest.crons ?? []) {
       expect(dailyOrSlower(cron.schedule), `${cron.path} runs "${cron.schedule}"`).toBe(true);

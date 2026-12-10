@@ -1,5 +1,5 @@
 /**
- * The widget messages route's kicks (DB-3, D3): a visitor message is an
+ * The widget messages route's kicks: a visitor message is an
  * intake request, so the freshness-sensitive sweeps ride the POST through
  * `after()`; the poll GET is the visitor-side beat that sweeps a due
  * person's reply onto the thread.
@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 
 describe('POST /api/widget/messages', () => {
-  it('kicks the background sweeps from the intake request (DB-3)', async () => {
+  it('kicks the background sweeps from the intake request', async () => {
     const response = await POST(new Request('http://x/api/widget/messages', { method: 'POST' }));
     expect(response.status).toBe(200);
     expect(after).toHaveBeenCalledTimes(1);

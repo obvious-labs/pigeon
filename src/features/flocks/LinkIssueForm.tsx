@@ -21,7 +21,7 @@ export function LinkIssueForm({
   /**
    * The repo the form opens with: the flock's linked repo, the emulated
    * demo repo, or empty with honest guidance when no repository is actually
-   * connected and readable (GH-1, todo_OYwI6hF9) — never a fabricated
+   * connected and readable — never a fabricated
    * default.
    */
   defaultRepo: string;

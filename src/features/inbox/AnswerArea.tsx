@@ -57,7 +57,7 @@ export interface AnswerAreaProps {
   holeName: string;
   /** The human reply that went out, for the chip and status line (W-39). */
   humanReply: HumanReplyView | null;
-  /** The customer's newest word is still unanswered (todo_bWWWRJr7): the
+  /** The customer's newest word is still unanswered: the
    * reply bar re-opens on it, whatever was sent before. */
   customerSpokeLast: boolean;
   /** Ami's suggested teammate and the recorded loop-ins (W-38). */
@@ -68,7 +68,7 @@ export interface AnswerAreaProps {
  * Whether this thread's answer surface is open to the person: no card is
  * showing, the last card is their own sent reply (W-39 keeps the reply
  * bar up after a person replies), or the customer spoke last and their
- * newest word is still unanswered (todo_bWWWRJr7 — a follow-up after a
+ * newest word is still unanswered (a follow-up after a
  * person's reply re-opens the surface; the state follows who spoke last,
  * never "was a reply ever sent"). One predicate for the reply bar AND the
  * composer (defect 9): W-39 kept the bar up after a person's reply but
@@ -126,7 +126,7 @@ export function AnswerArea({
   // answers with the one shared beside-the-control sentence — never the
   // page boundary, never the conflict copy.
   const [actionFailed, setActionFailed] = useState(false);
-  // AL-1: the Draft only refusal — the approve tap cannot send Ami's
+  // The Draft only refusal — the approve tap cannot send Ami's
   // draft there, and the notice says what does.
   const [draftOnlySend, setDraftOnlySend] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -138,7 +138,7 @@ export function AnswerArea({
   const editBodyRef = useRef<HTMLTextAreaElement>(null);
   const composerId = `pg-composer-${conversationId}`;
 
-  // The undo countdown derives from the persisted deadline (OD10-09): the
+  // The undo countdown derives from the persisted deadline: the
   // server hands over the instant the undo window closes, and every tick
   // re-derives the seconds against the client's own clock — a slow render
   // or a background tab cannot make the count drift the way mirrored
@@ -176,7 +176,7 @@ export function AnswerArea({
   // The dispatch happens server-side (the cron or the page's flush); once
   // the countdown lands, refresh the server components to fetch the true
   // state instead of guessing — a router refresh, not a window reload
-  // (OD10-09).
+  //.
   useEffect(() => {
     if (undoing || undoSeconds !== 0) return;
     const refresh = setTimeout(() => router.refresh(), 3000);
@@ -205,7 +205,7 @@ export function AnswerArea({
       // person reads, never silence (Q-4).
       if (outcome === 'too_late') setTooLate(true);
       if (outcome === 'refund_over_cap') setRefundOverCap(true);
-      // AL-1: the Draft only refusal — the approve tap cannot send Ami's
+      // The Draft only refusal — the approve tap cannot send Ami's
       // draft there, and the notice says what does.
       if (outcome === 'draft_only') setDraftOnlySend(true);
       if (outcome === 'ok') {
@@ -230,7 +230,7 @@ export function AnswerArea({
     // Build-owner directive (Dec 10 2026): the primary action sits rightmost
     // in every action row, secondary actions to its left. Cancel first keeps
     // the tab order the row always had.
-    // AL-1: a Draft only hole never sends Ami's words on an approve tap —
+    // A Draft only hole never sends Ami's words on an approve tap —
     // the person sends the draft AS THEMSELVES (sendDraftAsPerson), so the
     // row's primary is Send, not Approve and send. The server refuses the
     // Ami send too (approveDraftForSend, retryFailedDraft), so the card and
@@ -299,7 +299,7 @@ export function AnswerArea({
 
   // W-39: after a person's reply has gone out, the reply bar stays up so
   // they can write again; the sent-by line under it says where things
-  // stand. todo_bWWWRJr7: the bar also re-opens when the customer spoke
+  // stand. The bar also re-opens when the customer spoke
   // last — a follow-up after a person's reply must be answerable.
   const showReplyBar = personCanReply(card, customerSpokeLast) && !composerOpen && !paused;
   const refundNotice = card?.kind === 'sent' ? card.refundNotice : null;
@@ -537,7 +537,7 @@ export function AnswerArea({
           // state (handoff.html). Write the reply opens the composer; Ask
           // Ami stays honestly disabled while the hole pauses Ami, and the
           // bar hides while the composer is open (the write state).
-          // todo_bWWWRJr7: the bar stays up (or re-opens) whenever the
+          // The bar stays up (or re-opens) whenever the
           // person can reply — a customer follow-up after a person's
           // reply draws it again, beside the sent-by line exactly as the
           // prototype's sent-by-wren state draws them together.

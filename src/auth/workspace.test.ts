@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
 
 /**
- * The auth helpers' refusals (OD4-06): a role the member does not hold is
+ * The auth helpers' refusals: a role the member does not hold is
  * refused by name, and a signed-out API caller gets the 401 response the
  * poller parses — never an HTML sign-in page.
  */

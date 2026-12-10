@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 /**
- * The workspace helpers against a seeded workspace (OD4-06): the context
+ * The workspace helpers against a seeded workspace: the context
  * carries the signed-in person's own member row, and the seat lockout
  * refuses exactly the members W-71 says are over Fledgling's 2 seats.
  */

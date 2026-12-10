@@ -24,7 +24,7 @@ function autonomyTone(autonomy: string): 'neutral' | 'violet' | 'green' | 'solid
 /**
  * The holes table (W-45, W-48): the tune prototype's table of holes —
  * description, destination, autonomy — with its Edit dialogs and the
- * add-row. A client leaf (OD10-09): the settings screen composes it from
+ * add-row. A client leaf: the settings screen composes it from
  * the server. Holes are never deleted, merged or reordered (W-48).
  */
 export function PigeonholeTable({

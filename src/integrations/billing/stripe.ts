@@ -151,7 +151,7 @@ export function readStripeWebhook(
 }
 
 /**
- * Whether the delivery failed signature verification (OD10-02): the route
+ * Whether the delivery failed signature verification: the route
  * answers 400 — Stripe does not retry what nobody signed — and every other
  * failure stays a 500 so a real event is not lost.
  */

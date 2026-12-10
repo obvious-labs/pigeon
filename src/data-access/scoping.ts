@@ -64,8 +64,7 @@ export const draftConversationJoin = eq(amiDraft.conversationId, conversation.id
 export const memberUserJoin = eq(member.userId, user.id);
 
 /**
- * Which workspace is "theirs" when a person holds several (OD-9 S-4,
- * decision 0020): the newest membership wins — the workspace whose invite
+ * Which workspace is "theirs" when a person holds several (decision decision 0020): the newest membership wins — the workspace whose invite
  * they accepted last is where they land next. The member id breaks ties
  * deterministically for memberships minted in the same instant, and every
  * resolver must order by this same fragment or two screens can disagree

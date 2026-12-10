@@ -802,7 +802,7 @@ describe('a member with two memberships (W-76)', () => {
   it("reads the joined workspace's queue — the same workspace the sidebar counts", async () => {
     // The joined workspace's organization is the older one, but its
     // membership is the newest — the invite they accepted last is where
-    // they land (OD-9 S-4, decision 0020).
+    // they land (decision 0020).
     const orgs = await db
       .insert(organization)
       .values([

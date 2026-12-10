@@ -36,7 +36,7 @@ export function SignInScreen({
 }: {
   next?: string;
   /**
-   * False when the deployment has no Google OAuth credentials (DB-2): the
+   * False when the deployment has no Google OAuth credentials: the
    * button and its or divider hide, and email links carry sign-in alone.
    */
   googleEnabled?: boolean;
@@ -224,7 +224,7 @@ export function SignInFailed({
   email: string;
   next?: string;
   onRetry: () => void;
-  /** Same rule as SignInScreen (DB-2): no credentials, no Google offer. */
+  /** Same rule as SignInScreen: no credentials, no Google offer. */
   googleEnabled?: boolean;
 }) {
   return (

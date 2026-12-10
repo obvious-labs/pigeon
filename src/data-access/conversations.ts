@@ -600,7 +600,7 @@ export async function recordActivity(
 
 /**
  * The conversation's log, newest first (W-41). Paged with the workspace
- * feed's one pattern (todo_FcBLXcfK): a read returns at most
+ * feed's one pattern: a read returns at most
  * `ACTIVITY_PAGE_SIZE` rows, the `cursor` marking where the next older
  * page starts — a long conversation's page can never render an unbounded
  * list. The workspace scope stays first: a foreign conversationId has no

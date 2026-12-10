@@ -22,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('the intake kicks (DB-3)', () => {
+describe('the intake kicks', () => {
   it('flush due sends twice, around the undo window, then check the flock landings', async () => {
     vi.mocked(dispatchDueDrafts).mockResolvedValue({ sent: 0, failed: 0 });
     vi.mocked(checkAllFlockLandings).mockResolvedValue({ landed: [], notes: 0, failed: 0 });
@@ -54,7 +54,7 @@ describe('the intake kicks (DB-3)', () => {
   });
 });
 
-describe('the send kick (DB-3)', () => {
+describe('the send kick', () => {
   it('flushes due sends without the flock check', async () => {
     vi.mocked(dispatchDueDrafts).mockResolvedValue({ sent: 0, failed: 0 });
 
@@ -65,7 +65,7 @@ describe('the send kick (DB-3)', () => {
   });
 });
 
-describe('the kick wait (DB-3)', () => {
+describe('the kick wait', () => {
   it('is one undo window plus a second, so a draft this request just approved is due', () => {
     expect(INTAKE_KICK_WAIT_MS).toBe((AMI_COPY.undoWindowSeconds + 1) * 1000);
   });

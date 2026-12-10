@@ -5,7 +5,7 @@
  * (a) the committed src/app/(site)/docs/_content.ts is stale, i.e. a fresh
  *     render of the allowlisted markdown differs from it by a single byte, or
  * (b) any rendered source or the generated file carries an internal work
- *     order or artifact id (todo_xxx, OD-10, DB-2, art_xxx, woc_xxx), which
+ *     order or artifact id, which
  *     must never reach the public docs pages.
  *
  * Run by scripts/docs-guard.test.ts (the unit project), which is how it lands
@@ -40,8 +40,8 @@ export async function renderedSources(): Promise<RenderedSource[]> {
 
 /**
  * Ids a self-hoster must never see: work order criterion ids and their
- * families, work order and artifact ids, and the checker finding ids
- * (woc_...). An escaped variant (\bDB-2) counts too, so a regex or JSON
+ * families, work order and artifact ids, and the checker finding ids.
+ * An escaped variant counts too, so a regex or JSON
  * encoding cannot smuggle one past the guard.
  */
 export const INTERNAL_ID_PATTERNS: RegExp[] = [

@@ -31,7 +31,7 @@ const DEMO_SLUG = 'bird-seed';
  * Remove only the demo workspace's rows and seed it again, in one
  * transaction. Every other workspace in the same database is untouched.
  *
- * `deployedConnectors` passes through to seedWorkspace (GH-1): run against
+ * `deployedConnectors` passes through to seedWorkspace: run against
  * a deployed database (preview, production), pass true so the seeded
  * GitHub row is written not_connected instead of claiming the fictional
  * birdseed/app connection. The default false keeps the emulated demo draw

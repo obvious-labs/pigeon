@@ -1,12 +1,12 @@
 /**
- * The Slack app manifest's drift test (OD12-D1, criterion OD12-7): the
+ * The Slack app manifest's drift test: the
  * manifest at scripts/slack-app-manifest.json is the reviewed, versioned
  * copy of the registered pigeon-sev1138 app, while the connect flow in
  * src is what actually runs. These tests fail whenever the two part ways
  * — a scope added to one and not the other, an endpoint moved, a route
  * file renamed — so the reviewed copy never goes stale silently. Slack's
  * dashboard remains the runtime source of truth; the checker's live walk
- * (OD12-7's verifying test) compares the file against the dashboard.
+ * (the verifying test) compares the file against the dashboard.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,7 +25,7 @@ const CALLBACK_PATH = '/api/connectors/slack/callback';
 
 const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
-describe('scripts/slack-app-manifest.json (OD12-D1)', () => {
+describe('the Slack app manifest decision record (D1)', () => {
   it('parses as JSON and carries the app shape', () => {
     expect(manifest).toMatchObject({
       display_information: { name: expect.any(String) },

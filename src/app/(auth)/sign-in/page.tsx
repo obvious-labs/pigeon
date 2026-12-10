@@ -25,7 +25,7 @@ export default async function SignInPage({
   // on an undefined next.
   const safeNext = safeNextPath(nextParam);
 
-  // DB-2: Google OAuth is optional. The env guard no longer refuses a boot
+  // Google OAuth is optional. The env guard no longer refuses a boot
   // without its credentials; the screen hides the button instead. getEnv is
   // cached, so this reads the parsed environment once, not per request.
   const env = getEnv();

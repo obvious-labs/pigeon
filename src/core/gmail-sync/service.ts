@@ -1,5 +1,5 @@
 /**
- * The Gmail history sync service (OD-5, D1): one workspace's poll cycle.
+ * The Gmail history sync service: one workspace's poll cycle.
  * Reads the mailbox's changes since the stored historyId cursor through the
  * Gmail adapter, maps each new message onto the same `InboundEmailEvent`
  * the webhook intake consumes, and calls `intakeEmail` directly — one
@@ -109,7 +109,7 @@ export async function syncGmailWorkspace(
 }
 
 /**
- * The C2 rerun (todo_1KGxAgII, 2026-12-09): a workspace whose past-mail
+ * The rerun (2026-12-09): a workspace whose past-mail
  * choice was consumed BEFORE the backfill code deployed — the choice saved,
  * setup finished, the cursor initialized by the first sync cycle, but the
  * window never imported and no error surfaced. The old one-time re-save

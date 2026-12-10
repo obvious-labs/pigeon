@@ -300,7 +300,7 @@ describe('the create flow honors the Autonomy picker (W-47, Dec 10 decision)', (
   });
 });
 
-describe("the New dialog's Goes to starts Unassigned (todo_wpWBWhoh, Dec 10 retest after #253)", () => {
+describe("the New dialog's Goes to starts Unassigned (Dec 10 retest after #253)", () => {
   // The retest defect: the New dialog preselected the first member (the
   // creating user), so saving silently assigned every new queue to them,
   // while every existing row reads Unassigned. Pinned at the dialog's edge:

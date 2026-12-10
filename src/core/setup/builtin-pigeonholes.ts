@@ -85,7 +85,7 @@ export const BUILTIN_PIGEONHOLES: BuiltinPigeonhole[] = [
 ];
 
 /**
- * The autonomy a hole ships with (OD-9 S-2): a built-in's seed level, Draft
+ * The autonomy a hole ships with: a built-in's seed level, Draft
  * only for any hole added later (W-47 starts additions there). A hole still
  * sitting on this level was never individually tuned, so a release — first
  * or replayed — may set it; anything else is a decision made in Pigeonholes

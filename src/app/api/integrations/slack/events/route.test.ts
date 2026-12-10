@@ -87,7 +87,7 @@ describe('POST /api/integrations/slack/events', () => {
     expect(response.headers.get('content-type')).toContain('text/plain');
   });
 
-  it('refuses an unverifiable signature with 401, never the challenge (OD12-3)', async () => {
+  it('refuses an unverifiable signature with 401, never the challenge', async () => {
     const response = await POST(
       new Request('http://x/api/integrations/slack/events', {
         method: 'POST',
@@ -168,7 +168,7 @@ describe('POST /api/integrations/slack/events', () => {
     });
   });
 
-  it('kicks the background sweeps from the intake request (DB-3)', async () => {
+  it('kicks the background sweeps from the intake request', async () => {
     vi.mocked(getEnv).mockReturnValue({ appEnv: 'sandbox' } as ReturnType<typeof getEnv>);
     vi.mocked(intakeSlackEvent).mockResolvedValue({
       action: 'received',

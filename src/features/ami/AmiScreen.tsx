@@ -67,7 +67,7 @@ export interface AmiScreenProps {
   activity: AmiActivityView[];
   /** Cursor to the next older log page; null when the first page is the log's end. */
   activityCursor: string | null;
-  /** The Show older server action (todo_FcBLXcfK), passed down like the other actions. */
+  /** The Show older server action, passed down like the other actions. */
   loadOlderActivity: (cursor: string) => Promise<ActionResult<AmiActivityPage>>;
   autonomy: AmiAutonomyView[];
   connectors: AmiConnectorView[];
@@ -88,7 +88,7 @@ function connectorName(kind: string): string {
 
 /**
  * The Ami screen (T6, W-41..W-44): the tune prototype's /ami, drawn from
- * the workspace's own rows. A server component (OD10-09): its interactive
+ * the workspace's own rows. A server component: its interactive
  * parts — the header's pause/resume, the autonomy pills, the house rules
  * with their Undo toast — are the client leaves it composes. Pause and
  * resume flip the header and every screen's status line; the autonomy
@@ -121,7 +121,7 @@ export function AmiScreen({
           <Mascot variant="badge" className="ami-bird" />
           <div className="ami-head-words">
             <h1 className="pg-t-page">Ami</h1>
-            {/* The status line is a client leaf (todo_A5kNVApy): the server
+            {/* The status line is a client leaf: the server
                 draws it in the request header's zone, then the leaf re-words
                 it in the browser's own zone after mount — the header is the
                 egress IP's geo zone, not the person's. */}

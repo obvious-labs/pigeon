@@ -34,7 +34,7 @@ export async function POST(request: Request): Promise<Response> {
     const applied = await applyStripeWebhook(getDb(), billing, secret, payload, signature);
     return Response.json(applied);
   } catch (error) {
-    // A bad signature (OD10-02): 400 — Stripe does not retry what nobody
+    // A bad signature: 400 — Stripe does not retry what nobody
     // signed, and nothing was applied.
     if (isStripeSignatureError(error)) {
       return Response.json({ error: 'Invalid stripe-signature' }, { status: 400 });

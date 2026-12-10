@@ -182,7 +182,7 @@ describe('createGithubApiConnector', () => {
     });
   });
 
-  it('tells a missing repository from a missing number with real probes (GH-1)', async () => {
+  it('tells a missing repository from a missing number with real probes', async () => {
     // GitHub answers 404 for the issue lookup; the adapter then asks about
     // the repository itself, and GitHub 404s that too. The REAL responses
     // decide: the repo is unreachable, whatever number was typed.
