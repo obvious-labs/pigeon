@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
+import { after } from 'next/server';
 
 import { requireAuthSession } from '@/auth/session';
 import { startTrial } from '@/core/billing/service';
 import { parseSignupIntent, SIGNUP_INTENT_COOKIE } from '@/core/billing/signup-intent';
-import { ensureWorkspaceForUser, getSetupState, isSetupIncomplete } from '@/core/setup/service';
+import { ensureWorkspaceForUser } from '@/auth/workspace';
+import { getSetupState, isSetupIncomplete } from '@/core/setup/service';
 import { personDisplayName } from '@/core/shared/names';
 import { getShellCounts } from '@/core/shell/counts';
 import { getDb } from '@/db';
@@ -33,6 +35,12 @@ import { renameWorkspaceAction } from './pigeonhole-settings/actions';
  * layer up by being prevented here), and any app page redirects to setup
  * while setup is incomplete — including the page a fresh sign-in lands on
  * (/inbox/all).
+ *
+ * Rendering practice (OD10-08): the independent reads — membership, setup
+ * state, intent cookie — run in one Promise.all; the trial write leaves the
+ * render path into after(); the sidebar counts stream as a promise that the
+ * shell's Suspense boundaries resolve, so a page's own content renders while
+ * the counts finish.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await requireAuthSession();
@@ -51,18 +59,28 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // cannot clear it, and the expired mark changes nothing. Only the
   // workspace's owner starts the trial (W-76, B-10): the pricing cookie
   // rides any browser, so a member's mark must never flip the plan.
-  const membership = await findMemberByEmail(db, organization.id, session.user.email);
-  if (
-    membership?.role === 'owner' &&
-    parseSignupIntent((await cookies()).get(SIGNUP_INTENT_COOKIE)?.value) === 'flock_trial'
-  ) {
-    await startTrial(db, organization.id);
+  const [membership, state, intent] = await Promise.all([
+    findMemberByEmail(db, organization.id, session.user.email),
+    getSetupState(db, organization.id),
+    cookies().then((store) => store.get(SIGNUP_INTENT_COOKIE)?.value),
+  ]);
+  if (membership?.role === 'owner' && parseSignupIntent(intent) === 'flock_trial') {
+    // The write out of the render path (OD10-08): the response — even a
+    // redirect — is not held behind the trial write, and a failed write is
+    // logged instead of failing the navigation. startTrial is idempotent,
+    // so a retry through the pricing CTA re-runs it safely.
+    after(() =>
+      startTrial(db, organization.id).catch((error: unknown) => {
+        console.error('[app-layout] the flock-trial write failed after the response', error);
+      }),
+    );
   }
-  const state = await getSetupState(db, organization.id);
   if (state && isSetupIncomplete(state)) {
     redirect('/onboarding');
   }
-  const sidebar = await getShellCounts(db, organization.id);
+  // The counts are NOT awaited (OD10-08): the promise crosses into the
+  // shell and resolves inside its Suspense boundaries.
+  const sidebar = getShellCounts(db, organization.id);
   // The account menu draws the signed-in person, not the demo person
   // (Q-7's frame shows who is signed in): their name and job title from the
   // session user and their membership row, their role as the fallback.
@@ -80,17 +98,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <ShellFrame
       onSignOut={signOutAction}
       person={person}
-      sidebar={{
-        inboxOpen: sidebar.inboxOpen,
-        holes: sidebar.holes,
-        flocksInAir: sidebar.flocksInAir,
-        amiDrafts: sidebar.amiDrafts,
-        connectorsConnected: sidebar.connectorsConnected,
-        connectorsTotal: sidebar.connectorsTotal,
-        amiAnsweredToday: sidebar.amiAnsweredToday,
-        amiPaused: sidebar.amiPaused,
-        firstDay: sidebar.firstDay,
-      }}
+      sidebar={sidebar}
       onResumeAmi={resumeAmiAction}
       onRenameWorkspace={renameWorkspaceAction}
       find={<FindController variant="panel" />}

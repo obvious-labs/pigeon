@@ -46,7 +46,7 @@ interface ConversationPageProps {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: 'Conversation - Pigeon' };
+  return { title: 'Conversation' };
 }
 
 const QUEUE_LIMIT = 50;

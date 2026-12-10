@@ -1,20 +1,19 @@
-'use client';
-
 /**
  * The queue column: title and count, the five show filters (URL-backed,
- * so a filter survives a reload), the rows, Show more. Composes the
- * design-system Filter, Marker, Chip, ConversationRow and EmptyState with
- * the same .pg-queue markup the ConversationList pattern draws (the
- * pattern's own pills are not clickable, and W-14 needs working filters).
+ * so a filter survives a reload), the rows, Show more. A server component
+ * (OD10-09): the filters are links to the filter's URL — aria-current
+ * marks the pressed one, no client state — and so is Show more. Composes
+ * the design-system Marker, Chip, ConversationRow and EmptyState with the
+ * same .pg-queue markup the ConversationList pattern draws (the pattern's
+ * own pills are not clickable, and W-14 needs working filters).
  */
-import { useRouter } from 'next/navigation';
-
 import { Chip } from '@design/components/Chip';
 import { ConversationRow } from '@design/patterns/inbox/conversation-row/ConversationRow';
 import { EmptyState } from '@design/components/EmptyState';
-import { Filter } from '@design/components/Filter';
+import { SlotLink } from '@design/components/slot-link';
 import { Marker } from '@design/components/Marker';
 import '@design/patterns/inbox/conversation-list/conversation-list.css';
+import '@design/components/filter.css';
 import type { QueueRowView } from './view';
 import './inbox.css';
 
@@ -78,7 +77,6 @@ export function QueueScreen({
   empty,
   showMoreHref,
 }: QueueScreenProps) {
-  const router = useRouter();
   return (
     <section className="pg-queue" aria-label="Conversations">
       <header className="pg-queue-head">
@@ -88,20 +86,19 @@ export function QueueScreen({
       {sub ? <p className="pg-queue-sub">{sub}</p> : null}
       {notice ? (
         <p className="pg-notice" role="status">
-          <b>{notice.head}</b> {notice.line} <a href={notice.href}>{notice.action}</a>
+          <b>{notice.head}</b> {notice.line} <SlotLink href={notice.href}>{notice.action}</SlotLink>
         </p>
       ) : null}
       <fieldset aria-label="Show" className="pg-queue-pills">
         {filters.map((filter) => (
-          <Filter
+          <SlotLink
             key={filter.key}
-            pressed={filter.pressed}
-            onClick={() => {
-              router.push(filter.href);
-            }}
+            className="pg-filter"
+            href={filter.href}
+            aria-current={filter.pressed ? 'page' : undefined}
           >
-            {filter.label}
-          </Filter>
+            <span>{filter.label}</span>
+          </SlotLink>
         ))}
       </fieldset>
       <div className="pg-queue-rows">
@@ -143,9 +140,9 @@ export function QueueScreen({
           ))
         )}
         {showMoreHref ? (
-          <a className="pg-show-more" href={showMoreHref}>
+          <SlotLink className="pg-show-more" href={showMoreHref}>
             Show more
-          </a>
+          </SlotLink>
         ) : null}
       </div>
     </section>
