@@ -14,6 +14,11 @@ import {
   UPDATE_NOT_SENT_WORDS,
   issueStatusLabel,
   RETURN_FLIGHT_OFF_WORDS,
+  MERGED_CHIP_LABEL,
+  PULL_REQUEST_LINK_LABEL,
+  pullRequestClosedLine,
+  pullRequestMergedLine,
+  pullRequestOpenLine,
   returnFlightArmedWords,
   returnFlightDisarmedLine,
   returnFlightLandedSilentWords,
@@ -182,8 +187,43 @@ export function trendWord(counts: number[]): string {
 }
 
 /** The issue chip's tone, from the stored status. */
-export function issueChipTone(status: string): 'neutral' | 'violet' | 'green' | 'solid' {
+function issueChipTone(status: string): 'neutral' | 'violet' | 'green' | 'solid' {
   return STATUS_TONES[status] ?? 'neutral';
+}
+
+/**
+ * The linked-issue card's chip when the fix's pull request has merged
+ * (W-56b, D-4): the chip reads Merged in the shipped tone — a merged PR
+ * is the same green as a shipped fix, composed from the existing chip.
+ */
+export function issueChipForPullRequest(
+  pullRequest: { state: string } | null,
+  status: string,
+): { label: string; tone: 'neutral' | 'violet' | 'green' | 'solid' } {
+  if (pullRequest?.state === 'merged') {
+    return { label: MERGED_CHIP_LABEL, tone: 'green' };
+  }
+  return { label: issueStatusLabel(status), tone: issueChipTone(status) };
+}
+
+/**
+ * The linked-issue card's pull-request meta line (W-56b, D-4): the PR's
+ * number as the link and its live state as the words, in the
+ * flocks-list "Linked to #212" pattern. No read, no fabricated state —
+ * the caller renders nothing when the live read came back null.
+ */
+export function pullRequestMeta(pr: { number: number; state: string; url: string }): {
+  words: string;
+  linkLabel: string;
+  url: string;
+} {
+  const words =
+    pr.state === 'merged'
+      ? pullRequestMergedLine(pr.number)
+      : pr.state === 'open'
+        ? pullRequestOpenLine(pr.number)
+        : pullRequestClosedLine(pr.number);
+  return { words, linkLabel: PULL_REQUEST_LINK_LABEL, url: pr.url };
 }
 
 /**
@@ -192,15 +232,20 @@ export function issueChipTone(status: string): 'neutral' | 'violet' | 'green' | 
  * Reported, the link's for Linked. The prototype's per-step facts the
  * schema does not store (a pull request number, a reviewer) are not
  * invented here; the current step says where the fix stands, plainly.
+ * When the live PR read reports the fix merged, the trailing Shipped step
+ * becomes the Merged step (D-4) and carries the pull request's number —
+ * the one per-step fact the live read does supply.
  */
 export function issueProgressStepsFromDates(
   status: string,
   dates: { reported: Date; linked: Date },
   now: Date,
+  pullRequest?: { number: number; state: string } | null,
 ): StepItem[] {
   const label = issueStatusLabel(status);
   const reported = dayName(dates.reported, now);
   const linked = dayName(dates.linked, now);
+  const merged = pullRequest?.state === 'merged';
   return [
     {
       title: 'Reported',
@@ -217,11 +262,17 @@ export function issueProgressStepsFromDates(
       detail: `Since ${linked}.`,
       state: status === 'shipped' ? 'done' : 'current',
     },
-    {
-      title: 'Shipped',
-      detail: 'Not yet.',
-      state: status === 'shipped' ? 'current' : 'next',
-    },
+    merged
+      ? {
+          title: 'Merged',
+          detail: `Pull request #${pullRequest?.number ?? ''} merged.`,
+          state: 'done',
+        }
+      : {
+          title: 'Shipped',
+          detail: 'Not yet.',
+          state: status === 'shipped' ? 'current' : 'next',
+        },
   ];
 }
 

@@ -5,6 +5,7 @@ import {
   autoJoinFlock,
   checkFlockLandings,
   clusterHunches,
+  commentOnLandedIssue,
   dismissHunchForever,
   firstRenderableHunch,
   hunchSampleIsAllKnownIdentities,
@@ -21,6 +22,7 @@ import { hunchBannerLine } from './copy';
 import { fingerprintFromText } from './fingerprint';
 import {
   createFlock,
+  getFlockIssue,
   getReturnFlight,
   listFlockMembers,
   listOpenHunches,
@@ -31,7 +33,7 @@ import {
 } from '@/data-access/flocks';
 import { listMessages } from '@/data-access/inbox';
 import { createGmailDouble } from '@/emulated/gmail-double';
-import { createGithubDouble } from '@/emulated/github-double';
+import { createGithubDouble, type GithubRepoFixture } from '@/emulated/github-double';
 import { createSlackDouble } from '@/emulated/slack-double';
 import {
   buildConversation,
@@ -705,6 +707,302 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       organizationId: orgId,
     });
     expect(second.landed).not.toContain(flock.id);
+    expect(gmail.outbox).toHaveLength(1);
+  });
+
+  it('comments on the linked issue exactly once when the flock lands (W-56a, D-3)', async () => {
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
+    const github = createGithubDouble();
+
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Search ignores quotes',
+      fingerprint: 'search ignores quotes',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'birdseed/app',
+      issueNumber: 212,
+      linkedById: userId,
+    });
+    const ann = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Ann Okafor',
+      customerEmail: `ann+${++seedCounter}+@fieldnote.example`,
+      channel: 'gmail',
+      body: 'search ignores quotes',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: ann,
+      messageText: 'search ignores quotes',
+      channel: 'gmail',
+    });
+
+    const result = await landFlock(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+      github,
+    });
+    expect(result.ok).toBe(true);
+    expect(github.comments).toHaveLength(1);
+    expect(github.comments[0]).toMatchObject({
+      repo: 'birdseed/app',
+      issueNumber: 212,
+    });
+
+    // The ledger records the attempt and the send, once each.
+    const flight = await getReturnFlight(t.db, orgId, flock.id);
+    const log = await listReturnFlightEvents(t.db, orgId, flight!.id);
+    expect(log.filter((event) => event.event === 'landing_comment')).toHaveLength(1);
+    expect(log.filter((event) => event.event === 'landing_comment_sent')).toHaveLength(1);
+
+    // A retried landing is refused and sends nothing again.
+    const again = await landFlock(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+      github,
+    });
+    expect(again.ok).toBe(false);
+    expect(github.comments).toHaveLength(1);
+  });
+
+  it('a faulted comment is a ledger line, and the cold retry sends nothing twice (D-3)', async () => {
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
+    const github = createGithubDouble();
+
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Tag colors reset',
+      fingerprint: 'tag colors reset',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'birdseed/app',
+      issueNumber: 212,
+      linkedById: userId,
+    });
+    const ros = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Rosa Vidal',
+      customerEmail: `rosa+${++seedCounter}+@fieldnote.example`,
+      channel: 'gmail',
+      body: 'tag colors reset',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: ros,
+      messageText: 'tag colors reset',
+      channel: 'gmail',
+    });
+
+    // The comment is refused: the landing still succeeds and the ledger
+    // carries the named partial case instead of a crash (K-11).
+    github.switches.failWith('down');
+    const result = await landFlock(t.db, connectors, {
+      organizationId: orgId,
+      flockId: flock.id,
+      github,
+    });
+    expect(result.ok).toBe(true);
+    expect(gmail.outbox).toHaveLength(1);
+    expect(github.comments).toHaveLength(0);
+    const flight = await getReturnFlight(t.db, orgId, flock.id);
+    const log = await listReturnFlightEvents(t.db, orgId, flight!.id);
+    expect(
+      log.filter(
+        (event) => event.event === 'landing_comment' && event.detail?.includes('not responding'),
+      ),
+    ).toHaveLength(1);
+
+    // The fault clears; the cold retry sends the comment exactly once.
+    github.switches.reset();
+    const retried = await commentOnLandedIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      people: 1,
+    });
+    expect(retried.commented).toBe(true);
+    expect(github.comments).toHaveLength(1);
+
+    // A further retry finds the sent row and sends nothing.
+    const onceMore = await commentOnLandedIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      people: 1,
+    });
+    expect(onceMore.commented).toBe(false);
+    expect(github.comments).toHaveLength(1);
+  });
+
+  it('lands a flock when its linked pull request merges, and not before (D-2)', async () => {
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
+    // The fixture models the one association the landing trigger asks
+    // about: the pull request GitHub ties to the linked issue.
+    const repoFixture: GithubRepoFixture = {
+      repo: 'birdseed/app',
+      issues: [
+        {
+          repo: 'birdseed/app',
+          number: 244,
+          title: 'Export fails on Safari',
+          state: 'open',
+          url: 'https://github.com/birdseed/app/issues/244',
+        },
+      ],
+      pullRequests: [
+        {
+          repo: 'birdseed/app',
+          number: 251,
+          title: 'Fix the Safari export',
+          state: 'open',
+          url: 'https://github.com/birdseed/app/pull/251',
+          forIssueNumber: 244,
+        },
+      ],
+    };
+    const github = createGithubDouble({ repos: [repoFixture] });
+
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Export fails on Safari',
+      fingerprint: 'export fails on safari',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'birdseed/app',
+      issueNumber: 244,
+      linkedById: userId,
+    });
+    const ivy = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Ivy Chen',
+      customerEmail: `ivy+${++seedCounter}+@fieldnote.example`,
+      channel: 'gmail',
+      body: 'export fails on safari',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: ivy,
+      messageText: 'export fails on safari',
+      channel: 'gmail',
+    });
+
+    // The pull request is open: nothing lands and nothing comments.
+    const before = await checkFlockLandings(t.db, github, connectors, {
+      organizationId: orgId,
+    });
+    expect(before.landed).not.toContain(flock.id);
+    expect(github.comments).toHaveLength(0);
+
+    // A faulted read waits for the next sweep instead of crashing it.
+    github.switches.failWith('down');
+    const faulted = await checkFlockLandings(t.db, github, connectors, {
+      organizationId: orgId,
+    });
+    expect(faulted.landed).not.toContain(flock.id);
+    github.switches.reset();
+
+    // The pull request merges: the flock lands, the issue hears about it
+    // exactly once, and the stored status records what the merge wrote.
+    repoFixture.pullRequests![0]!.state = 'merged';
+    const check = await checkFlockLandings(t.db, github, connectors, {
+      organizationId: orgId,
+    });
+    expect(check.landed).toContain(flock.id);
+    expect(check.notes).toBe(1);
+    expect(github.comments).toHaveLength(1);
+    const issue = await getFlockIssue(t.db, orgId, flock.id);
+    expect(issue?.issueStatus).toBe('shipped');
+  });
+
+  it('the checker-shipped flock still lands, and a linked issue with no pull request is unaffected (D-2)', async () => {
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
+    const repoFixture: GithubRepoFixture = {
+      repo: 'birdseed/app',
+      issues: [
+        {
+          repo: 'birdseed/app',
+          number: 250,
+          title: 'Upload limits drop',
+          state: 'open',
+          url: 'https://github.com/birdseed/app/issues/250',
+        },
+        {
+          repo: 'birdseed/app',
+          number: 260,
+          title: 'Dark mode flickers',
+          state: 'open',
+          url: 'https://github.com/birdseed/app/issues/260',
+        },
+      ],
+      pullRequests: [],
+    };
+    const github = createGithubDouble({ repos: [repoFixture] });
+
+    const shipped = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Upload limits drop',
+      fingerprint: 'upload limits drop',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: shipped.id,
+      repo: 'birdseed/app',
+      issueNumber: 250,
+      linkedById: userId,
+    });
+    const oss = await seedConversation(t, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      customerName: 'Ossie Ward',
+      customerEmail: `ossie+${++seedCounter}+@fieldnote.example`,
+      channel: 'gmail',
+      body: 'upload limits drop',
+    });
+    await autoJoinFlock(t.db, {
+      organizationId: orgId,
+      conversationId: oss,
+      messageText: 'upload limits drop',
+      channel: 'gmail',
+    });
+
+    const open = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Dark mode flickers',
+      fingerprint: 'dark mode flickers',
+    });
+    await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: open.id,
+      repo: 'birdseed/app',
+      issueNumber: 260,
+      linkedById: userId,
+    });
+    await updateFlockIssueStatus(t.db, {
+      organizationId: orgId,
+      flockId: shipped.id,
+      issueStatus: 'shipped',
+    });
+
+    // One sweep: the checker-shipped flock lands without any GitHub
+    // read; the flock whose issue has no pull request stays in the air.
+    const check = await checkFlockLandings(t.db, github, connectors, {
+      organizationId: orgId,
+    });
+    expect(check.landed).toContain(shipped.id);
+    expect(check.landed).not.toContain(open.id);
+    expect(github.comments).toHaveLength(1);
     expect(gmail.outbox).toHaveLength(1);
   });
 

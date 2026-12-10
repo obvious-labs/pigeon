@@ -99,6 +99,18 @@ interface PullRequestResponse {
   html_url: string;
 }
 
+/** One event from an issue's timeline; only cross-references matter here. */
+interface TimelineEvent {
+  event?: string;
+  source?: {
+    issue?: {
+      number?: number;
+      pull_request?: { url?: string };
+      repository_url?: string;
+    };
+  };
+}
+
 interface CommentResponse {
   id: number;
 }
@@ -164,7 +176,40 @@ export function createGithubApiConnector(options: GithubApiOptions): GithubConne
     };
   }
 
-  return { getIssue, commentOnIssue, getPullRequest };
+  async function findPullRequestForIssue(
+    repo: string,
+    issueNumber: number,
+  ): Promise<GithubPullRequest | null> {
+    // GitHub ties a pull request to its issue with a cross-reference
+    // event on the issue's timeline; the source's own number is the PR's
+    // (issues and pull requests share one numbering). Only same-repo
+    // references count — a foreign repo's number resolves to nothing
+    // here.
+    const timeline = await githubCall<TimelineEvent[]>(
+      options,
+      `/repos/${repoPath(repo)}/issues/${issueNumber}/timeline?per_page=100`,
+    );
+    if (!timeline.ok || !Array.isArray(timeline.data)) return null;
+    const repoSuffix = `/${repoPath(repo)}`.toLowerCase();
+    const candidates = timeline.data
+      .filter((item) => item.event === 'cross-referenced' && item.source?.issue?.pull_request)
+      .filter((item) =>
+        (item.source?.issue?.repository_url ?? '').toLowerCase().endsWith(repoSuffix),
+      )
+      .map((item) => item.source?.issue?.number)
+      .filter((number): number is number => typeof number === 'number')
+      .slice(0, 5);
+    let first: GithubPullRequest | null = null;
+    for (const prNumber of candidates) {
+      const pullRequest = await getPullRequest(repo, prNumber);
+      if (!pullRequest) continue;
+      if (pullRequest.state === 'merged') return pullRequest;
+      first ??= pullRequest;
+    }
+    return first;
+  }
+
+  return { getIssue, commentOnIssue, getPullRequest, findPullRequestForIssue };
 }
 
 interface IssueSearchItem {

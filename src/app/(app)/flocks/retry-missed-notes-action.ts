@@ -25,7 +25,7 @@ export async function retryMissedNotesAction(
     db,
     async (_db, organizationId) => ({
       gmail: await gmailConnectorForWorkspace(db, organizationId),
-      ...flockLiveConnectors().delivery,
+      ...(await flockLiveConnectors(db, organizationId)).delivery,
     }),
     {
       organizationId,
