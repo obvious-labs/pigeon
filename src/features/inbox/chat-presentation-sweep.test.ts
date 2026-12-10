@@ -16,6 +16,8 @@ const threadCss = readFileSync(
   'utf8',
 );
 const inboxCss = readFileSync('src/features/inbox/inbox.css', 'utf8');
+const draftCss = readFileSync('design/system/patterns/inbox/ami-draft/ami-draft.css', 'utf8');
+const checkedCss = readFileSync('design/system/patterns/inbox/ami-checked/ami-checked.css', 'utf8');
 
 describe('D-11: a chat row shows the first message once, on up to two lines', () => {
   it('wraps a solo subject on two lines and keeps snippet rows on one', () => {
@@ -39,6 +41,18 @@ describe("D-12: a row's chips share one wrapping row", () => {
 describe('D-18: a URL in a message is a link the bubble wraps', () => {
   it('keeps overflow-wrap on the link, inside the bubble', () => {
     expect(threadCss).toMatch(/\.pg-msg-body a\s*{[^}]*overflow-wrap:\s*anywhere/);
+  });
+
+  it('lets every surface quoting message words shrink and break (the Dec 10 drift walk)', () => {
+    // The handoff note quotes the visitor's message in its facts, on a
+    // flex row — its paragraph is a flex item that must be allowed to
+    // shrink below the URL's width and to break the run.
+    expect(inboxCss).toMatch(/\.pg-handoff-note p\s*{[^}]*min-width:\s*0/);
+    expect(inboxCss).toMatch(/\.pg-handoff-note p\s*{[^}]*overflow-wrap:\s*anywhere/);
+    // Ami's draft body and the checked-facts card carry the same words.
+    expect(draftCss).toMatch(/\.pg-draft-body\s*{[^}]*overflow-wrap:\s*anywhere/);
+    expect(checkedCss).toMatch(/\.pg-checked > div span\s*{[^}]*min-width:\s*0/);
+    expect(checkedCss).toMatch(/\.pg-checked > div span\s*{[^}]*overflow-wrap:\s*anywhere/);
   });
 });
 

@@ -29,3 +29,10 @@
 .pg-checked b {
   flex: 0 0 64px;
 }
+
+/* Same class as the handoff note's facts (D-18 drift): a checked fact can
+ * quote a URL, and the description column must shrink and break it. */
+.pg-checked > div span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,7 @@
 /**
  * Message-body linkification (the Dec 9 sweep, D-18): a URL in a message
- * is a link — rel="noopener nofollow", wrapped by the bubble's own
+ * is a link — target="_blank" with rel="noopener nofollow" (the Dec 10
+ * drift walk), wrapped by the bubble's own
  * `overflow-wrap: anywhere` — instead of plain text.
  *
  * Pure segmentation, no HTML: the renderer (ThreadMessage) turns the

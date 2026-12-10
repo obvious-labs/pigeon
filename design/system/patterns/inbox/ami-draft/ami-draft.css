@@ -28,6 +28,9 @@
   margin: 0;
   font: 400 15px / 1.6 var(--font-body);
   white-space: pre-wrap;
+  /* Same class as the handoff note's facts (D-18 drift): a draft can quote
+   * the visitor's URL verbatim, and an unbroken run must break. */
+  overflow-wrap: anywhere;
 }
 
 .pg-draft-act {
