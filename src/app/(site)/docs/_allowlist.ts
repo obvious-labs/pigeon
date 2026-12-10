@@ -12,6 +12,7 @@ export const DOCS_SITE_ALLOWLIST: readonly string[] = [
   'architecture.md',
   'self-hosting.md',
   'guides/adding-a-connector.md',
+  'reporting-a-bug.md',
   'build-lessons.md',
 ] as const;
 

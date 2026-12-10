@@ -85,6 +85,15 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
         "summary": ""
       },
       {
+        "title": "Reporting a bug",
+        "slug": [
+          "reporting-a-bug"
+        ],
+        "href": "/docs/reporting-a-bug",
+        "onSite": true,
+        "summary": "file a bug in the GitHub issues and how a fix reaches your workspace."
+      },
+      {
         "title": "Self-hosting",
         "slug": [
           "self-hosting"
@@ -229,6 +238,17 @@ export const DOCS_PAGES: DocsPage[] = [
               "kind": "link",
               "href": "/docs/guides/adding-a-connector",
               "text": "Adding a connector"
+            }
+          ],
+          [
+            {
+              "kind": "link",
+              "href": "/docs/reporting-a-bug",
+              "text": "Reporting a bug"
+            },
+            {
+              "kind": "text",
+              "text": ": file a bug in the GitHub issues and how a fix reaches your workspace."
             }
           ],
           [
@@ -3745,7 +3765,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " is the source of truth: every variable is validated there, with a comment. Preview and production refuse to boot without the four marked "
+            "text": " is the source of truth: every variable is validated there, with a comment. Preview and production refuse to boot without the two marked "
           },
           {
             "kind": "text",
@@ -3754,7 +3774,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": "."
+            "text": " (DB-2); Google OAuth is optional — unset, the sign-in screen hides its button and the omission is logged once at startup."
           }
         ]
       },
@@ -3861,6 +3881,20 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
+                "text": "EMAIL_FROM"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Sender identity on every outbound email (DB-1). Unset, the hosted address is used."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
                 "text": "GOOGLE_OAUTH_CLIENT_ID"
               },
               {
@@ -3870,21 +3904,12 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "code",
                 "text": "_SECRET"
-              },
-              {
-                "kind": "text",
-                "text": " "
-              },
-              {
-                "kind": "text",
-                "text": "boot",
-                "bold": true
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Google sign-in. Redirect URI: "
+                "text": "Optional (DB-2): Google sign-in. Unset, the Continue with Google button hides. Redirect URI: "
               },
               {
                 "kind": "code",
@@ -4443,6 +4468,57 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "heading",
         "level": 2,
+        "text": "You may not need to build it yourself",
+        "id": "you-may-not-need-to-build-it-yourself"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The easiest path can be to ask instead of build. Open an issue in the "
+          },
+          {
+            "kind": "link",
+            "href": "https://github.com/obvious-labs/pigeon/issues",
+            "text": "Pigeon repository"
+          },
+          {
+            "kind": "text",
+            "text": " describing the connector: what it should read and write, and how a workspace connects to it. Obvious’ code factory ("
+          },
+          {
+            "kind": "link",
+            "href": "https://www.obvious.ai",
+            "text": "obvious.ai"
+          },
+          {
+            "kind": "text",
+            "text": ") picks the issue up and auto-builds the connector, usually within a couple of hours. An admin reviews the result and approves it to main; pull the latest and the connector appears on your Connectors page. Not sure what to ask for, or want to talk it through first? "
+          },
+          {
+            "kind": "link",
+            "href": "https://join.slack.com/t/pigeon-sev1138/shared_invite/zt-4hqsuck2e-ghvdCD5bSdgm6JJaKeuT~A",
+            "text": "Join the Pigeon Slack community"
+          },
+          {
+            "kind": "text",
+            "text": " and start there."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Everything below stays the path for anyone who wants to build a connector by hand."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
         "text": "Before you write code",
         "id": "before-you-write-code"
       },
@@ -4527,6 +4603,94 @@ export const DOCS_PAGES: DocsPage[] = [
         "level": 2,
         "text": "The pieces",
         "id": "the-pieces"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The path every connector call takes, from the outside in:"
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": true,
+        "items": [
+          [
+            {
+              "kind": "text",
+              "text": "The provider’s service sits outside Pigeon: Gmail (with Resend carrying outgoing mail), Slack, the chat widget, Stripe and Notion for context, and GitHub for issue tracking. Sentry and Linear are not built yet."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Everything crosses one ingress at the edge: signed OAuth callbacks, HMAC-verified webhooks, the one-minute Gmail "
+            },
+            {
+              "kind": "code",
+              "text": "historyId"
+            },
+            {
+              "kind": "text",
+              "text": " sync, and the chat widget’s origin allow-list."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Below the edge, the adapter layer in "
+            },
+            {
+              "kind": "code",
+              "text": "src/integrations/<provider>/"
+            },
+            {
+              "kind": "text",
+              "text": " holds the per-workspace token and runs under the environment mode guard ("
+            },
+            {
+              "kind": "code",
+              "text": "emulated"
+            },
+            {
+              "kind": "text",
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "dev"
+            },
+            {
+              "kind": "text",
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "prod"
+            },
+            {
+              "kind": "text",
+              "text": ")."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Core consumes the adapter: the inbox and Ami, and the flocks and Return flight flows that use it."
+            }
+          ]
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Decision records 0008, 0018 and 0019 own the details of each tier."
+          }
+        ]
       },
       {
         "kind": "paragraph",
@@ -5264,6 +5428,157 @@ export const DOCS_PAGES: DocsPage[] = [
           {
             "kind": "text",
             "text": ". Note that the acceptance criteria pin some counts (for example \"Connectors 6 of 6\"), so a new connector changes what the criteria expect. Raise that in your issue."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": [
+      "reporting-a-bug"
+    ],
+    "repoPath": "docs/reporting-a-bug.md",
+    "title": "Reporting a bug",
+    "blocks": [
+      {
+        "kind": "heading",
+        "level": 1,
+        "text": "Reporting a bug",
+        "id": "reporting-a-bug"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Something in Pigeon not behaving the way this documentation says it should? File it in the "
+          },
+          {
+            "kind": "link",
+            "href": "https://github.com/obvious-labs/pigeon/issues",
+            "text": "Pigeon repository"
+          },
+          {
+            "kind": "text",
+            "text": " and the team takes it from there."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
+        "text": "Reporting a bug",
+        "id": "reporting-a-bug"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Open a new issue with:"
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": false,
+        "items": [
+          [
+            {
+              "kind": "text",
+              "text": "What you expected",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " to happen."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "What happened instead",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ", including any error message."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Steps to reproduce",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ", starting from a clean workspace when you can."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Your Pigeon version or how you deployed it",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ", for example the hosted service at trypigeon.app or a self-hosted deployment."
+            }
+          ]
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The more precise the steps, the faster the fix lands."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
+        "text": "Join the Pigeon Slack community",
+        "id": "join-the-pigeon-slack-community"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "link",
+            "href": "https://join.slack.com/t/pigeon-sev1138/shared_invite/zt-4hqsuck2e-ghvdCD5bSdgm6JJaKeuT~A",
+            "text": "Join the Pigeon Slack community"
+          },
+          {
+            "kind": "text",
+            "text": " to ask a question before filing, or to talk through what you are seeing with the people who maintain Pigeon."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
+        "text": "What happens to the fix",
+        "id": "what-happens-to-the-fix"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "When a bug is filed, Obvious’ code factory ("
+          },
+          {
+            "kind": "link",
+            "href": "https://www.obvious.ai",
+            "text": "obvious.ai"
+          },
+          {
+            "kind": "text",
+            "text": ") can auto-build the fix, usually within a couple of hours. An admin reviews the fix and merges it to main. Pull the latest and the fix is live in your workspace."
           }
         ]
       }
