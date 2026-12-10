@@ -423,7 +423,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     // W-3: the holding promise moves the thread to Needs a human, and no
     // draft is written for a hole Ami may not touch.
@@ -479,7 +479,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.messages[1]).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     // Ami did not sort: the chat is unsorted. W-3: the holding line is a
     // promise of a person, so the thread moves to Needs a human with the
@@ -605,7 +605,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(state.phase).toBe('person');
     expect(state.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     expect(row?.handoffReason).toBe('ami_stepped_back');
   });
@@ -629,7 +629,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-paused',
       text: 'How do I import my seed catalog?',
     });
-    expect(paused.messages.at(-1)?.body).toContain('a person will answer');
+    expect(paused.messages.at(-1)?.body).toContain('a person will follow up');
     expect(draftCalls).toBe(0);
 
     // W-30: a sort under the hole's floor drafts nothing in the chat either.
@@ -640,7 +640,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-floor',
       text: 'How do I export my seed catalog?',
     });
-    expect(underFloor.messages.at(-1)?.body).toContain('a person will answer');
+    expect(underFloor.messages.at(-1)?.body).toContain('a person will follow up');
 
     // W-29: a handed-off conversation stays with the person — a follow-up
     // from the visitor never hands the thread back to Ami.
@@ -711,7 +711,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(state.phase).toBe('person');
     expect(state.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     const row = await getConversation(db, orgId, state.conversationId);
     expect(row?.handoffReason).toBe('ami_stepped_back');
@@ -797,7 +797,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(held.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
 
     // The holding reply IS a handoff: the thread lands in Needs a human.

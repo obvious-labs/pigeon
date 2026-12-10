@@ -109,12 +109,12 @@ function defaultEmailConnector(): EmailConnector {
 /** Refusal copy for every unauthorized widget start (C-10). */
 export const NOT_SET_UP_COPY = 'This chat is not set up';
 
-/** Ami's holding line when the hole's leash is not Send (W-28). W-4: the
- *  promise names when a person answers — a promise without a when left the
- *  visitor waiting on nothing. The when is a standing product line, not a
- *  computed SLA: there is no schedule system to read yet. */
-const PERSON_REPLY_WHEN = 'within one business day';
-const HOLDING_LINE_COPY = `Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer ${PERSON_REPLY_WHEN}.`;
+/** Ami's holding line when the hole's leash is not Send (W-28). The words
+ *  are the conversation prototype's, word for word — the build owner
+ *  reverted PR #205's "answer within one business day" to the prototype's
+ *  open-ended "a person will follow up" (Dec 10). */
+const HOLDING_LINE_COPY =
+  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
 
 /** One chat message as the widget renders it, oldest first. */
 interface VisitorChatMessage {
