@@ -426,7 +426,12 @@ export function toHandoffNoteView(detail: ConversationDetail): HandoffNoteView |
     return null;
   }
   return {
-    eyebrow: AMI_COPY.handoffNoteFor(firstNameOf(detail.customer.name)),
+    // Retest defect 3: "Handoff note for Wren" names the person the note
+    // is ABOUT, not who it is FOR. The note is for the conversation's
+    // visitor — "Handoff note for Chat visitor 22ea2d45", or the visitor's
+    // name once a real one is known — so whoever picks up the thread
+    // reads who they are answering.
+    eyebrow: AMI_COPY.handoffNoteFor(replyAddresseeOf(detail.customer.name)),
     title: AMI_COPY.handoffNoteTitle,
     rule: handoff.theRule,
     facts: handoff.theFacts,

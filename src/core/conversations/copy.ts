@@ -8,6 +8,15 @@ import { formatSnoozedUntil } from './format';
 import { firstNameOf } from '@/core/shared/names';
 
 /**
+ * The reply-time promise the chat's holding line makes (W-3), worded once:
+ * the thread's line and the queue's promised-reply chip repeat the same
+ * words, so a visitor's chat and the team's row can never disagree
+ * (retest defect 4: the chip said "today" while the chat said "one
+ * business day").
+ */
+export const PERSON_REPLY_PROMISE = 'within one business day';
+
+/**
  * The queue's empty state for the hole-and-filter pairs the prototype does
  * not draw (#inbox-empty-queue draws only a pigeonhole on Needs you).
  */
@@ -186,7 +195,10 @@ export function promisedReplyChip(
   if (holdingReplySentAt === null || humanReplied) {
     return null;
   }
-  return 'Promised a reply today';
+  // Retest defect 4: the chat's holding line promises "within one business
+  // day" (PERSON_REPLY_PROMISE, worded once in this module); the chip now
+  // repeats the same words instead of its own "today".
+  return `Promised a reply ${PERSON_REPLY_PROMISE}`;
 }
 
 /** The muted label on Ami's holding reply in the thread (#inbox-done-reopen). */

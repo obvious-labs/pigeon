@@ -107,8 +107,10 @@ describe('the done notice (#inbox-done-reopen)', () => {
 
 describe('promisedReplyChip (#inbox-done-reopen)', () => {
   it('promises a reply today while the holding reply stands and no one has answered', () => {
+    // Retest defect 4: the chip repeats the chat's own promise words, so
+    // the visitor's chat and the team's row can never disagree.
     expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe(
-      'Promised a reply today',
+      'Promised a reply within one business day',
     );
   });
 

@@ -12,6 +12,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { chatSubjectFromText } from './subject';
+import { PERSON_REPLY_PROMISE } from './copy';
+import { HANDOFF_RULE_WORDS, handoffReasonFor } from '@/core/shared/handoff';
 import {
   addMessage,
   createAmiDraft,
@@ -113,7 +115,10 @@ export const NOT_SET_UP_COPY = 'This chat is not set up';
  *  promise names when a person answers — a promise without a when left the
  *  visitor waiting on nothing. The when is a standing product line, not a
  *  computed SLA: there is no schedule system to read yet. */
-const PERSON_REPLY_WHEN = 'within one business day';
+// The promise the holding line makes, worded once with the queue's
+// promised-reply chip (retest defect 4): the chat and the team's row say
+// the same words.
+const PERSON_REPLY_WHEN = PERSON_REPLY_PROMISE;
 const HOLDING_LINE_COPY = `Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer ${PERSON_REPLY_WHEN}.`;
 
 /** One chat message as the widget renders it, oldest first. */
@@ -282,6 +287,44 @@ export async function sendVisitorMessage(
   if (!hole) {
     throw new Error(`conversation ${conversationRow.id} names a missing pigeonhole`);
   }
+  // W-29/A-3 at the chat edge: prices, contracts and legal matters always
+  // go to a person, whatever the hole's leash says — the same deterministic
+  // guard email intake runs before Ami is ever asked (intake-handoff.ts).
+  // A visitor asking for a refund gets the handoff, never an ungated
+  // answer; the reason names the rule so the queue shows why.
+  const topicReason = handoffReasonFor({
+    subject: reread.subject ?? '',
+    latestIncomingBody: input.text,
+  });
+  if (topicReason) {
+    const handoffHole = await findNeedsHumanHole(db, input.organizationId);
+    if (handoffHole && reread.pigeonholeId !== handoffHole.id) {
+      await moveConversationState(db, {
+        organizationId: input.organizationId,
+        conversationId: reread.id,
+        pigeonholeId: handoffHole.id,
+        status: 'needs_you',
+        handoffReason: topicReason,
+      });
+      await upsertHandoffNote(db, {
+        organizationId: input.organizationId,
+        conversationId: reread.id,
+        theRule: HANDOFF_RULE_WORDS,
+        theFacts: [reread.subject ?? '', input.text]
+          .filter((part) => part.trim() !== '')
+          .join(' — ')
+          .slice(0, 2000),
+      });
+      await recordActivity(db, {
+        organizationId: input.organizationId,
+        conversationId: reread.id,
+        action: 'handed_off',
+        actorType: 'ami',
+        detail: `Moved to ${handoffHole.name}: prices, contracts and legal matters go to a person.`,
+      });
+      return readVisitorChat(db, input.organizationId, reread.id, input.visitorToken);
+    }
+  }
   // The leash (W-28) and the house rules (W-44) are read per message: Send
   // answers at once under the current rules, anything else holds with the
   // standing line.
@@ -422,11 +465,22 @@ async function fileHoldingReply(
     });
     // CK-4: the promise writes its note in the same transaction, so the
     // "handed to a human, with notes" stat counts this handoff too.
+    // Retest defect 2: the note names the rule it tripped — a
+    // price/contract/legal handoff carries the rule's own words, Ami's
+    // own step back the step-back words — and "The facts" carry the
+    // visitor's words, never a repeat of the cut-off subject.
+    const lastIncoming = prior.filter((row) => row.direction === 'incoming').at(-1);
+    const noteReason = handoffReasonFor({
+      subject: input.conversation.subject ?? '',
+      latestIncomingBody: lastIncoming?.body ?? null,
+    });
     await upsertHandoffNote(tx, {
       organizationId: input.organizationId,
       conversationId: input.conversation.id,
-      theRule: 'Ami promised a person would follow up; a person owes the reply.',
-      theFacts: input.conversation.subject ?? '',
+      theRule: noteReason
+        ? HANDOFF_RULE_WORDS
+        : 'Ami promised a person would follow up; a person owes the reply.',
+      theFacts: lastIncoming?.body ?? input.conversation.subject ?? '',
       holdingReplySentAt: new Date(),
       holdingReplyBody: HOLDING_LINE_COPY,
     });
@@ -565,8 +619,38 @@ async function replyWithinLeash(
     });
     return;
   }
-  // The reply and its log line commit together or not at all.
+  // AL-3: at Send the chat path keeps email's paper trail (W-22/W-28) —
+  // the draft, its grounding facts and the decision record commit with the
+  // send, and the sent body posts to the chat in the same transaction.
+  // The draft row lands 'sent' (not pending_send): the dispatch cron finds
+  // nothing due, so the reply goes out exactly once, here.
+  const confidence = input.conversation.sortConfidence ?? 60;
   await db.transaction(async (tx) => {
+    const created = await createAmiDraft(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversation.id,
+      body: text,
+    });
+    await createAmiFacts(tx, [
+      ...facts.map((fact) => ({
+        draftId: created.id,
+        source: fact.source,
+        text: fact.text,
+        ...(fact.sourceUrl ? { sourceUrl: fact.sourceUrl } : {}),
+      })),
+      ...(outcome.productHelpSteps ?? []).map((step) => ({
+        draftId: created.id,
+        source: PIGEON_DOCS_SOURCE,
+        text: step,
+        sourceUrl: PIGEON_DOCS_URL,
+      })),
+    ]);
+    await createAmiDecision(tx, {
+      draftId: created.id,
+      autonomy,
+      confidence,
+      actedOn: 'sent_alone',
+    });
     await addMessage(tx, {
       id: randomUUID(),
       conversationId: input.conversation.id,
@@ -583,6 +667,10 @@ async function replyWithinLeash(
       actorType: 'ami',
       detail: 'chat reply sent in the widget',
     });
+    await tx
+      .update(amiDraft)
+      .set({ status: 'sent', undoDeadline: new Date(), sentAt: new Date() })
+      .where(eq(amiDraft.id, created.id));
   });
 }
 

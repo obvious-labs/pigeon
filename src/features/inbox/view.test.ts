@@ -15,9 +15,44 @@ import {
   toDraftCardView,
   toEvidenceView,
   toLowConfidenceView,
+  toHandoffNoteView,
   toQueueRowView,
   toThreadMessageViews,
 } from './view';
+
+describe('toHandoffNoteView eyebrow (retest defect 3)', () => {
+  it('names the chat visitor, not the hole owner, in the eyebrow', () => {
+    const detail = {
+      customer: { name: 'Chat visitor 22ea2d45', email: null },
+      handoff: {
+        reason: 'ami_stepped_back',
+        theRule: 'Ami promised a person would follow up; a person owes the reply.',
+        theFacts: 'How do I import my seed catalog?',
+        worthKnowing: null,
+        suggestedTeammate: null,
+        loopIns: [],
+      },
+    } as unknown as ConversationDetail;
+    const view = toHandoffNoteView(detail);
+    expect(view?.eyebrow).toBe('Handoff note for Chat visitor 22ea2d45');
+  });
+
+  it("uses the visitor's real name once one is known", () => {
+    const detail = {
+      customer: { name: 'Nell Abara', email: 'nell@example.com' },
+      handoff: {
+        reason: 'contract_question',
+        theRule: 'Never draft or answer questions about prices, contracts, or legal matters.',
+        theFacts: 'What does renewal cost?',
+        worthKnowing: null,
+        suggestedTeammate: null,
+        loopIns: [],
+      },
+    } as unknown as ConversationDetail;
+    const view = toHandoffNoteView(detail);
+    expect(view?.eyebrow).toBe('Handoff note for Nell');
+  });
+});
 
 const NOW = new Date('2026-12-08T12:00:00Z');
 
