@@ -548,8 +548,8 @@ describe('connectors page (W-50..W-59)', () => {
     const data = await loadConnectorsPageData(db.db, orgId, userId);
     // The page passes isDeployedEnv(appEnv); these pass the flag directly
     // because CI's own appEnv resolves emulated.
-    const gmail = buildConnectorsView(data, new Date(), true).groups
-      .flatMap((group) => group.cards)
+    const gmail = buildConnectorsView(data, new Date(), true)
+      .groups.flatMap((group) => group.cards)
       .find((card) => card.kind === 'gmail');
     expect(gmail?.state).toBe('needs_attention');
 
@@ -559,8 +559,8 @@ describe('connectors page (W-50..W-59)', () => {
       .set({ accessToken: 'stored-token' })
       .where(and(eq(connector.organizationId, orgId), eq(connector.kind, 'gmail')));
     const fixed = await loadConnectorsPageData(db.db, orgId, userId);
-    const gmailFixed = buildConnectorsView(fixed, new Date(), true).groups
-      .flatMap((group) => group.cards)
+    const gmailFixed = buildConnectorsView(fixed, new Date(), true)
+      .groups.flatMap((group) => group.cards)
       .find((card) => card.kind === 'gmail');
     expect(gmailFixed?.state).toBe('connected');
   });
@@ -573,8 +573,8 @@ describe('connectors page (W-50..W-59)', () => {
     const orgId = org[0]!.id;
     await seedConnectorRow(db, orgId, 'gmail', { state: 'connected' });
     const data = await loadConnectorsPageData(db.db, orgId, userId);
-    const gmail = buildConnectorsView(data, new Date(), true).groups
-      .flatMap((group) => group.cards)
+    const gmail = buildConnectorsView(data, new Date(), true)
+      .groups.flatMap((group) => group.cards)
       .find((card) => card.kind === 'gmail');
     expect(gmail?.state).toBe('connected');
   });

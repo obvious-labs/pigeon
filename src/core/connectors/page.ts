@@ -5,7 +5,6 @@
  */
 import type { PageDataInput, ConnectorRowInput } from './view';
 import { NEST_ITEMS, nestLeaderLine } from './copy';
-import { resolveAdapterMode } from '@/integrations/modes';
 import {
   countConnectorVotes,
   listConnectorsForPage,

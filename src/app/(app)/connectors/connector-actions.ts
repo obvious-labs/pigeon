@@ -16,7 +16,7 @@ import {
   actionOk,
   type ActionResult,
 } from '@/core/shared/action-result';
-import { isValidSupportAddress, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
+import { SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
 import {
   connectChatWidget,
   connectNotion,
@@ -34,6 +34,9 @@ import { CONNECTOR_KINDS } from '@/core/shared/enums';
 import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
 import { getEnv } from '@/env';
+
+/** The address schema setup step 1 parses with (OD10-10) — one rule, both edges. */
+const SupportAddressInput = z.string().email();
 
 /**
  * What a connector action carries in its data slot: a status line only. A
@@ -109,7 +112,10 @@ export async function connectGmailWithAddressAction(
   const { db, organizationId } = await writableContext();
   const env = getEnv();
   const address = String(formData.get('address') ?? '');
-  if (!isValidSupportAddress(address)) {
+  // Zod first (OD10-10): the same address schema setup step 1 parses with —
+  // a malformed address is refused before anything opens, the sentence
+  // goes back to the field, and the refusal is logged without the address.
+  if (!SupportAddressInput.safeParse(address).success) {
     return actionFailLogged(SUPPORT_ADDRESS_ERROR, {
       event: 'gmail_connect',
       reason: 'invalid_address',

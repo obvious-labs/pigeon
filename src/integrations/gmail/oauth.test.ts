@@ -87,8 +87,7 @@ describe('signed OAuth state', () => {
     // must catch it, the same as any other tamper.
     const parts = state.split('.');
     const tampered = [...parts];
-    tampered[3] =
-      tampered[3]!.slice(0, -1) + (tampered[3]!.endsWith('A') ? 'B' : 'A');
+    tampered[3] = tampered[3]!.slice(0, -1) + (tampered[3]!.endsWith('A') ? 'B' : 'A');
     expect(() => verifyGmailState(tampered.join('.'), SECRET)).toThrow(
       'OAuth state signature mismatch.',
     );

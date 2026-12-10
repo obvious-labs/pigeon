@@ -368,10 +368,7 @@ const TYPED_ADDRESS_PARAM = 'address';
  * — the same shape the wizard's own moves use (CK-2) — so the re-render is
  * still a replay, and the page pins step 1 while the error shows on it.
  */
-export function consentRefusalUrl(input: {
-  replay: boolean;
-  typedAddress?: string;
-}): string {
+function consentRefusalUrl(input: { replay: boolean; typedAddress?: string }): string {
   const params = new URLSearchParams({ step: '1' });
   if (input.replay) {
     params.set('replay', '1');

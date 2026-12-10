@@ -24,11 +24,7 @@ export interface ConnectorStateRow {
   lastSyncedAt?: Date | null;
 }
 
-export type HonestConnectorState =
-  | 'connected'
-  | 'needs_attention'
-  | 'refused'
-  | 'not_connected';
+export type HonestConnectorState = 'connected' | 'needs_attention' | 'refused' | 'not_connected';
 
 /**
  * The state a connected row may honestly claim. In a deployed environment
@@ -58,4 +54,15 @@ export function honestConnectorState(
   if (row.state === 'needs_attention') return 'needs_attention';
   if (row.state === 'refused') return 'refused';
   return 'not_connected';
+}
+
+/**
+ * The deployed check the state rule needs, as a layer-neutral pure function:
+ * UI and core files cannot import the integrations mode resolver (the
+ * boundary rule), so the flag's source lives beside the rule it feeds.
+ * True for preview and production — the environments where a connected
+ * row must be backed by a real credential.
+ */
+export function isDeployedAppEnv(appEnv: string): boolean {
+  return appEnv === 'preview' || appEnv === 'production';
 }

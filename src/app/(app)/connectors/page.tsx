@@ -30,7 +30,7 @@ import { buildConnectorsView, stateChip } from '@/core/connectors/view';
 import { connectIncompleteWords } from '@/core/shared/error-words';
 import type { ConnectorCardState } from '@/core/connectors/copy';
 import { getEnv } from '@/env';
-import { isDeployedEnv } from '@/integrations/modes';
+import { isDeployedAppEnv } from '@/core/shared/connector-state';
 
 export const metadata: Metadata = { title: 'Connectors' };
 
@@ -63,7 +63,7 @@ export default async function ConnectorsPage({
   const data = await loadConnectorsPageData(db, organizationId, userId);
   // Item 4: the honest-state rule is mode-aware — in a deployed environment
   // a connected Gmail card must be backed by the token the sync selects on.
-  const view = buildConnectorsView(data, new Date(), isDeployedEnv(getEnv().appEnv));
+  const view = buildConnectorsView(data, new Date(), isDeployedAppEnv(getEnv().appEnv));
   const { connect, reason } = await searchParams;
   const flag = typeof connect === 'string' ? CONNECT_FLAGS[connect] : undefined;
   // The Slack callback names its failing step (the GitHub flow's reason-code
