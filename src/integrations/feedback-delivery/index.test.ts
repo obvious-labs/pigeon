@@ -28,6 +28,25 @@ describe('createFeedbackDelivery', () => {
 });
 
 describe('createRealFeedbackDelivery', () => {
+  it('skips the GitHub issue when the destination repo is unset (todo_UrUPmVH0)', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const delivery = createRealFeedbackDelivery({
+        githubAppId: '12345',
+        githubPrivateKey: 'key',
+      });
+      const result = await delivery.createFeedbackIssue(note);
+      expect(result).toEqual({
+        ok: false,
+        reason: 'The feedback issue repo is not configured.',
+        skipped: true,
+      });
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('skips Slack and logs when the webhook URL is unset', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {

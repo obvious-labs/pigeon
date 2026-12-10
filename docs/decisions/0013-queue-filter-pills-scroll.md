@@ -1,6 +1,6 @@
 # 0013: queue filter pills scroll in one row, never wrap
 
-**Status:** accepted December 8, 2026, decided by build owner Ashley Tomblin via chat.
+**Status:** accepted December 8, 2026, decided by the build owner via chat.
 
 **Context:** The prototype's `.pg-queue-pills` rule wrapped the show filters onto a second line when the queue column was narrow; the orphaned Done pill was never a deliberate design, and the build owner saw it and rejected it.
 

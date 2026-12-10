@@ -6,6 +6,7 @@ import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { Marker } from '@design/components/Marker';
 import { Toast } from '@design/components/Toast';
+import { autonomyLabel, isReservedHoleAutonomy } from '@/core/ami/settings';
 import type { PigeonholeRowView, PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 import { PigeonholeDialog } from './PigeonholeDialog';
 import { useSavedPigeonholeToast } from './useSavedPigeonholeToast';
@@ -48,30 +49,41 @@ export function PigeonholeTable({
       {saved ? <Toast>Pigeonhole saved: {saved}</Toast> : null}
       <Card>
         <div className="pigeonhole-settings-table">
-          {holes.map((hole) => (
-            <button
-              key={hole.id}
-              type="button"
-              className="pigeonhole-settings-row"
-              aria-label={`Edit ${hole.name}`}
-              onClick={() => setDialog(hole)}
-            >
-              <span className="pigeonhole-settings-marker">
-                <Marker kind={hole.marker} />
-              </span>
-              <span className="pigeonhole-settings-name-desc">
-                <span className="pigeonhole-settings-name">{hole.name}</span>
-                <span className="pigeonhole-settings-desc">{hole.description}</span>
-              </span>
-              <span className="pigeonhole-settings-goes">
-                <span className="pg-t-meta">Goes to</span>
-                <span className="pigeonhole-settings-owner">{hole.goesTo}</span>
-              </span>
-              <span className="pigeonhole-settings-chip">
-                <Chip tone={autonomyTone(hole.autonomy)}>{hole.autonomy}</Chip>
-              </span>
-            </button>
-          ))}
+          {holes.map((hole) => {
+            // A-11: the chip word for a reserved behavior comes from the
+            // hole's own raw value — the same value the server's
+            // ReservedAutonomyError refusal reads — never a display string
+            // that could drift from the server's truth.
+            const reservedChipLabel = isReservedHoleAutonomy(hole.autonomyValue)
+              ? autonomyLabel(hole.autonomyValue)
+              : null;
+            return (
+              <button
+                key={hole.id}
+                type="button"
+                className="pigeonhole-settings-row"
+                aria-label={`Edit ${hole.name}`}
+                onClick={() => setDialog(hole)}
+              >
+                <span className="pigeonhole-settings-marker">
+                  <Marker kind={hole.marker} />
+                </span>
+                <span className="pigeonhole-settings-name-desc">
+                  <span className="pigeonhole-settings-name">{hole.name}</span>
+                  <span className="pigeonhole-settings-desc">{hole.description}</span>
+                </span>
+                <span className="pigeonhole-settings-goes">
+                  <span className="pg-t-meta">Goes to</span>
+                  <span className="pigeonhole-settings-owner">{hole.goesTo}</span>
+                </span>
+                <span className="pigeonhole-settings-chip">
+                  <Chip tone={autonomyTone(reservedChipLabel ?? hole.autonomy)}>
+                    {reservedChipLabel ?? hole.autonomy}
+                  </Chip>
+                </span>
+              </button>
+            );
+          })}
           <button
             type="button"
             className="pigeonhole-settings-row pigeonhole-settings-add"

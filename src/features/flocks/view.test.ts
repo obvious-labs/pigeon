@@ -1,31 +1,53 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrivalCounts, flockUpdateLine, memberVia, sinceChipWord } from './view';
+import { arrivalCounts, arrivalDayLabels, flockUpdateLine, memberVia, sinceChipWord } from './view';
 
 /**
- * The UTC rule (core/conversations/format.ts, core/shared/dates.ts): all
- * calendar work is explicit UTC, because day boundaries and day names must
- * not shift with the server's zone. These tests pin instants whose UTC
- * calendar day differs from the America/New_York day, so a formatter that
- * reads local time fails them (run the suite with TZ=America/New_York to
- * see the difference; on a UTC machine the unfixed code passes silently).
+ * The UTC rule (core/conversations/format.ts, core/shared/dates.ts): calendar
+ * work elsewhere is explicit UTC. U-16 carves out the Flocks day labels:
+ * they resolve in the workspace's zone, so a label never names a day that
+ * has not happened where the person is. These tests pin instants whose UTC
+ * calendar day differs from the America/New_York day — the evening-in-America
+ * case (UTC already Thursday, Eastern still Wednesday).
  */
 
 // A UTC Monday 02:00 that is Sunday 21:00 in New York.
 const MONDAY_0200Z = new Date('2026-12-07T02:00:00Z');
-// A UTC Thursday 02:00 that is Wednesday 21:00 in New York.
-const THURSDAY_0200Z = new Date('2026-12-03T02:00:00Z');
 // A UTC Nov 23 00:30 that is Nov 22 19:30 in New York.
 const NOV23_0030Z = new Date('2026-11-23T00:30:00Z');
 const TUESDAY_NOONZ = new Date('2026-12-08T12:00:00Z');
 
 describe('sinceChipWord', () => {
-  it('names the UTC weekday inside the week, not the server-zone weekday', () => {
-    expect(sinceChipWord(THURSDAY_0200Z, TUESDAY_NOONZ)).toBe('Thursday');
+  // U-16: the flock card's "Started" chip resolves in the workspace's
+  // zone, not UTC. This instant is UTC Thursday 02:00 but Wednesday
+  // 21:00 in New York — the evening-in-America case: a UTC calculation
+  // names Thursday, a day that has not happened yet there.
+  const THURSDAY_0200Z = new Date('2026-12-03T02:00:00Z');
+  // Saturday 21:00 New York on Nov 28, so the chip falls in the weekday range.
+  const SUNDAY_0200Z = new Date('2026-11-29T02:00:00Z');
+
+  it('names the workspace-zone weekday, not the UTC weekday', () => {
+    expect(sinceChipWord(SUNDAY_0200Z, THURSDAY_0200Z, 'America/New_York')).toBe('Saturday');
   });
 
-  it('formats the UTC month-day for older dates, not the server-zone date', () => {
-    expect(sinceChipWord(NOV23_0030Z, TUESDAY_NOONZ)).toBe('Nov 23');
+  it('never names a day that has not happened in the workspace zone', () => {
+    // Created "now", late Wednesday Eastern: the label must read Wednesday.
+    expect(sinceChipWord(THURSDAY_0200Z, THURSDAY_0200Z, 'America/New_York')).toBe('Wednesday');
+  });
+
+  it('reads yesterday from the workspace-zone calendar', () => {
+    const now = new Date('2026-12-03T02:00:00Z');
+    const aDayBefore = new Date('2026-12-02T02:00:00Z'); // Tuesday 21:00 New York.
+    expect(sinceChipWord(aDayBefore, now, 'America/New_York')).toBe('yesterday');
+  });
+
+  it('still pins an explicit UTC call to the UTC weekday', () => {
+    expect(sinceChipWord(SUNDAY_0200Z, THURSDAY_0200Z, 'UTC')).toBe('Sunday');
+  });
+
+  it('formats the workspace-zone month-day for older dates', () => {
+    // Nov 23 00:30Z is Nov 22 in New York.
+    expect(sinceChipWord(NOV23_0030Z, TUESDAY_NOONZ, 'America/New_York')).toBe('Nov 22');
   });
 });
 
@@ -40,6 +62,27 @@ describe('arrivalCounts', () => {
     // 02:00Z on Dec 8 is Dec 7 in New York: the local-time copy counts it
     // on the previous bar.
     expect(arrivalCounts([new Date('2026-12-08T02:00:00Z')], TUESDAY_NOONZ)).toEqual([0, 0, 0, 1]);
+  });
+});
+
+describe('arrivalDayLabels', () => {
+  it('labels today in the workspace zone, not UTC (U-16 evening-in-America)', () => {
+    // 02:00Z Thursday Dec 3 is 21:00 Wednesday Dec 2 in New York.
+    const now = new Date('2026-12-03T02:00:00Z');
+    const labels = arrivalDayLabels(now, 'America/New_York');
+    expect(labels.map((label) => label.short)).toEqual(['Sun', 'Mon', 'Tue', 'Wed']);
+    expect(labels[3]).toMatchObject({ short: 'Wed', full: 'Wednesday', today: true });
+  });
+
+  it('marks only the last bar as today, in full-name aria form', () => {
+    const now = new Date('2026-12-08T12:00:00Z'); // Tuesday noon UTC.
+    const labels = arrivalDayLabels(now, 'UTC');
+    expect(labels.map((label) => `${label.full}${label.today ? ', so far' : ''}`)).toEqual([
+      'Saturday',
+      'Sunday',
+      'Monday',
+      'Tuesday, so far',
+    ]);
   });
 });
 

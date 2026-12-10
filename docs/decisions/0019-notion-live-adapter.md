@@ -1,6 +1,6 @@
 # 0019: The live Notion adapter
 
-**Status:** accepted 2026-12-09 (Ashley Tomblin, build owner, "I want Notion to work")
+**Status:** accepted 2026-12-09 (the build owner, "I want Notion to work")
 
 **Decision:** Connect Notion runs the real OAuth flow wherever the app's credentials are set (`NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET`): the connect start hands the browser to Notion's authorization page with a signed, workspace-bound state (the GitHub flow's anti-forgery scheme), the callback at `/api/connectors/notion/callback` verifies the state, exchanges the code, counts the pages shared with the integration through Notion's search endpoint (page size capped, cursor pagination walked), and stores the token per workspace. The adapter is read-only — W-55's own words: Pigeon never changes anything in Notion. The card's scope line shows the page count and the last-synced time, stamped at connect and refreshed by sync.
 

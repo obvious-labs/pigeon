@@ -28,7 +28,7 @@ import {
   updateFlockIssueStatus,
 } from '@/data-access/flocks';
 import { listMessages } from '@/data-access/inbox';
-import { createEmailDouble } from '@/emulated/email-double';
+import { createGmailDouble } from '@/emulated/gmail-double';
 import { createGithubDouble } from '@/emulated/github-double';
 import { createSlackDouble } from '@/emulated/slack-double';
 import {
@@ -362,9 +362,9 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
   });
 
   it('lands a flock and sends one personal note per person, nobody twice (K-9)', async () => {
-    const email = createEmailDouble();
+    const gmail = createGmailDouble();
     const slack = createSlackDouble();
-    const connectors: FlockDeliveryConnectors = { email, slack };
+    const connectors: FlockDeliveryConnectors = { gmail, slack };
     const github = createGithubDouble();
 
     const flock = await createFlock(t.db, {
@@ -420,8 +420,8 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(result.failed).toBe(0);
     }
     // One email per email person, one Slack reply per Slack person.
-    expect(email.outbox).toHaveLength(1);
-    expect(email.outbox[0]!.to).toContain('nell+');
+    expect(gmail.outbox).toHaveLength(1);
+    expect(gmail.outbox[0]!.to).toContain('nell+');
     expect(slack.outbox).toHaveLength(1);
     expect(slack.outbox[0]!.threadId).toBe('T1.thread1');
 
@@ -431,13 +431,13 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       flockId: flock.id,
     });
     expect(again.ok).toBe(false);
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
     expect(slack.outbox).toHaveLength(1);
   });
 
   it('lands silently when Return flight is switched off (K-10)', async () => {
-    const email = createEmailDouble();
-    const connectors: FlockDeliveryConnectors = { email };
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
     const flock = await createFlock(t.db, {
       organizationId: orgId,
       title: 'Export stalls on big workspaces',
@@ -471,12 +471,12 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     if (result.ok) {
       expect(result.told).toBe(0);
     }
-    expect(email.outbox).toHaveLength(0);
+    expect(gmail.outbox).toHaveLength(0);
   });
 
   it('counts partial deliveries when a channel has no connector (K-11)', async () => {
-    const email = createEmailDouble();
-    const connectors: FlockDeliveryConnectors = { email }; // no Slack connector
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail }; // no Slack connector
     const github = createGithubDouble();
     const flock = await createFlock(t.db, {
       organizationId: orgId,
@@ -533,12 +533,12 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(result.failed).toBe(1);
       expect(result.notes.find((note) => !note.delivered)?.reason).toBeTruthy();
     }
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
   });
 
   it('records a named failure per note and retries when the provider is down (K-11 fault path)', async () => {
-    const email = createEmailDouble();
-    const connectors: FlockDeliveryConnectors = { email }; // no Slack connector
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail }; // no Slack connector
     const github = createGithubDouble();
     const flock = await createFlock(t.db, {
       organizationId: orgId,
@@ -584,7 +584,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     });
 
     // The checker's lever (decision 0010): the email provider is down.
-    email.switches.failWith('down');
+    gmail.switches.failWith('down');
 
     // A thrown fault is not a crash: the landing completes, every person
     // gets a ledger row, and the failures are named.
@@ -614,7 +614,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     expect(missed).toHaveLength(2);
 
     // The provider comes back: the retry re-lands the failed notes only.
-    email.switches.reset();
+    gmail.switches.reset();
     const retry = await retryMissedReturnFlightNotes(t.db, connectors, {
       organizationId: orgId,
       flockId: flock.id,
@@ -624,7 +624,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(retry.sent).toBe(1); // Nell, on the recovered email provider
       expect(retry.failed).toBe(1); // Viktor, still no Slack connector
     }
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
     const afterRetry = await getReturnFlight(t.db, orgId, flock.id);
     expect(afterRetry?.outcome).toBe('partial');
     expect(afterRetry?.failedCount).toBe(1);
@@ -632,7 +632,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     // Viktor's channel connects: the last missed note goes out and the
     // flock's outcome becomes the fully-landed one.
     const slack = createSlackDouble();
-    const retryConnectors: FlockDeliveryConnectors = { email, slack };
+    const retryConnectors: FlockDeliveryConnectors = { gmail, slack };
     const final = await retryMissedReturnFlightNotes(t.db, retryConnectors, {
       organizationId: orgId,
       flockId: flock.id,
@@ -652,8 +652,8 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
   });
 
   it('the landing check lands every shipped flock and counts its notes (K-9)', async () => {
-    const email = createEmailDouble();
-    const connectors: FlockDeliveryConnectors = { email };
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
     const github = createGithubDouble();
 
     const flock = await createFlock(t.db, {
@@ -696,14 +696,14 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     expect(check.landed).toContain(flock.id);
     expect(check.notes).toBe(1);
     expect(check.failed).toBe(0);
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
 
     // A second run lands nothing again: idempotent.
     const second = await checkFlockLandings(t.db, github, connectors, {
       organizationId: orgId,
     });
     expect(second.landed).not.toContain(flock.id);
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
   });
 
   it('makes a flock from a hunch with its members (K-2)', async () => {
@@ -833,8 +833,8 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
   });
 
   it('retries only the missed notes, once each (K-11)', async () => {
-    const email = createEmailDouble();
-    const connectors: FlockDeliveryConnectors = { email }; // no Slack connector
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail }; // no Slack connector
     const github = createGithubDouble();
 
     const flock = await createFlock(t.db, {
@@ -899,7 +899,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     // The workspace connects Slack, then the retry sends once more, only
     // to the person who was missed.
     const slack = createSlackDouble();
-    const retryConnectors: FlockDeliveryConnectors = { email, slack };
+    const retryConnectors: FlockDeliveryConnectors = { gmail, slack };
     const retry = await retryMissedReturnFlightNotes(t.db, retryConnectors, {
       organizationId: orgId,
       flockId: flock.id,
@@ -911,7 +911,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     }
     // Nell (already told) gets no second email: the retry went to Viktor
     // on Slack, so the email outbox is unchanged.
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
     // Viktor's missed note went out on his Slack thread.
     expect(slack.outbox).toHaveLength(1);
     expect(slack.outbox[0]!.threadId).toBe('T1.thread3');
@@ -927,13 +927,13 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     if (again.ok) {
       expect(again.sent).toBe(0);
     }
-    expect(email.outbox).toHaveLength(1);
+    expect(gmail.outbox).toHaveLength(1);
     expect(slack.outbox).toHaveLength(1);
   });
 
   it('writes the flock update into each customer thread and the card history (K-12)', async () => {
-    const email = createEmailDouble();
-    const connectors: FlockDeliveryConnectors = { email };
+    const gmail = createGmailDouble();
+    const connectors: FlockDeliveryConnectors = { gmail };
     const flock = await createFlock(t.db, {
       organizationId: orgId,
       title: 'Dark mode, please',
@@ -1049,6 +1049,93 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(joined).toBeUndefined();
       const members = await listFlockMembers(t.db, tapOrgId, flock.id);
       expect(members).toHaveLength(0);
+    });
+
+    it('refuses to make a flock from a hunch that sampled only starter taps (todo_raGWGBlU)', async () => {
+      // The live defect's shape: a hunch raised before the clustering
+      // excluded taps, whose sample is five chat visitors who each tapped
+      // the starter and wrote nothing. raiseHunch is the direct seam,
+      // so the test builds that hunch through it and asks for the flock.
+      const tapConversationIds: string[] = [];
+      for (let n = 11; n <= 15; n += 1) {
+        tapConversationIds.push(await seedStarterTap(n));
+      }
+      const raised = await raiseHunch(t.db, {
+        organizationId: tapOrgId,
+        messageTexts: tapConversationIds.map(() => TAPPED_STARTER),
+        distinctCustomers: 5,
+        conversationIds: tapConversationIds,
+      });
+      expect(raised.raised).toBe(true);
+
+      const made = await makeFlockFromHunch(t.db, {
+        organizationId: tapOrgId,
+        hunchId: raised.hunchId!,
+      });
+      expect(made.ok).toBe(false);
+      if (!made.ok) {
+        expect(made.reason).toBe('starter_taps_only');
+      }
+      // Nothing was built: no flock row, no members, and the hunch is
+      // still open, untouched by the refused action.
+      const openAfter = await listOpenHunches(t.db, tapOrgId);
+      const hunchAfter = openAfter.find((hunch) => hunch.id === raised.hunchId);
+      expect(hunchAfter).toBeTruthy();
+      expect(hunchAfter!.flockId).toBeNull();
+    });
+
+    it("builds a mixed hunch's flock from the written evidence alone (todo_raGWGBlU)", async () => {
+      // What the code can distinguish is per conversation: a
+      // conversation holds the flock only if something written (not a
+      // tapped starter) was said in it. Two written reports and two
+      // tap-only chats raise nothing, but the hunch raised directly from
+      // all four must keep the written two and drop the taps.
+      const writtenOrg = await t.db.insert(organization).values(buildOrganization()).returning();
+      const writtenOrgId = writtenOrg[0]!.id;
+      const writtenHole = await t.db
+        .insert(pigeonhole)
+        .values(buildPigeonhole({ organizationId: writtenOrgId }))
+        .returning();
+      const writtenConversationIds: string[] = [];
+      for (const name of ['Ada Lin', 'Marco Diaz', 'Selin Aksoy']) {
+        writtenConversationIds.push(
+          await seedConversation(t, {
+            organizationId: writtenOrgId,
+            pigeonholeId: writtenHole[0]!.id,
+            customerName: name,
+            customerEmail: `${name.split(' ')[0]!.toLowerCase()}-written@walkthrough.example`,
+            channel: 'gmail',
+            body: 'I have a question about billing',
+          }),
+        );
+      }
+      for (let n = 16; n <= 17; n += 1) {
+        writtenConversationIds.push(await seedStarterTap(n));
+      }
+      const raised = await raiseHunch(t.db, {
+        organizationId: writtenOrgId,
+        messageTexts: writtenConversationIds.map(() => TAPPED_STARTER),
+        distinctCustomers: 3,
+        conversationIds: writtenConversationIds,
+      });
+      expect(raised.raised).toBe(true);
+
+      const made = await makeFlockFromHunch(t.db, {
+        organizationId: writtenOrgId,
+        hunchId: raised.hunchId!,
+      });
+      expect(made.ok).toBe(true);
+      if (made.ok) {
+        // Three people, all from written conversations; the tap-only
+        // visitors were never asked to join.
+        expect(made.people).toBe(3);
+        const flockMembers = await listFlockMembers(t.db, writtenOrgId, made.flockId);
+        expect(flockMembers.map((member) => member.customerName).sort()).toEqual([
+          'Ada Lin',
+          'Marco Diaz',
+          'Selin Aksoy',
+        ]);
+      }
     });
 
     it('counts only the written messages when taps and real reports mix', async () => {

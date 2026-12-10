@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { getEnv } from '@/env';
 import './site.css';
 
 export const metadata: Metadata = {
@@ -23,16 +24,14 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       {children}
       {/* Dogfooding (todo_zapZGUtF): the build owner's own widget launcher,
       the line buildWidgetSnippet hands customers — same src, same
-      attributes, async and non-blocking. Key is the Trypigeon workspace's
-      chat_widget connector (created via the connector's normal connect
-      flow), so dogfood chats land in the team's own workspace, not the
-      Bird Seed demo. Site group only; the app, auth and /widget pages
-      never load it. See docs/BUILD-NOTES.md. */}
-      <script
-        src="https://trypigeon.app/widget.js"
-        data-key="dc0bfbac0aaf4ee28ba8a23d65bd1d4d"
-        async
-      />
+      attributes, async and non-blocking. Rendered only when SITE_WIDGET_KEY
+      is set (todo_UrUPmVH0): the hosted project sets it to the Trypigeon
+      workspace's chat_widget connector key, and every other deployment —
+      forks, localhost, previews — loads no widget. Site group only; the
+      app, auth and /widget pages never load it. See docs/BUILD-NOTES.md. */}
+      {getEnv().siteWidgetKey && (
+        <script src="https://trypigeon.app/widget.js" data-key={getEnv().siteWidgetKey} async />
+      )}
     </div>
   );
 }

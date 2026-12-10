@@ -23,6 +23,7 @@ import {
   updateFlockIssueStatus,
 } from '@/data-access/flocks';
 import { findSlackThreadForConversation } from '@/data-access/slack-intake';
+import { getFirstIncomingRoute } from '@/data-access/drafts';
 import type { AnyDb } from '@/data-access/types';
 import { githubConnectorForWorkspace } from './connectors';
 import { getEnv } from '@/env';
@@ -30,19 +31,40 @@ import { AdapterFaultError } from '@/integrations/faults';
 import { returnFlightEmailSubject } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
 import type { SlackConnector } from '@/integrations/slack/types';
-import type { EmailConnector } from '@/integrations/email/types';
-import { PIGEON_SENDER } from '@/emails/pigeon';
+import type { GmailConnector } from '@/integrations/gmail/types';
 
 /**
  * The delivery seams the landing flow sends through (decision 0008). Each
  * is optional: a workspace may have only some connectors live, and a note
  * to a person whose channel has no connector is the K-11 partial case.
+ * Email notes go through the workspace's Gmail connector (E-1) — the same
+ * seam Ami's sends use — never through Pigeon's own sender.
  */
 export interface FlockDeliveryConnectors {
   slack?: SlackConnector;
-  /** Email carries both Gmail and chat notes: the chat widget has no
-   * send method (decision 0008), so a chat note goes by email. */
-  email?: EmailConnector;
+  /** Carries both Gmail-channel and chat notes: the chat widget has no
+   * send method (decision 0008), so a chat note leaves the workspace's
+   * own mailbox as a threadless message. */
+  gmail?: GmailConnector;
+}
+
+/**
+ * The connectors a landing send dispatches through: a fixed set (tests,
+ * one workspace's action) or a per-organization builder (the landing cron,
+ * which serves every workspace's own stored Gmail consent token — the same
+ * shape the catch-all Ami dispatch uses).
+ */
+export type FlockDeliveryProvider =
+  | FlockDeliveryConnectors
+  | ((db: AnyDb, organizationId: string) => Promise<FlockDeliveryConnectors>);
+
+/** The fixed set a test or single-workspace edge passed, or the builder's answer. */
+async function deliveryFor(
+  provider: FlockDeliveryProvider,
+  db: AnyDb,
+  organizationId: string,
+): Promise<FlockDeliveryConnectors> {
+  return typeof provider === 'function' ? provider(db, organizationId) : provider;
 }
 
 /** The note one person gets when the flock lands (K-9). */
@@ -81,8 +103,11 @@ function deliveryFailureReason(error: unknown): string | undefined {
 
 /** Deliver one person's note on the channel they used (K-9); shared with the flock-wide update. */
 export async function deliverNote(
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
   input: {
+    db: AnyDb;
+    organizationId: string;
+    conversationId: string;
     channel: string | null;
     customerEmail: string | null;
     slackThreadId: string | null;
@@ -91,14 +116,15 @@ export async function deliverNote(
     body: string;
   },
 ): Promise<{ delivered: boolean; reason?: string }> {
+  const delivery = await deliveryFor(connectors, input.db, input.organizationId);
   switch (input.channel) {
     case 'slack': {
-      if (!connectors.slack || !input.slackThreadId) {
+      if (!delivery.slack || !input.slackThreadId) {
         return { delivered: false, reason: 'the Slack thread was not found' };
       }
       let posted;
       try {
-        posted = await connectors.slack.postReply({
+        posted = await delivery.slack.postReply({
           channelId: input.slackChannelId,
           threadId: input.slackThreadId,
           text: input.body,
@@ -113,19 +139,28 @@ export async function deliverNote(
     case 'gmail':
     case 'chat':
     default: {
-      if (!connectors.email) {
-        return { delivered: false, reason: 'no email connector is connected' };
+      // E-1: the note is a reply in the customer's thread, sent through the
+      // workspace's own Gmail — the seam ami/send.ts dispatches drafts
+      // through — never a fresh email from Pigeon's sender. A chat
+      // conversation has no Gmail thread on file, so its note is a
+      // threadless message from the same mailbox.
+      if (!delivery.gmail) {
+        return { delivered: false, reason: 'no Gmail connector is connected' };
       }
       if (!input.customerEmail) {
         return { delivered: false, reason: 'the person left no email address' };
       }
+      const threadId =
+        input.channel === 'gmail'
+          ? ((await getFirstIncomingRoute(input.db, input.organizationId, input.conversationId))
+              .externalThreadId ?? undefined)
+          : undefined;
       let sent;
       try {
-        sent = await connectors.email.send({
-          from: PIGEON_SENDER,
+        sent = await delivery.gmail.sendReply({
+          threadId,
           to: input.customerEmail,
           subject: input.subject,
-          html: '',
           text: input.body,
         });
       } catch (error) {
@@ -146,7 +181,7 @@ export async function deliverNote(
  */
 export async function landFlock(
   db: AnyDb,
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
   input: { organizationId: string; flockId: string; landedAt?: Date },
 ): Promise<LandingResult> {
   const current = await getFlock(db, input.organizationId, input.flockId);
@@ -203,6 +238,9 @@ export async function landFlock(
         ? await findSlackThreadForConversation(db, input.organizationId, member.conversationId)
         : undefined;
     const delivery = await deliverNote(connectors, {
+      db,
+      organizationId: input.organizationId,
+      conversationId: member.conversationId,
       channel: member.channel,
       customerEmail: member.customerEmail,
       slackThreadId: slackRoute?.threadId ?? null,
@@ -250,7 +288,7 @@ export async function landFlock(
  */
 export async function retryMissedReturnFlightNotes(
   db: AnyDb,
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
   input: { organizationId: string; flockId: string },
 ): Promise<{ ok: true; sent: number; failed: number } | { ok: false; reason: 'not_found' }> {
   const currentFlock = await getFlock(db, input.organizationId, input.flockId);
@@ -285,6 +323,9 @@ export async function retryMissedReturnFlightNotes(
         ? await findSlackThreadForConversation(db, input.organizationId, member.conversationId)
         : undefined;
     const delivery = await deliverNote(connectors, {
+      db,
+      organizationId: input.organizationId,
+      conversationId: note.conversationId,
       channel: member.channel,
       customerEmail: member.customerEmail,
       slackThreadId: slackRoute?.threadId ?? null,
@@ -336,7 +377,7 @@ export async function retryMissedReturnFlightNotes(
 export async function checkFlockLandings(
   db: AnyDb,
   github: GithubConnector | null,
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
   input: { organizationId: string },
 ): Promise<{ landed: string[]; notes: number; failed: number }> {
   const openFlocks = await findOpenFlocksByFingerprint(db, input.organizationId);
@@ -371,7 +412,7 @@ export async function checkFlockLandings(
 export async function checkAllFlockLandings(
   db: AnyDb,
   buildGithub: (organizationId: string) => Promise<GithubConnector | null>,
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
 ): Promise<{ landed: string[]; notes: number; failed: number }> {
   const candidates = await findOpenFlocksWithIssue(db);
   const landed: string[] = [];
@@ -398,7 +439,7 @@ export async function checkAllFlockLandings(
  */
 export async function simulateFlockMerge(
   db: AnyDb,
-  connectors: FlockDeliveryConnectors,
+  connectors: FlockDeliveryProvider,
   input: { flockId: string },
 ): Promise<
   | { ok: true; landed: string[]; notes: number; failed: number }

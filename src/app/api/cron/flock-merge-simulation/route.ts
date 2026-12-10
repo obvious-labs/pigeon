@@ -5,7 +5,7 @@
  * the same CRON_SECRET bearer as the scheduled jobs; a checker runs it
  * off the clock to land a flock on demand without waiting five minutes.
  */
-import { flockLiveConnectors } from '@/core/flocks/connectors';
+import { flockLiveConnectors, gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import { simulateFlockMerge } from '@/core/flocks/service';
 import { getDb } from '@/db/index';
 import { cronGuard } from '../authorize';
@@ -23,7 +23,14 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Send JSON with a flockId.' }, { status: 400 });
   }
   const { delivery } = flockLiveConnectors();
-  const result = await simulateFlockMerge(getDb(), delivery, { flockId: body.flockId });
+  const result = await simulateFlockMerge(
+    getDb(),
+    async (_db, organizationId) => ({
+      gmail: await gmailConnectorForWorkspace(getDb(), organizationId),
+      ...(delivery.slack ? { slack: delivery.slack } : {}),
+    }),
+    { flockId: body.flockId },
+  );
   if (!result.ok) {
     return Response.json({ error: result.reason }, { status: 404 });
   }

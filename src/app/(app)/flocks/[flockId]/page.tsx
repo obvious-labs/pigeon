@@ -24,6 +24,7 @@ import {
   showOtherLabel,
 } from '@/core/flocks/copy';
 import { displayCustomerName } from '@/core/conversations/format';
+import { runtimeTimeZone } from '@/core/shared/dates';
 import {
   getFlock,
   getFlockIssue,
@@ -41,6 +42,7 @@ import { ReturnFlightSwitch } from '@/features/flocks/ReturnFlightSwitch';
 import { UpdateComposer } from '@/features/flocks/UpdateComposer';
 import {
   arrivalCounts,
+  arrivalDayLabels,
   flockUpdateLine,
   issueChipTone,
   issueProgressStepsFromDates,
@@ -123,28 +125,17 @@ export default async function FlockDetailPage({
   });
 
   // The arrivals bars label their own days, oldest first (the prototype's).
+  // Labels resolve in the workspace's zone (U-16) — the server runtime's
+  // on self-hosted deployments — so the last bar never reads a day that
+  // has not happened where the workspace is.
   const arrivals = arrivalCounts(
     members.map((member) => member.lastMessageAt),
     now,
   );
-  const dayNames = [
-    'Sunday',
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-  ] as const;
-  const shortNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-  const today = new Date(now);
+  const zone = runtimeTimeZone();
   // The aria label names each day in full; the bars' own captions use the
   // short name, with ", so far" on today (the prototype's pair).
-  const days = [3, 2, 1, 0].map((back) => {
-    const day = new Date(today);
-    day.setDate(day.getDate() - back);
-    return { full: dayNames[day.getDay()]!, short: shortNames[day.getDay()]!, today: back === 0 };
-  });
+  const days = arrivalDayLabels(now, zone);
 
   const otherFlocks = others
     .filter((row) => row.flock.id !== flockId && row.flock.status === 'in_the_air')
