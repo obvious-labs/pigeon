@@ -27,6 +27,7 @@ import { createEmailIntakeConnectorFor } from '@/integrations/email';
 import type { InboundEmailEvent } from '@/integrations/email/intake-types';
 import type { AmiModel } from '@/integrations/ami/types';
 import { answerOnArrival } from '@/core/ami/arrival';
+import { enforceIntakeHandoff } from './intake-handoff';
 
 /**
  * The slice of the environment the intake webhook reads: the adapter mode
@@ -211,6 +212,15 @@ export async function intakeEmail(
   if (!created) {
     await touchConversation(db, organizationId, conversationId, sentAt);
   }
+  // W-29/A-3: prices, contracts and legal matters go to a person — the
+  // deterministic guard moves the conversation to Needs a human with a
+  // handoff reason before Ami is ever asked, whatever the model would do.
+  const handoff = await enforceIntakeHandoff(db, {
+    organizationId,
+    conversationId,
+    subject: subjectFromEmail(event.subject),
+    latestIncomingBody: event.body,
+  });
   if (created) {
     // W-67: the meter counts every new conversation while Fledgling. A
     // counting failure is visible, never an intake failure.
@@ -222,6 +232,7 @@ export async function intakeEmail(
   }
   // Flock seams (K-3, K-5): the stored message can auto-join an open flock
   // and joins Ami's hunch sample. A failure here never fails the intake.
+  // They run on follow-ups too — the thread's later words can match a flock.
   try {
     await autoJoinFlock(db, {
       organizationId,
@@ -236,11 +247,22 @@ export async function intakeEmail(
   } catch (error) {
     console.error('hunch clustering failed.', error);
   }
+  if (!created) {
+    // A follow-up (A-5) must not re-run the pipeline over a conversation a
+    // person may have moved, replied to or taken over: the thread's words
+    // arrived, and Ami's earlier work on the conversation stands.
+    return { ok: true, organizationId, conversationId, created };
+  }
   // Ami works on the arrival (W-44, W-45, W-46): sort by the holes'
   // current descriptions, honor the current autonomy, follow the current
   // house rules — all read now, not at enqueue time. A model fault never
   // fails the intake; the message stays filed for the catch-up cron.
-  await answerOnArrival(db, { organizationId, conversationId }, ami);
+  // A handed-off conversation (A-3) skips the pipeline: answerConversation
+  // refuses handoffReason rows, so the call would be a no-op anyway —
+  // skipping it keeps the model cost off a conversation a person owns.
+  if (!handoff.handedOff) {
+    await answerOnArrival(db, { organizationId, conversationId }, ami);
+  }
   return { ok: true, organizationId, conversationId, created };
 }
 

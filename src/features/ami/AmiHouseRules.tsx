@@ -15,6 +15,7 @@ import {
   ruleHasSecondSentence,
 } from '@/core/ami/settings';
 import type { ActionResult } from '@/core/shared/action-result';
+import { showRuleAddedNote } from './view';
 
 /**
  * The rule-refusal words the prototype draws (W-44), one per refusal: the
@@ -47,7 +48,9 @@ export function AmiHouseRules({
   const [ruleFormOpen, setRuleFormOpen] = useState(false);
   const [ruleText, setRuleText] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
-  const [ruleAdded, setRuleAdded] = useState(false);
+  // CK-10: the note derives from the list (showRuleAddedNote), not a
+  // boolean — a removal shrinks the list and the note goes with it.
+  const [ruleAddedAt, setRuleAddedAt] = useState<number | null>(null);
   // The removed rule held for Undo (W-44): text plus the seconds left.
   const [removed, setRemoved] = useState<{ text: string; seconds: number } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -97,7 +100,10 @@ export function AmiHouseRules({
     }
     setRuleText('');
     setRuleError(null);
-    setRuleAdded(true);
+    // CK-10: snapshot the list length before the refresh delivers the new
+    // rule — the note shows only while the list still holds exactly the
+    // one added rule beyond that snapshot.
+    setRuleAddedAt(rules.length);
     router.refresh();
   };
 
@@ -117,6 +123,9 @@ export function AmiHouseRules({
     startTransition(async () => {
       await addRule(text);
       router.refresh();
+      // CK-10: an undo re-adds the rule, so the snapshot refreshes with it
+      // and the note reads true again.
+      setRuleAddedAt(rules.length);
     });
   };
 
@@ -178,7 +187,9 @@ export function AmiHouseRules({
                 onChange={(event) => {
                   setRuleText(event.target.value);
                   setRuleError(null);
-                  setRuleAdded(false);
+                  // Typing retires the note; the list derivation keeps it
+                  // honest for every other path (CK-10).
+                  setRuleAddedAt(null);
                 }}
               />
             </Field>
@@ -195,7 +206,7 @@ export function AmiHouseRules({
             </Button>
           </div>
         )}
-        {ruleAdded && !ruleError ? (
+        {showRuleAddedNote(ruleAddedAt, rules.length) && !ruleError ? (
           <p className="pg-t-meta ami-rule-status" role="status">
             Rule added. Ami follows it from the next message on.
           </p>

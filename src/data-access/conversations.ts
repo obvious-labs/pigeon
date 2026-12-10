@@ -97,6 +97,52 @@ export async function getHandoffForConversation(
 }
 
 /**
+ * Write or revise the handoff note for one conversation (CK-4): the note
+ * is one per conversation, revised in place — until now only the seed
+ * wrote rows here, so the "handed to a human, with notes" stat read 0
+ * however many real handoffs happened. Every Ami step-back writes its
+ * note; the stat counts the rows, so the number says what happened.
+ */
+export async function upsertHandoffNote(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    theRule: string;
+    theFacts: string;
+    worthKnowing?: string | null;
+    holdingReplySentAt?: Date | null;
+    holdingReplyBody?: string | null;
+  },
+): Promise<void> {
+  const values = {
+    id: randomUUID(),
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    theRule: input.theRule,
+    theFacts: input.theFacts,
+    worthKnowing: input.worthKnowing ?? null,
+    holdingReplySentAt: input.holdingReplySentAt ?? null,
+    holdingReplyBody: input.holdingReplyBody ?? null,
+    createdAt: new Date(),
+  };
+  await db
+    .insert(handoff)
+    .values(values)
+    .onConflictDoUpdate({
+      target: handoff.conversationId,
+      set: {
+        theRule: values.theRule,
+        theFacts: values.theFacts,
+        worthKnowing: values.worthKnowing,
+        holdingReplySentAt: values.holdingReplySentAt,
+        holdingReplyBody: values.holdingReplyBody,
+        createdAt: values.createdAt,
+      },
+    });
+}
+
+/**
  * The loop-ins recorded for one conversation (W-38), oldest first, with the
  * looped-in person's and the actor's names for the display rows. The user
  * table is joined twice under aliases — once for the person looped in, once
@@ -571,6 +617,35 @@ export async function addMessage(
     .set({ lastMessageAt: inserted.createdAt })
     .where(eq(conversation.id, inserted.conversationId));
   return inserted;
+}
+
+/**
+ * Mark the conversation taken over (W-27, audit A-5): the stamp arrival
+ * intake and the catch-up cron read to stand Ami down — no re-sort, no
+ * draft, no send — because a person owns the reply now. The write is
+ * scoped to the workspace like every other conversation write.
+ */
+export async function markConversationTakenOver(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    conversationId: string;
+    takenById: string;
+    takenAt: Date;
+  },
+): Promise<void> {
+  await db
+    .update(conversation)
+    .set({
+      amiTakenOverAt: input.takenAt,
+      amiTakenOverById: input.takenById,
+    })
+    .where(
+      and(
+        eq(conversation.organizationId, input.organizationId),
+        eq(conversation.id, input.conversationId),
+      ),
+    );
 }
 
 /**

@@ -128,6 +128,16 @@ export const conversation = pgTable(
     /** Set for Needs a human rows (W-34): contract_question | upset_twice | legal_and_security. */
     handoffReason: text('handoff_reason'),
     /**
+     * Taken-over state (W-27, audit A-5): set when a person takes the reply
+     * from Ami ("Take it from here"). From then on Ami stands down on this
+     * conversation — arrival intake and the catch-up cron neither re-sort
+     * it nor draft on it. The person owns the reply until they say otherwise.
+     */
+    amiTakenOverAt: timestamp('ami_taken_over_at', { withTimezone: true }),
+    amiTakenOverById: text('ami_taken_over_by_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    /**
      * Chat-widget conversations only (C-6): the random token the visitor's
      * iframe holds in its own sessionStorage. The widget API gates every
      * visitor read and write on it, so a visitor reaches only their own

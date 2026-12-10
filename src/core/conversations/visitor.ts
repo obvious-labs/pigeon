@@ -28,7 +28,9 @@ import {
   listMessages,
   moveConversationState,
   recordActivity,
+  setConversationSort,
   setCustomerEmail,
+  upsertHandoffNote,
   upsertVisitorCustomer,
 } from '@/data-access/inbox';
 import { listPigeonholes } from '@/data-access/setup';
@@ -49,12 +51,18 @@ import type { AmiModel } from '@/integrations/ami/types';
 import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
 import { resolveAdapterMode } from '@/integrations/modes';
-import type { amiDraft, conversation, pigeonhole } from '@/db/schema';
+import { and, eq } from 'drizzle-orm';
+
+import { conversation } from '@/db/schema';
+import type { amiDraft, pigeonhole } from '@/db/schema';
+import { conversationText, gatherFacts } from '@/core/ami/answer';
+import type { LookupProvider } from '@/integrations/ami/types';
+import { findNeedsHumanHole } from './intake-handoff';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
 const DEFAULT_HOLE_NAME_KEY = 'how-to';
-/** The hole a handed-off chat moves to (C-8). */
-const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
+// The handed-off hole resolves through findNeedsHumanHole (both built-in
+// key spellings); the keys agent owns normalizing the writers (W-2).
 /** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
 const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
@@ -90,9 +98,12 @@ function defaultEmailConnector(): EmailConnector {
 /** Refusal copy for every unauthorized widget start (C-10). */
 export const NOT_SET_UP_COPY = 'This chat is not set up';
 
-/** Ami's holding line when the hole's leash is not Send (W-28). */
-const HOLDING_LINE_COPY =
-  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
+/** Ami's holding line when the hole's leash is not Send (W-28). W-4: the
+ *  promise names when a person answers — a promise without a when left the
+ *  visitor waiting on nothing. The when is a standing product line, not a
+ *  computed SLA: there is no schedule system to read yet. */
+const PERSON_REPLY_WHEN = 'within one business day';
+const HOLDING_LINE_COPY = `Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer ${PERSON_REPLY_WHEN}.`;
 
 /** One chat message as the widget renders it, oldest first. */
 interface VisitorChatMessage {
@@ -194,11 +205,15 @@ function firstLine(text: string): string {
 }
 
 /**
- * A visitor message sent from the widget: the first message sorts the chat
- * with Ami and files it in the sorted hole; the reply follows the hole's
- * leash (C-7 at Send, the holding line otherwise). At Fledgling's limit
- * (W-67) the chat still arrives — but lands unsorted and gets the holding
- * line instead of a draft, until the count starts again.
+ * A visitor message sent from the widget: the first message files the chat
+ * (A-8: the conversation row is stored BEFORE Ami sorts it, so a model
+ * failure leaves the chat in the inbox — unsorted, held — instead of a 503
+ * with nothing filed), then the sort moves it; the reply follows the hole's
+ * leash (C-7 at Send, the holding line otherwise) under the same gates the
+ * answer pipeline enforces (A-9: Ami paused, the handoff rule, the
+ * confidence floor). At Fledgling's limit (W-67) the chat still arrives —
+ * but lands unsorted and gets the holding line instead of a draft, until
+ * the count starts again.
  */
 export async function sendVisitorMessage(
   db: AnyDb,
@@ -217,8 +232,12 @@ export async function sendVisitorMessage(
     plan: billingRow.plan as PlanId,
     conversationsUsed: billingRow.conversationsUsed,
   });
-  const conversationRow =
-    existing ?? (await startVisitorConversation(db, model, input, { paused }));
+  let sortFailed = false;
+  const started = existing
+    ? { row: existing, sortFailed: false }
+    : await startVisitorConversation(db, model, input, { paused });
+  const conversationRow = started.row;
+  sortFailed = started.sortFailed;
 
   await addMessage(db, {
     id: randomUUID(),
@@ -229,10 +248,6 @@ export async function sendVisitorMessage(
     body: input.text,
   });
 
-  const hole = await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId);
-  if (!hole) {
-    throw new Error(`conversation ${conversationRow.id} names a missing pigeonhole`);
-  }
   // Flock seams (K-3, K-5): the visitor's message can auto-join an open
   // flock and joins Ami's hunch sample. A failure here never fails the
   // chat itself.
@@ -250,56 +265,58 @@ export async function sendVisitorMessage(
   } catch (error) {
     console.error('hunch clustering failed.', error);
   }
+  // The hole is re-read after the sort may have moved the conversation
+  // (A-8): the leash that answers this message is the destination hole's.
+  const reread = await getConversation(db, input.organizationId, conversationRow.id);
+  if (!reread) {
+    throw new Error(`conversation ${conversationRow.id} vanished between write and read`);
+  }
+  const hole = await getPigeonholeById(db, input.organizationId, reread.pigeonholeId);
+  if (!hole) {
+    throw new Error(`conversation ${conversationRow.id} names a missing pigeonhole`);
+  }
   // The leash (W-28) and the house rules (W-44) are read per message: Send
   // answers at once under the current rules, anything else holds with the
   // standing line.
   await replyWithinLeash(db, model, {
     organizationId: input.organizationId,
-    conversationId: conversationRow.id,
+    conversation: reread,
     text: input.text,
-    autonomy: hole.autonomy,
+    hole,
     paused,
+    // A model that just failed the sort will fail the draft too; the
+    // holding line is the honest reply (A-8), not a second 503.
+    sortFailed,
   });
 
   return readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken);
 }
 
-/** The first message: a visitor customer, Ami's sort — unless the meter
- *  pauses Ami (W-67), in which case the chat lands unsorted in the
- *  default hole — then the conversation row, counted on the meter. */
+/** The first message: the conversation row is stored FIRST (A-8 — a model
+ *  failure leaves the chat filed and unsorted, never a 503 with nothing
+ *  in the inbox), then Ami's sort moves it — unless the meter pauses Ami
+ *  (W-67) or the sort fails, in which case the chat waits unsorted in the
+ *  default hole for the catch-up path. Counted on the meter either way. */
 async function startVisitorConversation(
   db: AnyDb,
   ami: AmiModel,
   input: { organizationId: string; visitorToken: string; text: string },
   opts: { paused: boolean },
-): Promise<typeof conversation.$inferSelect> {
+): Promise<{ row: typeof conversation.$inferSelect; sortFailed: boolean }> {
   const customerRow = await upsertVisitorCustomer(db, input.organizationId, input.visitorToken);
-  let sortConfidence: number | undefined;
-  let holeId: string;
-  if (opts.paused) {
-    // W-67: no Ami work past the limit — the chat waits unsorted in the
-    // default hole for the catch-up path when the count starts again.
-    const fallback = await getPigeonholeByNameKey(db, input.organizationId, DEFAULT_HOLE_NAME_KEY);
-    if (!fallback) {
-      throw new Error(
-        `no ${DEFAULT_HOLE_NAME_KEY} pigeonhole in workspace ${input.organizationId}`,
-      );
-    }
-    holeId = fallback.id;
-  } else {
-    const outcome = await ami.sort({ conversationId: 'new-visitor-chat', text: input.text });
-    const hole = await resolveSortedHole(db, input.organizationId, outcome.pigeonholeId);
-    holeId = hole.id;
-    sortConfidence = outcome.confidence;
+  const fallback = await getPigeonholeByNameKey(db, input.organizationId, DEFAULT_HOLE_NAME_KEY);
+  if (!fallback) {
+    throw new Error(`no ${DEFAULT_HOLE_NAME_KEY} pigeonhole in workspace ${input.organizationId}`);
   }
-  const created = await createConversation(db, {
+  // A-8: the row exists before the model is asked. Every path after this
+  // point leaves a conversation in the inbox.
+  let created = await createConversation(db, {
     id: randomUUID(),
     organizationId: input.organizationId,
-    pigeonholeId: holeId,
+    pigeonholeId: fallback.id,
     customerId: customerRow.id,
     subject: firstLine(input.text),
     status: 'needs_you',
-    sortConfidence,
     visitorToken: input.visitorToken,
   });
   try {
@@ -307,48 +324,189 @@ async function startVisitorConversation(
   } catch (error) {
     console.error('conversation counting failed.', error);
   }
-  return created;
+  if (opts.paused) {
+    // W-67: no Ami work past the limit — the chat waits unsorted in the
+    // default hole for the catch-up path when the count starts again.
+    return { row: created, sortFailed: false };
+  }
+  try {
+    const outcome = await ami.sort({ conversationId: created.id, text: input.text });
+    const hole = await resolveSortedHole(db, input.organizationId, outcome.pigeonholeId);
+    // The sort and its stamp commit together; the row already exists, so
+    // a failure here leaves the chat filed and unsorted (W-33's shape).
+    await setConversationSort(db, {
+      organizationId: input.organizationId,
+      conversationId: created.id,
+      pigeonholeId: hole.id,
+      sortConfidence: outcome.confidence,
+    });
+    created = { ...created, pigeonholeId: hole.id, sortConfidence: outcome.confidence };
+    return { row: created, sortFailed: false };
+  } catch (error) {
+    // A-8: the model is down, not the chat. The conversation stays in the
+    // default hole, unsorted, for the catch-up path; the reply below is
+    // the holding line. Reported, not swallowed.
+    console.warn(`visitor chat: model down for ${created.id}`, error);
+    return { row: created, sortFailed: true };
+  }
 }
 
-/** Ami's answer follows the hole's leash: Send answers at once (C-7) —
- *  but never past the meter's limit (W-67), where the holding line stands. */
-async function replyWithinLeash(
+/**
+ * The holding reply (W-3): Ami's line that promises a person will follow up
+ * is a promise the rest of the product must keep — so wherever it goes out,
+ * the conversation moves to the handoff hole with a reason at the same
+ * moment, in one transaction. The queue then shows the thread a person
+ * owes, the detail's promised-reply chip lights, and the answer pipeline's
+ * handoff gate stops Ami from touching it again. The move is idempotent:
+ * a second holding reply on an already-handed-off thread rewrites the same
+ * state and logs the sent line it actually sent.
+ */
+async function fileHoldingReply(
   db: AnyDb,
-  ami: AmiModel,
   input: {
     organizationId: string;
-    conversationId: string;
-    text: string;
-    autonomy: string;
-    paused?: boolean;
+    conversation: typeof conversation.$inferSelect;
+    handoffHoleId: string | undefined;
   },
 ): Promise<void> {
-  if (input.paused || input.autonomy !== 'send') {
-    await addMessage(db, {
+  await db.transaction(async (tx) => {
+    // W-3: the promise and the move commit together — a holding line on a
+    // conversation still sitting in How-to is exactly the production bug:
+    // the visitor saw "a person will follow up", the queue showed "Sent by
+    // Ami", and nobody was told a reply was owed.
+    if (input.handoffHoleId) {
+      await moveConversationState(tx, {
+        organizationId: input.organizationId,
+        conversationId: input.conversation.id,
+        pigeonholeId: input.handoffHoleId,
+        status: 'needs_you',
+        // W-3: the reason distinguishes this handoff from a visitor's tap:
+        // Ami promised the follow-up, so the queue shows who owes it. But a
+        // thread already sitting in the handoff hole keeps its own reason —
+        // a visitor's tap records none (build-owner decision, PR #199), and
+        // a follow-up on that thread must not manufacture a step-back after
+        // the fact.
+        handoffReason:
+          input.conversation.pigeonholeId === input.handoffHoleId
+            ? input.conversation.handoffReason
+            : (input.conversation.handoffReason ?? 'ami_stepped_back'),
+      });
+    }
+    await addMessage(tx, {
       id: randomUUID(),
-      conversationId: input.conversationId,
+      conversationId: input.conversation.id,
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
       body: HOLDING_LINE_COPY,
       sentByType: 'ami',
     });
+    // CK-4: the promise writes its note in the same transaction, so the
+    // "handed to a human, with notes" stat counts this handoff too.
+    await upsertHandoffNote(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversation.id,
+      theRule: 'Ami promised a person would follow up; a person owes the reply.',
+      theFacts: input.conversation.subject ?? '',
+      holdingReplySentAt: new Date(),
+      holdingReplyBody: HOLDING_LINE_COPY,
+    });
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversation.id,
+      action: 'handed_off',
+      actorType: 'ami',
+      detail: 'promised a person will follow up in the chat',
+    });
+  });
+}
+
+/** Ami's answer follows the hole's leash: Send answers at once (C-7) — but
+ *  never past the meter's limit (W-67), never while Ami is paused (W-43),
+ *  never on a handed-off conversation, and never below the hole's
+ *  confidence floor (W-30) — the same gates the answer pipeline enforces
+ *  (A-9); anything else holds with the standing line. */
+async function replyWithinLeash(
+  db: AnyDb,
+  ami: AmiModel,
+  input: {
+    organizationId: string;
+    conversation: typeof conversation.$inferSelect;
+    text: string;
+    hole: typeof pigeonhole.$inferSelect;
+    paused?: boolean;
+    sortFailed?: boolean;
+  },
+): Promise<void> {
+  // A-9: the gate set matches answerConversation's — paused workspace
+  // (W-43), handoff rule (W-29), confidence floor (W-30), autonomy (W-28).
+  const org = await getOrganization(db, input.organizationId);
+  const floor = input.hole.confidenceThreshold ?? 60;
+  const sortedBelowFloor =
+    input.conversation.sortConfidence !== null && input.conversation.sortConfidence < floor;
+  const gated =
+    input.paused ||
+    input.sortFailed === true ||
+    org?.amiPausedAt != null ||
+    input.conversation.handoffReason != null ||
+    sortedBelowFloor ||
+    input.hole.autonomy !== 'send';
+  if (gated) {
+    // W-3: the holding promise moves the thread to the handoff hole in the
+    // same transaction, so the queue owes a person the reply the words
+    // already promised.
+    const handoffHole = await findNeedsHumanHole(db, input.organizationId);
+    await fileHoldingReply(db, {
+      organizationId: input.organizationId,
+      conversation: input.conversation,
+      handoffHoleId: handoffHole?.id,
+    });
     return;
   }
   // W-44: the rules are read here, per message — a rule added a moment ago
   // binds this reply, with nothing cached between messages.
   const rules = await listHouseRules(db, input.organizationId);
-  const outcome = await ami.draft({
-    conversationId: input.conversationId,
-    text: input.text,
-    context: [],
-    houseRules: rules.map((rule) => rule.text),
-  });
+  // W-4: attempt what Ami can first — the FULL thread (the person's reply
+  // included, W-7) and whatever the connected tools return — before
+  // drafting. The production bug handed a How-to off without ever
+  // attempting it: the chat path drafted from the visitor's last sentence
+  // with empty context.
+  const transcript = await conversationText(
+    db,
+    input.organizationId,
+    input.conversation.id,
+    input.conversation.subject,
+  );
+  const facts = await gatherFacts(ami, input.conversation.id, transcript);
+  // A model that fails the draft holds with the standing line, never a 503
+  // (the A-8 shape, extended to the draft call): the visitor still gets an
+  // honest promise, the thread lands in the queue, and a person answers.
+  let outcome: { text: string };
+  try {
+    outcome = await ami.draft({
+      conversationId: input.conversation.id,
+      text: transcript,
+      context: facts.map((fact) => ({
+        provider: fact.source as LookupProvider,
+        summary: fact.text,
+      })),
+      houseRules: rules.map((rule) => rule.text),
+    });
+  } catch (error) {
+    console.warn(`visitor chat: model draft failed for ${input.conversation.id}`, error);
+    const handoffHole = await findNeedsHumanHole(db, input.organizationId);
+    await fileHoldingReply(db, {
+      organizationId: input.organizationId,
+      conversation: input.conversation,
+      handoffHoleId: handoffHole?.id,
+    });
+    return;
+  }
   // The reply and its log line commit together or not at all.
   await db.transaction(async (tx) => {
     await addMessage(tx, {
       id: randomUUID(),
-      conversationId: input.conversationId,
+      conversationId: input.conversation.id,
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
@@ -357,7 +515,7 @@ async function replyWithinLeash(
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,
-      conversationId: input.conversationId,
+      conversationId: input.conversation.id,
       action: 'sent',
       actorType: 'ami',
       detail: 'chat reply sent in the widget',
@@ -413,9 +571,9 @@ export async function handVisitorToPerson(
   db: AnyDb,
   input: { organizationId: string; visitorToken: string; conversationId?: string },
 ): Promise<VisitorChatState> {
-  const hole = await getPigeonholeByNameKey(db, input.organizationId, HANDOFF_HOLE_NAME_KEY);
+  const hole = await findNeedsHumanHole(db, input.organizationId);
   if (!hole) {
-    throw new Error(`no ${HANDOFF_HOLE_NAME_KEY} pigeonhole in workspace ${input.organizationId}`);
+    throw new Error(`no needs-a-human pigeonhole in workspace ${input.organizationId}`);
   }
   const conversationRow = input.conversationId
     ? await mustGetVisitorConversation(
@@ -517,7 +675,7 @@ export async function readVisitorChat(
     getPigeonholeById(db, organizationId, conversationRow.pigeonholeId),
     getLatestDraftForConversation(db, organizationId, conversationId),
   ]);
-  const isHandedOff = hole?.nameKey === HANDOFF_HOLE_NAME_KEY;
+  const isHandedOff = hole?.nameKey === 'needs-a-human' || hole?.nameKey === 'needs_a_human';
   const owner = isHandedOff && hole?.ownerId ? await getUserById(db, hole.ownerId) : undefined;
   return {
     conversationId: conversationRow.id,
@@ -568,82 +726,100 @@ function realEmail(email: string | null): string | null {
  * C-9's fallback: the visitor closed the page after leaving an address, and
  * a person's reply went unseen. The reply goes out as the ChatReplyEmail
  * from the person at the workspace, at the workspace's support address
- * (Q-10), with the visitor's own words quoted. Idempotent through the
- * activity log, because pagehide can fire twice.
+ * (Q-10), with the visitor's own words quoted.
+ *
+ * A-17: idempotent under a race, not just in sequence. Pagehide can fire
+ * twice, and two calls that merely checked-then-recorded could both pass
+ * the check and both send. The whole fallback now runs inside one
+ * transaction holding the conversation row's lock: the second call waits
+ * for the first to commit, then reads the sent marker and stands down.
+ * The provider call sits inside the lock deliberately — a send that throws
+ * rolls the claim back, so a failed send can be retried honestly.
  */
 export async function emailFallbackIfClosed(
   db: AnyDb,
   email: EmailConnector = defaultEmailConnector(),
   input: { organizationId: string; conversationId: string; visitorToken: string },
 ): Promise<{ sent: boolean }> {
-  const conversationRow = await getConversation(db, input.organizationId, input.conversationId);
-  if (!conversationRow || conversationRow.visitorToken !== input.visitorToken) {
-    return { sent: false };
-  }
-  const alreadySent = (await listActivity(db, input.organizationId, input.conversationId)).some(
-    (entry) => entry.detail === FALLBACK_SENT_DETAIL,
-  );
-  if (alreadySent) {
-    return { sent: false };
-  }
-  const customerRow = await getCustomer(db, input.organizationId, conversationRow.customerId);
-  const address = realEmail(customerRow?.email ?? null);
-  if (!address) {
-    return { sent: false };
-  }
-  const rows = await listMessages(db, input.organizationId, input.conversationId);
-  const personReply = rows.findLast(
-    (row) => row.direction === 'outgoing' && row.sentByType === 'user',
-  );
-  if (!personReply) {
-    return { sent: false };
-  }
-  const [org, sender, visitorMessage] = await Promise.all([
-    getOrganization(db, input.organizationId),
-    personReply.sentByUserId
-      ? getMemberName(db, input.organizationId, personReply.sentByUserId)
-      : Promise.resolve({ name: 'The team', title: null }),
-    Promise.resolve(rows.findLast((row) => row.direction === 'incoming')),
-  ]);
-  if (!org) {
-    return { sent: false };
-  }
-  const rendered = await renderEmail(
-    ChatReplyEmail({
-      firstName: (customerRow?.name ?? 'there').split(' ')[0] ?? 'there',
-      paragraphs: [personReply.body],
-      signOff: sender.name.split(' ')[0] ?? 'The team',
-      title: sender.title ?? '',
-      note: `You left this address in the chat on ${org.name}'s help page, so the answer came here. Reply to this email to keep talking.`,
+  return db.transaction(async (tx) => {
+    const locked = await tx
+      .select()
+      .from(conversation)
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .for('update')
+      .limit(1);
+    const conversationRow = locked[0];
+    if (!conversationRow || conversationRow.visitorToken !== input.visitorToken) {
+      return { sent: false };
+    }
+    const alreadySent = (await listActivity(tx, input.organizationId, input.conversationId)).some(
+      (entry) => entry.detail === FALLBACK_SENT_DETAIL,
+    );
+    if (alreadySent) {
+      return { sent: false };
+    }
+    const customerRow = await getCustomer(tx, input.organizationId, conversationRow.customerId);
+    const address = realEmail(customerRow?.email ?? null);
+    if (!address) {
+      return { sent: false };
+    }
+    const rows = await listMessages(tx, input.organizationId, input.conversationId);
+    const personReply = rows.findLast(
+      (row) => row.direction === 'outgoing' && row.sentByType === 'user',
+    );
+    if (!personReply) {
+      return { sent: false };
+    }
+    const [org, sender, visitorMessage] = await Promise.all([
+      getOrganization(tx, input.organizationId),
+      personReply.sentByUserId
+        ? getMemberName(tx, input.organizationId, personReply.sentByUserId)
+        : Promise.resolve({ name: 'The team', title: null }),
+      Promise.resolve(rows.findLast((row) => row.direction === 'incoming')),
+    ]);
+    if (!org) {
+      return { sent: false };
+    }
+    const rendered = await renderEmail(
+      ChatReplyEmail({
+        firstName: (customerRow?.name ?? 'there').split(' ')[0] ?? 'there',
+        paragraphs: [personReply.body],
+        signOff: sender.name.split(' ')[0] ?? 'The team',
+        title: sender.title ?? '',
+        note: `You left this address in the chat on ${org.name}'s help page, so the answer came here. Reply to this email to keep talking.`,
+        subject: `Your chat with ${org.name}`,
+        quoted: {
+          who: customerRow?.name ?? 'You',
+          when: visitorMessage
+            ? visitorMessage.createdAt.toLocaleString('en-US', { timeZone: 'UTC' })
+            : '',
+          body: visitorMessage?.body ?? '',
+        },
+      }),
+    );
+    await email.send({
+      from: `${sender.name} at ${org.name} <support@${slug(org.name)}.example>`,
+      to: address,
       subject: `Your chat with ${org.name}`,
-      quoted: {
-        who: customerRow?.name ?? 'You',
-        when: visitorMessage
-          ? visitorMessage.createdAt.toLocaleString('en-US', { timeZone: 'UTC' })
-          : '',
-        body: visitorMessage?.body ?? '',
-      },
-    }),
-  );
-  await email.send({
-    from: `${sender.name} at ${org.name} <support@${slug(org.name)}.example>`,
-    to: address,
-    subject: `Your chat with ${org.name}`,
-    html: rendered.html,
-    text: rendered.text,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    // The sent marker commits with the send inside the lock: the racing
+    // second call cannot read the pre-marker state, so it never re-sends.
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      action: 'sent',
+      actorType: 'ami',
+      detail: FALLBACK_SENT_DETAIL,
+    });
+    return { sent: true };
   });
-  // The log line rides its own write after the provider call (idempotency
-  // comes from the FALLBACK_SENT_DETAIL check above — pagehide can fire
-  // twice), so a retry never re-sends, and a crash between the two only
-  // allows one honest retry.
-  await recordActivity(db, {
-    organizationId: input.organizationId,
-    conversationId: conversationRow.id,
-    action: 'sent',
-    actorType: 'ami',
-    detail: FALLBACK_SENT_DETAIL,
-  });
-  return { sent: true };
 }
 
 /** The replying person's name and title inside the workspace. */
