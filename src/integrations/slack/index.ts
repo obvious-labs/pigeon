@@ -2,16 +2,23 @@ import { AdapterNotImplementedError } from '../errors';
 import { type AdapterMode } from '../modes';
 import { createSlackDouble } from '@/emulated/slack-double';
 import { createSlackApiConnector } from './api';
-import { exchangeSlackCode } from './real';
+import { exchangeSlackCode, listSlackChannels } from './real';
 import type { Env } from '@/env';
-import type { SlackConnector } from './types';
+import type { SharedChannel, SlackConnector } from './types';
 
 /** The stored token in emulated mode: a marker, never a credential. */
 const EMULATED_BOT_TOKEN = 'xoxb-emulated';
 
 /** What the connect flow's exchange step returns, real or emulated. */
 export type SlackConnectExchange =
-  | { ok: true; botToken: string; teamName: string | null; sharedChannelCount: number | null }
+  | {
+      ok: true;
+      botToken: string;
+      teamName: string | null;
+      sharedChannelCount: number | null;
+      /** The bot's channels: the connect flow maps these. */
+      channels: SharedChannel[];
+    }
   | { ok: false; reason: string };
 
 /**
@@ -33,6 +40,8 @@ export async function connectSlackAccount(
       botToken: EMULATED_BOT_TOKEN,
       teamName: null,
       sharedChannelCount: result.sharedChannels,
+      // The double's channels arrive through the workspace seed, not here.
+      channels: [],
     };
   }
   const exchanged = await exchangeSlackCode(
@@ -40,11 +49,24 @@ export async function connectSlackAccount(
     { code: input.code, redirectUri: input.redirectUri },
   );
   if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
+  // Sa6qoabJ: the real connect discovers the bot's channels with the fresh
+  // token, so the routing map and the card's shared-channel count are true
+  // from the first message. A list Slack refuses refuses the connect —
+  // storing a connection whose map is silently empty would reintroduce
+  // exactly the gap this fixes, invisibly.
+  const listed = await listSlackChannels({ botToken: exchanged.botToken });
+  if (!listed.ok) {
+    return {
+      ok: false,
+      reason: `Slack authorized the connection, but its shared channels could not be read (${listed.reason}). Nothing was connected. Try again from its card.`,
+    };
+  }
   return {
     ok: true,
     botToken: exchanged.botToken,
     teamName: exchanged.teamName || null,
-    sharedChannelCount: null,
+    sharedChannelCount: listed.channels.length,
+    channels: listed.channels,
   };
 }
 

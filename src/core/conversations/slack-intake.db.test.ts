@@ -4,7 +4,7 @@
  * mapped workspace, thread replies join it, redelivery changes nothing,
  * and the approved answer routes back into the same Slack thread.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
@@ -18,7 +18,15 @@ import {
   buildPigeonhole,
 } from '@/testing/factories';
 import { createSlackDouble } from '@/emulated/slack-double';
+import { getSlackChannelInfo } from '@/integrations/slack/real';
 import { truncateAll } from '@/db/seed/helpers';
+
+// The join handler probes each connected workspace's token with Slack's
+// conversations.info; tests script it per test.
+vi.mock('@/integrations/slack/real', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, getSlackChannelInfo: vi.fn() };
+});
 import { testDb } from '@/testing/testDb';
 import {
   conversation,
@@ -482,5 +490,148 @@ describe('slack intake (PGlite, Slack connector double)', () => {
       });
       expect(sent).toEqual({ ok: false, reason: 'not_a_slack_conversation' });
     });
+  });
+});
+
+/**
+ * Sa6qoabJ: the second way the map fills. Slack's conversations.info is
+ * scripted per test; the workspace whose token can see the joined channel
+ * is the one that claims it.
+ */
+describe('member_joined_channel: the map fills after the connect (Sa6qoabJ)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+  let orgId: string;
+  let otherOrgId: string;
+  const JOIN_CHANNEL = 'C-joined-later';
+
+  const joinPayload = () => ({
+    type: 'event_callback',
+    event: {
+      type: 'member_joined_channel',
+      channel: JOIN_CHANNEL,
+      channel_type: 'C',
+      user: 'U123PEOPLE',
+    },
+  });
+
+  beforeAll(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
+    vi.mocked(getSlackChannelInfo).mockReset();
+    const orgRows = await db
+      .insert(organization)
+      .values([buildOrganization(), buildOrganization()])
+      .returning();
+    orgId = must(orgRows[0], 'organization').id;
+    otherOrgId = must(orgRows[1], 'organization').id;
+
+    for (const id of [orgId, otherOrgId]) {
+      await db.insert(pigeonhole).values(buildPigeonhole({ organizationId: id, sortOrder: 0 }));
+    }
+
+    // Two connected Slack workspaces, each with a token; neither has the
+    // joined channel in its map yet.
+    await db.insert(connector).values([
+      {
+        id: 'cnx-join-first',
+        organizationId: orgId,
+        kind: 'slack',
+        state: 'connected',
+        accessToken: 'xoxb-first-workspace',
+      },
+      {
+        id: 'cnx-join-second',
+        organizationId: otherOrgId,
+        kind: 'slack',
+        state: 'connected',
+        accessToken: 'xoxb-second-workspace',
+      },
+    ]);
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  it('maps the joined channel for the workspace whose token can see it, then routes its first message end to end', async () => {
+    // The join handler probes each connected workspace's token in whatever
+    // order the connector table yields; script Slack's answer by token so
+    // the test does not depend on that order.
+    vi.mocked(getSlackChannelInfo).mockImplementation(async ({ botToken }) =>
+      botToken === 'xoxb-second-workspace'
+        ? { ok: true, name: 'joined-later' }
+        : { ok: false, reason: 'channel_not_found' },
+    );
+
+    const outcome = await intakeSlackEvent(db, joinPayload());
+    expect(outcome).toMatchObject({ action: 'ignored', reason: 'join_mapped' });
+
+    const mapped = await db.select().from(slackChannel);
+    expect(mapped).toHaveLength(1);
+    expect(mapped[0]).toMatchObject({
+      organizationId: otherOrgId,
+      channelId: JOIN_CHANNEL,
+      name: 'joined-later',
+    });
+
+    // The first customer message in the newly mapped channel lands end to
+    // end: one conversation for the claiming workspace, one message row.
+    const result = await intakeSlackMessage(db, {
+      channelId: JOIN_CHANNEL,
+      threadId: '1728732000.000100',
+      author: 'Nell Abara',
+      text: 'How do I invite a teammate to our workspace?',
+      sentAt: '1728732000.000100',
+    });
+    expect(result).toMatchObject({ ok: true, organizationId: otherOrgId, created: true });
+    const conversations = await db.select().from(conversation);
+    expect(conversations).toHaveLength(1);
+    expect(conversations[0]).toMatchObject({ organizationId: otherOrgId });
+  });
+
+  it('dedupes a channel already in the map without calling Slack', async () => {
+    const connectorRows = await db
+      .select()
+      .from(connector)
+      .where(eq(connector.organizationId, orgId));
+    await db.insert(slackChannel).values({
+      id: 'slc-joined-later',
+      organizationId: orgId,
+      connectorId: must(connectorRows[0], 'connector').id,
+      channelId: JOIN_CHANNEL,
+      name: 'joined-later',
+    });
+
+    const outcome = await intakeSlackEvent(db, joinPayload());
+    expect(outcome).toMatchObject({ action: 'ignored', reason: 'join_already_mapped' });
+    expect(vi.mocked(getSlackChannelInfo)).not.toHaveBeenCalled();
+  });
+
+  it('leaves a channel no connected workspace can see unmapped: intake still answers unknown_channel', async () => {
+    vi.mocked(getSlackChannelInfo).mockResolvedValue({
+      ok: false,
+      reason: 'channel_not_found',
+    });
+
+    const outcome = await intakeSlackEvent(db, joinPayload());
+    expect(outcome).toMatchObject({ action: 'ignored', reason: 'join_unclaimed' });
+    expect(await db.select().from(slackChannel)).toHaveLength(0);
+
+    // The old refusal stands for channels in no connected workspace —
+    // routing is a lookup, never a guess.
+    const result = await intakeSlackMessage(db, {
+      channelId: JOIN_CHANNEL,
+      threadId: '1728732000.000100',
+      author: 'Nell Abara',
+      text: 'Anyone there?',
+      sentAt: '1728732000.000100',
+    });
+    expect(result).toEqual({ ok: false, reason: 'unknown_channel' });
   });
 });

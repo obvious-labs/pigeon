@@ -13,6 +13,7 @@ import { getConversation, getConnectorByKind, getCustomer } from '@/data-access/
 import type { AnyDb } from '@/data-access/types';
 import { isUniqueViolation } from './email-intake';
 import { recordConversationStarted } from '@/core/billing/service';
+import { mapJoinedSlackChannel } from '@/core/connectors/connect';
 import {
   createCustomer,
   createIntakeConversation,
@@ -72,27 +73,38 @@ const slackEventPayload = z.discriminatedUnion('type', [
     type: z.literal('event_callback'),
     /** The envelope's delivery id: the intake idempotency key (OD10-04). */
     event_id: z.string().min(1).optional(),
-    event: z.object({
-      type: z.literal('message'),
-      channel: z.string().min(1),
-      text: z.string().min(1),
-      ts: z.string().min(1),
-      thread_ts: z.string().optional(),
-      subtype: z.string().optional(),
-      // A-7: messages from apps (Ami's own replies among them) carry
-      // bot_id and no subtype — the schema must see the field to filter it.
-      bot_id: z.string().optional(),
-      user: z.string().optional(),
-      authorName: z.string().optional(),
-      user_profile: z
-        .object({
-          real_name: z.string().optional(),
-          display_name: z.string().optional(),
-          name: z.string().optional(),
-          email: z.string().optional(),
-        })
-        .optional(),
-    }),
+    event: z.discriminatedUnion('type', [
+      z.object({
+        type: z.literal('message'),
+        channel: z.string().min(1),
+        text: z.string().min(1),
+        ts: z.string().min(1),
+        thread_ts: z.string().optional(),
+        subtype: z.string().optional(),
+        // A-7: messages from apps (Ami's own replies among them) carry
+        // bot_id and no subtype — the schema must see the field to filter it.
+        bot_id: z.string().optional(),
+        user: z.string().optional(),
+        authorName: z.string().optional(),
+        user_profile: z
+          .object({
+            real_name: z.string().optional(),
+            display_name: z.string().optional(),
+            name: z.string().optional(),
+            email: z.string().optional(),
+          })
+          .optional(),
+      }),
+      // Sa6qoabJ: the bot joining a channel after the connect — the second
+      // way the channel map fills. (member_left_channel needs nothing: the
+      // map is routing configuration, kept on purpose.)
+      z.object({
+        type: z.literal('member_joined_channel'),
+        channel: z.string().min(1),
+        channel_type: z.string().optional(),
+        user: z.string().optional(),
+      }),
+    ]),
   }),
 ]);
 
@@ -387,9 +399,11 @@ export async function intakeSlackMessage(
 
 /**
  * The events edge in one core call: verify the payload, answer the
- * handshake, or intake a message. Later messages in a known thread join
- * the same conversation (C-3); edits, joins and other subtypes are
- * ignored — Pigeon reads the thread's words, not its revision history.
+ * handshake, intake a message, or map a joined channel. Later messages in
+ * a known thread join the same conversation (C-3); edits and other
+ * subtypes are ignored — Pigeon reads the thread's words, not its
+ * revision history. A member_joined_channel fills the map (Sa6qoabJ);
+ * nothing is filed for it.
  */
 export async function intakeSlackEvent(db: AnyDb, payload: unknown): Promise<SlackEventOutcome> {
   const parsed = slackEventPayload.safeParse(payload);
@@ -400,6 +414,10 @@ export async function intakeSlackEvent(db: AnyDb, payload: unknown): Promise<Sla
     return { action: 'challenge', challenge: parsed.data.challenge };
   }
   const event = parsed.data.event;
+  if (event.type === 'member_joined_channel') {
+    const mapped = await mapJoinedSlackChannel(db, { channelId: event.channel });
+    return { action: 'ignored', reason: `join_${mapped.action}` };
+  }
   if (event.subtype) {
     return { action: 'ignored', reason: `subtype_${event.subtype}` };
   }
