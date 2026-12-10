@@ -78,12 +78,48 @@ export const FlippedAbove = {
           Wren Castellanos
           <MenuSublabel>Bird Seed</MenuSublabel>
         </MenuLabel>
-        <MenuItem href="/team">Team</MenuItem>
+        <MenuItem href="/feedback">Feedback</MenuItem>
+        <MenuItem href="/team" current>
+          Team
+        </MenuItem>
         <MenuItem href="/billing">Billing</MenuItem>
         <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
         <MenuItem>Rename workspace</MenuItem>
         <MenuItem>Sign out</MenuItem>
       </MenuPopover>
+    </div>
+  ),
+};
+
+export const ClampedToViewport = {
+  name: 'Clamped to the viewport when neither side fits (MV-1)',
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    // A short viewport with the trigger near the top: the list fits on
+    // neither side, so the popover opens downward and clamps its bottom
+    // edge to the viewport's lower edge instead of running off-screen.
+    <div style={{ height: '100vh' }}>
+      <div style={{ paddingTop: 24 }}>
+        <MenuPopover
+          defaultOpen
+          title="Move to"
+          label="Move to"
+          trigger={(props) => (
+            <Button tone="secondary" {...props}>
+              Move
+            </Button>
+          )}
+        >
+          <MenuItem current>Billing</MenuItem>
+          <MenuItem>Bug</MenuItem>
+          <MenuItem>How-to</MenuItem>
+          <MenuItem>Feature request</MenuItem>
+          <MenuItem>Urgent</MenuItem>
+          <MenuItem>Needs a human</MenuItem>
+          <MenuItem>Kind words</MenuItem>
+          <MenuItem>Shooed</MenuItem>
+        </MenuPopover>
+      </div>
     </div>
   ),
 };
