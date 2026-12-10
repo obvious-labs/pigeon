@@ -27,7 +27,7 @@ import {
 } from '@/data-access/inbox';
 
 import { listHouseRules } from '@/data-access/ami';
-import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
+import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from './autonomy';
 
 /** W-30: below this confidence Ami does not draft. */
 const CONFIDENCE_FLOOR = 60;
@@ -156,6 +156,9 @@ export async function answerConversation(
   }
   // W-29: prices, contracts and legal matters always go to a person, and a
   // hole at Never Ami or No reply never gets a draft — whatever the level.
+  // Reservedness is the hole's identity (its slug), not its stored level:
+  // a legacy Draft only on a reserved hole must not open the gate (the
+  // Dec 10 production finding on #247).
   // W-7, ask mode only: the person pressed "Ask Ami for a starting point"
   // on a thread they own — including a handed-off one. Ami still refuses
   // to SEND (mode 'ask' can never send alone below), but it drafts from
@@ -163,7 +166,7 @@ export async function answerConversation(
   // refusing and leaving them with nothing. Arrival mode keeps the
   // absolute refusal: nothing Ami does on arrival may touch a handoff.
   const handoffOrForbidden =
-    conversationRow.handoffReason || !amiMayDraft(parseAutonomyLevel(hole.autonomy));
+    conversationRow.handoffReason || !amiMayDraft(effectiveAutonomy(hole.nameKey, hole.autonomy));
   if (mode === 'arrival' && handoffOrForbidden) {
     return { ok: true, outcome: 'skipped' };
   }
@@ -282,9 +285,11 @@ export async function answerConversation(
     return { ok: true, outcome: 'no_draft' };
   }
 
-  const autonomy = parseAutonomyLevel(destination.autonomy);
+  const autonomy = effectiveAutonomy(destination.nameKey, destination.autonomy);
   // W-29/W-46: a hole at Never Ami or No reply gets no draft — including
   // the hole the message just landed in, not only the one it started in.
+  // The slug decides reservedness, not the stored level (the Dec 10
+  // production finding on #247).
   if (!amiMayDraft(autonomy)) {
     return { ok: true, outcome: 'skipped' };
   }

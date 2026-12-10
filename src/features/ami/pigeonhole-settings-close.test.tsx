@@ -22,6 +22,7 @@ const noAction = vi.fn(async () => ({ ok: true as const, data: null }));
 const hole: PigeonholeRowView = {
   id: 'hole-1',
   name: 'Billing',
+  nameKey: 'billing',
   description: 'Money in and out.',
   marker: 'urgent',
   goesTo: 'Wren',

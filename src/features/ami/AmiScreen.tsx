@@ -26,6 +26,8 @@ interface AmiStatsView {
 interface AmiAutonomyView {
   id: string;
   name: string;
+  /** The hole's immutable slug — the reserved kind's identity (A-11). */
+  nameKey: string;
   level: string;
 }
 

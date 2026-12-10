@@ -7,7 +7,8 @@ import type { ActionResult } from '@/core/shared/action-result';
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
-import { autonomyLabel, isReservedHoleAutonomy } from '@/core/ami/settings';
+import { reservedAutonomyFor } from '@/core/ami/autonomy';
+import { autonomyLabel } from '@/core/ami/settings';
 
 /**
  * The autonomy card (OD10-09): the interactive leaf of the Ami screen's
@@ -18,7 +19,7 @@ export function AmiAutonomyCard({
   autonomy,
   setAutonomy,
 }: {
-  autonomy: { id: string; name: string; level: string }[];
+  autonomy: { id: string; name: string; nameKey: string; level: string }[];
   setAutonomy: (pigeonholeId: string, level: string) => Promise<ActionResult<null>>;
 }) {
   const router = useRouter();
@@ -41,13 +42,15 @@ export function AmiAutonomyCard({
         // A-11: a reserved hole's behavior is the product's chip word (Never
         // Ami, No reply), not a level — it draws its chip and no pills, so
         // nothing here can aim a level the server (ReservedAutonomyError)
-        // refuses. The words come from the one autonomyLabel source the
-        // server's own refusal message uses.
-        if (isReservedHoleAutonomy(hole.level)) {
+        // refuses. The slug decides reservedness, not the stored level: a
+        // pre-guard workspace's Draft only on a reserved hole must not
+        // bring the pills back (the Dec 10 production finding on #247).
+        const reserved = reservedAutonomyFor(hole.nameKey);
+        if (reserved) {
           return (
             <div key={hole.id} className="ami-autonomy-row">
               <span className="ami-autonomy-name">{hole.name}</span>
-              <Chip tone="solid">{autonomyLabel(hole.level)}</Chip>
+              <Chip tone="solid">{autonomyLabel(reserved)}</Chip>
             </div>
           );
         }

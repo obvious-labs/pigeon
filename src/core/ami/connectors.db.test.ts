@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, notInArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { answerConversation } from './answer';
@@ -39,14 +39,24 @@ describe('amiModel slug resolution (W-55 regression: the how-to FK violation)', 
   });
 
   it('a re-sort through the factory lands on a real hole and drafts (the Ask Ami path)', async () => {
-    // Pick an open conversation (no handoff) and put its hole at Ask first,
-    // so the expected outcome is a draft, not a legitimate skip.
+    // Pick an open conversation in an ordinary hole (no handoff, not a
+    // reserved slug — a reserved hole refuses to draft by identity now,
+    // whatever its stored level) and put that hole at Ask first, so the
+    // expected outcome is a draft, not a legitimate skip.
     const conversationRows = await harness.db
-      .select()
+      .select({ conv: conversation })
       .from(conversation)
-      .where(eq(conversation.organizationId, 'org-birdseed'))
+      .innerJoin(pigeonhole, eq(conversation.pigeonholeId, pigeonhole.id))
+      .where(
+        and(
+          eq(conversation.organizationId, 'org-birdseed'),
+          // Reserved slugs refuse to draft by identity, whatever their
+          // stored level — the Ask-Ami path needs an ordinary hole.
+          notInArray(pigeonhole.nameKey, ['needs-a-human', 'shooed']),
+        ),
+      )
       .limit(1);
-    const conv = conversationRows[0];
+    const conv = conversationRows[0]?.conv;
     expect(conv).toBeDefined();
     await harness.db
       .update(pigeonhole)

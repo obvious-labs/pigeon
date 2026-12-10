@@ -6,7 +6,7 @@
 import type { AnyDb } from '@/data-access/types';
 import { RowNotFoundError } from '@/data-access/scoping';
 import type { AutonomyLevel } from '@/core/ami/autonomy';
-import { parseAutonomyLevel } from '@/core/ami/autonomy';
+import { effectiveAutonomy } from '@/core/ami/autonomy';
 import {
   countCustomerConversations,
   getConversation,
@@ -243,7 +243,10 @@ export async function getConversationDetail(
       id: hole.id,
       name: hole.name,
       color: hole.color,
-      autonomy: parseAutonomyLevel(hole.autonomy),
+      // The identity resolver, not the raw stored level: a legacy Draft
+      // only on a reserved hole must draw the reserved header words and
+      // the composer pause (the Dec 10 production finding on #247).
+      autonomy: effectiveAutonomy(hole.nameKey, hole.autonomy),
       confidenceThreshold: hole.confidenceThreshold,
     },
     sortAlternativeName: conversationRow.sortAlternativeId

@@ -40,7 +40,7 @@ import { PigeonholeDialog } from './PigeonholeDialog';
 
 const members = [{ id: 'm1', name: 'Wren Castellanos' }];
 
-function holeWith(autonomyValue: string): PigeonholeRowView {
+function holeWith(autonomyValue: string, nameKey = 'needs-a-human'): PigeonholeRowView {
   return {
     id: 'hole-1',
     name: 'Needs a human',
@@ -48,6 +48,7 @@ function holeWith(autonomyValue: string): PigeonholeRowView {
     marker: 'bug',
     goesTo: 'Unassigned',
     autonomy: 'Never Ami',
+    nameKey,
     goesToValue: null,
     autonomyValue,
   };
@@ -143,7 +144,7 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
   it("Shooed's No reply chip word renders the same way", () => {
     const markup = renderToStaticMarkup(
       <PigeonholeDialog
-        hole={holeWith('no_reply')}
+        hole={holeWith('no_reply', 'shooed')}
         members={members}
         goesToOptions={[]}
         addPigeonhole={noopAction}
@@ -156,10 +157,31 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
     expect(markup).not.toContain('Send');
   });
 
-  it('a normal hole still offers the three levels', () => {
+  it("a legacy stored 'draft_only' on a reserved hole still shows the chip, no control (#247)", () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed, and the stored-level read brought
+    // the segmented control back. The slug — not the level — decides.
     const markup = renderToStaticMarkup(
       <PigeonholeDialog
         hole={holeWith('draft_only')}
+        members={members}
+        goesToOptions={[]}
+        addPigeonhole={noopAction}
+        editPigeonhole={noopAction}
+        onClose={noop}
+        onSaved={noop}
+      />,
+    );
+    expect(markup).toContain('Never Ami');
+    expect(markup).toContain('no autonomy level to set');
+    expect(markup).not.toContain('Draft only');
+    expect(markup).not.toContain('Ask first');
+  });
+
+  it('a normal hole still offers the three levels', () => {
+    const markup = renderToStaticMarkup(
+      <PigeonholeDialog
+        hole={holeWith('draft_only', 'billing')}
         members={members}
         goesToOptions={[]}
         addPigeonhole={noopAction}
