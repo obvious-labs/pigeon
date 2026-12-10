@@ -137,7 +137,7 @@ describe('connector credentials seam over PGlite', () => {
       externalAccount: 'support@acme.example',
       accessToken: 'ya29.gmail-access',
       refreshToken: '1//gmail-refresh',
-      accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+      accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
     await saveConnectedConnector(db, orgId, 'slack', {
       state: 'connected',
@@ -301,7 +301,7 @@ describe('connector credentials seam over PGlite', () => {
       organizationId: orgId,
       kind: 'gmail',
       accessToken: 'ya29.manual-refresh',
-      accessTokenExpiresAt: new Date('2026-12-10T20:00:00Z'),
+      accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
     const afterRefresh = await readConnectorCredentials(db, {
       organizationId: orgId,
@@ -337,7 +337,7 @@ describe('connector credentials seam over PGlite', () => {
           { organizationId: orgId, kind: 'gmail', column: 'refresh_token' },
           [DEV_ONLY_CREDENTIAL_KEY],
         ),
-        accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+        accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       },
       {
         id: 'cnx-widget-connected',
@@ -380,7 +380,7 @@ describe('connector credentials seam over PGlite', () => {
       externalAccount: 'support@acme.example',
       accessToken: 'ya29.to-clear',
       refreshToken: '1//to-clear',
-      accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+      accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
 
     await disconnectConnector(db, { organizationId: orgId, kind: 'gmail' });
@@ -401,7 +401,7 @@ describe('connector credentials seam over PGlite', () => {
       state: 'connected',
       accessToken: 'xoxb-old',
       refreshToken: 'stale-rt',
-      accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+      accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
     await saveConnectedConnector(db, orgId, 'slack', {
       state: 'connected',
