@@ -26,12 +26,45 @@ import {
   move,
   markDone,
   reopen,
+  queueAddressForConversation,
   snooze,
   loopInTeammate,
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
-import { getHandoffForConversation, getPigeonholeById } from '@/core/inbox/data';
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { getHandoffForConversation } from '@/core/inbox/data';
+import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+
+/**
+ * The seat lockout's edge (W-71, OD10-01): every reply action checks the
+ * gate first — after a downgrade to Fledgling only the owner and the person
+ * who joined first may answer customers, so the gate runs before any core
+ * call touches a row.
+ */
+async function writableContext() {
+  const context = await requireWorkspaceContext();
+  await requireWritableSeat(context);
+  return context;
+}
+
+/**
+ * Follow the write with a redirect to the conversation's current address
+ * (CK-1): the address is read from the rows, so a stale tab — an old
+ * underscore spelling, or a hole the conversation has since left — lands
+ * on the current address after the action instead of re-rendering its
+ * stale route into the app's 404. Skipped when the conversation is gone
+ * (another workspace's, or deleted): the revalidation above has already
+ * refreshed the screen, and inventing an address would 404 anyway.
+ */
+async function redirectAfterAction(
+  db: Parameters<typeof queueAddressForConversation>[0],
+  organizationId: string,
+  conversationId: string,
+): Promise<void> {
+  const address = await queueAddressForConversation(db, organizationId, conversationId);
+  if (address) {
+    redirect(address);
+  }
+}
 
 export async function snoozeConversationAction(input: {
   conversationId: string;
@@ -49,18 +82,21 @@ export async function snoozeConversationAction(input: {
     userId,
   });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function markDoneAction(input: { conversationId: string }): Promise<void> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await markDone(db, { organizationId, conversationId: input.conversationId, userId });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function reopenConversationAction(input: { conversationId: string }): Promise<void> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await reopen(db, { organizationId, conversationId: input.conversationId, userId });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function assignConversationAction(input: {
@@ -75,6 +111,7 @@ export async function assignConversationAction(input: {
     userId,
   });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function moveConversationAction(input: {
@@ -90,12 +127,10 @@ export async function moveConversationAction(input: {
   });
   revalidatePath('/inbox');
   // The conversation now lives in another hole; follow it to that queue's
-  // address. The slug comes from the workspace's own pigeonholes, which the
-  // server re-reads rather than trusting the client's spelling.
-  const hole = await getPigeonholeById(db, organizationId, input.pigeonholeId);
-  if (hole) {
-    redirect(`/inbox/${hole.nameKey}/${input.conversationId}`);
-  }
+  // address (CK-1: the same current-address rule every action follows).
+  // The slug comes from the workspace's own pigeonholes, which the server
+  // re-reads rather than trusting the client's spelling.
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 /**
@@ -110,7 +145,7 @@ export async function approveDraftAction(input: {
   draftId: string;
   refundApproved: boolean;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await approveDraftForSend(db, {
     organizationId,
     draftId: input.draftId,
@@ -122,7 +157,7 @@ export async function approveDraftAction(input: {
 }
 
 export async function undoDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await undoDraftWithinWindow(db, {
     organizationId,
     draftId: input.draftId,
@@ -136,7 +171,7 @@ export async function editDraftAction(input: {
   draftId: string;
   body: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await editDraftBody(db, {
     organizationId,
     draftId: input.draftId,
@@ -148,7 +183,7 @@ export async function editDraftAction(input: {
 }
 
 export async function takeOverAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const outcome = await takeOverDraft(db, {
     organizationId,
     draftId: input.draftId,
@@ -159,7 +194,7 @@ export async function takeOverAction(input: { draftId: string }): Promise<Answer
 }
 
 export async function retryDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId } = await writableContext();
   const outcome = await retryFailedDraft(db, {
     organizationId,
     draftId: input.draftId,
@@ -174,7 +209,7 @@ export async function sendReplyAction(input: {
   conversationId: string;
   body: string;
 }): Promise<AnswerActionOutcome> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const created = await sendComposerReply(db, {
     organizationId,
     conversationId: input.conversationId,

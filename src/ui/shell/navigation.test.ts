@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
-import { amiStatusDetail, liveView, type ShellSidebarCounts } from './navigation';
+import {
+  AMI_READY_DETAIL,
+  AMI_READY_TITLE,
+  amiStatusDetail,
+  holeCountWords,
+  liveView,
+  type ShellSidebarCounts,
+} from './navigation';
 
 /** A workspace with no data at all: every count is the workspace's own zero. */
 const FRESH: ShellSidebarCounts = {
@@ -24,6 +31,22 @@ const DEMO: ShellSidebarCounts = {
   connectorsTotal: 6,
   amiAnsweredToday: 38,
   amiPaused: false,
+};
+
+/** Day one (woc_empty1, woc_empty2): no conversation has ever existed. */
+const FIRST_DAY: ShellSidebarCounts = {
+  inboxOpen: 0,
+  holes: [
+    { id: 'h1', name: 'Kind words', slug: 'kind-words', open: 0, amiMayDraft: true },
+    { id: 'h2', name: 'Shooed', slug: 'shooed', open: 1, amiMayDraft: false },
+  ],
+  flocksInAir: 0,
+  amiDrafts: 0,
+  connectorsConnected: 1,
+  connectorsTotal: 6,
+  amiAnsweredToday: 0,
+  amiPaused: false,
+  firstDay: true,
 };
 
 describe('liveView (W-63)', () => {
@@ -63,5 +86,36 @@ describe('amiStatusDetail (W-63)', () => {
     expect(amiStatusDetail({ ...FRESH, amiDrafts: 1, amiAnsweredToday: 1 })).toBe(
       '1 answered alone today. 1 draft waits for you.',
     );
+  });
+});
+
+describe('day one sidebar words (woc_empty1, woc_empty2)', () => {
+  test('the Ami status reads Ami is ready with the on-duty detail', () => {
+    expect(AMI_READY_TITLE).toBe('Ami is ready');
+    expect(AMI_READY_DETAIL).toBe('On duty now. When the first message lands, Ami sorts it.');
+  });
+
+  test('an empty hole reads No mail yet, never a bare zero', () => {
+    expect(holeCountWords(0, true)).toBe('No mail yet');
+    expect(holeCountWords(0, false)).toBe('No mail yet');
+    expect(holeCountWords(0, undefined)).toBe('No mail yet');
+  });
+
+  test('on day one a hole with its first mail reads N new', () => {
+    expect(holeCountWords(1, true)).toBe('1 new');
+    expect(holeCountWords(3, true)).toBe('3 new');
+  });
+
+  test('after day one a hole with open mail reads the plain number', () => {
+    expect(holeCountWords(1, false)).toBe('1');
+    expect(holeCountWords(12, undefined)).toBe('12');
+  });
+
+  test('the first-day fixture keeps the demo numbers out of the sidebar', () => {
+    expect(amiStatusDetail(FIRST_DAY)).not.toContain('38');
+    expect(FIRST_DAY.holes.map((hole) => holeCountWords(hole.open, FIRST_DAY.firstDay))).toEqual([
+      'No mail yet',
+      '1 new',
+    ]);
   });
 });

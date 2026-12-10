@@ -101,6 +101,15 @@
   color: var(--dark-text-secondary);
 }
 
+/* The rail's Back-to-the-inbox (CK-2, 2026-12-09) keeps the secondary
+   button's shape but reads in the rail's dark-surface colors — the light
+   variant's ink-on-ink disappears against the rail. Same treatment the
+   rail's Sign out gets above. */
+.pg-rail-foot .ob-back-to-inbox {
+  color: var(--dark-text-secondary);
+  border-color: var(--dark-line);
+}
+
 /* The rail's step list is clickable only for steps the workspace reached;
    a future step is a plain list item, so forward jumps stay impossible. */
 .pg-rail li[data-state='done'] {
@@ -333,6 +342,48 @@
 }
 
 /* Step 4's choice cards share step 1's .ob-choices/.pg-choice rules. */
+
+/* Replay safety (CK-2, 2026-12-09): a replayed step 4 shows the levels the
+   pigeonholes carry today and warns before Release Ami. First-run renders
+   neither block. */
+.ob-replay-levels {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-alt);
+}
+.ob-replay-levels-title {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ob-current-levels {
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.ob-current-levels li {
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 14px;
+  display: flex;
+}
+.ob-current-levels b {
+  font-weight: 600;
+}
+.ob-current-levels span {
+  color: var(--text-secondary);
+}
+.ob-release-warn {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
 
 /* The done screen: the prototype's green-square bullet list
    (first-run.html .ob-finish-bullets). */

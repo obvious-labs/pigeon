@@ -1,5 +1,5 @@
 {
-  "id": "e46e814c-1262-44a3-ab8b-4fe36e73f964",
+  "id": "8d7547f1-5e2d-4a50-bdb3-e2375b8b31b2",
   "prevId": "e46e814c-1262-44a3-ab8b-4fe36e73f964",
   "version": "7",
   "dialect": "postgresql",
@@ -669,74 +669,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.billing_event": {
-      "name": "billing_event",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "processed_at": {
-          "name": "processed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "billing_event_org_idx": {
-          "name": "billing_event_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "billing_event_organization_id_organization_id_fk": {
-          "name": "billing_event_organization_id_organization_id_fk",
-          "tableFrom": "billing_event",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.invoice": {
       "name": "invoice",
       "schema": "",
@@ -1132,6 +1064,58 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.webhook_event": {
+      "name": "webhook_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_event_organization_id_organization_id_fk": {
+          "name": "webhook_event_organization_id_organization_id_fk",
+          "tableFrom": "webhook_event",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.chat_widget_site": {
       "name": "chat_widget_site",
       "schema": "",
@@ -1287,12 +1271,6 @@
         "gmail_history_id": {
           "name": "gmail_history_id",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gmail_backfill_ran_at": {
-          "name": "gmail_backfill_ran_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

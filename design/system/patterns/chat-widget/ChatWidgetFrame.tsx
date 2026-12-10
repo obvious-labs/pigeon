@@ -1,7 +1,15 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { buttonClass } from '../../components/Button';
 import { fieldClass } from '../../components/Field';
 import './chat-widget.css';
+
+/**
+ * W-5: Enter sends and Shift+Enter adds a line — every chat box's rule.
+ * Pure so the keydown policy is pinned by test, not by markup.
+ */
+export function composerEnterSends(key: string, shiftKey: boolean): boolean {
+  return key === 'Enter' && !shiftKey;
+}
 
 export interface ChatWidgetFrameProps {
   /** The agent's name in the dark header. */
@@ -30,6 +38,13 @@ export interface ChatWidgetFrameProps {
   label?: string;
   onClose?: () => void;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+}
+
+/** The composer's Enter keydown: send on Enter, newline on Shift+Enter (W-5). */
+function composerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (!composerEnterSends(event.key, event.shiftKey)) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
 }
 
 /**
@@ -109,6 +124,7 @@ export function ChatWidgetFrame({
             aria-label="Write a message"
             rows={1}
             maxLength={2000}
+            onKeyDown={composerKeyDown}
           />
         </div>
         <button className={buttonClass()} type="submit">

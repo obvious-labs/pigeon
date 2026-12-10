@@ -10,10 +10,10 @@
 'use client';
 
 export default function GlobalError({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <html lang="en">
@@ -34,7 +34,7 @@ export default function GlobalError({
           </p>
           <button
             type="button"
-            onClick={() => reset()}
+            onClick={() => retry()}
             style={{
               padding: '10px 16px',
               borderRadius: '8px',

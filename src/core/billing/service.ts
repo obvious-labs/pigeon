@@ -363,12 +363,17 @@ export type PaymentFailureContext = Pick<
  * A payment failed (W-74): the owner gets an email, Pigeon keeps working,
  * and the payment is retried for 14 days. The stored amount is what
  * Stripe attempted — the adapter's invoice, to the cent (W-77).
+ *
+ * The two legs are separate exports because the webhook applies events in
+ * a db.transaction: the state changes (this window and the open invoice
+ * row) belong inside the transaction, but the email is a provider call —
+ * it fires only after the commit (OD10-02's rule for the receipt applies
+ * to every provider call). The composed form below serves the service's
+ * own paths, which run outside any transaction.
  */
-export async function recordPaymentFailure(
+export async function openPaymentFailureWindow(
   db: AnyDb,
-  email: EmailConnector,
   organizationId: string,
-  context: PaymentFailureContext,
   invoice: AdapterInvoice | null,
   now: Date = new Date(),
 ): Promise<PaymentFailedResult> {
@@ -386,6 +391,23 @@ export async function recordPaymentFailure(
       paidAt: null,
     });
   }
+  return { retryUntil, invoice };
+}
+
+/**
+ * The owner's failure email (W-73): what failed, what it cost, when the
+ * next try comes and when the 14-day window closes (Q-10's wording
+ * pattern). A provider call — never inside a transaction.
+ */
+export async function sendPaymentFailureEmail(
+  db: AnyDb,
+  email: EmailConnector,
+  organizationId: string,
+  context: PaymentFailureContext,
+  result: PaymentFailedResult,
+  now: Date = new Date(),
+): Promise<void> {
+  const { retryUntil, invoice } = result;
   const card = await getCard(db, organizationId);
   const nextTry = new Date(now);
   nextTry.setUTCDate(nextTry.getUTCDate() + 3);
@@ -409,7 +431,23 @@ export async function recordPaymentFailure(
     html: rendered.html,
     text: rendered.text,
   });
-  return { retryUntil, invoice };
+}
+
+/**
+ * Both legs of a payment failure in one call, for paths outside a
+ * transaction (the retry decline's honest recording, B-11).
+ */
+export async function recordPaymentFailure(
+  db: AnyDb,
+  email: EmailConnector,
+  organizationId: string,
+  context: PaymentFailureContext,
+  invoice: AdapterInvoice | null,
+  now: Date = new Date(),
+): Promise<PaymentFailedResult> {
+  const result = await openPaymentFailureWindow(db, organizationId, invoice, now);
+  await sendPaymentFailureEmail(db, email, organizationId, context, result, now);
+  return result;
 }
 
 /**

@@ -1,10 +1,20 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
+
 import { getEnv } from '@/env';
+
+import { applyMigrations } from './migrator';
 
 // Runs on deploy before `next build` (see vercel.ts) and by `pnpm db:migrate`.
 const sql = postgres(getEnv().databaseUrl, { max: 1 });
-await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+const applied = await applyMigrations(
+  drizzle(sql),
+  readMigrationFiles({ migrationsFolder: 'drizzle' }),
+);
 await sql.end();
-process.stdout.write('migrations applied\n');
+process.stdout.write(
+  applied.length === 0
+    ? 'migrations applied\n'
+    : `migrations applied: ${applied.length} (${applied.join(', ')})\n`,
+);

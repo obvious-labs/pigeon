@@ -88,20 +88,6 @@
   min-height: 44px;
 }
 
-/* The Snooze and Move menus hang from a positioned wrapper under the tool. */
-.pg-move {
-  position: relative;
-  display: inline-flex;
-}
-
-.pg-move .pg-menu {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  left: 0;
-  /* Above the scrim (z-index 30), matching the design system's dialog layer. */
-  z-index: 31;
-}
-
 .conv-person {
   align-items: center;
   gap: var(--space-3);
@@ -243,6 +229,43 @@
 /* The empty detail pane (#inbox-empty-queue) fills the row beside the list. */
 .pg-inbox > .pg-empty {
   flex: 1 1 auto;
+}
+
+/* Day one (woc_empty1): the checklist of ways first mail arrives, inside
+   the queue's EmptyState, plus the Gmail freshness line under it. */
+.pg-empty-checklist {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pg-empty-checklist li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+
+.pg-empty-checklist li > b {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.pg-empty-checklist li > span {
+  color: var(--text-secondary);
+}
+
+.pg-empty-checklist li > a {
+  align-self: flex-start;
+}
+
+.pg-empty-fresh {
+  margin: var(--space-2) 0 0;
+  color: var(--text-meta);
+  font-size: 13px;
 }
 
 @media (max-width: 799px) {

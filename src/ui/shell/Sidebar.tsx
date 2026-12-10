@@ -4,14 +4,17 @@ import { useState, type ReactNode } from 'react';
 import { AccountTrigger } from '@design/components/AccountTrigger';
 import { AmiStatus } from '@design/components/AmiStatus';
 import { Brand } from '@design/components/Brand';
-import { Menu, MenuItem, MenuLabel, MenuSublabel } from '@design/components/Menu';
+import { MenuPopover, MenuItem, MenuLabel, MenuSublabel } from '@design/components/Menu';
 import { SideFind } from '@design/components/SideFind';
 import { SideItem } from '@design/components/SideItem';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import {
+  AMI_READY_DETAIL,
+  AMI_READY_TITLE,
   NAV_VIEWS,
   PIGEONHOLES,
   amiStatusDetail,
+  holeCountWords,
   liveView,
   markerForSlug,
   sidebarAmiPaused,
@@ -66,7 +69,6 @@ export function Sidebar({
   // conversation page reads. The demo holes are all draft-allowed.
   const activeHole = counts?.holes.find((hole) => hole.slug === activePigeonholeSlug);
 
-  const [accountOpen, setAccountOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
 
   return (
@@ -115,7 +117,7 @@ export function Sidebar({
             href={`/inbox/${hole.slug}`}
             current={hole.slug === activePigeonholeSlug}
             marker={<Marker kind={markerForSlug(hole.slug)} />}
-            count={String(hole.open)}
+            count={holeCountWords(hole.open, counts?.firstDay)}
           >
             {hole.name}
           </SideItem>
@@ -144,11 +146,14 @@ export function Sidebar({
       ) : (
         <AmiStatus
           state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
+          title={counts?.firstDay ? AMI_READY_TITLE : undefined}
           detail={
             counts
-              ? activeHole && !activeHole.amiMayDraft
-                ? sidebarAmiPaused(activeHole.name)
-                : amiStatusDetail(counts)
+              ? counts.firstDay
+                ? AMI_READY_DETAIL
+                : activeHole && !activeHole.amiMayDraft
+                  ? sidebarAmiPaused(activeHole.name)
+                  : amiStatusDetail(counts)
               : '38 answered alone today. 6 drafts wait for you.'
           }
         />
@@ -157,23 +162,27 @@ export function Sidebar({
         Feedback
       </SideItem>
       <div className="shell-me">
-        <AccountTrigger
-          name={me.name}
-          subtitle={me.subtitle}
-          initials={me.initials}
-          fill={me.avatarFill}
-          ink={me.avatarInk}
-          expanded={accountOpen}
-          onClick={() => setAccountOpen((open) => !open)}
-        />
-        {accountOpen ? (
+        <MenuPopover
+          stretch
+          label={`${me.name}, account menu`}
+          trigger={(props) => (
+            <AccountTrigger
+              name={me.name}
+              subtitle={me.subtitle}
+              initials={me.initials}
+              fill={me.avatarFill}
+              ink={me.avatarInk}
+              expanded={props['aria-expanded']}
+              onClick={props.onClick}
+            />
+          )}
+        >
           <AccountMenu
             person={me}
-            onClose={() => setAccountOpen(false)}
             onSignOut={onSignOut}
             onRename={onRenameWorkspace ? () => setRenaming(true) : undefined}
           />
-        ) : null}
+        </MenuPopover>
       </div>
       {renaming && onRenameWorkspace ? (
         <RenameWorkspaceDialog
@@ -187,35 +196,33 @@ export function Sidebar({
 }
 
 /**
- * The account menu, its items and words exactly as the prototypes draw it
+ * The account menu's items and words exactly as the prototypes draw them
  * (team.html, answer.html): the person's name over their workspace, then
- * Team, Billing, Replay setup, Rename workspace, Sign out.
+ * Team, Billing, Replay setup, Rename workspace, Sign out. Open/close,
+ * Escape, outside click, keyboard and focus return belong to the
+ * MenuPopover around it.
  */
 function AccountMenu({
   person,
-  onClose,
   onSignOut,
   onRename,
 }: {
   person: ShellPerson;
-  onClose: () => void;
   onSignOut: () => Promise<void>;
   /** Opens the rename dialog; absent in previews without the action. */
   onRename?: () => void;
 }) {
   return (
-    <div className="shell-menu-anchor">
-      <Menu label={`${person.name}, account menu`}>
-        <MenuLabel>
-          {person.name}
-          <MenuSublabel>{person.workspace}</MenuSublabel>
-        </MenuLabel>
-        <MenuItem href="/team">Team</MenuItem>
-        <MenuItem href="/billing">Billing</MenuItem>
-        <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
-        <MenuItem onClick={onRename ?? onClose}>Rename workspace</MenuItem>
-        <MenuItem onClick={onSignOut}>Sign out</MenuItem>
-      </Menu>
-    </div>
+    <>
+      <MenuLabel>
+        {person.name}
+        <MenuSublabel>{person.workspace}</MenuSublabel>
+      </MenuLabel>
+      <MenuItem href="/team">Team</MenuItem>
+      <MenuItem href="/billing">Billing</MenuItem>
+      <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
+      <MenuItem onClick={onRename}>Rename workspace</MenuItem>
+      <MenuItem onClick={onSignOut}>Sign out</MenuItem>
+    </>
   );
 }

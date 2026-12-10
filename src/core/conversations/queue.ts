@@ -5,7 +5,11 @@
  * `snoozedUntil` at read time, so a snooze returns exactly when it ends.
  */
 import type { AnyDb, QueueFilter } from '@/data-access/types';
-import { countQueueRows, listQueueRows } from '@/data-access/queue';
+import {
+  countQueueRows,
+  countWorkspaceConversations as countWorkspaceConversationsData,
+  listQueueRows,
+} from '@/data-access/queue';
 import { getPigeonholeByNameKey, listPigeonholesWithCounts } from '@/data-access/inbox';
 import type { QueueRowRaw } from '@/data-access/queue';
 
@@ -41,12 +45,16 @@ export async function listInboxRows(
   db: AnyDb,
   organizationId: string,
   filter: QueueFilter = 'all',
+  limit?: number,
 ): Promise<ConversationRow[]> {
   const shooed = await getPigeonholeByNameKey(db, organizationId, SHOOED_NAME_KEY);
   const rows = await listQueueRows(db, {
     organizationId,
     excludePigeonholeId: shooed?.id,
     filter,
+    // The queue's SQL LIMIT (OD10-05): the page asks for a page size,
+    // the database stops there.
+    limit,
   });
   return rows.map(toConversationRow);
 }
@@ -56,11 +64,13 @@ export async function listPigeonholeRows(
   organizationId: string,
   pigeonholeId: string,
   filter: QueueFilter = 'all',
+  limit?: number,
 ): Promise<ConversationRow[]> {
   const rows: QueueRowRaw[] = await listQueueRows(db, {
     organizationId,
     pigeonholeId,
     filter,
+    limit,
   });
   return rows.map(toConversationRow);
 }
@@ -85,6 +95,18 @@ export async function countPigeonholeRows(
   filter: QueueFilter = 'all',
 ): Promise<number> {
   return countQueueRows(db, { organizationId, pigeonholeId, filter });
+}
+
+/**
+ * Day one (woc_empty1, woc_empty2): whether the workspace has ever held a
+ * conversation — the one test the day-one screens make. Re-exported from
+ * the data layer so the core module stays the app's only door to it.
+ */
+export async function countWorkspaceConversations(
+  db: AnyDb,
+  organizationId: string,
+): Promise<number> {
+  return countWorkspaceConversationsData(db, organizationId);
 }
 
 export async function getInboxSidebar(db: AnyDb, organizationId: string): Promise<InboxSidebar> {

@@ -8,7 +8,7 @@
  */
 import { revalidatePath } from 'next/cache';
 
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   addPigeonhole,
@@ -22,12 +22,25 @@ import { liveVerdict } from '@/core/ami/sandbox';
 import { defaultAmiModel } from '@/core/conversations/visitor';
 import { featureRequestOwnerId, listPigeonholes } from '@/core/setup/data';
 
+/**
+ * The seat lockout's edge (W-71, OD10-01): every settings action that
+ * changes the workspace checks the gate first — after a downgrade to
+ * Fledgling only the owner and the person who joined first may change
+ * settings. trySortingAction is deliberately ungated: it is the sorting
+ * sandbox's preview and writes nothing.
+ */
+async function writableContext() {
+  const context = await requireWorkspaceContext();
+  await requireWritableSeat(context);
+  return context;
+}
+
 export async function addPigeonholeAction(input: {
   name: string;
   description: string;
   goesTo: string | null;
 }): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   try {
     await addPigeonhole(db, {
       organizationId,
@@ -55,7 +68,7 @@ export async function editPigeonholeAction(input: {
   goesTo: string | null;
   autonomy: string;
 }): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   try {
     await editPigeonhole(db, {
       organizationId,
@@ -79,7 +92,7 @@ export async function editPigeonholeAction(input: {
 }
 
 export async function renameWorkspaceAction(name: string): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   try {
     await renameWorkspace(db, { organizationId, name, userId: userId });
   } catch (error) {
@@ -100,7 +113,7 @@ export async function renameWorkspaceAction(name: string): Promise<ActionResult<
  * (the teammate the suggestion names), starting at Draft only.
  */
 export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   const ownerId = await featureRequestOwnerId(db, organizationId);
   try {
     await addPigeonhole(db, {

@@ -96,21 +96,19 @@ export const invoice = pgTable(
 );
 
 /**
- * Every applied Stripe event, keyed by Stripe's event id (decision 0006:
- * "apply in one transaction with the event record, idempotently — Stripe
- * replays"). The unique id is the dedup: a replayed event's insert conflicts,
- * so the webhook applies nothing twice.
+ * One row per Stripe delivery Pigeon has processed (OD10-02, decision 0006's
+ * "apply in one transaction with the event record"): the primary key is
+ * Stripe's event id — replays carry the same id — so the record and the
+ * state it reports land or roll back together, and an existing row proves
+ * the event was fully applied. organizationId is null for deliveries that
+ * carry no Pigeon workspace in their metadata (another integration's
+ * webhook on the same account): Pigeon confirms receipt and applies nothing.
  */
-export const billingEvent = pgTable(
-  'billing_event',
-  {
-    /** Stripe's event id; replays carry the same id. */
-    id: text('id').primaryKey(),
-    organizationId: text('organization_id')
-      .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
-    type: text('type').notNull(),
-    processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [index('billing_event_org_idx').on(table.organizationId)],
-);
+export const webhookEvent = pgTable('webhook_event', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').references(() => organization.id, {
+    onDelete: 'cascade',
+  }),
+  type: text('type').notNull(),
+  receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+});

@@ -24,7 +24,7 @@ import {
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
 import { getOrganization } from '@/core/workspace';
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireRole, requireWorkspaceContext, RoleRefusedError } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 
 /** Where a failed billing mutation sends the owner: a plain-language banner, never a silent 500 (W-70, W-75). */
@@ -48,16 +48,27 @@ const EMULATED_CHECKOUT_CARD = {
 } as const;
 
 async function requireOwnerBilling() {
-  const { db, organizationId, member } = await requireWorkspaceContext();
+  const context = await requireWorkspaceContext();
+  // The one role gate (W-76), the shared helper — billing keeps no owner
+  // check of its own (OD10-01): the local member.role comparison is gone.
+  // The edge decides where a refusal sends the person: back to /billing,
+  // which draws the non-owner's view.
+  try {
+    await requireRole(context, 'owner');
+  } catch (error) {
+    if (!(error instanceof RoleRefusedError)) throw error;
+    redirect('/billing');
+  }
+  const { db, organizationId } = context;
   // The billing emails name the owner — the session's name and address,
   // the two fields the workspace context deliberately does not carry.
   const { user } = await requireAuthSession();
   const workspace = await getOrganization(db, organizationId);
-  if (!workspace || member.role !== 'owner') redirect('/billing');
+  if (!workspace) redirect('/billing');
   return {
     db,
     organizationId,
-    workspaceName: workspace.name,
+    workspaceName: workspace!.name,
     owner: { email: user.email, name: user.name },
   };
 }

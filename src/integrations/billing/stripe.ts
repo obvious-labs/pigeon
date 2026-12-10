@@ -150,6 +150,15 @@ export function readStripeWebhook(
   return { id: event.id, type: event.type, data: event.data.object as unknown };
 }
 
+/**
+ * Whether the delivery failed signature verification (OD10-02): the route
+ * answers 400 — Stripe does not retry what nobody signed — and every other
+ * failure stays a 500 so a real event is not lost.
+ */
+export function isStripeSignatureError(error: unknown): boolean {
+  return error instanceof Stripe.errors.StripeSignatureVerificationError;
+}
+
 export function createStripeBillingConnector(secretKey: string): BillingAdapter {
   assertTestKey(secretKey);
   const stripe = new Stripe(secretKey);

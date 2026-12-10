@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { randomUUID } from 'node:crypto';
@@ -22,6 +22,7 @@ vi.mock('@/db', () => ({
 }));
 
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { member, organization, subscription, user } from '@/db/schema';
 import { WorkspaceMissingError } from '@/core/workspace';
@@ -40,10 +41,14 @@ describe('auth workspace helpers', () => {
   let firstJoinerId: string;
   let thirdMemberId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     mocked.db = db;
 
     const orgs = await db.insert(organization).values(buildOrganization()).returning();

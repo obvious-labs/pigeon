@@ -9,7 +9,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireWorkspaceContext } from '@/auth/workspace';
+import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import {
   addHouseRule,
@@ -33,6 +33,17 @@ const HouseRuleInput = z.string().trim().max(RULE_MAX_LENGTH);
 /** The autonomy pills' levels (W-46): the domain's own closed set. */
 const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
 
+/**
+ * The seat lockout's edge (W-71, OD10-01): every settings action checks the
+ * gate first — after a downgrade to Fledgling only the owner and the person
+ * who joined first may change how Ami works.
+ */
+async function writableContext() {
+  const context = await requireWorkspaceContext();
+  await requireWritableSeat(context);
+  return context;
+}
+
 export async function addHouseRuleAction(text: string): Promise<ActionResult<null>> {
   const parsed = HouseRuleInput.safeParse(text);
   if (!parsed.success) {
@@ -49,7 +60,7 @@ export async function addHouseRuleAction(text: string): Promise<ActionResult<nul
   if (ruleHasSecondSentence(parsed.data)) {
     return actionFail(new RuleNotOneSentenceError().message);
   }
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   try {
     await addHouseRule(db, {
       organizationId,
@@ -72,25 +83,25 @@ export async function addHouseRuleAction(text: string): Promise<ActionResult<nul
 }
 
 export async function removeHouseRuleAction(ruleId: string): Promise<void> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   await removeHouseRule(db, { organizationId, userId: userId, ruleId });
   revalidatePath('/ami');
 }
 
 export async function pauseAmiAction(): Promise<void> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   await pauseAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
 }
 
 export async function resumeAmiAction(): Promise<void> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   await resumeAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
 }
 
 export async function setAutonomyAction(pigeonholeId: string, level: string): Promise<void> {
-  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const { db, organizationId, userId } = await writableContext();
   // Zod, not a cast (OD4-09): an unknown level never reaches the domain's
   // own guard.
   if (!AutonomyLevelInput.safeParse(level).success) {

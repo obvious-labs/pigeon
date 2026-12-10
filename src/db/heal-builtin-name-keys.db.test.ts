@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { organization, pigeonhole } from '@/db/schema';
 
@@ -39,10 +40,20 @@ async function insertLegacyHoles(
 
 describe('migration 0019: heal built-in pigeonhole name keys', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
   });
 
   it('renames the underscore built-ins to their hyphenated keys', async () => {

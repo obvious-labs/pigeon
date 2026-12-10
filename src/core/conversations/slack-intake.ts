@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { getConversation, getConnectorByKind, getCustomer } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
+import { isUniqueViolation } from './email-intake';
 import { recordConversationStarted } from '@/core/billing/service';
 import {
   createCustomer,
@@ -19,6 +20,7 @@ import {
   findConversationIdBySlackThread,
   findCustomerByEmail,
   findCustomerByName,
+  findIncomingSlackEvent,
   findIncomingSlackMessage,
   findSlackThreadForConversation,
   getSlackChannel,
@@ -67,6 +69,8 @@ const slackEventPayload = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('event_callback'),
+    /** The envelope's delivery id: the intake idempotency key (OD10-04). */
+    event_id: z.string().min(1).optional(),
     event: z.object({
       type: z.literal('message'),
       channel: z.string().min(1),
@@ -257,51 +261,88 @@ export async function intakeSlackMessage(
     return { ok: false, reason: 'connector_not_connected' };
   }
 
-  const received = await findIncomingSlackMessage(db, organizationId, event.threadId, event.text);
+  // Idempotency (OD10-04): a delivery that carries its envelope event_id
+  // dedupes on it — the message_intake_identity_idx unique index makes the
+  // storage refuse a second row for one event. The emulated seam and
+  // pre-event-id rows carry none and dedupe on thread + text, as before.
+  const received = event.eventId
+    ? await findIncomingSlackEvent(db, organizationId, event.eventId)
+    : await findIncomingSlackMessage(db, organizationId, event.threadId, event.text);
   if (received) {
     return { ok: true, organizationId, conversationId: received.conversationId, created: false };
   }
 
   const sentAt = parseSentAt(event.sentAt);
-  const existingConversationId = await findConversationIdBySlackThread(
-    db,
-    organizationId,
-    event.threadId,
-  );
 
-  let conversationId = existingConversationId;
-  const created = !existingConversationId;
-  if (!conversationId) {
-    const customerId = await resolveCustomerId(db, organizationId, event, channel.company);
-    conversationId = (
-      await createIntakeConversation(db, {
+  // The customer resolution, conversation, message row and thread touch
+  // land in one db.transaction (OD10-04): a failure leaves no half-filed
+  // conversation, and a re-delivery that loses the unique-index race (two
+  // deliveries of one event in flight) rolls back whole and answers a
+  // replay. The meter count and Ami's arrival work follow the commit — a
+  // counting failure is never an intake failure, and a model fault never
+  // holds a transaction open.
+  let conversationId: string;
+  let created: boolean;
+  try {
+    ({ conversationId, created } = await db.transaction(async (tx) => {
+      const existingConversationId = await findConversationIdBySlackThread(
+        tx,
         organizationId,
-        customerId,
-        subject: subjectFromMessage(event.text),
-        receivedAt: sentAt,
-      })
-    ).id;
-  } else {
-    // The conversation already existed: the person may have first written
-    // before intake stored profile names. A profile on this event heals
-    // the row instead of leaving the bare user id on the screen.
-    const conversationRow = await getConversation(db, organizationId, conversationId);
-    if (conversationRow) {
-      await healStoredCustomer(db, organizationId, conversationRow.customerId, event);
+        event.threadId,
+      );
+      const created = !existingConversationId;
+      let conversationId = existingConversationId;
+      if (!conversationId) {
+        const customerId = await resolveCustomerId(tx, organizationId, event, channel.company);
+        conversationId = (
+          await createIntakeConversation(tx, {
+            organizationId,
+            customerId,
+            subject: subjectFromMessage(event.text),
+            receivedAt: sentAt,
+          })
+        ).id;
+      } else {
+        // The conversation already existed: the person may have first
+        // written before intake stored profile names. A profile on this
+        // event heals the row instead of leaving the bare user id on the
+        // screen.
+        const conversationRow = await getConversation(tx, organizationId, conversationId);
+        if (conversationRow) {
+          await healStoredCustomer(tx, organizationId, conversationRow.customerId, event);
+        }
+      }
+      await createIntakeMessage(tx, {
+        organizationId,
+        conversationId,
+        direction: 'incoming',
+        body: event.text,
+        externalThreadId: event.threadId,
+        externalChannelId: event.channelId,
+        externalMessageId: event.eventId ?? null,
+        sentAt,
+      });
+      if (!created) {
+        await touchConversation(tx, organizationId, conversationId, sentAt);
+      }
+      return { conversationId, created };
+    }));
+  } catch (error) {
+    if (event.eventId && isUniqueViolation(error)) {
+      // A parallel delivery of the same event won the insert (the unique
+      // intake-identity index refused the second row): answer the winner
+      // instead of failing the delivery.
+      const winner = await findIncomingSlackEvent(db, organizationId, event.eventId);
+      if (winner) {
+        return {
+          ok: true,
+          organizationId,
+          conversationId: winner.conversationId,
+          created: false,
+        };
+      }
     }
-  }
-
-  await createIntakeMessage(db, {
-    organizationId,
-    conversationId,
-    direction: 'incoming',
-    body: event.text,
-    externalThreadId: event.threadId,
-    externalChannelId: event.channelId,
-    sentAt,
-  });
-  if (!created) {
-    await touchConversation(db, organizationId, conversationId, sentAt);
+    throw error;
   }
   if (created) {
     // W-67: the meter counts every new conversation while Fledgling. A
@@ -341,6 +382,7 @@ export async function intakeSlackEvent(db: AnyDb, payload: unknown): Promise<Sla
   const result = await intakeSlackMessage(db, {
     channelId: event.channel,
     threadId: event.thread_ts ?? event.ts,
+    eventId: parsed.data.event_id,
     author: slackAuthorName(event),
     authorId: event.user,
     authorEmail: event.user_profile?.email?.trim() || undefined,

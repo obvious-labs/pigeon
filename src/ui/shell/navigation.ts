@@ -37,6 +37,13 @@ export interface ShellSidebarCounts {
   amiAnsweredToday: number;
   /** Whether "Pause Ami" is on (W-43): the status line shows "Ami is paused". */
   amiPaused: boolean;
+  /**
+   * Day one (woc_empty1, woc_empty2): the workspace has never held a
+   * conversation. The sidebar reads "Ami is ready" instead of zero counts,
+   * and a hole that just caught its first mail reads "N new". Absent in
+   * previews, which keep the demo numbers.
+   */
+  firstDay?: boolean;
 }
 
 /** A view's live visible count badge (W-63). The link's accessible name is
@@ -74,6 +81,28 @@ export function amiStatusDetail(counts: ShellSidebarCounts): string {
   const drafts = counts.amiDrafts;
   const waits = drafts === 1 ? 'draft waits' : 'drafts wait';
   return `${counts.amiAnsweredToday} answered alone today. ${drafts} ${waits} for you.`;
+}
+
+/** The Ami status line before the first message (woc_empty2). */
+export const AMI_READY_TITLE = 'Ami is ready';
+
+/** The Ami status line's detail on day one, before the first message. */
+export const AMI_READY_DETAIL = 'On duty now. When the first message lands, Ami sorts it.';
+
+/**
+ * A hole's visible sidebar count (woc_empty1, woc_empty2). A hole with
+ * open mail reads its number; an empty hole reads "No mail yet" instead
+ * of a broken zero; and on day one a hole that just caught its first
+ * mail reads "N new", the cue to go look. Bare "0" never shows.
+ */
+export function holeCountWords(open: number, firstDay: boolean | undefined): string {
+  if (open === 0) {
+    return 'No mail yet';
+  }
+  if (firstDay) {
+    return `${open} new`;
+  }
+  return String(open);
 }
 
 /**

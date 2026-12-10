@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-import { isDoneScreen, leashSentence } from './wizard-view';
+import { isDoneScreen, leashSentence, replayEntryStep } from './wizard-view';
 import type { AutonomyLevel } from '@/core/setup/service';
 
 describe('isDoneScreen (W-9, Q-8: Replay must reach the release screen)', () => {
@@ -57,7 +57,7 @@ describe('isDoneScreen (W-9, Q-8: Replay must reach the release screen)', () => 
     // passing the sentence down — otherwise StepInbox, the only renderer of
     // consentError, never mounts on a workspace parked on step 2–4.
     const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('consentError !== undefined ? 1 : asSetupStep');
+    expect(page).toContain('replayEntryStep({ replay, resumed, consentError, savedStep })');
     expect(page).toContain('consentError={consentError}');
   });
 });
@@ -92,8 +92,63 @@ describe('the deliberate moves and the error pin coexist (the dead Skip, 2026-12
     // price of the pin — a consent error arriving on the URL still pins
     // step 1 and StepInbox still renders the sentence.
     const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('consentError !== undefined ? 1 : asSetupStep');
+    expect(page).toContain('replayEntryStep({ replay, resumed, consentError, savedStep })');
     expect(page).toContain('consentError={consentError}');
+  });
+});
+
+describe('replayEntryStep (CK-2, 2026-12-09: a replay starts at step 1)', () => {
+  it("a replay entry renders step 1, never the first run's saved step", () => {
+    // The reported defect: the menu's ?replay=1 resumed the persisted step 4
+    // on a finished workspace — one click from silently rewriting every
+    // pigeonhole's level. The entry always starts at step 1.
+    expect(replayEntryStep({ replay: true, resumed: false, savedStep: 4 })).toBe(1);
+    expect(replayEntryStep({ replay: true, resumed: false, savedStep: 2 })).toBe(1);
+  });
+
+  it("a replay's moves after it lands render the step they saved", () => {
+    // ?resumed=1 rides every move the replay makes after entry (the wizard
+    // keeps the replay on the address); those moves render the persisted
+    // step, exactly like a first run's — or the wizard would trap at step 1.
+    expect(replayEntryStep({ replay: true, resumed: true, savedStep: 3 })).toBe(3);
+  });
+
+  it('a first run is unchanged: no replay, the saved step renders', () => {
+    expect(replayEntryStep({ replay: false, resumed: false, savedStep: 4 })).toBe(4);
+    expect(replayEntryStep({ replay: false, resumed: false, savedStep: 1 })).toBe(1);
+  });
+
+  it('a consent refusal still pins step 1, whatever the replay says', () => {
+    expect(
+      replayEntryStep({ replay: true, resumed: false, consentError: 'refused', savedStep: 4 }),
+    ).toBe(1);
+    expect(
+      replayEntryStep({ replay: true, resumed: true, consentError: 'refused', savedStep: 2 }),
+    ).toBe(1);
+  });
+
+  it('the wizard keeps the replay on the address across its moves', () => {
+    // Wiring guard: a bare /onboarding after a replay move would drop a
+    // finished workspace onto the "All set" screen mid-replay, and the entry
+    // pin would re-fire on every move (trapping at step 1). The moves must
+    // carry ?replay=1&resumed=1.
+    const wizard = readFileSync(new URL('./setup-wizard.tsx', import.meta.url), 'utf8');
+    expect(wizard).toContain("'/onboarding?replay=1&resumed=1'");
+  });
+
+  it('the replayed setup screen offers Back to the inbox (CK-2)', () => {
+    const wizard = readFileSync(new URL('./setup-wizard.tsx', import.meta.url), 'utf8');
+    expect(wizard).toContain('Back to the inbox');
+    expect(wizard).toContain("window.location.assign('/inbox/all')");
+  });
+
+  it('the step rail marks the current step on a replayed, finished workspace', () => {
+    // aria-current (CK-2): the old `!props.finished` guard left every rail
+    // item unmarked exactly on the replay screen the finding came from. The
+    // current-step decision must read the done screen, not `finished`.
+    const wizard = readFileSync(new URL('./setup-wizard.tsx', import.meta.url), 'utf8');
+    expect(wizard).toContain("!done && n === props.step ? 'step' : 'next'");
+    expect(wizard).toContain("aria-current={state === 'step' ? 'step' : undefined}");
   });
 });
 

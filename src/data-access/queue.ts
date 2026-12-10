@@ -6,9 +6,9 @@
  * `organizationId` and filters on it — scope by construction, never by
  * remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 
-import { conversation, customer } from '@/db/schema';
+import { conversation, customer, pigeonhole } from '@/db/schema';
 import { inQueue } from './scoping';
 import type { AnyDb, QueueFilter } from './types';
 
@@ -55,6 +55,12 @@ export interface QueueOptions {
   /** Exclude one pigeonhole (the main inbox excludes Shooed, W-13). */
   excludePigeonholeId?: string;
   filter?: QueueFilter;
+  /**
+   * The page size, pushed into SQL as LIMIT (OD10-05): "Show more" re-requests
+   * with a larger `?limit` instead of the server serializing every row.
+   * Omit for callers that need the full list.
+   */
+  limit?: number;
 }
 
 /** The SQL predicate for one filter pill (W-14). */
@@ -105,20 +111,53 @@ function queueOrder() {
 }
 
 export async function listQueueRows(db: AnyDb, options: QueueOptions): Promise<QueueRowRaw[]> {
-  return db
+  // LIMIT rides in the same SQL as the joins and predicate (OD10-05) —
+  // the page size is the database's job, never a client-side slice.
+  const query = db
     .select(queueSelection())
     .from(conversation)
     .innerJoin(customer, eq(customer.id, conversation.customerId))
     .where(queueWhere(options))
     .orderBy(...queueOrder());
+  return options.limit === undefined ? query : query.limit(options.limit);
 }
 
 export async function countQueueRows(db: AnyDb, options: QueueOptions): Promise<number> {
-  const rows = await db
-    .select({ id: conversation.id })
+  // count(*) in SQL (OD10-05): the row count is one scalar, never a
+  // full id column read into the process to take its length.
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
     .from(conversation)
     .innerJoin(customer, eq(customer.id, conversation.customerId))
     .where(queueWhere(options));
+  return row?.total ?? 0;
+}
+
+/**
+ * Every conversation the workspace holds (woc_empty1, woc_empty2), except
+ * mail Ami shooed: a first message that landed in Shooed must not end the
+ * day-one state — the inbox still shows its checklist and the Shooed row
+ * reads "1 new". This is a row count, not a queue count: it deliberately
+ * ignores the queue filters, and it is the one "day one" test.
+ */
+export async function countWorkspaceConversations(
+  db: AnyDb,
+  organizationId: string,
+): Promise<number> {
+  const shooedRows = await db
+    .select({ id: pigeonhole.id })
+    .from(pigeonhole)
+    .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.nameKey, 'shooed')));
+  const shooedId = shooedRows[0]?.id;
+  const rows = await db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        shooedId ? ne(conversation.pigeonholeId, shooedId) : undefined,
+      ),
+    );
   return rows.length;
 }
 

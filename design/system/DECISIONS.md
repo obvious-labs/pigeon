@@ -96,3 +96,18 @@ before asking the same question again.
   description textarea, the billing invoice list (Table), the sidebar counts
   (SideItem → CountBadge), and the pigeon marks on the auth, site and
   connectors views.
+- **2026-12-09 — MenuPopover is in-house, not a dependency.** The design
+  system imports react and its own modules only (the eslint boundary), so
+  the popover composes the existing `Menu`, `MenuItem` and `Sheet` with the
+  same hand-rolled focus discipline the Dialog uses, rather than adding
+  Radix or floating-ui. The prototypes' menu markup is exactly the `pg-menu`
+  classes this module ships; the popover only adds the behavior (open/close,
+  Escape, outside click, arrows, focus return, flip) the call sites used to
+  hand-roll.
+
+- **2026-12-09 — The phone Menu sheet keeps its two `role="menu"` runs.**
+  The account Menu sheet body is composite (workspace run, person block,
+  account run), so it renders through `contentRole="none"` — the content
+  must not sit inside a single `role="menu"`. The drawer structure guard
+  pins the menu/menuitem ancestry; the Pages and Find shell sheets stay on
+  their own dialog behavior (they are not menus).

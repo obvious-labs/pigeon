@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"A violet in-text link.\n\n**Rules.** Links say where they go; never \"click here\".\n\n**When to use something else.** To change data or run an action, use a button.\n\n**Do**\n\n- Make the link text say where it goes, on its own: \"Open Team\", not \"here\".\n- Say when a link leaves the product or opens a file, and in what format.\n\n**Don't**\n\n- Don't open a new tab without saying so.\n- Don't style a link as a button unless it is the main way forward on the page.\n\n**Accessibility.** Real <a> with an href; focus ring from --focus-ring.\n\n**Keyboard.** Enter follows it. It is in the tab order and shows a visible focus ring.\n\n**Roles and names.** A native <a href>. Mark the current page in navigation with aria-current=\"page\".\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a link (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"A violet in-text link.\n\n**Rules.** Links say where they go; never \"click here\".\n\n**Accessibility.** Real <a> with an href; focus ring from --focus-ring."}, components: { Controls: () => null }}},
 };
 
 export const Default = {

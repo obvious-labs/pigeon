@@ -1,5 +1,6 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BillingAdapter } from '@/integrations/billing/types';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
 // The route's collaborators are mocked at their seams: the session is
@@ -47,10 +48,14 @@ describe('GET /api/billing/checkout-return', () => {
   let billing: ReturnType<typeof createBillingConnector>;
   let orgId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     billing = createBillingConnector('emulated', createBillingDouble());
     mocked.db = db;
     mocked.billing = billing;

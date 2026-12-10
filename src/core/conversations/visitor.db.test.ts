@@ -6,7 +6,7 @@
  * and the email fallback goes out when the visitor left an address and
  * closed the page (C-9) — twice-fired pagehide included.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
@@ -18,6 +18,7 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
+import { listPigeonholeRows } from './queue';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
@@ -31,6 +32,7 @@ import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createEmailDouble } from '@/emulated/email-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   amiDraft,
@@ -59,11 +61,14 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
   let needsHumanId: string;
   const widgetKey = 'wk-test-birdseed';
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
 
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgRows = await db
       .insert(organization)
       .values(buildOrganization({ name: 'Bird Seed' }))
@@ -295,6 +300,16 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(handed.phase).toBe('person');
     expect(handed.messages.at(-1)?.role).toBe('ami');
     expect(handed.messages.at(-1)?.body).toContain('Wren');
+
+    // A visitor tap is not an Ami step-back, so no step-back reason is
+    // recorded and no reason chip words on the Needs a human row (W-34).
+    const handedRow = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, before.conversationId));
+    expect(handedRow[0]?.handoffReason).toBeNull();
+    const queueRows = await listPigeonholeRows(db, orgId, needsHumanId, 'all');
+    expect(queueRows.find((row) => row.id === before.conversationId)?.reasonChip).toBeNull();
 
     // Wren replies through the shared conversation domain; the visitor's
     // poll sees it in the same thread.

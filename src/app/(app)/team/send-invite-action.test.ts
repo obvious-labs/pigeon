@@ -9,20 +9,25 @@
  * left user rows with an empty name on the deployed database. Every other
  * render seam falls back through personDisplayName; this action is the one
  * seam that must never pass a blank, or the email draws " invited you to…".
+ *
+ * The seat lockout (OD10-01): sending an invitation changes the workspace's
+ * seats, so the action checks requireWritableSeat before anything else — a
+ * seat locked out by the Fledgling downgrade (W-71) is refused and never
+ * reaches the domain.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendInvitation = vi.hoisted(() => vi.fn());
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/auth/workspace', () => ({
-  requireWorkspaceContext: vi.fn(async () => ({
-    db: {},
-    organizationId: 'org-1',
-    userId: 'user-1',
-    member: { role: 'owner' },
-  })),
-}));
+vi.mock('@/auth/workspace', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    requireWorkspaceContext: vi.fn(),
+    requireWritableSeat: vi.fn(),
+  };
+});
 vi.mock('@/auth/session', () => ({
   requireAuthSession: vi.fn(),
 }));
@@ -39,9 +44,17 @@ vi.mock('@/core/team/service', () => ({
   sendInvitation,
 }));
 
+import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 
 import { sendInviteAction } from './send-invite-action';
+
+const workspaceContext = {
+  db: {},
+  organizationId: 'org-1',
+  userId: 'user-1',
+  member: { role: 'owner' },
+} as unknown as Parameters<typeof requireWritableSeat>[0];
 
 function inviteForm(address: string): FormData {
   const formData = new FormData();
@@ -50,6 +63,9 @@ function inviteForm(address: string): FormData {
 }
 
 beforeEach(() => {
+  vi.mocked(requireWorkspaceContext).mockResolvedValue(workspaceContext);
+  // The notice tests run the gated path: the seat gate lets the owner through.
+  vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
   vi.mocked(requireAuthSession).mockResolvedValue({
     user: { id: 'user-1', email: 'wren@birdseed.example', name: 'Wren Castellanos' },
   } as never);
@@ -145,5 +161,21 @@ describe('sendInviteAction inviter name (W-79)', () => {
       {},
       expect.objectContaining({ inviterName: 'Wren Castellanos' }),
     );
+  });
+});
+
+describe('sendInviteAction seat lockout (OD10-01)', () => {
+  beforeEach(() => {
+    vi.mocked(requireWritableSeat).mockRejectedValue(new SeatLockedError());
+  });
+
+  it('refuses with the seat-locked error before any domain call', async () => {
+    await expect(
+      sendInviteAction(undefined, inviteForm('teammate@birdseed.example')),
+    ).rejects.toBeInstanceOf(SeatLockedError);
+    expect(requireWritableSeat).toHaveBeenCalledTimes(1);
+    expect(requireWritableSeat).toHaveBeenCalledWith(workspaceContext);
+    // The gate threw first: the service never saw an invitation.
+    expect(sendInvitation).not.toHaveBeenCalled();
   });
 });
