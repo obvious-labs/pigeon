@@ -5,14 +5,14 @@ import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
-vi.mock('@/data-access/setup', () => ({ getConnector: vi.fn() }));
+vi.mock('@/core/connectors/credentials', () => ({ readConnectorAccessToken: vi.fn() }));
 
 const mockedEnv = vi.mocked(getEnv);
-const { getConnector } = vi.mocked(await import('@/data-access/setup'));
+const { readConnectorAccessToken } = vi.mocked(await import('@/core/connectors/credentials'));
 
 afterEach(() => {
   mockedEnv.mockReset();
-  vi.mocked(getConnector).mockReset();
+  vi.mocked(readConnectorAccessToken).mockReset();
 });
 
 describe('flockLandingsConnectors', () => {
@@ -39,16 +39,13 @@ describe('flockLandingsConnectors', () => {
 });
 
 describe('flockLiveConnectors (D-1)', () => {
-  it('reads the workspace Slack row and builds the connector from its token', async () => {
+  it('reads the workspace Slack token through the credentials seam and builds the connector', async () => {
     mockedEnv.mockReturnValue({ appEnv: 'production' } as ReturnType<typeof getEnv>);
-    vi.mocked(getConnector).mockResolvedValue({
-      state: 'connected',
-      accessToken: 'xoxb-live-token',
-    } as Awaited<ReturnType<typeof getConnector>>);
+    vi.mocked(readConnectorAccessToken).mockResolvedValue('xoxb-live-token');
 
     const live = await flockLiveConnectors({} as AnyDb, 'org_1');
 
-    expect(vi.mocked(getConnector)).toHaveBeenCalledWith({} as AnyDb, {
+    expect(vi.mocked(readConnectorAccessToken)).toHaveBeenCalledWith({} as AnyDb, {
       organizationId: 'org_1',
       kind: 'slack',
     });
@@ -58,9 +55,7 @@ describe('flockLiveConnectors (D-1)', () => {
   it('degrades to no Slack connector when the workspace has none, never throwing (D-1)', async () => {
     // The 500's shape: production mode and a workspace with no Slack row.
     mockedEnv.mockReturnValue({ appEnv: 'production' } as ReturnType<typeof getEnv>);
-    vi.mocked(getConnector).mockResolvedValue(
-      undefined as Awaited<ReturnType<typeof getConnector>>,
-    );
+    vi.mocked(readConnectorAccessToken).mockResolvedValue(undefined);
 
     const live = await flockLiveConnectors({} as AnyDb, 'org_2');
 
@@ -69,9 +64,7 @@ describe('flockLiveConnectors (D-1)', () => {
 
   it('still runs the scripted double in emulated mode without a connector row', async () => {
     mockedEnv.mockReturnValue({ appEnv: 'ci' } as ReturnType<typeof getEnv>);
-    vi.mocked(getConnector).mockResolvedValue(
-      undefined as Awaited<ReturnType<typeof getConnector>>,
-    );
+    vi.mocked(readConnectorAccessToken).mockResolvedValue(undefined);
 
     const live = await flockLiveConnectors({} as AnyDb, 'org_3');
 

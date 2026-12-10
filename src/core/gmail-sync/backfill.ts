@@ -104,9 +104,10 @@ export async function runPastMailBackfill(
     return { ran: false, imported: 0, skipped: 0, completed: true };
   }
 
-  const accessToken = await ensureFreshGmailToken(db, connection, {
+  const accessToken = await ensureFreshGmailToken(db, organizationId, {
     now: deps.now,
     fetchImpl: deps.fetchImpl,
+    throwOnDecryptionError: true,
   });
   if (!accessToken) {
     throw new Error(

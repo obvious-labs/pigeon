@@ -12,13 +12,11 @@ import {
   addConnectorVote,
   deleteWidgetSites,
   getConnectorIdByKind,
-  listConnectedSlackConnectors,
   markConnectorNeedsAttention as markConnectorRowNeedsAttention,
   repointSlackChannels,
   replaceWidgetSites,
   resetConnectorToDisconnected,
   setConnectorStarterPrompts,
-  upsertConnectedConnector,
 } from '@/data-access/connectors';
 import { getSlackChannel } from '@/data-access/slack-intake';
 import type { Env } from '@/env';
@@ -59,6 +57,8 @@ import {
   type StarterPromptsResult,
 } from './copy';
 import type { ConnectorKind } from './copy';
+import { readConnectedSlackCredentials, saveConnectedConnector } from './credentials';
+import { CredentialDecryptionError } from './crypto';
 import { takeConnectorFault } from './connector-faults';
 import { CONNECT_WRONG_WORKSPACE, connectIncompleteWords } from '../shared/error-words';
 
@@ -114,7 +114,7 @@ export async function connectStripe(
         reason: result.code === 'live_account' ? STRIPE_LIVE_ACCOUNT_COPY : result.reason,
       };
     }
-    await upsertConnectedConnector(db, input.organizationId, 'stripe', {
+    await saveConnectedConnector(db, input.organizationId, 'stripe', {
       state: 'connected',
       scopes: 'read charges, refund up to $200',
       // Decision D-1: the account name the adapter just proved off
@@ -236,7 +236,7 @@ export async function completeNotionConnect(
       accessToken: exchanged.accessToken,
       fetchImpl: input.fetchImpl,
     });
-    await upsertConnectedConnector(db, input.organizationId, 'notion', {
+    await saveConnectedConnector(db, input.organizationId, 'notion', {
       state: 'connected',
       scopes: 'read only',
       externalAccount: `${pageCount} pages`,
@@ -270,7 +270,7 @@ export async function connectNotion(
   try {
     await guardConnectorFault(db, input.organizationId, 'notion');
     const snapshot = await notion.getWorkspaceSnapshot();
-    await upsertConnectedConnector(db, input.organizationId, 'notion', {
+    await saveConnectedConnector(db, input.organizationId, 'notion', {
       state: 'connected',
       scopes: 'read only',
       externalAccount: `${snapshot.pageCount} pages`,
@@ -405,7 +405,7 @@ export async function completeSlackConnect(
   if (!connect.ok) return { ok: false, code: 'exchange_failed', reason: connect.reason };
   const { botToken, teamName, sharedChannelCount } = connect;
 
-  await upsertConnectedConnector(db, input.organizationId, 'slack', {
+  await saveConnectedConnector(db, input.organizationId, 'slack', {
     state: 'connected',
     scopes: 'read, post',
     externalAccount:
@@ -452,24 +452,38 @@ export async function mapJoinedSlackChannel(
   if (existing) {
     return { action: 'already_mapped' };
   }
-  const candidates = await listConnectedSlackConnectors(db);
+  const candidates = await readConnectedSlackCredentials(db);
   for (const candidate of candidates) {
-    if (!candidate.accessToken) continue;
-    const info = await getSlackChannelInfo({
-      botToken: candidate.accessToken,
-      channelId: input.channelId,
-      fetchImpl: input.fetchImpl,
-    });
-    if (!info.ok) continue;
-    // repointSlackChannels re-points the workspace's surviving rows at its
-    // own connector row — a no-op for rows already there — and inserts the
-    // new channel, deduped by the map's unique index, in one transaction.
-    await repointSlackChannels(db, {
-      organizationId: candidate.organizationId,
-      connectorId: candidate.id,
-      channels: [{ channelId: input.channelId, name: info.name }],
-    });
-    return { action: 'mapped' };
+    try {
+      const info = await getSlackChannelInfo({
+        botToken: candidate.accessToken,
+        channelId: input.channelId,
+        fetchImpl: input.fetchImpl,
+      });
+      if (!info.ok) continue;
+      // repointSlackChannels re-points the workspace's surviving rows at its
+      // own connector row — a no-op for rows already there — and inserts the
+      // new channel, deduped by the map's unique index, in one transaction.
+      await repointSlackChannels(db, {
+        organizationId: candidate.organizationId,
+        connectorId: candidate.id,
+        channels: [{ channelId: input.channelId, name: info.name }],
+      });
+      return { action: 'mapped' };
+    } catch (error) {
+      if (error instanceof CredentialDecryptionError) {
+        console.error('slack channel probe: credential decryption failed', {
+          organizationId: error.organizationId,
+          kind: error.kind,
+          reason: error.reason,
+        });
+        continue;
+      }
+      console.error(
+        `slack channel probe: workspace ${candidate.organizationId} failed; skipping.`,
+        error,
+      );
+    }
   }
   return { action: 'unclaimed' };
 }
@@ -606,7 +620,7 @@ async function recordGithubConnection(
       reason: error instanceof Error ? error.message : 'GitHub refused the connection.',
     };
   }
-  await upsertConnectedConnector(db, input.organizationId, 'github', {
+  await saveConnectedConnector(db, input.organizationId, 'github', {
     state: 'connected',
     scopes: 'issues, pull requests',
     // The installation's real account login — what GitHub named at connect
@@ -895,7 +909,7 @@ export async function connectChatWidget(
   input: { organizationId: string; connectedById: string },
 ): Promise<string> {
   const widgetKey = newWidgetKey();
-  await upsertConnectedConnector(db, input.organizationId, 'chat_widget', {
+  await saveConnectedConnector(db, input.organizationId, 'chat_widget', {
     state: 'connected',
     widgetKey,
     connectedById: input.connectedById,

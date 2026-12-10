@@ -160,7 +160,32 @@ export async function updatePigeonholeAutonomy(
     );
 }
 
-export type ConnectorRow = typeof connector.$inferSelect;
+/**
+ * Explicit non-credential column projection for `connector` metadata reads.
+ * Credential columns (`accessToken`, `refreshToken`, `accessTokenExpiresAt`)
+ * are intentionally omitted; credential reads go through
+ * `src/core/connectors/credentials.ts`.
+ */
+export const connectorPublicColumns = {
+  id: connector.id,
+  organizationId: connector.organizationId,
+  kind: connector.kind,
+  state: connector.state,
+  scopes: connector.scopes,
+  externalAccount: connector.externalAccount,
+  gmailHistoryId: connector.gmailHistoryId,
+  gmailBackfillRanAt: connector.gmailBackfillRanAt,
+  widgetKey: connector.widgetKey,
+  starterPrompts: connector.starterPrompts,
+  connectedById: connector.connectedById,
+  lastSyncedAt: connector.lastSyncedAt,
+  createdAt: connector.createdAt,
+} as const;
+
+export type ConnectorRow = Omit<
+  typeof connector.$inferSelect,
+  'accessToken' | 'refreshToken' | 'accessTokenExpiresAt'
+>;
 
 /**
  * The workspace's connectors, connected of total, for the sidebar's Connectors
@@ -197,83 +222,10 @@ export async function countConnectors(
 /** The workspace's connector rows, in kind order (the Ami screen's card). */
 export async function listConnectors(db: AnyDb, organizationId: string): Promise<ConnectorRow[]> {
   return db
-    .select()
+    .select(connectorPublicColumns)
     .from(connector)
     .where(eq(connector.organizationId, organizationId))
     .orderBy(connector.kind);
-}
-
-/** Upsert by (organization, kind) — the consent callback's write. */
-export async function upsertConnector(
-  db: AnyDb,
-  input: {
-    organizationId: string;
-    kind: ConnectorKind;
-    state: string;
-    scopes?: string;
-    externalAccount?: string;
-    accessToken?: string;
-    refreshToken?: string;
-    accessTokenExpiresAt?: Date;
-  },
-): Promise<ConnectorRow> {
-  const [row] = await db
-    .insert(connector)
-    .values({
-      id: randomUUID(),
-      organizationId: input.organizationId,
-      kind: input.kind,
-      state: input.state,
-      scopes: input.scopes,
-      externalAccount: input.externalAccount,
-      accessToken: input.accessToken,
-      refreshToken: input.refreshToken,
-      accessTokenExpiresAt: input.accessTokenExpiresAt,
-      lastSyncedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: [connector.organizationId, connector.kind],
-      set: {
-        state: input.state,
-        scopes: input.scopes,
-        externalAccount: input.externalAccount,
-        accessToken: input.accessToken,
-        refreshToken: input.refreshToken,
-        accessTokenExpiresAt: input.accessTokenExpiresAt,
-        lastSyncedAt: new Date(),
-      },
-    })
-    .returning();
-  if (!row) {
-    throw new Error('The connector row was not returned after upsert.');
-  }
-  return row;
-}
-
-/**
- * The one write a token refresh makes (2026-12-09): the new short-lived
- * access token and its expiry, on the one workspace's row for the kind.
- * The refresh token is never touched here — Google does not rotate it on
- * the refresh grant. Matching zero rows (the connector was disconnected
- * mid-flight) is a no-op, not an error.
- */
-export async function updateConnectorToken(
-  db: AnyDb,
-  input: {
-    organizationId: string;
-    kind: ConnectorKind;
-    accessToken: string;
-    accessTokenExpiresAt: Date;
-  },
-): Promise<void> {
-  await db
-    .update(connector)
-    .set({
-      accessToken: input.accessToken,
-      accessTokenExpiresAt: input.accessTokenExpiresAt,
-      lastSyncedAt: new Date(),
-    })
-    .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)));
 }
 
 export async function getConnector(
@@ -281,7 +233,7 @@ export async function getConnector(
   input: { organizationId: string; kind: ConnectorKind },
 ): Promise<ConnectorRow | undefined> {
   const rows = await db
-    .select()
+    .select(connectorPublicColumns)
     .from(connector)
     .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)))
     .limit(1);

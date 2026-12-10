@@ -4,7 +4,7 @@
  * actions free of provider imports. Tests pass their own doubles instead.
  */
 import { getEnv } from '@/env';
-import { getConnector, listPigeonholes } from '@/data-access/setup';
+import { listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import { createAmiModel } from '@/integrations/ami';
 import { createConnectorLookup, type ConnectorLookup } from '@/integrations/ami/lookup';
@@ -16,6 +16,7 @@ import { resolveAdapterMode } from '@/integrations/modes';
 import { AdapterNotImplementedError, CredentialModeError } from '@/integrations/errors';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import type { SlackConnector } from '@/integrations/slack/types';
+import { readConnectorAccessToken } from '../connectors/credentials';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 
 import type { AmiSendConnectors } from './send';
@@ -87,32 +88,26 @@ export function amiLiveConnectors(options?: {
  * send builds its own.
  */
 export async function amiLiveConnectorsForOrganization(
-  db: Parameters<typeof getConnector>[0],
+  db: AnyDb,
   organizationId: string,
 ): Promise<AmiLiveConnectors> {
-  const [gmailConnection, slackConnection, stripeConnection] = await Promise.all([
-    getConnector(db, { organizationId, kind: 'gmail' }),
-    getConnector(db, { organizationId, kind: 'slack' }),
-    getConnector(db, { organizationId, kind: 'stripe' }),
-  ]);
-  // 2026-12-09: the stored Gmail access token is about an hour of consent;
-  // an expired one is refreshed through the row's refresh token here, so a
-  // day-old connection still sends.
-  const gmailAccessToken = await ensureFreshGmailToken(db, gmailConnection);
   const mode = resolveAdapterMode(getEnv());
+  const [gmailAccessToken, slackBotToken, stripeKey] = await Promise.all([
+    ensureFreshGmailToken(db, organizationId),
+    readConnectorAccessToken(db, { organizationId, kind: 'slack' }),
+    mode !== 'emulated'
+      ? readConnectorAccessToken(db, { organizationId, kind: 'stripe' })
+      : Promise.resolve(undefined),
+  ]);
   const connectors = amiLiveConnectors({
     gmailAccessToken,
-    slackBotToken: slackConnection?.accessToken ?? undefined,
+    slackBotToken,
   });
   // D-2: the dispatch's refund reads and writes with the workspace's own
   // stored restricted key — without it the real adapter answers every
   // refund key_refused and a person-approved refund could never run. The
   // same seam Gmail's consent token and Slack's bot token ride. Emulated
   // mode keeps the scripted double: the demo path is untouched (SR-8).
-  const stripeKey =
-    mode !== 'emulated' && stripeConnection?.state === 'connected'
-      ? (stripeConnection.accessToken ?? undefined)
-      : undefined;
   if (stripeKey) {
     return {
       ...connectors,
@@ -140,32 +135,22 @@ async function workspaceConnectorLookup(
   const env = getEnv();
   const mode = resolveAdapterMode(env);
   if (mode === 'emulated') return undefined;
-  const [stripeRow, githubRow, notionRow] = await Promise.all([
-    getConnector(db, { organizationId, kind: 'stripe' }),
-    getConnector(db, { organizationId, kind: 'github' }),
-    getConnector(db, { organizationId, kind: 'notion' }),
+  const [stripeKey, githubInstallationId, notionToken] = await Promise.all([
+    readConnectorAccessToken(db, { organizationId, kind: 'stripe' }),
+    readConnectorAccessToken(db, { organizationId, kind: 'github' }),
+    readConnectorAccessToken(db, { organizationId, kind: 'notion' }),
   ]);
   return createConnectorLookup({
-    // The paste flow persists the restricted key on the row (decision
-    // 0025's follow-up), so a connected Stripe workspace's key reaches
-    // the adapter here; a connected row without one (reconnect writes it
-    // every time, so this is only historical rows) stays a silent skip.
-    stripeKey: stripeRow?.state === 'connected' ? (stripeRow.accessToken ?? undefined) : undefined,
+    stripeKey,
     github:
-      githubRow?.state === 'connected' &&
-      githubRow.accessToken &&
-      env.githubAppId &&
-      env.githubPrivateKey
+      githubInstallationId && env.githubAppId && env.githubPrivateKey
         ? {
-            installationId: githubRow.accessToken,
+            installationId: githubInstallationId,
             appId: env.githubAppId,
             privateKey: env.githubPrivateKey,
           }
         : undefined,
-    // The owner's Dec 10 reversal of decision 0025's skip: the OAuth
-    // token the Notion callback stored drives the lookup's page search.
-    notionToken:
-      notionRow?.state === 'connected' ? (notionRow.accessToken ?? undefined) : undefined,
+    notionToken,
   });
 }
 
@@ -205,7 +190,7 @@ export async function amiModel(
  * edges use the same shape.
  */
 export async function amiModelForWorkspace(
-  db: Parameters<typeof getConnector>[0],
+  db: AnyDb,
   organizationId: string,
 ): Promise<ReturnType<typeof createAmiModel>> {
   const env = getEnv();

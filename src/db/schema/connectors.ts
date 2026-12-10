@@ -24,10 +24,10 @@ export const connector = pgTable(
     /** The connected identity: the Gmail address, the Slack workspace, the Stripe test account. */
     externalAccount: text('external_account'),
     /**
-     * Gmail only: the consent token the connector's own adapter calls need
-     * (list the support address's mail, send its replies). The widget,
-     * Stripe, Notion and GitHub adapters take none, so the column stays null
-     * there. Rotation and revocation are track 7's job.
+     * Stored connector credential (Gmail OAuth access token, Slack bot token,
+     * Stripe restricted key, Notion OAuth token, or GitHub installation ID).
+     * Null for the chat widget. Read and written exclusively through
+     * `src/core/connectors/credentials.ts`.
      */
     accessToken: text('access_token'),
     /**

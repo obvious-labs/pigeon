@@ -43,10 +43,10 @@ vi.mock('@/auth/workspace', () => ({
   }),
 }));
 
-// W-39: the page reads the workspace's stored Gmail consent token; there is
-// none in this test (no connection), so the Gmail connector stays absent.
-vi.mock('@/data-access/setup', () => ({
-  getConnector: async () => undefined,
+// W-39: the page reads the workspace's stored connector credentials; there are
+// none in this test (no connection), so the Gmail and Slack connectors stay absent.
+vi.mock('@/data-access/connector-credentials', () => ({
+  getConnectorCredentials: async () => undefined,
 }));
 
 vi.mock('@/data-access/team', () => ({

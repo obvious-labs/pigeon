@@ -30,8 +30,8 @@ import {
   insertOrganization,
   listOrganizationsForUser,
   listPigeonholes,
-  upsertConnector,
 } from '@/data-access/setup';
+import { getConnectorCredentials, upsertConnector } from '@/data-access/connector-credentials';
 import { getOrganizationBySupportAddress } from '@/data-access/email-intake';
 import { buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
@@ -507,19 +507,25 @@ describe('setup service over PGlite with the scripted doubles', () => {
         });
         expect(result.ok).toBe(true);
         const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        const credentials = await getConnectorCredentials(db, {
+          organizationId: organization.id,
+          kind: 'gmail',
+        });
         expect(stored?.state).toBe('connected');
         expect(stored?.externalAccount).toBe('support@acme.example');
-        expect(stored?.accessToken).toBe('at-1');
+        expect(credentials?.accessToken).toBe('at-1');
         // The discarded refresh token (2026-12-09): the access token dies in
         // about an hour, so the long-lived credential must be stored too.
-        expect(stored?.refreshToken).toBe('rt-1');
+        expect(credentials?.refreshToken).toBe('rt-1');
         // Audit finding 4: the matched consent is the first and only write of
         // the support address, stored lower-cased.
         const after = await getSetupState(db, organization.id);
         expect(after?.organization.supportAddress).toBe('support@acme.example');
         // And the hour itself must be tracked, or the refresh token is
         // decorative: expiry lands about now + Google's reported lifetime.
-        expect(stored?.accessTokenExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 3500 * 1000);
+        expect(credentials?.accessTokenExpiresAt?.getTime()).toBeGreaterThan(
+          Date.now() + 3500 * 1000,
+        );
       } finally {
         fetchSpy.mockRestore();
       }
