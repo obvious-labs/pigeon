@@ -379,6 +379,10 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     const result = await answerConversation(db, ami, {
       organizationId: orgId,
       conversationId: conv.id,
+      // Injected clock after the last seeded message: without it the real
+      // wall clock decides message ordering, so the test flips when the
+      // day crosses the fixed seeds (AMI-2 CI red after 10:05Z Dec 10).
+      now: new Date('2026-12-10T10:15:00Z'),
     });
     expect(result).toEqual({ ok: true, outcome: 'drafted' });
 
@@ -394,8 +398,18 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
 
   it('every customer question answered means the draft carries no open question (AMI-2)', async () => {
     const conv = await seedConversation({ sortConfidence: null });
-    await seedIncomingGmailMessage(conv.id);
     await db.insert(message).values([
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        channel: 'gmail',
+        body: 'Hi, I was charged twice this month.',
+        // Explicit clock-relative seeds: the incoming question, then the
+        // person's answer after it, then an injected now that reads both —
+        // fixed wall-clock times alone made pass/fail flip when the real
+        // day crossed them (AMI-2 CI red after 10:05Z Dec 10).
+        createdAt: new Date('2026-12-10T10:00:00Z'),
+      }),
       buildMessage({
         organizationId: orgId,
         conversationId: conv.id,
@@ -409,6 +423,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     const result = await answerConversation(db, ami, {
       organizationId: orgId,
       conversationId: conv.id,
+      now: new Date('2026-12-10T10:10:00Z'),
     });
     expect(result).toEqual({ ok: true, outcome: 'drafted' });
     expect(ami.lastOpenQuestion()).toBeUndefined();
