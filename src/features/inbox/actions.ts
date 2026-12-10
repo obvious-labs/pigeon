@@ -80,7 +80,15 @@ const ConversationId = z.string().min(1);
 const SnoozeChoiceInput = z.enum(['later_today', 'tomorrow_morning', 'next_monday']);
 
 /** The answer-work outcome (T4, W-23..W-27, W-31), as the client draws it. */
-export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
+export type AnswerActionOutcome =
+  | 'ok'
+  | 'not_found'
+  | 'cant_be_done'
+  | 'too_late'
+  | 'model_down'
+  | 'refund_over_cap'
+  /** AL-1: Draft only — the approve tap is refused; the person sends it. */
+  | 'draft_only';
 
 export async function snoozeConversationAction(input: {
   conversationId: string;

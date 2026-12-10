@@ -211,15 +211,28 @@ export async function claimDueDraftForDispatch(
 }
 
 /**
- * Mark a claimed draft sent once the provider accepted the reply. Only a
- * claimed ('sending') draft may complete, so the state can never go
- * backwards behind a second dispatcher's back.
+ * Mark a claimed draft sent once the provider accepted the reply. Only the
+ * dispatch whose claim stamp still stands may complete: the sentAt match
+ * is the claim's identity (A-16) — after a Try again takes a fresh claim,
+ * the late first dispatch matches nothing and must not write the thread.
+ * Returns whether this caller still held the claim.
  */
-export async function markDraftSent(db: AnyDb, input: { draftId: string }): Promise<void> {
-  await db
+export async function markDraftSent(
+  db: AnyDb,
+  input: { draftId: string; claimedAt: Date },
+): Promise<boolean> {
+  const rows = await db
     .update(amiDraft)
     .set({ status: 'sent' })
-    .where(and(eq(amiDraft.id, input.draftId), eq(amiDraft.status, 'sending')));
+    .where(
+      and(
+        eq(amiDraft.id, input.draftId),
+        eq(amiDraft.status, 'sending'),
+        eq(amiDraft.sentAt, input.claimedAt),
+      ),
+    )
+    .returning();
+  return rows.length > 0;
 }
 
 /** A provider refused the claimed send: roll the claim back to failed (W-31). */
@@ -308,6 +321,15 @@ export async function editDraft(
 /**
  * Try again (W-31): a refused send re-enters the undo window. The approval
  * and refund tick from the first attempt stand.
+ *
+ * A-16: the failed state is not proof the first dispatch is dead — the
+ * stale-claim sweep marks a send failed after STALE_SEND_CLAIM_MS, but a
+ * slow provider can still complete after that stamp. The double-send is
+ * prevented at the completion, not here: markDraftSent only completes the
+ * dispatch whose claim stamp still stands (see markDraftSent), so a retry
+ * that takes a fresh claim makes the late first dispatch a lost_claim
+ * that writes nothing. Try again therefore stays available exactly as
+ * W-31 draws it.
  */
 export async function retryDraftForSend(
   db: AnyDb,
@@ -567,7 +589,13 @@ export async function getFirstIncomingRoute(
     .limit(1);
   const row = rows[0];
   if (!row) {
-    return { channel: 'gmail', externalThreadId: null, externalChannelId: null };
+    // A-12: a conversation with no incoming message is the empty
+    // Talk-to-a-person handoff (visitor.ts creates the thread before the
+    // visitor writes anything) — its reply is the chat message row the
+    // widget polls for. The old gmail default refused it with "No Gmail
+    // thread to reply in." Every intake path writes its incoming message
+    // with the conversation, so no-incoming can only be chat-origin.
+    return { channel: 'chat', externalThreadId: null, externalChannelId: null };
   }
   return row;
 }
