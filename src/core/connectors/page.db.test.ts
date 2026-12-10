@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   connectChatWidget,
@@ -18,6 +18,7 @@ import { buildConnectorsView } from './view';
 import { addConnectorVote } from '@/data-access/connectors';
 import { countConnectors } from '@/data-access/setup';
 import { intakeSlackMessage } from '@/core/conversations/slack-intake';
+import { createConnectorLookup } from '@/integrations/ami/lookup';
 import { and, eq } from 'drizzle-orm';
 import { connector, organization, pigeonhole, slackChannel, user } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
@@ -150,6 +151,79 @@ describe('connectors page (W-50..W-59)', () => {
     );
     expect(row?.state).toBe('connected');
     expect(row?.connectedById).toBe(userId);
+  });
+
+  it('persists the pasted restricted key so the real-mode lookup path finds and uses it (decision 0025)', async () => {
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    const key = 'rk_test_' + crypto.randomUUID();
+
+    // The connect flow's refusals and errors never echo the key: every
+    // console line the flow writes is captured and checked below.
+    const seen: string[] = [];
+    const capture = (level: 'log' | 'warn' | 'error') =>
+      vi
+        .spyOn(console, level)
+        .mockImplementation((...parts: unknown[]) => seen.push(String(parts.join(' '))));
+    const spies = [capture('log'), capture('warn'), capture('error')];
+
+    try {
+      const result = await connectStripe(db.db, EMULATED_ENV, {
+        organizationId: orgId,
+        key,
+        connectedById: userId,
+      });
+      expect(result.ok).toBe(true);
+      expect(seen.join('\n')).not.toContain(key);
+
+      const row = (await db.db.select().from(connector)).find(
+        (candidate) => candidate.organizationId === orgId && candidate.kind === 'stripe',
+      );
+      // The validated key is the credential the lookup reads (the row's
+      // accessToken) — exactly what the adapter's connect() proved works.
+      expect(row?.state).toBe('connected');
+      expect(row?.accessToken).toBe(key);
+
+      // The real-mode lookup path the answer pipeline builds finds the
+      // credential on the row and carries real facts from it (offline:
+      // the injected fetch stands in for Stripe's charge list).
+      const lookup = createConnectorLookup({
+        stripeKey: row?.state === 'connected' ? (row?.accessToken ?? undefined) : undefined,
+        fetchImpl: (async () =>
+          new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 'ch_123',
+                  amount: 2500,
+                  status: 'succeeded',
+                  description: 'Team plan — customer@example.com',
+                },
+              ],
+            }),
+            { status: 200 },
+          )) as typeof fetch,
+      });
+      const facts = await lookup({ provider: 'stripe', query: 'customer@example.com plan' });
+      expect(facts).toEqual([
+        {
+          provider: 'stripe',
+          summary: 'charge ch_123 for $25.00, succeeded — Team plan — customer@example.com',
+        },
+      ]);
+      // The lookup's evidence is a summary of the account, never the key.
+      expect(JSON.stringify(facts)).not.toContain(key);
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
+
+    // A failed connect's refusal says what was wrong, never what was pasted.
+    const refused = await connectStripe(db.db, EMULATED_ENV, {
+      organizationId: orgId,
+      key,
+      connectedById: userId,
+    }).catch(() => undefined);
+    expect(refused === undefined || !JSON.stringify(refused).includes(key)).toBe(true);
   });
 
   it('connects Notion through its read-only double (W-55)', async () => {

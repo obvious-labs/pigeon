@@ -65,7 +65,7 @@ export async function listInboxRows(
     // the database stops there.
     limit,
   });
-  return rows.map((row) => toConversationRow(row, handoffHoleId));
+  return rows.map((row) => toConversationRow(row));
 }
 
 export async function listPigeonholeRows(
@@ -83,7 +83,7 @@ export async function listPigeonholeRows(
     filter,
     limit,
   });
-  return rows.map((row) => toConversationRow(row, handoffHoleId));
+  return rows.map((row) => toConversationRow(row));
 }
 
 export async function countInboxRows(

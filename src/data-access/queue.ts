@@ -39,6 +39,17 @@ const lastOutgoingSenderName = sql<string | null>`(
   order by m.created_at desc limit 1
 )`;
 
+/**
+ * Whether the last outgoing message is a holding line (AL-7): true only
+ * when the newest reply is Ami's step-back note, so the chip can say so
+ * instead of claiming a send. Null when nothing outgoing exists at all.
+ */
+const lastOutgoingIsHolding = sql<boolean | null>`(
+  select m.is_holding_reply from message m
+  where m.conversation_id = ${conversation.id} and m.direction = 'outgoing'
+  order by m.created_at desc limit 1
+)`;
+
 /** The thread's first message body — the snippet a row shows (W-15). */
 const firstMessageBody = sql<string | null>`(
   select m.body from message m
@@ -56,6 +67,8 @@ export interface QueueRowRaw {
   lastOutgoingSender: string | null;
   /** The sender's name, when that reply was a person's (U-21). */
   lastOutgoingSenderName: string | null;
+  /** True when that reply is Ami's holding line, not an answer (AL-7). */
+  lastOutgoingIsHolding: boolean | null;
 }
 
 export interface QueueOptions {
@@ -131,6 +144,7 @@ function queueSelection() {
     hasActiveDraft: sql<boolean>`${activeDraftExists}`.as('has_active_draft'),
     lastOutgoingSender: lastOutgoingSender.as('last_outgoing_sender'),
     lastOutgoingSenderName: lastOutgoingSenderName.as('last_outgoing_sender_name'),
+    lastOutgoingIsHolding: lastOutgoingIsHolding.as('last_outgoing_is_holding'),
   };
 }
 

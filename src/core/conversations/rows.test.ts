@@ -4,35 +4,24 @@ import { deriveStatusChip } from './rows';
 
 describe('deriveStatusChip (W-15)', () => {
   it('shows Needs you for a conversation nobody touched', () => {
-    expect(
-      deriveStatusChip({ handedOff: false, hasActiveDraft: false, lastOutgoingSender: null }),
-    ).toBe('Needs you');
-  });
-
-  it('shows Needs you for a handed-off thread whose last outgoing is Ami (W-3)', () => {
-    // A handoff whose only outgoing is Ami's holding line is still owed a
-    // person's reply: the chip reads as untouched, not as sent by Ami.
-    expect(
-      deriveStatusChip({ handedOff: true, hasActiveDraft: false, lastOutgoingSender: 'ami' }),
-    ).toBe('Needs you');
+    expect(deriveStatusChip({ hasActiveDraft: false, lastOutgoingSender: null })).toBe('Needs you');
   });
 
   it('shows Ami drafted when an active draft waits', () => {
-    expect(
-      deriveStatusChip({ handedOff: false, hasActiveDraft: true, lastOutgoingSender: null }),
-    ).toBe('Ami drafted');
+    expect(deriveStatusChip({ hasActiveDraft: true, lastOutgoingSender: null })).toBe(
+      'Ami drafted',
+    );
   });
 
   it('shows Sent by Ami when Ami sent the last reply', () => {
-    expect(
-      deriveStatusChip({ handedOff: false, hasActiveDraft: false, lastOutgoingSender: 'ami' }),
-    ).toBe('Sent by Ami');
+    expect(deriveStatusChip({ hasActiveDraft: false, lastOutgoingSender: 'ami' })).toBe(
+      'Sent by Ami',
+    );
   });
 
   it('shows Sent by Wren when Wren sent the last reply, by her name (U-21)', () => {
     expect(
       deriveStatusChip({
-        handedOff: false,
         hasActiveDraft: false,
         lastOutgoingSender: 'user',
         lastOutgoingSenderName: 'Wren Castellanos',
@@ -43,7 +32,6 @@ describe('deriveStatusChip (W-15)', () => {
   it('names the person who actually replied, not the hole owner (U-21)', () => {
     expect(
       deriveStatusChip({
-        handedOff: false,
         hasActiveDraft: false,
         lastOutgoingSender: 'user',
         lastOutgoingSenderName: 'Imani Okafor',
@@ -54,7 +42,6 @@ describe('deriveStatusChip (W-15)', () => {
   it('stays truthful when the sender user row is gone (U-21)', () => {
     expect(
       deriveStatusChip({
-        handedOff: false,
         hasActiveDraft: false,
         lastOutgoingSender: 'user',
         lastOutgoingSenderName: null,
@@ -63,8 +50,30 @@ describe('deriveStatusChip (W-15)', () => {
   });
 
   it('draft beats reply: a follow-up draft waits on a person again', () => {
+    expect(deriveStatusChip({ hasActiveDraft: true, lastOutgoingSender: 'ami' })).toBe(
+      'Ami drafted',
+    );
+  });
+
+  it('reads a holding line as a step back, never a send (AL-7)', () => {
     expect(
-      deriveStatusChip({ handedOff: false, hasActiveDraft: true, lastOutgoingSender: 'ami' }),
-    ).toBe('Ami drafted');
+      deriveStatusChip({
+        hasActiveDraft: false,
+        lastOutgoingSender: 'ami',
+        lastOutgoingIsHolding: true,
+      }),
+    ).toBe('Ami stepped back');
+  });
+
+  it('a real Ami send after a holding line reads Sent by Ami (AL-7)', () => {
+    // The marker rides the LAST outgoing row: once Ami answers for real,
+    // the newest reply is a send and the chip says so again.
+    expect(
+      deriveStatusChip({
+        hasActiveDraft: false,
+        lastOutgoingSender: 'ami',
+        lastOutgoingIsHolding: false,
+      }),
+    ).toBe('Sent by Ami');
   });
 });

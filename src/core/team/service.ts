@@ -47,7 +47,7 @@ export const NOT_AN_EMAIL = 'Enter an email address, like name@example.com.';
  * A refused send (Q-4): the product's own words — a short sentence and
  * what to do next — never the transport's raw error or Next's error page.
  */
-export const INVITE_SEND_REFUSED = "The invitation didn't send. Wait a moment and try again.";
+export const INVITE_SEND_REFUSED = 'The invitation didn’t send. Wait a moment and try again.';
 
 /** Already-on-team refusal: the prototype bolds the person's name. */
 export function alreadyOnTeamRefusal(name: string): { lead: string; rest: string } {

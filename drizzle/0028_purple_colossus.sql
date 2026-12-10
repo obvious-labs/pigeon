@@ -1,0 +1,1 @@
+ALTER TABLE "message" ADD COLUMN "is_holding_reply" boolean DEFAULT false NOT NULL;

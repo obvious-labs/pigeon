@@ -9,7 +9,6 @@ import { findConversationRows } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from '../conversations/rows';
 import type { PigeonholeSummary } from '../conversations/queue';
-import { findNeedsHumanHole } from '../conversations/intake-handoff';
 
 /** What the Find sheet shows when nothing matched (W-19). */
 export const NO_MATCHES = 'No matches';
@@ -28,15 +27,12 @@ export async function findInWorkspace(
   if (text === '') {
     return { conversations: [], pigeonholes: [] };
   }
-  const [conversationRows, pigeonholeRows, handoffHole] = await Promise.all([
+  const [conversationRows, pigeonholeRows] = await Promise.all([
     findConversationRows(db, organizationId, text),
     findPigeonholesByName(db, organizationId, text),
-    findNeedsHumanHole(db, organizationId),
   ]);
   return {
-    // The handoff hole's id keeps a handed-off row's chip identical to its
-    // queue rendering — one thread, one chip on every screen (W-3).
-    conversations: conversationRows.map((row) => toConversationRow(row, handoffHole?.id)),
+    conversations: conversationRows.map((row) => toConversationRow(row)),
     pigeonholes: pigeonholeRows.map((hole) => ({
       id: hole.id,
       name: hole.name,

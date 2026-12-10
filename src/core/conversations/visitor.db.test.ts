@@ -42,6 +42,7 @@ import {
   connector,
   conversation,
   member,
+  message,
   organization,
   pigeonhole,
   user,
@@ -249,6 +250,26 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       role: 'ami',
       body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
     });
+
+    // AL-7: the holding line is persisted as a step back, not an answer —
+    // the marker the queue row reads, so scanning the list cannot mistake
+    // this handoff for a send.
+    const holdingRow = await db
+      .select()
+      .from(message)
+      .where(
+        and(eq(message.conversationId, state.conversationId), eq(message.isHoldingReply, true)),
+      );
+    expect(holdingRow).toHaveLength(1);
+    expect(holdingRow[0]?.body).toBe(
+      'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+    );
+
+    // And the queue row says what happened: Ami stepped back, never
+    // "Sent by Ami" for a conversation Ami never answered.
+    const inboxRows = await listInboxRows(db, orgId);
+    const thisRow = inboxRows.find((row) => row.id === state.conversationId);
+    expect(thisRow?.chip).toBe('Ami stepped back');
   });
 
   it('at the Fledgling limit the chat still arrives — unsorted, held, and counted (W-67)', async () => {
@@ -569,12 +590,12 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     // invent — the reason is real, not derived).
     expect(row?.handoffReason).toBe('ami_stepped_back');
 
-    // The Needs you pill counts it, and the row reads Needs you, not
-    // 'Sent by Ami'.
+    // The Needs you pill counts it, and the row never reads the lying
+    // 'Sent by Ami' — AL-7 words a holding line as a step back.
     expect(await countInboxRows(db, orgId, 'needs_you')).toBeGreaterThanOrEqual(1);
     const queueRows = await listInboxRows(db, orgId, 'needs_you');
     expect(queueRows.find((queueRow) => queueRow.id === state.conversationId)?.chip).toBe(
-      'Needs you',
+      'Ami stepped back',
     );
 
     // A follow-up while nobody has replied keeps the thread where the
