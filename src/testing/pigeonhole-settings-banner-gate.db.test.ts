@@ -145,6 +145,8 @@ describe('the Partnerships suggestion banner gate (woc_empty2)', () => {
 
     const html = await renderSettingsPage();
     expect(html).toContain('Ami suggests a new pigeonhole');
-    expect(html).toContain('1 message filed under How-to this month was really a partnership pitch.');
+    expect(html).toContain(
+      '1 message filed under How-to this month was really a partnership pitch.',
+    );
   });
 });
