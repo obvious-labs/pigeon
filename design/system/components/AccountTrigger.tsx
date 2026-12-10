@@ -27,7 +27,9 @@ export function AccountTrigger({
       type="button"
       aria-haspopup="menu"
       aria-expanded={expanded}
-      aria-label={`${name}, account menu`}
+      // No aria-label: the visible words (initials, name, role) are the
+      // accessible name (WCAG 2.5.3); an override that adds "account menu"
+      // fails label-content-name-mismatch (axe) on the sidebar.
       className="pg-me pg-me-trigger"
       onClick={onClick}
     >
