@@ -16,6 +16,7 @@ import { PERSON_REPLY_PROMISE } from './copy';
 import { HANDOFF_RULE_WORDS, handoffReasonFor } from '@/core/shared/handoff';
 import {
   addMessage,
+  createAmiDecision,
   createAmiDraft,
   createAmiFacts,
   createConversation,
@@ -61,7 +62,7 @@ import { resolveAdapterMode } from '@/integrations/modes';
 import { realVisitorEmail } from '@/core/shared/visitor-identity';
 import { and, eq } from 'drizzle-orm';
 
-import { conversation } from '@/db/schema';
+import { amiDraft, conversation } from '@/db/schema';
 import type { amiDraft, pigeonhole } from '@/db/schema';
 import {
   conversationText,
