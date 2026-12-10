@@ -426,7 +426,7 @@ describe('toDraftCardView across the answer states', () => {
     );
     expect(view?.kind).toBe('taken');
     expect(view).toMatchObject({
-      line: "You took this one. Ami's draft is set aside.",
+      line: 'You took this one. Ami\u2019s draft is set aside.',
       composer: {
         label: 'Your reply to Nell',
         note: 'Sends from Wren, not from Ami.',

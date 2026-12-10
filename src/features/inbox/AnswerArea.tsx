@@ -367,7 +367,7 @@ export function AnswerArea({
       {card?.kind === 'paused' ? (
         <div className="pg-draft" data-testid="draft-paused">
           <div className="pg-draft-hd">
-            <b>Ami's draft</b>
+            <b>Ami&rsquo;s draft</b>
             <span className="pg-msg-time">{card.setting}</span>
           </div>
           <p className="pg-draft-note">{AMI_COPY.pausedNote}</p>
