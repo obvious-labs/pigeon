@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { SignInScreen } from './sign-in-screen';
 import { safeNextPath } from '@/core/shared/safe-path';
+import { getEnv } from '@/env';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
@@ -24,5 +25,11 @@ export default async function SignInPage({
   // on an undefined next.
   const safeNext = safeNextPath(nextParam);
 
-  return <SignInScreen next={safeNext} />;
+  // DB-2: Google OAuth is optional. The env guard no longer refuses a boot
+  // without its credentials; the screen hides the button instead. getEnv is
+  // cached, so this reads the parsed environment once, not per request.
+  const env = getEnv();
+  const googleEnabled = Boolean(env.googleClientId && env.googleClientSecret);
+
+  return <SignInScreen next={safeNext} googleEnabled={googleEnabled} />;
 }

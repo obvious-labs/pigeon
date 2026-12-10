@@ -1,10 +1,11 @@
 /**
  * Pigeon's own emails: the sign-in link, the invitation, the trial ending,
- * a failed payment, and the receipt. Every one comes from
- * "Pigeon <hello@trypigeon.app>" (Q-10) and matches the emails prototype
- * word for word.
+ * a failed payment, and the receipt. Every one comes from the one sender
+ * constant (Q-10, DB-1) and matches the emails prototype word for word.
  */
 import { Html, Preview, Text } from '@react-email/components';
+
+import { getEnv } from '@/env';
 
 import {
   Button,
@@ -22,8 +23,15 @@ import {
 
 const ground = '#f2f3ef';
 
-/** The sender for every email Pigeon sends about itself (Q-10). */
-export const PIGEON_SENDER = 'Pigeon <hello@trypigeon.app>';
+/**
+ * The one sender for every email Pigeon sends about itself (Q-10, DB-1):
+ * EMAIL_FROM, defaulting to the hosted product's address, so hosted behavior
+ * is unchanged and a self-hoster's every sender follows their own address.
+ * Read at send time, never at import, per the env.ts lazy contract.
+ */
+export function pigeonSender(): string {
+  return getEnv().emailFrom;
+}
 
 function CardPage({ preview, children }: { preview: string; children: React.ReactNode }) {
   return (

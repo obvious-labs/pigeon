@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, parseEnv, parseTrustedOrigins } from './env';
+
+import {
+  EMAIL_FROM_DEFAULT,
+  EnvError,
+  parseEmailFrom,
+  parseEnv,
+  parseTrustedOrigins,
+  providerOmissionWarnings,
+} from './env';
 
 describe('parseEnv', () => {
   it('defaults to a sandbox-shaped local environment', () => {
@@ -11,6 +19,23 @@ describe('parseEnv', () => {
   it('derives ci from the test runner even with a sandbox marker set', () => {
     const env = parseEnv({ VITEST: 'true', SANDBOX_MARKER: 'abc123' });
     expect(env.appEnv).toBe('ci');
+  });
+
+  it('falls back to the hosted sender when EMAIL_FROM is unset (DB-1)', () => {
+    expect(parseEnv({}).emailFrom).toBe('Pigeon <hello@trypigeon.app>');
+  });
+
+  it('accepts a self-hoster EMAIL_FROM as a bare address or a named sender (DB-1)', () => {
+    expect(parseEnv({ EMAIL_FROM: 'updates@acme.dev' }).emailFrom).toBe('updates@acme.dev');
+    expect(parseEnv({ EMAIL_FROM: 'Acme Mailer <updates@acme.dev>' }).emailFrom).toBe(
+      'Acme Mailer <updates@acme.dev>',
+    );
+  });
+
+  it('refuses a malformed EMAIL_FROM at boot (DB-1)', () => {
+    expect(() => parseEnv({ EMAIL_FROM: 'not-an-email' })).toThrow(/EMAIL_FROM/);
+    expect(() => parseEnv({ EMAIL_FROM: '<updates@acme.dev>' })).toThrow(/EMAIL_FROM/);
+    expect(() => parseEnv({ EMAIL_FROM: 'Acme <updates@acme.dev> extra' })).toThrow(/EMAIL_FROM/);
   });
 
   it('derives ci from CI=true when Vercel is not involved', () => {
@@ -89,27 +114,43 @@ describe('parseEnv', () => {
     expect(() => parseEnv(raw)).toThrow(/sk_test_/);
   });
 
-  it('demands the auth, Resend and Google credentials in preview', () => {
+  it('demands only the auth and Resend credentials in preview (DB-2)', () => {
     const raw = { VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app' };
     expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
     expect(() => parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret' })).toThrow(/RESEND_API_KEY/);
+    // Google is optional now (DB-2): a fork boots without it and hides the
+    // button instead of refusing to start.
     expect(() =>
       parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret', RESEND_API_KEY: 're_abc123' }),
-    ).toThrow(/GOOGLE_OAUTH_CLIENT_ID/);
-    expect(() =>
-      parseEnv({
-        ...raw,
-        BETTER_AUTH_SECRET: 's3cret',
-        RESEND_API_KEY: 're_abc123',
-        GOOGLE_OAUTH_CLIENT_ID: 'id',
-        GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
-      }),
     ).not.toThrow();
   });
 
   it('demands the same credentials in production', () => {
     const raw = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon' };
     expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
+  });
+
+  it('logs one boot line when Google is unset on a deploy, and none when it is set or local (DB-2)', () => {
+    const deployed = {
+      VERCEL_ENV: 'production',
+      DATABASE_URL: 'postgres://db/pigeon',
+      BETTER_AUTH_SECRET: 's3cret',
+      RESEND_API_KEY: 're_abc123',
+    };
+    const omitted = providerOmissionWarnings(parseEnv(deployed));
+    expect(omitted).toHaveLength(1);
+    expect(omitted[0]).toMatch(/Google/);
+    expect(
+      providerOmissionWarnings(
+        parseEnv({
+          ...deployed,
+          GOOGLE_OAUTH_CLIENT_ID: 'id',
+          GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+        }),
+      ),
+    ).toEqual([]);
+    // Sandbox and CI emulate instead — no deploy, no warning.
+    expect(providerOmissionWarnings(parseEnv({}))).toEqual([]);
   });
 
   it('demands none of them in ci or sandbox', () => {
@@ -133,6 +174,28 @@ describe('parseEnv', () => {
     expect(() =>
       parseEnv({ BETTER_AUTH_TRUSTED_ORIGINS: 'https://trypigeon.app/sign-in' }),
     ).toThrow(/bare origin/);
+  });
+});
+
+describe('parseEmailFrom (EMAIL_FROM, DB-1)', () => {
+  it('pins the hosted default (Q-10)', () => {
+    expect(EMAIL_FROM_DEFAULT).toBe('Pigeon <hello@trypigeon.app>');
+  });
+
+  it('accepts a bare address or a named sender', () => {
+    expect(parseEmailFrom('updates@acme.dev')).toBe('updates@acme.dev');
+    expect(parseEmailFrom('Acme Mailer <updates@acme.dev>')).toBe('Acme Mailer <updates@acme.dev>');
+  });
+
+  it('falls back to the hosted default when unset or blank', () => {
+    expect(parseEmailFrom(undefined)).toBe(EMAIL_FROM_DEFAULT);
+    expect(parseEmailFrom('  ')).toBe(EMAIL_FROM_DEFAULT);
+  });
+
+  it('refuses anything that is not one of those two shapes', () => {
+    expect(() => parseEmailFrom('not-an-email')).toThrow(EnvError);
+    expect(() => parseEmailFrom('<updates@acme.dev>')).toThrow(/EMAIL_FROM/);
+    expect(() => parseEmailFrom('Acme <updates@acme.dev> extra')).toThrow(/EMAIL_FROM/);
   });
 });
 

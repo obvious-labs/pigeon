@@ -4,7 +4,7 @@ import { createAuth, SIGN_IN_LINK_TTL_SECONDS } from '@/auth';
 import { createEmailDouble } from '@/emulated/email-double';
 import { testDb } from '@/testing/testDb';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
-import { PIGEON_SENDER } from '@/emails/pigeon';
+import { pigeonSender } from '@/emails/pigeon';
 import * as schema from '@/db/schema';
 
 /**
@@ -69,7 +69,7 @@ describe('magic-link sign-in (W-2, W-3)', () => {
     expect(response.ok).toBe(true);
     expect(email.outbox).toHaveLength(1);
     const sent = must(email.outbox[0], 'the sign-in send');
-    expect(sent.from).toBe(PIGEON_SENDER);
+    expect(sent.from).toBe(pigeonSender());
     expect(sent.to).toBe('wren.castellanos@birdseed.example');
     expect(sent.subject).toBe('Your sign-in link for Pigeon');
     expect(sent.html).toContain('Sign in to Pigeon');
@@ -117,7 +117,7 @@ describe('magic-link sign-in (W-2, W-3)', () => {
     expect(must(email.outbox[0], 'the unknown-address send').subject).toBe(
       'Your sign-in link for Pigeon',
     );
-    expect(must(email.outbox[0], 'the unknown-address send').from).toBe(PIGEON_SENDER);
+    expect(must(email.outbox[0], 'the unknown-address send').from).toBe(pigeonSender());
   });
 
   it('signs in once through the emailed link and never a second time (W-3)', async () => {
