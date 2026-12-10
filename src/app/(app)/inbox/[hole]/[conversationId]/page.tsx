@@ -27,6 +27,7 @@ import { ConversationScreen } from '@/features/inbox/ConversationScreen';
 import {
   assigneeChipOf,
   customerFactRows,
+  customerSpokeLast,
   toDraftCardView,
   toEvidenceView,
   toHandoffNoteView,
@@ -175,6 +176,9 @@ export default async function ConversationPage({ params, searchParams }: Convers
     personFirstName: firstNameOf(personName),
     holeName: detail.pigeonhole.name,
     humanReply,
+    // todo_bWWWRJr7: the answer surface follows who spoke last — a
+    // customer follow-up after a person's reply re-opens the reply bar.
+    customerSpokeLast: customerSpokeLast(detail),
     loopIn: toLoopInView(detail),
   };
 

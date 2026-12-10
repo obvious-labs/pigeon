@@ -88,6 +88,7 @@ vi.mock('@/core/conversations/queue', () => ({
 
 vi.mock('@/features/inbox/view', () => ({
   customerFactRows: () => [],
+  customerSpokeLast: () => false,
   toConnectedView: () => [],
   toEarlierView: () => [],
   assigneeChipOf: (name: string | null) => (name ? `Assigned to ${name.split(' ')[0]}` : null),

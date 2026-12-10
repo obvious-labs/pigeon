@@ -50,6 +50,7 @@ const base: AnswerAreaProps = {
   personFirstName: 'Wren',
   holeName: 'Needs a human',
   humanReply: null,
+  customerSpokeLast: false,
   loopIn: { suggestedFirstName: 'Marisol', loopedFirstNames: [] },
 };
 
@@ -99,6 +100,80 @@ describe('the answer surface after a person has replied (defect 9)', () => {
         humanReply={{ who: 'Wren', time: '2:04 PM' }}
       />,
     );
+    expect(html).toContain('Write the reply');
+    expect(html).not.toContain('<textarea');
+  });
+});
+
+describe('the answer surface when the customer speaks last (todo_bWWWRJr7)', () => {
+  const personSentCard: DraftCardView = { kind: 'sent', sentBy: 'user', refundNotice: null };
+  const amiSentCard: DraftCardView = { kind: 'sent', sentBy: 'ami', refundNotice: null };
+
+  it('shows the reply bar again on a Needs-a-human thread after a person reply and a customer follow-up', () => {
+    // The retest's exact shape: Imani replied, the visitor wrote again,
+    // and the footer offered only Done. The bar must come back — the
+    // handoff state's sent-by line and the reply bar draw together
+    // (handoff.html, sent-by-wren).
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        card={personSentCard}
+        paused
+        handoff
+        customerSpokeLast
+        humanReply={{ who: 'Imani', time: '12:50 AM' }}
+      />,
+    );
+    expect(html).toContain('Write the reply');
+    expect(html).toContain('data-testid="sent-by-line"');
+    expect(html).not.toContain('<textarea');
+  });
+
+  it('keeps Ask Ami honestly disabled while the reserved hole pauses Ami', () => {
+    // The re-opened bar is the handoff bar: Ask Ami works unless the hole
+    // pauses Ami (the reserved Needs-a-human hole does — the disabled act
+    // is the honest one there).
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        card={personSentCard}
+        paused
+        handoff
+        customerSpokeLast
+        humanReply={{ who: 'Imani', time: '12:50 AM' }}
+      />,
+    );
+    expect(html).toMatch(/disabled[^>]*>Ask Ami for a starting point</);
+  });
+
+  it('shows the reply bar on a non-handoff thread after Ami sent last and the customer follows up', () => {
+    // The sibling shape: Ami's approved send was the last word, the
+    // customer wrote again — the person must be able to answer.
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        card={amiSentCard}
+        paused={false}
+        handoff={false}
+        customerSpokeLast
+        humanReply={null}
+      />,
+    );
+    expect(html).toContain('Write the reply');
+  });
+
+  it('keeps the sent-by line up while the person reply is the last word (W-39, no regression)', () => {
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        card={personSentCard}
+        paused
+        handoff
+        customerSpokeLast={false}
+        humanReply={{ who: 'Imani', time: '12:50 AM' }}
+      />,
+    );
+    expect(html).toContain('data-testid="sent-by-line"');
     expect(html).toContain('Write the reply');
     expect(html).not.toContain('<textarea');
   });

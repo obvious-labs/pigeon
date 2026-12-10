@@ -14,7 +14,6 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
 import { type ConversationStatus, type DraftStatus } from '@/core/shared/enums';
 import { organization, user } from './auth';
 
@@ -271,11 +270,13 @@ export const amiDraft = pgTable(
   },
   (table) => [
     index('ami_draft_conversation_idx').on(table.conversationId, table.status),
-    // W-32: a conversation's reply is sent once. The second approval of the
-    // same draft sees "That can't be done now" because this index refuses it.
-    uniqueIndex('ami_draft_sent_unique')
-      .on(table.conversationId)
-      .where(sql`status = 'sent'`),
+    // W-32: a draft is sent once — enforced by the conditional writes, not
+    // by an index here. approveDraft only moves a draft row from `draft`,
+    // and markDraftSent only completes the dispatch whose claim stamp still
+    // stands, so a second approval or a raced retry writes nothing. A
+    // per-conversation unique index on sent drafts would be wrong: a
+    // conversation's second reply (the person answers a visitor's
+    // follow-up) is a new draft row and must dispatch like the first.
   ],
 );
 

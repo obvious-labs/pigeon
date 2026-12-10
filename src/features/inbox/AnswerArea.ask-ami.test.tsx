@@ -51,6 +51,7 @@ const base: AnswerAreaProps = {
   personFirstName: 'Wren',
   holeName: 'How-to',
   humanReply: null,
+  customerSpokeLast: false,
   loopIn: null,
 };
 
