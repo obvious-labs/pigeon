@@ -34,6 +34,16 @@ import { amiMayDraft, amiSendsAlone, parseAutonomyLevel } from './autonomy';
 const CONFIDENCE_FLOOR = 60;
 
 /**
+ * The source the product-help facts carry (the Dec 10 tracing rule): the
+ * hard-coded paragraph is the docs' own answers, so a draft that drew on
+ * it cites "Pigeon docs" like any other grounding fact. The URL is the
+ * repository's docs index — duplicated here because core cannot import
+ * the site's links module (the layer rule).
+ */
+export const PIGEON_DOCS_URL = 'https://github.com/obvious-labs/pigeon/tree/main/docs';
+const PIGEON_DOCS_SOURCE = 'pigeon-docs';
+
+/**
  * How the pipeline was invoked (audit A-10): `arrival` is intake and the
  * catch-up cron — the pipeline may act with the hole's full autonomy,
  * including sending alone at Send. `ask` is the Ask-Ami button (W-25,
@@ -105,13 +115,17 @@ export async function gatherFacts(
   ami: AmiModel,
   conversationId: string,
   query: string,
-): Promise<Array<{ source: string; text: string }>> {
-  const facts: Array<{ source: string; text: string }> = [];
+): Promise<Array<{ source: string; text: string; sourceUrl?: string }>> {
+  const facts: Array<{ source: string; text: string; sourceUrl?: string }> = [];
   for (const provider of ['stripe', 'github', 'notion'] as LookupProvider[]) {
     try {
       const found = await ami.lookup({ provider, query });
       for (const fact of found) {
-        facts.push({ source: fact.provider, text: fact.summary });
+        facts.push({
+          source: fact.provider,
+          text: fact.summary,
+          ...(fact.sourceUrl ? { sourceUrl: fact.sourceUrl } : {}),
+        });
       }
     } catch (error) {
       // Reported, not swallowed: the draft proceeds on what it has.
@@ -306,10 +320,25 @@ export async function answerConversation(
         conversationId: conversationRow.id,
         body: draftOutcome.text,
       });
-      await createAmiFacts(
-        tx,
-        facts.map((fact) => ({ draftId: created.id, source: fact.source, text: fact.text })),
-      );
+      // The Dec 10 tracing rule: when the draft drew on the adapter's own
+      // product-help paragraph (PR #249's hard-coded copy), those steps
+      // are recorded as facts too — source "Pigeon docs" — so the
+      // evidence card shows what the draft's words stand on, the same as
+      // a connector fact.
+      await createAmiFacts(tx, [
+        ...facts.map((fact) => ({
+          draftId: created.id,
+          source: fact.source,
+          text: fact.text,
+          ...(fact.sourceUrl ? { sourceUrl: fact.sourceUrl } : {}),
+        })),
+        ...(draftOutcome.productHelpSteps ?? []).map((step) => ({
+          draftId: created.id,
+          source: PIGEON_DOCS_SOURCE,
+          text: step,
+          sourceUrl: PIGEON_DOCS_URL,
+        })),
+      ]);
       await recordActivity(tx, {
         organizationId: input.organizationId,
         conversationId: conversationRow.id,

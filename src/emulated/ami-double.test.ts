@@ -51,6 +51,58 @@ describe('the Ami model double', () => {
     });
   });
 
+  // The Dec 10 production test (todo_G7zCw97E): the reported question class
+  // must sort away from the reserved hole, and its escalation complement
+  // must still reach it — both at the classifier, whatever the leash does
+  // with the sorted hole afterwards.
+  it('sorts the reported how-to question class into How-to, not Needs a human', async () => {
+    const ami = createAmiDouble({ pigeonholes: seedHoles() });
+    // The exact reported question, plus its class: plain product questions
+    // asking how to use a thing that already exists.
+    for (const question of [
+      'How do I connect Slack so my team gets pinged?',
+      'How do I add a teammate to my workspace?',
+      'How do I rename a pigeonhole?',
+      'How do I pause Ami for a day?',
+    ]) {
+      await expect(ami.sort({ conversationId: 'c1', text: question })).resolves.toMatchObject({
+        pigeonholeId: 'ph-how_to',
+      });
+      expect((await ami.sort({ conversationId: 'c1', text: question })).pigeonholeId).not.toBe(
+        'ph-needs_a_human',
+      );
+    }
+  });
+
+  it('sorts an escalation-shaped question into Needs a human (W-29, W-40)', async () => {
+    const ami = createAmiDouble({ pigeonholes: seedHoles() });
+    // Angry, contractual, account-locked, and a person asked for in so
+    // many words — each must reach the reserved hole, keyword matches
+    // elsewhere notwithstanding.
+    for (const escalation of [
+      'This is the second time I am writing and I am furious. I want our contract reviewed by an actual person.',
+      'My account is locked and I need a person to help me right now.',
+      'I need to speak with someone about our terms before renewal.',
+      'Absolutely unacceptable. A real person needs to answer this.',
+    ]) {
+      await expect(ami.sort({ conversationId: 'c1', text: escalation })).resolves.toMatchObject({
+        pigeonholeId: 'ph-needs_a_human',
+        reason: 'It needs a person to answer.',
+      });
+    }
+  });
+
+  it('still classifies statements by keyword when no pass answers first', () => {
+    // The how-question and escalation passes must not swallow the plain
+    // keyword classification the earlier tests pin.
+    expect(scriptedSort('Duplicate charge on my November invoice', seedHoles()).pigeonholeId).toBe(
+      'ph-billing',
+    );
+    expect(
+      scriptedSort('The export button is broken and nothing loads', seedHoles()).pigeonholeId,
+    ).toBe('ph-bug');
+  });
+
   it('keeps an explicitly configured sorting ahead of classification', async () => {
     const ami = createAmiDouble({
       pigeonholes: seedHoles(),

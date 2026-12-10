@@ -1,4 +1,4 @@
-import type { ReactEventHandler, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useEffect, useId, useRef } from 'react';
 
 import './dialog.css';
@@ -64,10 +64,21 @@ export function Dialog({
   // Native dialogs fire `cancel` on Escape. The dialog's visibility is
   // owned by React (mount/unmount), so the default dismissal is always
   // prevented; a closable dialog hands the gesture to its owner instead.
-  const handleCancel: ReactEventHandler<HTMLDialogElement> = (event) => {
-    event.preventDefault();
-    if (!alert && onClose) onClose();
-  };
+  // The listener is attached to the element itself because the dialog's
+  // `cancel` event does not bubble — React's delegated onCancel prop never
+  // sees it, so Escape used to close the native dialog behind React's
+  // back, leaving the scrim mounted and any deep-link param stale (the
+  // 2026-12-10 checker walk's two drifts on the pigeonhole dialogs).
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const handleCancel = (event: Event) => {
+      event.preventDefault();
+      if (!alert && onClose) onClose();
+    };
+    dialog.addEventListener('cancel', handleCancel);
+    return () => dialog.removeEventListener('cancel', handleCancel);
+  }, [alert, onClose]);
 
   return (
     <dialog
@@ -75,7 +86,6 @@ export function Dialog({
       className="pg-dialog"
       aria-labelledby={titleId}
       aria-describedby={describedBy}
-      onCancel={handleCancel}
     >
       <h2 id={titleId} className={titleHidden ? 'pg-dialog-title pg-visually-hidden' : 'pg-dialog-title'}>
         {title}

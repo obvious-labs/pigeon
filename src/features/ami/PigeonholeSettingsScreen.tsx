@@ -1,5 +1,6 @@
 import type { MarkerKind } from '@design/components/Marker';
 import type { ActionResult } from '@/core/shared/action-result';
+import type { AutonomyLevel } from '@/core/ami/settings';
 import { NewPigeonholeButton } from './NewPigeonholeButton';
 import { PigeonholeTable } from './PigeonholeTable';
 import { SortingSandbox } from './SortingSandbox';
@@ -32,6 +33,9 @@ export interface PigeonholeSettingsScreenProps {
     name: string;
     description: string;
     goesTo: string | null;
+    /** The Autonomy picker's level; the dialog always sends what it shows
+     * (W-47, Dec 10 decision: the picker is honored on create). */
+    autonomy: AutonomyLevel;
   }) => Promise<ActionResult<null>>;
   editPigeonhole: (input: {
     pigeonholeId: string;

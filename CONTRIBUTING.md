@@ -119,9 +119,15 @@ Everyone taking part is expected to follow the
 
 ## License
 
-<!-- TODO(open-source): once the license is chosen, state the inbound terms
-here (for example "contributions are licensed under the project license"),
-and decide whether to require a DCO sign-off or a CLA. -->
+Contributions are inbound = outbound: by submitting a contribution you agree
+it is licensed under the project's license (AGPL-3.0), and no rights beyond
+that are claimed. There is no CLA and nothing to sign beyond the DCO.
 
-By contributing, you agree that your contributions are licensed under the
-project's license.
+Every commit must carry a DCO sign-off — a
+
+    Signed-off-by: Name <email>
+
+trailer on the commit message, typically added with `git commit -s` using the
+name and email you author commits with. (A repo-side CI check for the trailer
+is a small follow-up; until it lands, reviewers hold commits missing a
+sign-off.) This is decision 0026 in `docs/decisions/`.

@@ -18,10 +18,22 @@ import {
   upsertHunch,
 } from '@/data-access/flocks';
 import type { AnyDb } from '@/data-access/types';
+import type { listOpenHunches } from '@/data-access/flocks';
 import { isAnonymousChatVisitorEmail } from '@/data-access/customers';
 import { listConversationIdentities } from '@/data-access/flocks';
 import { isWidgetStarterTap } from '@/core/conversations/widget-starters';
 import { fingerprintFromText, isHunchWorthy } from './fingerprint';
+
+/**
+ * Whether one incoming message is written evidence — a person's own
+ * words — rather than a chat widget's suggested starter tapped verbatim
+ * (the Dec 10 retest's first rule). The one classifier every hunch
+ * decision shares: clustering (what can raise), "Make it a flock" (what
+ * can be built), and the banner's render decision (what may show).
+ */
+function isWrittenEvidence(row: { channel: string; body: string }): boolean {
+  return !(row.channel === 'chat' && isWidgetStarterTap(row.body));
+}
 
 /**
  * Raise a hunch (K-3): Ami proposes a flock when at least 3 different
@@ -76,7 +88,7 @@ export async function clusterHunches(
     // neither raise a hunch nor pad one's sample. Only a chat message
     // can be a tap — the starters are the widget's own words — so the
     // same sentence typed into an email still counts as written.
-    if (row.channel === 'chat' && isWidgetStarterTap(row.body)) {
+    if (!isWrittenEvidence(row)) {
       continue;
     }
     const fingerprint = fingerprintFromText(row.body);
@@ -184,9 +196,7 @@ export async function makeFlockFromHunch(
   // can distinguish is per conversation, so a hunch that mixes real
   // evidence with tap-only conversations keeps the written ones and drops
   // the rest; the flock is built from the written evidence alone.
-  const writtenMessages = sampleMessages.filter(
-    (row) => !(row.channel === 'chat' && isWidgetStarterTap(row.body)),
-  );
+  const writtenMessages = sampleMessages.filter(isWrittenEvidence);
   const writtenConversationIds = new Set(writtenMessages.map((row) => row.conversationId));
   const conversationIds = sampleIds.filter((id) => writtenConversationIds.has(id));
   if (conversationIds.length === 0) {
@@ -229,4 +239,33 @@ export async function makeFlockFromHunch(
     return flock;
   });
   return { ok: true, flockId: created.id, title, people: seenCustomers.size };
+}
+
+/**
+ * The hunch banner's rendering decision (design sweep F-1): a hunch
+ * supported only by starter taps never renders the banner at all. The
+ * server-side refusal in makeFlockFromHunch stays as the backstop for a
+ * hunch sampled by some other seam, but the refusal is never a UI state —
+ * the visitor never sees a banner to click. The page hands in its open
+ * hunches, newest first; the first one whose sample holds at least one
+ * written message is the banner's hunch, so a tap-only hunch is skipped
+ * and an older real hunch still surfaces in turn. A hunch with no sample
+ * conversations counts as tap-only: nothing written, nothing to show.
+ */
+export async function firstRenderableHunch(
+  db: AnyDb,
+  input: { organizationId: string },
+  hunches: Awaited<ReturnType<typeof listOpenHunches>>,
+): Promise<Awaited<ReturnType<typeof listOpenHunches>>[number] | null> {
+  for (const hunch of hunches) {
+    const sampleMessages = await listIncomingMessagesInConversations(
+      db,
+      input.organizationId,
+      hunch.sampleConversationIds ?? [],
+    );
+    if (sampleMessages.some(isWrittenEvidence)) {
+      return hunch;
+    }
+  }
+  return null;
 }

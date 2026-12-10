@@ -6,6 +6,7 @@ import {
   checkFlockLandings,
   clusterHunches,
   dismissHunchForever,
+  firstRenderableHunch,
   hunchSampleIsAllKnownIdentities,
   landFlock,
   linkIssue,
@@ -1250,6 +1251,125 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(hunchBannerLine(open[0]!.sampleSize, open[0]!.fingerprint, allKnown)).toContain(
         'from 3 different teams.',
       );
+    });
+
+    describe('the banner rendering decision (design sweep F-1)', () => {
+      it('never renders the banner for a hunch that sampled only starter taps', async () => {
+        // The Dec 10 verification finding: the retest's hunch — five
+        // tapping visitors, nothing written — stayed open after #239
+        // deleted its flock and refused its remake, and the page drew
+        // the banner for it anyway. The hunch exists and stays open, but
+        // the render decision classifies its evidence composition and
+        // gives it no banner; the make-time refusal stays as backstop.
+        const tapConversationIds: string[] = [];
+        for (let n = 18; n <= 22; n += 1) {
+          tapConversationIds.push(await seedStarterTap(n));
+        }
+        const raised = await raiseHunch(t.db, {
+          organizationId: tapOrgId,
+          messageTexts: tapConversationIds.map(() => TAPPED_STARTER),
+          distinctCustomers: 5,
+          conversationIds: tapConversationIds,
+        });
+        expect(raised.raised).toBe(true);
+
+        const open = await listOpenHunches(t.db, tapOrgId);
+        expect(open.length).toBeGreaterThan(0);
+        expect(await firstRenderableHunch(t.db, { organizationId: tapOrgId }, open)).toBeNull();
+      });
+
+      it('still renders the banner for a hunch with written messages', async () => {
+        const org = await t.db.insert(organization).values(buildOrganization()).returning();
+        const orgId = org[0]!.id;
+        const hole = await t.db
+          .insert(pigeonhole)
+          .values(buildPigeonhole({ organizationId: orgId }))
+          .returning();
+        const writtenIds: string[] = [];
+        for (const name of ['Ada Lin', 'Marco Diaz', 'Selin Aksoy']) {
+          writtenIds.push(
+            await seedConversation(t, {
+              organizationId: orgId,
+              pigeonholeId: hole[0]!.id,
+              customerName: name,
+              customerEmail: `${name.split(' ')[0]!.toLowerCase()}-banner@walkthrough.example`,
+              channel: 'gmail',
+              body: 'I have a question about billing',
+            }),
+          );
+        }
+        const raised = await raiseHunch(t.db, {
+          organizationId: orgId,
+          messageTexts: writtenIds.map(() => 'I have a question about billing'),
+          distinctCustomers: 3,
+          conversationIds: writtenIds,
+        });
+        expect(raised.raised).toBe(true);
+
+        const open = await listOpenHunches(t.db, orgId);
+        const renderable = await firstRenderableHunch(t.db, { organizationId: orgId }, open);
+        expect(renderable?.id).toBe(raised.hunchId);
+      });
+
+      it('skips a newer tap-only hunch so an older written hunch surfaces', async () => {
+        // K-2's turn-taking: the banner shows one hunch at a time, the
+        // newest first. A tap-only hunch that arrives later must not
+        // crowd out the written hunch behind it — it renders nothing.
+        const org = await t.db.insert(organization).values(buildOrganization()).returning();
+        const orgId = org[0]!.id;
+        const hole = await t.db
+          .insert(pigeonhole)
+          .values(buildPigeonhole({ organizationId: orgId }))
+          .returning();
+        const writtenIds: string[] = [];
+        for (const name of ['Ada Lin', 'Marco Diaz', 'Selin Aksoy']) {
+          writtenIds.push(
+            await seedConversation(t, {
+              organizationId: orgId,
+              pigeonholeId: hole[0]!.id,
+              customerName: name,
+              customerEmail: `${name.split(' ')[0]!.toLowerCase()}-banner2@walkthrough.example`,
+              channel: 'gmail',
+              // A different problem from the taps': fingerprints group by
+              // content, so one text here would upsert into the same
+              // hunch row the taps later refresh.
+              body: 'the mobile app crashes on launch',
+            }),
+          );
+        }
+        const writtenHunch = await raiseHunch(t.db, {
+          organizationId: orgId,
+          messageTexts: writtenIds.map(() => 'the mobile app crashes on launch'),
+          distinctCustomers: 3,
+          conversationIds: writtenIds,
+        });
+        // Then the defect's shape arrives, newer: five visitors tapping.
+        const tapIds: string[] = [];
+        for (let n = 23; n <= 27; n += 1) {
+          tapIds.push(
+            await seedConversation(t, {
+              organizationId: orgId,
+              pigeonholeId: hole[0]!.id,
+              customerName: `Chat visitor ${n}`,
+              customerEmail: `chat-visitor-token-${n}@chat.pigeon.invalid`,
+              channel: 'chat',
+              body: TAPPED_STARTER,
+            }),
+          );
+        }
+        const tapHunch = await raiseHunch(t.db, {
+          organizationId: orgId,
+          messageTexts: tapIds.map(() => TAPPED_STARTER),
+          distinctCustomers: 5,
+          conversationIds: tapIds,
+        });
+        expect(tapHunch.raised).toBe(true);
+
+        const open = await listOpenHunches(t.db, orgId);
+        expect(open[0]!.id).toBe(tapHunch.hunchId);
+        const renderable = await firstRenderableHunch(t.db, { organizationId: orgId }, open);
+        expect(renderable?.id).toBe(writtenHunch.hunchId);
+      });
     });
   });
 });

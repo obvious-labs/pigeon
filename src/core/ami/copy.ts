@@ -152,6 +152,8 @@ export function factSourceLabel(source: string): string {
       return 'Slack';
     case 'gmail':
       return 'History';
+    case 'pigeon-docs':
+      return 'Pigeon docs';
     default:
       return source.charAt(0).toUpperCase() + source.slice(1);
   }

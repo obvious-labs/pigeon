@@ -443,6 +443,32 @@ describe('toEvidenceView (W-22)', () => {
       ],
     });
   });
+
+  it('carries a fact source URL through, and a fact without one stays plain', () => {
+    expect(
+      toEvidenceView([
+        {
+          source: 'notion',
+          text: 'page "Help: refund policy"',
+          sourceUrl: 'https://www.notion.so/birdseed/Help-refund-policy',
+        },
+        { source: 'pigeon-docs', text: 'Connect a tool: Connectors in the sidebar.' },
+      ]),
+    ).toEqual({
+      title: 'What Ami checked',
+      rows: [
+        {
+          source: 'Notion',
+          text: 'page "Help: refund policy"',
+          sourceUrl: 'https://www.notion.so/birdseed/Help-refund-policy',
+        },
+        {
+          source: 'Pigeon docs',
+          text: 'Connect a tool: Connectors in the sidebar.',
+        },
+      ],
+    });
+  });
 });
 
 describe('toLowConfidenceView (W-25)', () => {

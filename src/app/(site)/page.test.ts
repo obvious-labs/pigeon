@@ -38,9 +38,7 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
   it('calls Pigeon open source in the hero and offers both ways to run it', () => {
     expect(html).toContain('The open-source shared inbox for software teams');
     expect(html).toContain('Start free');
-    expect(html).toMatch(
-      /href="https:\/\/github\.com\/[^"]+\/self-hosting\.md"[^>]*>\s*Self-host it/,
-    );
+    expect(html).toMatch(/href="\/docs\/self-hosting"[^>]*>\s*Self-host it/);
   });
 
   it('prices Hosted and Self-hosted only, and no longer sells the Flock trial or Airforce', () => {

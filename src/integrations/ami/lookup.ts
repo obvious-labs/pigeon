@@ -6,25 +6,26 @@
  * endpoints. Every leg is a query: charges are listed, issues are searched;
  * nothing here can write anywhere.
  *
- * Notion is deliberately skipped (the owner's Dec 10 rule change, decision
- * 0025): its lookup is honestly absent — no facts, no call, no warning —
- * until the skip is reversed. A not-connected provider has no credential,
- * which is also "no fact", never a fault: the leg answers an empty list
- * silently (2026-12-10 — production logged three stack-traced
- * AdapterNotImplementedError warnings per answer because the gateway model
- * refused lookups for every provider). A connected provider whose call
- * fails throws like any other adapter fault, so the answer path reports it
- * instead of swallowing it.
+ * Notion is queried like the other legs (the owner's Dec 10 reversal of
+ * decision 0025's skip): a connected workspace's synced pages are searched
+ * and each title match is a fact with its page URL. A not-connected
+ * provider has no credential, which is "no fact", never a fault: the leg
+ * answers an empty list silently (2026-12-10 — production logged three
+ * stack-traced AdapterNotImplementedError warnings per answer because the
+ * gateway model refused lookups for every provider). A connected provider
+ * whose call fails throws like any other adapter fault, so the answer path
+ * reports it instead of swallowing it.
  *
  * fetch is injected so tests run offline (CI depends on nothing outside
  * the repo).
  */
 import type { LookupRequest } from './types';
 import { searchInstallationIssues } from '../github/api';
+import { searchNotionPages } from '../notion/real';
 
 export type ConnectorLookup = (
   request: LookupRequest,
-) => Promise<{ provider: LookupRequest['provider']; summary: string }[]>;
+) => Promise<{ provider: LookupRequest['provider']; summary: string; sourceUrl?: string }[]>;
 
 export interface ConnectorLookupOptions {
   /**
@@ -35,6 +36,12 @@ export interface ConnectorLookupOptions {
   stripeKey?: string;
   /** The GitHub App installation credentials, when the workspace connected one. */
   github?: { installationId: string; appId: string; privateKey: string };
+  /**
+   * The workspace's Notion OAuth token, when the connection stored one
+   * (the connect callback writes it). The Notion leg (the owner's Dec 10
+   * reversal of decision 0025's skip) searches the synced pages with it.
+   */
+  notionToken?: string;
   /** Injectable transport; defaults to the global fetch. */
   fetchImpl?: typeof fetch;
 }
@@ -111,6 +118,34 @@ export async function githubIssueFacts(options: {
 }
 
 /**
+ * Read-only Notion page search (the owner's Dec 10 reversal of decision
+ * 0025's skip): the workspace's synced pages whose titles match the
+ * customer's words, each returned as a fact with its page URL so the
+ * evidence card can link to the source. Only the search endpoint is
+ * called — a query, nothing written (W-55).
+ */
+export async function notionPageFacts(options: {
+  token: string;
+  query: string;
+  fetchImpl?: typeof fetch;
+}): Promise<Array<{ summary: string; sourceUrl?: string }>> {
+  const pages = await searchNotionPages({
+    accessToken: options.token,
+    query: options.query,
+    fetchImpl: options.fetchImpl,
+  });
+  const tokens = queryTokens(options.query);
+  const matches = pages.filter((page) => {
+    const title = page.title.toLowerCase();
+    return tokens.some((token) => title.includes(token));
+  });
+  return matches.slice(0, 3).map((page) => ({
+    summary: `page "${page.title}"`,
+    ...(page.url ? { sourceUrl: page.url } : {}),
+  }));
+}
+
+/**
  * The real lookup the workspace's connected credentials produce. Each leg
  * stands alone: a provider without a stored credential answers no facts,
  * and one provider's fault never blocks the others (the answer pipeline
@@ -140,10 +175,21 @@ export function createConnectorLookup(options: ConnectorLookupOptions): Connecto
         return summaries.map((summary) => ({ provider: request.provider, summary }));
       }
       case 'notion': {
-        // Decision 0025's deliberate skip: Notion's lookup is honestly
-        // absent — no facts, no call, no warning — until the owner
-        // reverses it. Never fake it with the emulated double's pages.
-        return [];
+        // The owner's Dec 10 reversal of decision 0025's skip: a connected
+        // Notion workspace's synced pages are queried and each match is a
+        // fact with its page URL. Never fake it with the emulated double's
+        // pages; a not-connected workspace answers no facts, silently.
+        if (!options.notionToken) return [];
+        const matches = await notionPageFacts({
+          token: options.notionToken,
+          query: request.query,
+          fetchImpl: options.fetchImpl,
+        });
+        return matches.map((match) => ({
+          provider: request.provider,
+          summary: match.summary,
+          ...(match.sourceUrl ? { sourceUrl: match.sourceUrl } : {}),
+        }));
       }
       default: {
         // The LookupProvider domain is the three cases above; an unknown

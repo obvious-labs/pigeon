@@ -6,8 +6,8 @@
  */
 export const GITHUB_URL = 'https://github.com/obvious-labs/pigeon';
 
-/** The docs folder's index in the repository. */
-export const DOCS_URL = `${GITHUB_URL}/tree/main/docs`;
+/** The docs index on this site, rendered from docs/README.md. */
+export const DOCS_URL = '/docs';
 
 /** The self-hosting guide, where every "Self-host it" button lands. */
-export const SELF_HOSTING_URL = `${GITHUB_URL}/blob/main/docs/self-hosting.md`;
+export const SELF_HOSTING_URL = '/docs/self-hosting';

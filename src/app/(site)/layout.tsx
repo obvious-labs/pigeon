@@ -28,7 +28,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       is set (todo_UrUPmVH0): the hosted project sets it to the Trypigeon
       workspace's chat_widget connector key, and every other deployment —
       forks, localhost, previews — loads no widget. Site group only; the
-      app, auth and /widget pages never load it. See docs/BUILD-NOTES.md. */}
+      app, auth and /widget pages never load it. */}
       {getEnv().siteWidgetKey && (
         <script src="https://trypigeon.app/widget.js" data-key={getEnv().siteWidgetKey} async />
       )}

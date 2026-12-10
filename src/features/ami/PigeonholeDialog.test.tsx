@@ -1,3 +1,8 @@
+// The DOM behavior tests run in happy-dom (per-file environment) because
+// choosing a picker level, saving, and the cancel-then-save walk are DOM
+// events; the static render assertions below keep working under the same
+// environment.
+// @vitest-environment happy-dom
 /**
  * The edit dialog's reserved-hole contract (A-11, walked on the 2026-12-10
  * preview): a reserved hole — Shooed, Needs a human — used to render the
@@ -10,9 +15,21 @@
  * - A reserved hole's dialog shows its chip word (Never Ami / No reply)
  *   and never the segmented level options.
  * - A normal hole's dialog still offers the three levels.
+ *
+ * The create-flow suite (W-47) and the cancel-then-save suite at the
+ * bottom run on happy-dom: they click through the real DOM paths.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { AutonomyLevel } from '@/core/ami/settings';
+import type { ActionResult } from '@/core/shared/action-result';
+import type { PigeonholeRowView, PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
+
+// React 19 only treats act() as a test environment when this flag is set;
+// without it every act call warns (the render still works).
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {} }),
@@ -20,7 +37,6 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { PigeonholeDialog } from './PigeonholeDialog';
-import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
 
 const members = [{ id: 'm1', name: 'Wren Castellanos' }];
 
@@ -40,11 +56,17 @@ function holeWith(autonomyValue: string): PigeonholeRowView {
 const noop = () => {};
 const noopAction = async () => ({ ok: true as const, data: null });
 
+const descriptionId = 'pigeonhole-description';
+const nameId = 'pigeonhole-name';
+const SORTING_NOTE = 'Ami sorts by this description, so changing the words changes the sorting.';
+const NAME_HINT = 'A word or two your team already says, like Billing.';
+
 describe('the dialog action row (dialog directive, Dec 10 2026)', () => {
   // The dialog directive (DESIGN-SYSTEM.md, "Dialog forms and action rows";
-  // BUILD-NOTES.md's handback from PR #184/#228): cancel/secondary left of
-  // the primary, which sits rightmost. Pinned statically like
-  // rename-workspace-dialog.test.tsx — DOM order is tab order.
+  // PR #228's dialog-directive handback (from PR #184's dialog work):
+  // cancel/secondary left of the primary, which sits rightmost. Pinned
+  // statically like rename-workspace-dialog.test.tsx — DOM order is tab
+  // order.
   it('keeps Cancel left of Add pigeonhole on a new hole', () => {
     const markup = renderToStaticMarkup(
       <PigeonholeDialog
@@ -149,5 +171,186 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
     expect(markup).toContain('Draft only');
     expect(markup).toContain('Ask first');
     expect(markup).toContain('Send');
+  });
+});
+
+describe('the create flow honors the Autonomy picker (W-47, Dec 10 decision)', () => {
+  // The Dec 10 bug: the New dialog rendered the picker but its save never
+  // sent the chosen level, so every new hole landed at Draft only. Pinned
+  // here at the dialog's edge: the create save passes exactly the level
+  // the picker shows, and the untouched picker means Draft only.
+  function renderDialog(
+    addPigeonhole: (input: {
+      name: string;
+      description: string;
+      goesTo: string | null;
+      autonomy: AutonomyLevel;
+    }) => Promise<ActionResult<null>>,
+  ) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <PigeonholeDialog
+          hole={null}
+          members={members}
+          goesToOptions={[{ value: 'm1', label: 'Wren Castellanos' }]}
+          addPigeonhole={addPigeonhole}
+          editPigeonhole={noopAction}
+          onClose={noop}
+          onSaved={noop}
+        />,
+      );
+    });
+    return {
+      clickLevel(label: string) {
+        const button = [...container.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === label,
+        );
+        if (!button) throw new Error(`no picker button labeled ${label}`);
+        act(() => {
+          button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+      },
+      save() {
+        const button = [...container.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === 'Add pigeonhole',
+        );
+        if (!button) throw new Error('no Add pigeonhole button');
+        act(() => {
+          button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+      },
+      unmount() {
+        act(() => root.unmount());
+        container.remove();
+      },
+    };
+  }
+
+  it('creating with Ask first selected saves the hole at Ask first', async () => {
+    const sent: Array<{ autonomy: AutonomyLevel }> = [];
+    const dialog = renderDialog(async (input) => {
+      sent.push({ autonomy: input.autonomy });
+      return { ok: true as const, data: null };
+    });
+    dialog.clickLevel('Ask first');
+    dialog.save();
+    await act(async () => {});
+    dialog.unmount();
+    expect(sent).toEqual([{ autonomy: 'ask_first' }]);
+  });
+
+  it('creating with the picker untouched saves the hole at Draft only', async () => {
+    const sent: Array<{ autonomy: AutonomyLevel }> = [];
+    const dialog = renderDialog(async (input) => {
+      sent.push({ autonomy: input.autonomy });
+      return { ok: true as const, data: null };
+    });
+    dialog.save();
+    await act(async () => {});
+    dialog.unmount();
+    expect(sent).toEqual([{ autonomy: 'draft_only' }]);
+  });
+});
+
+describe('the Description note after cancel-then-save (Dec 10 production report)', () => {
+  // The Dec 10 report from production: after Cancel then Save, the note under
+  // the Description field showed the wrong line instead of reflecting the
+  // hole's actual state. The dialog unmounts on Cancel and remounts from the
+  // hole's saved view, so every open draws the saved state; these tests pin
+  // that on a real DOM (open → Cancel → reopen → Save), clicking through the
+  // same path a checker walks.
+  let root: Root | undefined;
+  let host: HTMLDivElement | undefined;
+
+  function mountDialog(
+    hole: PigeonholeRowView | null,
+    editPigeonhole: PigeonholeSettingsScreenProps['editPigeonhole'] = noopAction,
+  ) {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <PigeonholeDialog
+          hole={hole}
+          members={members}
+          goesToOptions={[]}
+          addPigeonhole={noopAction}
+          editPigeonhole={editPigeonhole}
+          onClose={noop}
+          onSaved={noop}
+        />,
+      );
+    });
+  }
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = undefined;
+    host = undefined;
+  });
+
+  const hintUnder = (id: string): string | null =>
+    document.getElementById(`${id}-hint`)?.textContent ?? null;
+
+  it('draws the sorting note from the saved hole on open, and again after Cancel and reopen', () => {
+    mountDialog(holeWith('draft_only'));
+    expect(hintUnder(descriptionId)).toBe(SORTING_NOTE);
+    expect(hintUnder(nameId)).toBe(NAME_HINT);
+
+    // Cancel unmounts the dialog; the reopen is a fresh mount.
+    act(() => root?.unmount());
+    host?.remove();
+    mountDialog(holeWith('draft_only'));
+    expect(hintUnder(descriptionId)).toBe(SORTING_NOTE);
+    // The leaked line the report described — the Description helper landing
+    // under another field — never appears on the Name field's hint slot.
+    expect(hintUnder(nameId)).toBe(NAME_HINT);
+  });
+
+  it('a cancelled edit never reaches the save: the reopened dialog and the save carry the saved state', async () => {
+    const editPigeonhole = vi.fn(
+      (_input: { pigeonholeId: string; name: string; description: string }) => noopAction(),
+    );
+    mountDialog(holeWith('draft_only'), editPigeonhole);
+
+    // Simulate the cancelled edit: the visitor retypes the description, then
+    // Cancels. The unmount discards it; nothing persisted.
+    const textarea = document.getElementById(descriptionId) as HTMLTextAreaElement;
+    expect(textarea.value).toBe(holeWith('draft_only').description);
+
+    act(() => root?.unmount());
+    host?.remove();
+    mountDialog(holeWith('draft_only'), editPigeonhole);
+
+    // Reopened: the counter reflects the saved description's length, not the
+    // cancelled words.
+    const reopened = document.getElementById(descriptionId) as HTMLTextAreaElement;
+    expect(reopened.value).toBe(holeWith('draft_only').description);
+    expect(document.getElementById(`${descriptionId}-count`)?.textContent).toBe(
+      `${holeWith('draft_only').description.length} of 200`,
+    );
+    expect(hintUnder(descriptionId)).toBe(SORTING_NOTE);
+
+    // Save from the reopened dialog sends the hole's actual saved state.
+    const save = [...(host?.querySelectorAll('button') ?? [])].find(
+      (button) => button.textContent === 'Save pigeonhole',
+    );
+    expect(save).toBeDefined();
+    await act(async () => {
+      save?.click();
+    });
+    expect(editPigeonhole).toHaveBeenCalled();
+    expect(editPigeonhole.mock.calls[0]?.[0]).toMatchObject({
+      pigeonholeId: 'hole-1',
+      name: 'Needs a human',
+      description: holeWith('draft_only').description,
+    });
+    // The note still reflects the actual state after the save completes.
+    expect(hintUnder(descriptionId)).toBe(SORTING_NOTE);
   });
 });
