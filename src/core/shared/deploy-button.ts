@@ -54,8 +54,7 @@ const HOSTED_SITE_URL = 'https://trypigeon.app';
  * which works only while the repository is public; if it ever goes private
  * the deploy page loses its image.
  */
-const DEMO_IMAGE_URL =
-  'https://raw.githubusercontent.com/obvious-labs/pigeon/main/public/og.png';
+const DEMO_IMAGE_URL = 'https://raw.githubusercontent.com/obvious-labs/pigeon/main/public/og.png';
 
 /**
  * Where the deployer reads about every variable the app validates: the
