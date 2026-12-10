@@ -7,7 +7,20 @@
  * scopes through the conversation it belongs to — scope by construction,
  * never by remembering (W-63).
  */
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { draftConversationJoin } from './scoping';
@@ -706,15 +719,33 @@ export async function countAmiSentSince(
 
 /**
  * The workspaces the catch-up cron (W-33) must sweep: every organization
- * holding at least one conversation Ami has not sorted. Only ids — the
- * per-workspace pipeline re-reads what it needs.
+ * holding at least one conversation waiting on Ami — either not yet sorted
+ * (the original W-33 half) or sorted but never drafted (a draft-leg model
+ * fault left the row sorted, and without this the lost draft stays silent
+ * and permanent). Only ids — the per-workspace pipeline re-reads what it
+ * needs.
  */
-export async function listOrganizationsWithUnsorted(db: AnyDb): Promise<string[]> {
-  const rows = await db
+export async function listOrganizationsWithCatchupWork(db: AnyDb): Promise<string[]> {
+  const unsortedRows = await db
     .selectDistinct({ organizationId: conversation.organizationId })
     .from(conversation)
     .where(isNull(conversation.sortConfidence));
-  return rows.map((row) => row.organizationId);
+  const undraftedRows = await db
+    .selectDistinct({ organizationId: conversation.organizationId })
+    .from(conversation)
+    .where(
+      and(
+        isNotNull(conversation.sortConfidence),
+        eq(conversation.status, 'needs_you'),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(amiDraft)
+            .where(eq(amiDraft.conversationId, conversation.id)),
+        ),
+      ),
+    );
+  return [...new Set([...unsortedRows, ...undraftedRows].map((row) => row.organizationId))];
 }
 
 /**

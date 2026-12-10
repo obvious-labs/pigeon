@@ -6,7 +6,7 @@
  * function takes `organizationId` and filters on it — scope by
  * construction, never by remembering (AGENTS.md, W-63).
  */
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
@@ -15,6 +15,7 @@ import { ACTIVITY_PAGE_SIZE, olderThanCursor, type ActivityCursor } from './acti
 
 import {
   activityLog,
+  amiDraft,
   conversation,
   conversationLoopIn,
   handoff,
@@ -724,6 +725,38 @@ export async function listUnsorted(
     .from(conversation)
     .where(
       and(eq(conversation.organizationId, organizationId), isNull(conversation.sortConfidence)),
+    );
+}
+
+/**
+ * The other catch-up candidates (W-33): conversations Ami sorted but never
+ * drafted. A draft-leg model fault after the sort commits leaves the row
+ * sorted, so listUnsorted never sees it again and the lost draft is silent
+ * and permanent (observed on production 2026-12-10: sorted 95% into a
+ * Send hole at 17:12, still draftless hours later). Candidates are the
+ * conversations still waiting on Ami — a stored sort, Needs you, and no
+ * draft row at all — and the sweep re-runs the same pipeline over them,
+ * whose own guards refuse anything a person has taken over or answered.
+ */
+export async function listSortedWithoutDraft(
+  db: AnyDb,
+  organizationId: string,
+): Promise<(typeof conversation.$inferSelect)[]> {
+  return db
+    .select()
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.organizationId, organizationId),
+        isNotNull(conversation.sortConfidence),
+        eq(conversation.status, 'needs_you'),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(amiDraft)
+            .where(eq(amiDraft.conversationId, conversation.id)),
+        ),
+      ),
     );
 }
 

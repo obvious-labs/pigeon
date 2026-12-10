@@ -19,7 +19,8 @@ import {
   getConversation,
   getPigeonholeById,
   listMessages,
-  listOrganizationsWithUnsorted,
+  listOrganizationsWithCatchupWork,
+  listSortedWithoutDraft,
   listUnsorted,
   markDraftSendAlone,
   recordActivity,
@@ -363,8 +364,10 @@ export async function answerConversation(
 
 /**
  * Ami catches up (W-33): re-run the pipeline over every conversation still
- * missing a sort. Called by the catch-up cron; each conversation's fault
- * is its own.
+ * missing a sort — and over every sorted conversation that never got its
+ * draft, because a transient model fault after the sort commits used to
+ * leave the lost draft silent and permanent. Called by the catch-up cron;
+ * each conversation's fault is its own.
  */
 export async function answerUnsortedConversations(
   db: AnyDb,
@@ -373,10 +376,14 @@ export async function answerUnsortedConversations(
   now?: Date,
 ): Promise<{ sorted: number; skipped: number; failed: number }> {
   const unsorted = await listUnsorted(db, organizationId);
+  // W-33's other half: conversations whose sort committed but whose draft
+  // leg hit a model fault — without this, a transient gateway failure is a
+  // silent, permanent lost draft (the sort hides the row from listUnsorted).
+  const undrafted = await listSortedWithoutDraft(db, organizationId);
   let sorted = 0;
   let skipped = 0;
   let failed = 0;
-  for (const conversationRow of unsorted) {
+  for (const conversationRow of [...unsorted, ...undrafted]) {
     const result = await answerConversation(db, ami, {
       organizationId,
       conversationId: conversationRow.id,
@@ -391,7 +398,10 @@ export async function answerUnsortedConversations(
 
 /**
  * The catch-up cron's sweep (W-33): run the pipeline over every workspace
- * with conversations Ami has not sorted. The model is built per workspace
+ * with conversations waiting on Ami — unsorted ones (the model was down at
+ * intake) and sorted-but-undrafted ones (the sort committed, then the draft
+ * leg hit a transient model fault; without the retry the lost draft is
+ * silent and permanent). The model is built per workspace
  * (its model sorts into that workspace's real pigeonholes); the pipeline
  * itself — the plan cap, the setup leash, the hole's autonomy and
  * confidence floor, the honest activity rows — is this file's own
@@ -407,7 +417,7 @@ export async function answerUnsortedEverywhere(
   skipped: number;
   failed: number;
 }> {
-  const organizationIds = await listOrganizationsWithUnsorted(db);
+  const organizationIds = await listOrganizationsWithCatchupWork(db);
   let sorted = 0;
   let skipped = 0;
   let failed = 0;
