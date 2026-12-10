@@ -45,6 +45,9 @@ export interface ConsentUrlOptions {
   /** The consent trip began from a replayed wizard (AL-10); the callback
    * lands back on the replay, not the first-run flow. */
   replay?: boolean;
+  /** The consent trip began on the Connectors page (todo_Z9fgFlHU); the
+   * callback lands back on /connectors, never the setup wizard. */
+  connectors?: boolean;
 }
 
 /** One signed state: nonce, workspace, typed address, age. The HMAC stops
@@ -57,26 +60,43 @@ export interface ConsentUrlOptions {
  * flow. Google's registered redirect URI cannot grow a query parameter,
  * so the marker travels signed, exactly like the address it joins.
  *
- * The claim is the base64url of `address[|replay]` — the marker is encoded
- * INSIDE the base64url (base64url's alphabet holds no bar, so a raw one in
- * the claim would fail the state verifier's alphabet check). Legacy
- * address-only states decode unchanged. */
+ * The claim is the base64url of `address[|replay][|connectors]` — the
+ * markers are encoded INSIDE the base64url (base64url's alphabet holds no
+ * bar, so a raw one in the claim would fail the state verifier's alphabet
+ * check). Legacy address-only states decode unchanged.
+ *
+ * The connectors marker (the Dec 10 session-takeover defect, todo_Z9fgFlHU)
+ * rides the same claim: a consent trip begun on the Connectors page is not
+ * a setup trip, and the callback must return the person to /connectors —
+ * with the honest failure on a refusal — instead of dropping them into the
+ * setup wizard. Google's registered redirect URI cannot grow a query
+ * parameter, so the marker travels signed, exactly like the address it
+ * joins.
+ *
+ * Marker order is fixed: replay first (the legacy suffix), connectors
+ * second. The markers are parsed back in reverse order.
+ */
 const REPLAY_CLAIM_SUFFIX = '|replay';
+const CONNECTORS_CLAIM_SUFFIX = '|connectors';
 
 export function buildGmailState(
   organizationId: string,
   supportAddress: string,
   secret: string,
   nonce?: string,
-  options?: { replay?: boolean },
+  options?: { replay?: boolean; connectors?: boolean },
 ): string {
-  // The marker rides inside the encoded claim: base64url never emits a bar,
+  // The markers ride inside the encoded claim: base64url never emits a bar,
   // so the encoded text cannot be confused with a legacy address-only claim.
-  const claim = Buffer.from(
-    options?.replay ? supportAddress + REPLAY_CLAIM_SUFFIX : supportAddress,
-    'utf8',
-  ).toString('base64url');
-  return buildSignedState(organizationId, secret, nonce, claim);
+  let claim = supportAddress;
+  if (options?.replay) claim += REPLAY_CLAIM_SUFFIX;
+  if (options?.connectors) claim += CONNECTORS_CLAIM_SUFFIX;
+  return buildSignedState(
+    organizationId,
+    secret,
+    nonce,
+    Buffer.from(claim, 'utf8').toString('base64url'),
+  );
 }
 
 export interface VerifiedGmailState {
@@ -86,6 +106,9 @@ export interface VerifiedGmailState {
   supportAddress?: string;
   /** True when the consent trip began from a replayed wizard (AL-10). */
   replay?: boolean;
+  /** True when the consent trip began on the Connectors page, not setup
+   * (todo_Z9fgFlHU): the callback returns to /connectors, never the wizard. */
+  connectors?: boolean;
 }
 
 /**
@@ -104,18 +127,26 @@ export function verifyGmailState(
   const decoded = verified.claim
     ? Buffer.from(verified.claim, 'base64url').toString('utf8')
     : undefined;
-  const replay = decoded?.endsWith(REPLAY_CLAIM_SUFFIX) ?? false;
+  // The markers strip in reverse order of how they were appended: the
+  // connectors marker (added second) peels off first, then the replay one.
+  const connectors = decoded?.endsWith(CONNECTORS_CLAIM_SUFFIX) ?? false;
+  const withoutConnectors =
+    connectors && decoded !== undefined
+      ? decoded.slice(0, -CONNECTORS_CLAIM_SUFFIX.length)
+      : decoded;
+  const replay = withoutConnectors?.endsWith(REPLAY_CLAIM_SUFFIX) ?? false;
   const supportAddress =
-    decoded === undefined
+    withoutConnectors === undefined
       ? undefined
       : replay
-        ? decoded.slice(0, -REPLAY_CLAIM_SUFFIX.length)
-        : decoded;
+        ? withoutConnectors.slice(0, -REPLAY_CLAIM_SUFFIX.length)
+        : withoutConnectors;
   return {
     nonce: verified.nonce,
     organizationId: verified.organizationId,
     supportAddress,
     replay: replay || undefined,
+    connectors: connectors || undefined,
   };
 }
 
@@ -126,7 +157,7 @@ export function buildGmailConsentUrl(config: GmailOAuthConfig, options: ConsentU
     options.supportAddress,
     options.secret,
     options.nonce,
-    { replay: options.replay },
+    { replay: options.replay, connectors: options.connectors },
   );
   const params = new URLSearchParams({
     client_id: config.googleClientId,

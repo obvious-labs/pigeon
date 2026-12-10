@@ -23,6 +23,7 @@ import { getEnv, type Env } from '@/env';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import type { AnyDb } from '@/data-access/types';
 import {
+  findUserIdByEmail,
   firstFreeSlug,
   getConnector,
   insertOrganization,
@@ -58,6 +59,11 @@ import { isBackfillChoice, runPastMailBackfill } from '@/core/gmail-sync/backfil
 import { releaseGmailBackfillClaim, stampGmailBackfillRan } from '@/data-access/gmail-sync';
 
 export type { SortRead, RecentMailPreviewRow };
+
+// Re-exported for app-layer tests (app may not import integrations
+// directly); the Gmail callback route tests build real signed states
+// through this alias.
+export { buildGmailState };
 
 /** The sentence step 2 shows when no usable mailbox is connected (W-8). */
 export const NO_MAILBOX_ERROR = 'Connect your support inbox first.';
@@ -97,6 +103,46 @@ const SUPPORT_ADDRESS_TAKEN_ERROR =
 
 const STATE_MISSING_ADDRESS_ERROR =
   'That connection was started without a support address. Start again from step 1.';
+
+/**
+ * The refusal when the consented mailbox is the sign-in identity of a
+ * DIFFERENT Pigeon user (todo_Z9fgFlHU, the Dec 10 session-takeover repro):
+ * completing such a connect would hand another person's Google account to
+ * this workspace, and the checker's walk showed the trip turning into a
+ * sign-in as that user instead. Nothing is stored; the sentence is the
+ * honest way out — a mailbox account, or sign in as that user first.
+ */
+export const GMAIL_IDENTITY_IS_PIGEON_USER_ERROR =
+  'That Google account is already a Pigeon account, so it cannot be a support mailbox. Nothing was stored — connect Gmail with a mailbox Google account, or sign in as that user first.';
+
+/** Where a Connectors-page consent trip returns (todo_Z9fgFlHU): the page
+ * the Connect Gmail button lives on, not the setup wizard. Success carries
+ * the same one-word flag pattern the Slack callback uses. */
+const CONNECTORS_RETURN_URL = '/connectors?connect=gmail-connected';
+const CONNECTORS_PAGE = '/connectors';
+
+/**
+ * Where a sessionless consent trip began (todo_Z9fgFlHU): the callback route
+ * verifies the trip's signed state before sending the browser to sign-in, so
+ * the sign-in that follows returns the person to the page the trip came from
+ * instead of stranding the connect. Returns undefined when the state does
+ * not verify (a forged or expired state says nothing about the origin) or
+ * when the trip was a setup trip (the app-group redirect already handles an
+ * incomplete setup after sign-in).
+ */
+export function verifyConsentOrigin(
+  rawState: string,
+  env: Pick<Env, 'appEnv' | 'betterAuthSecret'>,
+  mode?: AdapterMode,
+): string | undefined {
+  try {
+    const resolved = mode ?? resolveAdapterMode({ appEnv: env.appEnv });
+    const trip = verifyGmailState(rawState, stateSecret(env, resolved));
+    return trip.connectors ? CONNECTORS_PAGE : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** A Postgres 23505 rides a driver error object with a `code` field — either
  * on the error itself or on the cause drizzle wraps it in. */
@@ -310,19 +356,30 @@ export async function startGmailConsent(
      * carries the marker so a refusal's return keeps the replay on the
      * address instead of dropping it onto the first-run flow. */
     replay?: boolean;
+    /** The trip began on the Connectors page (todo_Z9fgFlHU): the signed
+     * state carries the marker so the callback returns to /connectors —
+     * with the honest failure on a refusal — never into the setup wizard. */
+    origin?: 'setup' | 'connectors';
   },
 ): Promise<ConsentStart | ConsentStartRejected> {
   const address = input.supportAddress.trim();
   if (!isValidSupportAddress(address)) {
     return { ok: false, error: SUPPORT_ADDRESS_ERROR };
   }
+  const connectorsTrip = input.origin === 'connectors';
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
   if (mode === 'emulated') {
     // Emulated setup: no Google is opened; the callback route mints a
     // tokenless connection for the scripted double. The signed state still
     // carries the typed address, so the emulated callback writes it through
     // the same verified path as the real one.
-    const state = buildGmailState(input.organizationId, address, stateSecret(input.env, mode));
+    const state = buildGmailState(
+      input.organizationId,
+      address,
+      stateSecret(input.env, mode),
+      undefined,
+      { connectors: connectorsTrip },
+    );
     return {
       ok: true,
       url: `/api/connectors/gmail/callback?state=${encodeURIComponent(state)}&code=emulated`,
@@ -340,6 +397,7 @@ export async function startGmailConsent(
       appUrl: input.env.appUrl,
       secret: input.env.betterAuthSecret,
       replay: input.replay === true,
+      connectors: connectorsTrip,
     },
   );
   return { ok: true, url };
@@ -409,6 +467,12 @@ export async function completeGmailConsent(
       'appEnv' | 'googleClientId' | 'googleClientSecret' | 'betterAuthSecret' | 'appUrl'
     >;
     organizationId: string;
+    /** The signed-in person completing the consent (todo_Z9fgFlHU): the
+     * identity guard compares the consented mailbox's Pigeon account against
+     * this user — a DIFFERENT user's sign-in address is refused, never
+     * stored, so a connect trip can never hand another person's Google
+     * account to this workspace. */
+    sessionUserId: string;
     code: string | undefined;
     state: string | undefined;
     now?: number;
@@ -430,11 +494,24 @@ export async function completeGmailConsent(
     if (!input.state || !input.code) {
       // The state never arrived (a consent started outside this flow) or
       // Google returned without the code (the person refused at the
-      // chooser). Nothing was verified, so nothing can be handed back.
+      // chooser). Nothing was verified, so nothing can be handed back —
+      // but the state, when it verifies, still knows where the trip began
+      // (todo_Z9fgFlHU): a Connectors-page trip returns to /connectors with
+      // the sentence, never into the setup wizard.
       logConsentRefusal('missing_code_or_state', input.organizationId);
+      let missingTripUrl = step1;
+      if (input.state) {
+        try {
+          const trip = verifyGmailState(input.state, stateSecret(input.env, mode), input.now);
+          if (trip.connectors) missingTripUrl = CONNECTORS_PAGE;
+        } catch {
+          // An unverifiable state says nothing about the origin; the plain
+          // step-1 return stands.
+        }
+      }
       return {
         ok: false,
-        redirectTo: step1,
+        redirectTo: missingTripUrl,
         error: 'Google did not complete the connection. Try again.',
       };
     }
@@ -445,11 +522,12 @@ export async function completeGmailConsent(
       // this is where the row is written — never in start.
       const state = verifyGmailState(input.state, stateSecret(input.env, mode), input.now);
       verifiedState = state;
+      const connectorsTrip = state.connectors === true;
       if (state.organizationId !== input.organizationId) {
         logConsentRefusal('wrong_workspace', input.organizationId);
         return {
           ok: false,
-          redirectTo: refusalTo(state.replay === true),
+          redirectTo: connectorsTrip ? CONNECTORS_PAGE : refusalTo(state.replay === true),
           error: 'That connection was started in a different workspace. Try again.',
         };
       }
@@ -457,7 +535,11 @@ export async function completeGmailConsent(
       // finding 4); a state without one cannot mint the write.
       if (!state.supportAddress) {
         logConsentRefusal('state_missing_address', input.organizationId);
-        return { ok: false, redirectTo: step1, error: STATE_MISSING_ADDRESS_ERROR };
+        return {
+          ok: false,
+          redirectTo: connectorsTrip ? CONNECTORS_PAGE : step1,
+          error: STATE_MISSING_ADDRESS_ERROR,
+        };
       }
       await updateOrganization(db, input.organizationId, {
         supportAddress: state.supportAddress.toLowerCase(),
@@ -470,7 +552,12 @@ export async function completeGmailConsent(
         externalAccount: 'emulated-support@example.com',
       });
       // Step 1 keeps the user for the past-mail choice; its Continue advances.
-      return { ok: true, redirectTo: '/onboarding?connected=1' };
+      // A Connectors-page trip returns to the Connectors page instead — the
+      // connection is made either way (todo_Z9fgFlHU).
+      return {
+        ok: true,
+        redirectTo: connectorsTrip ? CONNECTORS_RETURN_URL : '/onboarding?connected=1',
+      };
     }
     if (!input.env.googleClientId || !input.env.googleClientSecret || !input.env.betterAuthSecret) {
       logConsentRefusal('not_configured', input.organizationId);
@@ -482,11 +569,12 @@ export async function completeGmailConsent(
     }
     const state = verifyGmailState(input.state, input.env.betterAuthSecret, input.now);
     verifiedState = state;
+    const connectorsTrip = state.connectors === true;
     if (state.organizationId !== input.organizationId) {
       logConsentRefusal('wrong_workspace', input.organizationId);
       return {
         ok: false,
-        redirectTo: refusalTo(state.replay === true),
+        redirectTo: connectorsTrip ? CONNECTORS_PAGE : refusalTo(state.replay === true),
         error: 'That connection was started in a different workspace. Try again.',
       };
     }
@@ -515,14 +603,30 @@ export async function completeGmailConsent(
     // field re-filled and the sentence next to it.
     const refusal = (error: string): ConsentCallbackResult => ({
       ok: false,
-      redirectTo: refusalTo(state.replay === true, typedAddress),
+      // A Connectors-page trip returns to the Connectors page (todo_Z9fgFlHU);
+      // a setup trip keeps the AL-10 replay-and-typed-address return.
+      redirectTo: connectorsTrip ? CONNECTORS_PAGE : refusalTo(state.replay === true, typedAddress),
       error,
-      typedAddress,
+      typedAddress: connectorsTrip ? undefined : typedAddress,
     });
     const grantedEmail = token.grantedEmail?.trim().toLowerCase();
     if (grantedEmail !== typedAddress.toLowerCase()) {
       logConsentRefusal('account_mismatch', input.organizationId);
       return refusal(gmailAccountMismatchError(token.grantedEmail, typedAddress));
+    }
+    // The identity guard (todo_Z9fgFlHU): the consented mailbox must not be
+    // another Pigeon user's sign-in address. Completing such a connect would
+    // hand that person's Google account to this workspace — the Dec 10
+    // checker walk showed the trip ending in that user's session instead of
+    // this workspace's connection. The current session is never touched:
+    // nothing here calls Better Auth, nothing is stored on a refusal, and
+    // the person returns to the page the trip began on. Connecting the
+    // session user's OWN address stays allowed (a one-person workspace's
+    // support mailbox is often its owner's sign-in address).
+    const addressOwner = await findUserIdByEmail(db, typedAddress.toLowerCase());
+    if (addressOwner && addressOwner.id !== input.sessionUserId) {
+      logConsentRefusal('identity_is_pigeon_user', input.organizationId);
+      return refusal(GMAIL_IDENTITY_IS_PIGEON_USER_ERROR);
     }
     // First proven write of the support address (audit finding 4): Google
     // consented the intended account, so this workspace may hold it. The
@@ -543,7 +647,12 @@ export async function completeGmailConsent(
       accessTokenExpiresAt: new Date((input.now ?? Date.now()) + token.expiresIn * 1000),
     });
     // Step 1 keeps the user for the past-mail choice; its Continue advances.
-    return { ok: true, redirectTo: '/onboarding?connected=1' };
+    // A Connectors-page trip returns to the Connectors page instead — the
+    // connection is made either way (todo_Z9fgFlHU).
+    return {
+      ok: true,
+      redirectTo: connectorsTrip ? CONNECTORS_RETURN_URL : '/onboarding?connected=1',
+    };
   } catch (error) {
     // verifyGmailState and exchangeGmailCode throw sentences meant for the
     // user (expired state, failed exchange); say them and go back to step 1.
@@ -554,12 +663,17 @@ export async function completeGmailConsent(
       // AL-10: the address was verified against this workspace's signed
       // state before the write was attempted, so the refusal hands it back
       // even though the 23505 came from the database, not the state check.
+      // A Connectors-page trip returns to the Connectors page instead
+      // (todo_Z9fgFlHU).
       const state = verifiedState;
+      const connectorsTrip = state?.connectors === true;
       return {
         ok: false,
-        redirectTo: refusalTo(state?.replay === true, state?.supportAddress ?? undefined),
+        redirectTo: connectorsTrip
+          ? CONNECTORS_PAGE
+          : refusalTo(state?.replay === true, state?.supportAddress ?? undefined),
         error: SUPPORT_ADDRESS_TAKEN_ERROR,
-        typedAddress: state?.supportAddress,
+        typedAddress: connectorsTrip ? undefined : state?.supportAddress,
       };
     }
     // S-7 (OD-9): the raw exchange failure — a Google status line, a driver

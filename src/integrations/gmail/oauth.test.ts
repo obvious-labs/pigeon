@@ -93,6 +93,46 @@ describe('signed OAuth state', () => {
     );
   });
 
+  it('round-trips the connectors marker (todo_Z9fgFlHU) with the address, signed together', () => {
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-2', {
+      connectors: true,
+    });
+    expect(verifyGmailState(state, SECRET)).toEqual({
+      nonce: 'nonce-2',
+      organizationId: ORG,
+      supportAddress: 'support@acme.example',
+      connectors: true,
+    });
+
+    // Both markers at once (a Connectors-page replay would be this shape,
+    // though no caller builds it today): each strips independently.
+    const both = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-3', {
+      replay: true,
+      connectors: true,
+    });
+    expect(verifyGmailState(both, SECRET)).toEqual({
+      nonce: 'nonce-3',
+      organizationId: ORG,
+      supportAddress: 'support@acme.example',
+      replay: true,
+      connectors: true,
+    });
+  });
+
+  it('refuses a tampered connectors marker with a signature mismatch', () => {
+    const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-4', {
+      connectors: true,
+    });
+    // Stripping the marker from the signed claim is the forgery a hostile
+    // callback would attempt to disguise a Connectors trip as a setup trip.
+    const parts = state.split('.');
+    const claim = Buffer.from(parts[4]!, 'base64url').toString('utf8');
+    const stripped = Buffer.from(claim.replace(/\|connectors$/, ''), 'utf8').toString('base64url');
+    expect(() => verifyGmailState([...parts.slice(0, 4), stripped].join('.'), SECRET)).toThrow(
+      'OAuth state signature mismatch.',
+    );
+  });
+
   it('decodes a legacy address-only state unchanged (an in-flight consent survives a deploy)', () => {
     // A state minted before AL-10 carried the address alone. verifyGmailState
     // must still read it — the consent trip that started before the deploy
