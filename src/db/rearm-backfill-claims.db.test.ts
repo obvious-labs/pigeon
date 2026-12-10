@@ -40,7 +40,7 @@ import { buildOrganization } from '@/testing/factories';
 
 // 0025's journal entry (drizzle/meta/_journal.json): the fresh timestamp
 // the repair rides in on — later than 0022's, so a deploy applies it.
-const REPAIR_0025_WHEN = 1796862000000n;
+const REPAIR_0025_WHEN = 1796865000000n;
 // The incident's stranded claim: the exact marker value read in production.
 const STRANDED_CLAIM_AT = new Date('2026-12-09T23:25:02.344Z');
 
