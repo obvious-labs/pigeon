@@ -387,6 +387,41 @@ export async function markDraftSendAlone(
   return rows[0];
 }
 
+/**
+ * Consume the approve-able copy of a reply that just went out another way.
+ * The chat's send-alone path posts the message straight to the thread
+ * without a draft row, so a pending draft carrying the same words — drafted
+ * earlier under a lower autonomy, or by Ask Ami — would stay behind with
+ * its Approve-and-send control: one approval away from sending the sentence
+ * a second time (the Dec 10 production finding, todo_HNmdtJkX). Those
+ * identical drafts read sent, stamped with the send's own time, so the
+ * composer shows the sent state and the row stops reading "Ami drafted".
+ * Drafts with different words stay pending — a person may still choose to
+ * send what they have seen and edited. Scoped through the conversation's
+ * workspace (`ami_draft` carries no organization column, W-63); exact-body
+ * equality, because both edges run the same typographic pass (Q-5, Q-10).
+ */
+export async function markIdenticalDraftsSent(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; body: string; sentAt: Date },
+): Promise<number> {
+  const rows = await db
+    .update(amiDraft)
+    .set({ status: 'sent', sentAt: input.sentAt })
+    .where(
+      and(
+        eq(amiDraft.conversationId, input.conversationId),
+        // The conversation id is resolved server-side here, but the sweep
+        // still only touches drafts this workspace owns (W-63).
+        inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),
+        or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
+        eq(amiDraft.body, input.body),
+      ),
+    )
+    .returning();
+  return rows.length;
+}
+
 /** A draft the workspace owns, by id. */
 export async function getDraftById(
   db: AnyDb,

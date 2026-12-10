@@ -32,6 +32,7 @@ import {
   moveConversationState,
 } from '@/data-access/inbox';
 import { getHandoffForConversation } from '@/data-access/conversations';
+import { approveDraftForSend } from '@/core/ami/send';
 import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createEmailDouble } from '@/emulated/email-double';
@@ -1326,5 +1327,146 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     const row = await getConversation(db, orgId, state.conversationId);
     expect(row?.pigeonholeId).toBe(howToId);
     expect(row?.handoffReason).toBeNull();
+  });
+
+  // todo_HNmdtJkX (the Dec 10 production finding): the chat's send-alone
+  // path posts the message straight to the thread and used to leave any
+  // pending draft untouched — a draft drafted for the same question kept
+  // its Approve-and-send control after the words had already gone out, one
+  // approval away from a second send to the visitor.
+  it('a Send-alone chat reply consumes the pending draft carrying identical words (todo_HNmdtJkX)', async () => {
+    const words = 'I do not know this one; a person on the team can help.';
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: 'how-to', confidence: 95 },
+      draftText: words,
+    });
+    // First message on a Draft-only hole: the words wait as a draft.
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-stale-draft',
+      text: 'hi how do i sign up',
+    });
+    const pending = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, state.conversationId));
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({ status: 'draft', body: words, senderType: 'ami' });
+
+    // The hole moves to Send; the visitor repeats the question; Ami answers
+    // alone in the chat with the same words.
+    await db.update(pigeonhole).set({ autonomy: 'send' }).where(eq(pigeonhole.id, howToId));
+    const after = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-stale-draft',
+      text: 'hi, how do i sign up?',
+    });
+    expect(after.messages.at(-1)).toMatchObject({ role: 'ami', body: words });
+
+    // The stale copy reads sent — never approve-able again — and the row
+    // chip says the reply went out, not that a draft waits.
+    const consumed = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, state.conversationId));
+    expect(consumed).toHaveLength(1);
+    expect(consumed[0]).toMatchObject({ status: 'sent', body: words });
+    expect(consumed[0]?.sentAt).not.toBeNull();
+
+    const inboxRows = await listInboxRows(db, orgId);
+    const thisRow = inboxRows.find((inboxRow) => inboxRow.id === state.conversationId);
+    expect(thisRow?.chip).toBe('Sent by Ami');
+  });
+
+  it('a Send-alone chat reply leaves a draft with different words pending (todo_HNmdtJkX)', async () => {
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: 'how-to', confidence: 95 },
+      draftText: 'Here is a starting point for your reply.',
+    });
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-different-draft',
+      text: 'How do I import my seed catalog?',
+    });
+    const drafts = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, state.conversationId));
+    expect(drafts).toHaveLength(1);
+    // The person edited the draft: its words are no longer the words the
+    // send-alone path will post. Ami's own send must not consume a reply
+    // only the person has seen — the draft stays theirs to send or drop.
+    await db
+      .update(amiDraft)
+      .set({ body: 'A different reply entirely, edited by the person.' })
+      .where(eq(amiDraft.id, must(drafts[0], 'draft').id));
+
+    await db.update(pigeonhole).set({ autonomy: 'send' }).where(eq(pigeonhole.id, howToId));
+    const after = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-different-draft',
+      text: 'And how do I export it?',
+    });
+    expect(after.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Here is a starting point for your reply.',
+    });
+
+    const kept = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, state.conversationId));
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      status: 'draft',
+      body: 'A different reply entirely, edited by the person.',
+    });
+  });
+
+  it('approving at Ask first leaves one pending copy, never two (todo_HNmdtJkX)', async () => {
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: 'how-to', confidence: 95 },
+      draftText: 'Here is a starting point for your reply.',
+    });
+    await db.update(pigeonhole).set({ autonomy: 'ask_first' }).where(eq(pigeonhole.id, howToId));
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-ask-first',
+      text: 'How do I import my seed catalog?',
+    });
+    // A second visitor message supersedes the first draft: the older one is
+    // set aside, so exactly one active draft ever waits for a person.
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-ask-first',
+      text: 'And how do I export it?',
+    });
+    const drafts = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, state.conversationId));
+    expect(drafts).toHaveLength(2);
+    expect(drafts.map((draft) => draft.status).sort()).toEqual(['draft', 'set_aside']);
+
+    // Approving the active draft sends that one copy: no second pending
+    // copy of the same words may remain behind it.
+    const active = must(
+      drafts.find((draft) => draft.status === 'draft'),
+      'active draft',
+    );
+    const outcome = await approveDraftForSend(db, {
+      organizationId: orgId,
+      draftId: active.id,
+      approvedById: wrenId,
+      refundApproved: false,
+    });
+    expect(outcome).toBe('pending');
+    const after = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, state.conversationId));
+    expect(after.map((draft) => draft.status).sort()).toEqual(['pending_send', 'set_aside']);
   });
 });

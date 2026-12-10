@@ -31,6 +31,7 @@ import {
   hasLoggedDetail,
   listAllowedWidgetSites,
   listMessages,
+  markIdenticalDraftsSent,
   moveConversationState,
   recordActivity,
   setConversationSort,
@@ -621,13 +622,18 @@ async function replyWithinLeash(
     });
     return;
   }
-  // The reply and its log line commit together or not at all. AL-3: the
-  // gates above are the answer pipeline's gate set (A-9) and the draft
-  // step ran on the full thread with its facts (W-4, W-22); the sent body
-  // posts straight to the chat because W-32's one-sent-draft index
-  // reserves the draft row for the dispatch pipeline (the decision-record
-  // side of a chat send is the send-dispatch task's, todo_MS0BdZ0F).
+  // The reply, its log line and the identical-draft consumption commit
+  // together or not at all. AL-3: the gates above are the answer pipeline's
+  // gate set (A-9) and the draft step ran on the full thread with its facts
+  // (W-4, W-22); the sent body posts straight to the chat because W-32's
+  // one-sent-draft index reserves the draft row for the dispatch pipeline
+  // (the decision-record side of a chat send is the send-dispatch task's,
+  // todo_MS0BdZ0F). todo_HNmdtJkX: a pending draft carrying the same words
+  // — left there by a lower autonomy or an earlier ask — is consumed in the
+  // same transaction, so the composer cannot offer a second send of the
+  // sentence the visitor just received.
   await db.transaction(async (tx) => {
+    const sentAt = new Date();
     await addMessage(tx, {
       id: randomUUID(),
       conversationId: input.conversation.id,
@@ -636,6 +642,12 @@ async function replyWithinLeash(
       channel: 'chat',
       body: text,
       sentByType: 'ami',
+    });
+    await markIdenticalDraftsSent(tx, {
+      organizationId: input.organizationId,
+      conversationId: input.conversation.id,
+      body: text,
+      sentAt,
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,
