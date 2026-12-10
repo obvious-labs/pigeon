@@ -6,6 +6,8 @@ import { useTransition } from 'react';
 import type { ActionResult } from '@/core/shared/action-result';
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
+import { Chip } from '@design/components/Chip';
+import { autonomyLabel, isReservedHoleAutonomy } from '@/core/ami/settings';
 
 /**
  * The autonomy card (OD10-09): the interactive leaf of the Ami screen's
@@ -36,9 +38,20 @@ export function AmiAutonomyCard({
     <Card surface="strong">
       <h2>Autonomy, by pigeonhole</h2>
       {autonomy.map((hole) => {
-        const active = LEVEL_FOR_PILL.indexOf(
-          (hole.level as (typeof LEVEL_FOR_PILL)[number]) ?? 'draft_only',
-        );
+        // A-11: a reserved hole's behavior is the product's chip word (Never
+        // Ami, No reply), not a level — it draws its chip and no pills, so
+        // nothing here can aim a level the server (ReservedAutonomyError)
+        // refuses. The words come from the one autonomyLabel source the
+        // server's own refusal message uses.
+        if (isReservedHoleAutonomy(hole.level)) {
+          return (
+            <div key={hole.id} className="ami-autonomy-row">
+              <span className="ami-autonomy-name">{hole.name}</span>
+              <Chip tone="solid">{autonomyLabel(hole.level)}</Chip>
+            </div>
+          );
+        }
+        const active = LEVEL_FOR_PILL.indexOf(hole.level as (typeof LEVEL_FOR_PILL)[number]);
         return (
           <div key={hole.id} className="ami-autonomy-row">
             <span className="ami-autonomy-name">{hole.name}</span>
