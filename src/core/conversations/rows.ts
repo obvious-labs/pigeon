@@ -72,6 +72,13 @@ export interface ConversationRow {
   reasonChip: string | null;
   /** Set while snoozed; the row shows "Snoozed until ..." (W-17). */
   snoozedUntil: Date | null;
+  /**
+   * A chat-widget conversation (D-11): its stored subject is the first
+   * message's first line, so the row shows that message once, as the
+   * subject, and renders no snippet. Email and Slack rows keep the
+   * subject-over-snippet shape the prototype draws.
+   */
+  fromChat: boolean;
 }
 
 /**
@@ -114,5 +121,8 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
     }),
     reasonChip: handoffReasonChip(raw.conversation.handoffReason),
     snoozedUntil: raw.conversation.snoozedUntil,
+    // The visitor token exists on chat-widget conversations only (C-6) —
+    // the data's own marker of "this row's subject is its first message".
+    fromChat: raw.conversation.visitorToken !== null,
   };
 }

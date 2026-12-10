@@ -108,6 +108,25 @@
   display: none;
 }
 
+/* D-20 (Dec 9 sweep): the phone back link is a comfortable target with
+ * the back arrow, not bare small text at the screen's edge. The 12px
+ * inline offset plus the button's own padding keeps the tap target at
+ * 44px while the words stay near the list's text edge. */
+.pg-back {
+  margin: var(--space-2) var(--space-3) var(--space-2) 12px;
+  min-height: var(--control-height);
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
+  align-items: center;
+  font: var(--weight-medium) var(--text-md) var(--font-body);
+  color: var(--text-secondary);
+}
+
+.pg-back svg {
+  flex: none;
+}
+
 .pg-conversation-hd {
   justify-content: space-between;
   gap: var(--space-3);
@@ -552,6 +571,14 @@
   border: 1px dashed var(--text-meta);
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);
+}
+
+/* D-17 (Dec 9 sweep): an unstaffed handoff's "No one yet" line — the
+ * heading stays, the empty state points at the header's Assign act. */
+.conv-whos-on-it-empty {
+  margin: 0;
+  color: var(--text-meta);
+  font-size: 14px;
 }
 
 /* The loop-in and sent-by status lines under the thread (W-38, W-39). */

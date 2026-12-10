@@ -147,3 +147,12 @@ What follows are the lessons that keep applying to this repo.
   hand the gesture to the close owner; and check that a dialog call site
   actually passes its `onClose` — the pigeonhole dialog rendered the component
   without it, so even a correctly owned Escape had nothing to call.
+- **A chat's stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20 · todo_Y2m0y9AI).**
+  A chat has no subject line, so the stored subject is derived from the first message — and every place
+  that derived it at a different width showed the same words twice or cut mid-thought. The durable fix
+  is one derivation (`chatSubjectFromText`, first line to 120 chars) used at write time, with each
+  display layer cutting its own view (the list clamps two lines, the H1 wraps) — never a second cut
+  stored anywhere. The same shape drove the other finds: a synthetic visitor address reaching the
+  panel through a mapper that did not filter it, and unknown facts rendered as placeholders because
+  the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam
+  decides plumbing vs. displayable once, and every consumer trusts that answer.

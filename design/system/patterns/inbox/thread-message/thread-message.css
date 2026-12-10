@@ -58,3 +58,16 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* D-18 (Dec 9 sweep): a URL in a message is a link, wrapped by the
+ * body's own overflow-wrap; the underline comes only on hover so a
+ * message keeps the prototype's quiet body. */
+.pg-msg-body a {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.pg-msg-body a:hover {
+  text-decoration: underline;
+}

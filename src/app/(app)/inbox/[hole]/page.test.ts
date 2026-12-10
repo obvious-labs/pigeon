@@ -110,6 +110,7 @@ describe('the queue page with rows on the Inbox list (D-1, D-2)', () => {
         reasonChip: null,
         chip: 'Needs you',
         snoozedUntil: null,
+        fromChat: false,
       },
     ];
     const html = await renderQueuePage('all', 'needs-you');
@@ -133,6 +134,7 @@ describe('the queue page with rows on the Inbox list (D-1, D-2)', () => {
         reasonChip: null,
         chip: 'Needs you',
         snoozedUntil: null,
+        fromChat: false,
       },
     ];
     const html = await renderQueuePage('all');
