@@ -6,7 +6,7 @@
  * and the email fallback goes out when the visitor left an address and
  * closed the page (C-9) — twice-fired pagehide included.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
@@ -17,6 +17,7 @@ import {
   handVisitorToPerson,
   readVisitorChat,
   sendVisitorMessage,
+  setVisitorKnowledgeScopeForTests,
 } from './visitor';
 import { countInboxRows, listInboxRows, listPigeonholeRows } from './queue';
 import { answerConversation } from '@/core/ami/answer';
@@ -1468,5 +1469,45 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       .from(amiDraft)
       .where(eq(amiDraft.conversationId, state.conversationId));
     expect(after.map((draft) => draft.status).sort()).toEqual(['pending_send', 'set_aside']);
+  });
+  /**
+   * The site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk): the
+   * widget's answering path speaks to a visitor on the public site and
+   * carries the hosted knowledge whose scope the deployment owns.
+   */
+  describe('the site-widget draft (todo_veA3nV4z)', () => {
+    afterEach(() => setVisitorKnowledgeScopeForTests(undefined));
+
+    it('answers as a site visitor, not a workspace member (NA-4)', async () => {
+      const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+      await sendVisitorMessage(db, ami, {
+        organizationId: orgId,
+        visitorToken: 'visitor-token-na4',
+        text: "what's a pigeonhole?",
+      });
+      expect(ami.lastDraftAudience()).toBe('site_visitor');
+    });
+
+    it('carries the hosted sign-up fact where the deployment is the hosted product (NA-1)', async () => {
+      setVisitorKnowledgeScopeForTests({ appEnv: 'production', siteWidgetKey: 'hosted-key' });
+      const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+      await sendVisitorMessage(db, ami, {
+        organizationId: orgId,
+        visitorToken: 'visitor-token-na1',
+        text: 'hi how do i sign up',
+      });
+      expect(ami.lastDraftVisitorKnowledge()?.join('\n')).toContain('trypigeon.app/sign-in');
+    });
+
+    it('carries no hosted fact on a self-hoster’s deployment (the honest scope, NA-1)', async () => {
+      setVisitorKnowledgeScopeForTests({ appEnv: 'production' });
+      const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+      await sendVisitorMessage(db, ami, {
+        organizationId: orgId,
+        visitorToken: 'visitor-token-na1-self',
+        text: 'hi how do i sign up',
+      });
+      expect(ami.lastDraftVisitorKnowledge()).toEqual([]);
+    });
   });
 });
