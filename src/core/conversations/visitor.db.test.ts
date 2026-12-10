@@ -39,9 +39,7 @@ import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/te
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
-  amiDecision,
   amiDraft,
-  amiFact,
   chatWidgetSite,
   connector,
   conversation,
@@ -1096,7 +1094,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(note?.theFacts).toContain('renewal cost');
   });
 
-  it('at Send, records the draft, its facts and its decision like email does (AL-3, W-22/W-28)', async () => {
+  it('at Send, answers from the full thread and its facts, writing no draft row (AL-3, W-32)', async () => {
     const ami = createAmiDouble({
       sorting: { pigeonholeId: 'how-to', confidence: 95 },
       facts: [{ provider: 'stripe', summary: 'Plan: Studio, 2 seats, $24.99 a month.' }],
@@ -1108,22 +1106,23 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.phase).toBe('ami');
 
-    // The send path left its paper trail: the sent draft row, the
-    // grounding fact the lookup returned (W-22), and the decision record
-    // naming the autonomy it acted on (W-28) — the email pipeline's
-    // shape, which the old direct ami.draft call skipped.
-    const drafts = await db.select().from(amiDraft);
-    expect(drafts).toHaveLength(1);
-    expect(drafts[0]?.status).toBe('sent');
-    const facts = await db.select().from(amiFact);
-    expect(facts.some((fact) => fact.text.includes('Studio, 2 seats'))).toBe(true);
-    const decisions = await db.select().from(amiDecision);
-    expect(decisions).toHaveLength(1);
-    expect(decisions[0]).toMatchObject({ autonomy: 'send', actedOn: 'sent_alone' });
+    // The gate set ran (paused, floor, handoff rule, autonomy) and the
+    // draft step saw the full thread with the lookup's facts (W-4, W-22):
+    // the reply is the grounded draft the double wrote, posted straight
+    // to the chat.
+    expect(state.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Here is a starting point for your reply.',
+    });
 
-    // The visitor still sees the answer in the chat, and the thread
-    // stays in its sorted hole.
-    expect(state.messages.at(-1)).toMatchObject({ role: 'ami' });
+    // No draft row: W-32's one-sent-draft-per-conversation index reserves
+    // 'sent' for the dispatch pipeline, so the chat's send-alone path
+    // posts the message directly (the decision-record side is the
+    // send-dispatch task's, todo_MS0BdZ0F).
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(0);
+
+    // The thread stays in its sorted hole, unhandoffed.
     const row = await getConversation(db, orgId, state.conversationId);
     expect(row?.pigeonholeId).toBe(howToId);
     expect(row?.handoffReason).toBeNull();
