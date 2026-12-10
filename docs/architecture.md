@@ -5,7 +5,7 @@ folders under `src/`, and lint rules (`eslint.config.ts`) hold them apart.
 `src/testing/boundaries.test.ts` proves those rules actually fail when broken.
 
 This page explains the shape. [AGENTS.md](../AGENTS.md) has the
-copy-this-pattern details, and `docs/decisions/` has the reasoning.
+copy-this-pattern details.
 
 ## Words you'll meet
 
@@ -24,19 +24,26 @@ copy-this-pattern details, and `docs/decisions/` has the reasoning.
 | **Connector**     | A connection to Gmail, Slack, Stripe, Notion, GitHub, or the chat widget.                     |
 | **Bird Seed**     | The fictional company in the acceptance criteria, and the seeded demo workspace.              |
 
+## Built on Vercel
+
+Pigeon has no servers of its own. Every moving part is a Vercel product or
+comes from the Vercel Marketplace, which is why a self-hosted copy is one
+click and runs on the free Hobby plan. [Self-hosting](self-hosting.md) has the
+Deploy button.
+
+| Part of Pigeon | Runs on |
+| --- | --- |
+| The app, the API routes and the webhooks | Next.js on Vercel Functions |
+| The database | Neon Postgres, installed from the Vercel Marketplace |
+| Migrations | The Vercel build, before the new code goes live |
+| Ami's model calls | Vercel AI Gateway, signed in with the project's own OIDC identity or your key |
+| Scheduled jobs | Vercel Cron, declared in the repository |
+| Trying a change | Vercel preview deployments, one per pull request |
+
 ## The layers
 
-```
-src/app  ─┐
-          ├─▶  src/core  ─▶  src/data-access  ─▶  src/db
-src/features ┘      │
-                    └─▶  src/integrations  ─▶  (provider SDKs and APIs)
-                                 │
-                                 └─▶  src/emulated  (doubles, picked by mode)
-
-src/ui, design/system   presentational only; import no layer
-                        (src/ui may use the pure helpers in src/core/shared)
-```
+![Pigeon's layers and which way imports may point. Four layers in a row, each importing only the one to its right: the edges (src/app and src/features), the domain (src/core), the queries (src/data-access) and the database (src/db). src/core also calls src/integrations, which runs either the real provider APIs or the doubles in src/emulated, picked by mode. src/ui and design/system are presentational and import no layer.](../public/docs-diagrams/layers.svg)
+Imports point one way. An arrow is the only direction a layer may reach.
 
 | Folder                 | Holds                                                                                          | May import                     |
 | ---------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -66,9 +73,13 @@ The rules that matter most:
 
 ## How a message flows
 
-1. **Intake.** A message arrives through one of four doors:
-   - Email: the inbound webhook at `/api/integrations/email/events`, or the
-     `gmail-sync` cron polling a connected Gmail account.
+![How a conversation moves through Pigeon, by autonomy setting: it arrives, Ami sorts and drafts, and the pigeonhole's setting decides whether Ami sends alone, a person approves first, or a person sends.](../public/docs-diagrams/conversation-path.svg)
+One conversation, three possible lanes. The pigeonhole it is sorted into
+decides which lane it takes.
+
+1. **Intake.** A message arrives through one of three doors:
+   - Email: the `gmail-sync` job reads a connected Gmail account, daily and
+     whenever someone presses Sync now.
    - Slack: the events route at `/api/integrations/slack/events`.
    - Chat widget: `/api/widget/*`.
 
@@ -86,15 +97,26 @@ The rules that matter most:
 4. **Send, with an undo window.** An approved draft waits out its undo window,
    then a send sweep dispatches it through the channel it came from. On
    Vercel Hobby the sweep rides the requests that already exist (intake,
-   an approval, the composer send, the kicks in `src/core/jobs/kicks.ts`),
-   and the daily `ami-catch-up` cron is the safety net (decision 0027).
+   an approval, the composer send: the kicks, `src/core/jobs/kicks.ts`),
+   and the daily `ami-catch-up` cron is the safety net.
 5. **Flocks.** `src/core/flocks/` fingerprints problems across customers, raises
    hunches, and, when a linked pull request merges, `flock-landings` sends Return flight.
+
+## Before a reply reaches a customer
+
+![Six conditions in a row: sorted with 60% confidence or more; not about prices, contracts or legal; allowed by the pigeonhole's autonomy; any refund up to $200 approved by a person; 10 seconds to undo; sent once, in the customer's own thread.](../public/docs-diagrams/six-conditions.svg)
+Six conditions hold before anything Ami wrote reaches a customer.
+
+When one of them fails, Ami steps back and a person takes over:
+
+![A handoff in five steps: Ami steps back and says why, a holding reply names who will answer, a handoff note carries the rule and the facts, a person replies as themselves, and that person marks the conversation done.](../public/docs-diagrams/handoff.svg)
+A handoff, from the moment Ami steps back to the moment a person marks the
+conversation done.
 
 ## Adapter modes
 
 Every third party sits behind an adapter with three modes
-(`src/integrations/modes.ts`, decision 0008):
+(`src/integrations/modes.ts`):
 
 | Mode          | When                                  | Uses                        |
 | ------------- | ------------------------------------- | --------------------------- |
@@ -103,8 +125,12 @@ Every third party sits behind an adapter with three modes
 | `production`  | Vercel production                     | Real APIs, production keys  |
 
 Guards on both sides: `src/env.ts` refuses live keys outside production and
-test keys inside it (with the documented exception of Stripe billing), and
+test keys inside it, and
 `assertNotEmulatedOnDeployed` refuses to serve a double on any deployment.
+
+![Connectors architecture in three tiers. Left: the external services (Gmail, Slack, the chat widget, Stripe, Notion, GitHub). Middle: Pigeon's ingress routes, signed OAuth callbacks and the adapter layer with its environment mode guard. Right: the core that uses them (inbox and conversations, Ami, flocks and Return flight).](../public/docs-diagrams/connectors-architecture.svg)
+Every provider is reached through one adapter, and the core never talks to a
+provider directly.
 
 See [Adding a connector](guides/adding-a-connector.md) for the pattern in practice.
 
@@ -115,7 +141,7 @@ Scheduled work is plain HTTP routes under `src/app/api/cron/`, declared in
 Each route passes through `cronGuard` (a constant-time bearer check that
 returns 503 when `CRON_SECRET` is unset) and calls one core function. Every job
 is idempotent, because delivery is at-least-once. Every schedule is daily or
-slower (the Vercel Hobby ceiling, decision 0027), and the freshness-sensitive
+slower, which fits the Vercel Hobby plan, and the freshness-sensitive
 work rides the intake and approval requests through the kicks
 (`src/core/jobs/kicks.ts`) instead of the clock.
 
@@ -140,8 +166,7 @@ work rides the intake and approval requests through the kicks
 
 ## Auth
 
-Better Auth with magic links (sent through Resend) and Google sign-in
-(decision 0003). Server code resolves the caller with `requireWorkspaceContext()`
+Better Auth with magic links (sent through Resend) and Google sign-in. Server code resolves the caller with `requireWorkspaceContext()`
 from `src/auth/workspace.ts`, which returns `{ db, organizationId, userId, member }`.
 Role and seat checks are `requireRole()` and `requireWritableSeat()`.
 
@@ -152,19 +177,3 @@ interaction. Styling comes from the design system's tokens (`design/system/token
 through Tailwind CSS 4. The design system was extracted from the prototypes in
 `design/prototypes/`. The order of authority for how something should look and
 read is: acceptance criteria, then prototypes, then the design system.
-
-## Where decisions are recorded
-
-| Decision | Topic                                       |
-| -------- | ------------------------------------------- |
-| 0001     | Stack, hosting, and deploys                 |
-| 0002     | Database                                    |
-| 0003     | Auth                                        |
-| 0004     | Email                                       |
-| 0005     | AI model and gateway                        |
-| 0006     | Payments                                    |
-| 0007     | Background jobs                             |
-| 0008     | External services and adapter modes         |
-| 0009     | Environments and branches                   |
-| 0010     | Testing and verification                    |
-| 0011+    | Later, narrower calls (connectors, copy, Gmail sync, Notion) |

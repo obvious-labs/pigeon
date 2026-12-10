@@ -3,6 +3,7 @@ import { chipClass } from '@design/components/Chip';
 import { buttonClass } from '@design/components/Button';
 import { CHANGELOG_ENTRIES, changelogDate } from '../changelog-entries';
 import { DocPage } from '../_components/DocPage';
+import { Screen } from '../_components/Screen';
 import { getDb } from '@/db';
 import { loadNestLeaderLine } from '@/core/connectors/page';
 
@@ -44,7 +45,7 @@ export default async function ChangelogPage() {
               ]
                 .filter(Boolean)
                 .join(' ')}
-              key={entry.date}
+              key={`${entry.date}:${entry.heading}`}
             >
               <p className="cl-entry-date">
                 <time dateTime={entry.date}>{changelogDate(entry.date)}</time>
@@ -61,6 +62,16 @@ export default async function ChangelogPage() {
                 </span>
                 <h2 className="cl-entry-heading">{entry.heading}</h2>
                 <p className="cl-entry-text">{entry.text}</p>
+                {entry.screen && (
+                  <div className="cl-entry-screen">
+                    <Screen
+                      frameHeight={entry.screen.frameHeight}
+                      label={entry.screen.label}
+                      src={entry.screen.src}
+                      view={entry.screen.view}
+                    />
+                  </div>
+                )}
               </div>
             </article>
           ))}

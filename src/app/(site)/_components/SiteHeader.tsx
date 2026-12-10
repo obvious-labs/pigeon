@@ -12,8 +12,10 @@ import { GITHUB_URL, repoIsPublic } from '../links';
  * GitHub (the open-source launch, P-1). Signed in, every account
  * action collapses into one "Open Pigeon" button (P-3).
  *
- * The menu button and its sheet are the phone navigation (P-5): at 390 px the
- * link row is hidden and the sheet opens over the page.
+ * The bar always shows Docs and the account actions (Sign in and Start free,
+ * or Open Pigeon), then the Menu button. Every other link lives in the
+ * sheet the button opens over the page, at every width (P-5): one menu,
+ * the same on a desk and in a hand, and no row of links to wrap.
  */
 type SiteHeaderVariant = 'home' | 'doc';
 
@@ -107,15 +109,7 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
         <nav aria-label="Main" ref={navRef} data-open={open ? 'true' : undefined}>
           <Brand surface="on-paper" href={variant === 'home' ? '#top' : '/'} />
           <div className="site-header-links">
-            {links.map((link) => (
-              <a
-                href={link.href}
-                key={link.label}
-                aria-current={link.current === true ? 'page' : undefined}
-              >
-                {link.label}
-              </a>
-            ))}
+            <a href="/docs">Docs</a>
             {account}
           </div>
           <button
@@ -142,6 +136,7 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
                 {link.label}
               </a>
             ))}
+            <a href="/docs">Docs</a>
             {account}
           </div>
         </nav>

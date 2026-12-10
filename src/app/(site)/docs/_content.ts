@@ -83,7 +83,7 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
         ],
         "href": "/docs/guides/adding-a-connector",
         "onSite": true,
-        "summary": ""
+        "summary": "the pattern every provider follows, from adapter to Connectors card."
       },
       {
         "title": "Reporting a bug",
@@ -101,7 +101,7 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
         ],
         "href": "/docs/self-hosting",
         "onSite": true,
-        "summary": ""
+        "summary": "deploy your own Pigeon to Vercel in one click, on the free Hobby plan."
       }
     ]
   },
@@ -116,14 +116,7 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
         ],
         "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/product/acceptance-criteria.md",
         "onSite": false,
-        "summary": "what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code and the decision records."
-      },
-      {
-        "title": "Decision records",
-        "slug": [],
-        "href": "https://github.com/obvious-labs/pigeon/tree/main/docs/decisions",
-        "onSite": false,
-        "summary": "why the stack and key behaviors are the way they are. Read the relevant one before proposing to change it."
+        "summary": "what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code."
       },
       {
         "title": "Design system",
@@ -170,6 +163,29 @@ export const DOCS_PAGES: DocsPage[] = [
         "level": 1,
         "text": "Pigeon documentation",
         "id": "pigeon-documentation"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Pigeon is an open-source shared inbox that sorts every customer message, drafts the reply, and tells people when their fix ships. Run it locally in a few minutes, or deploy your own copy to Vercel with one click."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/conversation-path.svg",
+            "alt": "How a conversation moves through Pigeon. It arrives by email, Slack or chat. Ami sorts it, checks the connected tools and drafts a reply. Then the pigeonhole’s setting decides: Ami sends alone, a person approves first, or the draft waits for a person to send."
+          },
+          {
+            "kind": "text",
+            "text": " A conversation’s path through Pigeon. At Send, Ami sends alone. At Ask first, a person approves and then Ami sends. At Draft only, drafts wait in a queue and a person sends the reply as themselves."
+          }
+        ]
       },
       {
         "kind": "heading",
@@ -239,6 +255,10 @@ export const DOCS_PAGES: DocsPage[] = [
               "kind": "link",
               "href": "/docs/guides/adding-a-connector",
               "text": "Adding a connector"
+            },
+            {
+              "kind": "text",
+              "text": ": the pattern every provider follows, from adapter to Connectors card."
             }
           ],
           [
@@ -257,6 +277,10 @@ export const DOCS_PAGES: DocsPage[] = [
               "kind": "link",
               "href": "/docs/self-hosting",
               "text": "Self-hosting"
+            },
+            {
+              "kind": "text",
+              "text": ": deploy your own Pigeon to Vercel in one click, on the free Hobby plan."
             }
           ]
         ]
@@ -279,18 +303,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code and the decision records."
-            }
-          ],
-          [
-            {
-              "kind": "link",
-              "href": "https://github.com/obvious-labs/pigeon/tree/main/docs/decisions",
-              "text": "Decision records"
-            },
-            {
-              "kind": "text",
-              "text": ": why the stack and key behaviors are the way they are. Read the relevant one before proposing to change it."
+              "text": ": what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code."
             }
           ],
           [
@@ -367,7 +380,47 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "This guide takes you from a fresh clone to a running Pigeon, signed in to a demo workspace full of conversations. You won’t need an account with any provider: locally, every third party (Gmail, Slack, Stripe, Notion, GitHub, email, and the AI model) runs as a scripted double."
+            "text": "There are two ways to start. The fastest is your own live Pigeon on Vercel: one click, three values, a few minutes, and it runs on the free Hobby plan."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "https://vercel.com/button",
+            "alt": "Deploy with Vercel",
+            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&repository-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CCREDENTIAL_ENCRYPTION_KEYS&envDescription=BETTER_AUTH_SECRET%3A+run+%22openssl+rand+-base64+32%22+in+a+terminal+and+paste+the+result.+RESEND_API_KEY%3A+create+one+at+resend.com%2Fapi-keys.+CREDENTIAL_ENCRYPTION_KEYS%3A+run+echo+%221%3A%24%28openssl+rand+-base64+32%29%22+and+paste+the+result.+Everything+else+%28Google%2C+Slack%2C+GitHub%2C+Notion%2C+Stripe%29+is+optional%3A+add+it+in+Project+Settings+when+you+connect+that+service.&envLink=https%3A%2F%2Ftrypigeon.app%2Fdocs%2Fself-hosting%23environment-variables&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&demo-title=Pigeon&demo-description=The+open-source+shared+inbox%3A+Ami+sorts+and+drafts%2C+people+approve%2C+and+customers+hear+when+their+fix+ships.&demo-url=https%3A%2F%2Ftrypigeon.app&demo-image=https%3A%2F%2Ftrypigeon.app%2Fog.png"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "link",
+            "href": "/docs/self-hosting",
+            "text": "Self-hosting"
+          },
+          {
+            "kind": "text",
+            "text": " walks through the three values the button asks for and what to connect afterwards."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
+        "text": "Or run it locally",
+        "id": "or-run-it-locally"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The rest of this guide takes you from a fresh clone to a running Pigeon, signed in to a demo workspace full of conversations. You won’t need an account with any provider: locally, every third party (Gmail, Slack, Stripe, Notion, GitHub, email, and the AI model) runs as a scripted double."
           }
         ]
       },
@@ -683,13 +736,9 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "<http://localhost:3000/api/dev/test-sign-in?email=wren.castellanos%40birdseed.example>"
-          }
-        ]
+        "kind": "code",
+        "lang": "text",
+        "text": "http://localhost:3000/api/dev/test-sign-in?email=wren.castellanos%40birdseed.example"
       },
       {
         "kind": "paragraph",
@@ -1271,41 +1320,6 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Send yourself a customer email.",
-            "bold": true
-          },
-          {
-            "kind": "text",
-            "text": " Set "
-          },
-          {
-            "kind": "code",
-            "text": "EMAIL_INTAKE_WEBHOOK_SECRET"
-          },
-          {
-            "kind": "text",
-            "text": " to any value in "
-          },
-          {
-            "kind": "code",
-            "text": ".env.local"
-          },
-          {
-            "kind": "text",
-            "text": ", restart, then sign and deliver a message to the intake webhook exactly as the real provider would:"
-          }
-        ]
-      },
-      {
-        "kind": "code",
-        "lang": "bash",
-        "text": "pnpm tsx scripts/email/send-inbound.ts --base-url=http://localhost:3000 \\\n  --from=\"Nell Abara <nell.abara@fieldnote.example>\" --to=support@birdseed.example \\\n  --subject=\"Charged twice\" --body=\"I was charged twice this month.\""
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
             "text": "Force a failure.",
             "bold": true
           },
@@ -1796,15 +1810,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " has the copy-this-pattern details, and "
-          },
-          {
-            "kind": "code",
-            "text": "docs/decisions/"
-          },
-          {
-            "kind": "text",
-            "text": " has the reasoning."
+            "text": " has the copy-this-pattern details."
           }
         ]
       },
@@ -2024,13 +2030,149 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "heading",
         "level": 2,
+        "text": "Built on Vercel",
+        "id": "built-on-vercel"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Pigeon has no servers of its own. Every moving part is a Vercel product or comes from the Vercel Marketplace, which is why a self-hosted copy is one click and runs on the free Hobby plan. "
+          },
+          {
+            "kind": "link",
+            "href": "/docs/self-hosting",
+            "text": "Self-hosting"
+          },
+          {
+            "kind": "text",
+            "text": " has the Deploy button."
+          }
+        ]
+      },
+      {
+        "kind": "table",
+        "head": [
+          [
+            {
+              "kind": "text",
+              "text": "Part of Pigeon"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Runs on"
+            }
+          ]
+        ],
+        "rows": [
+          [
+            [
+              {
+                "kind": "text",
+                "text": "The app, the API routes and the webhooks"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Next.js on Vercel Functions"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "The database"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Neon Postgres, installed from the Vercel Marketplace"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Migrations"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The Vercel build, before the new code goes live"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Ami’s model calls"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Vercel AI Gateway, signed in with the project’s own OIDC identity or your key"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Scheduled jobs"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Vercel Cron, declared in the repository"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Trying a change"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Vercel preview deployments, one per pull request"
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
         "text": "The layers",
         "id": "the-layers"
       },
       {
-        "kind": "code",
-        "lang": "",
-        "text": "src/app  ─┐\n          ├─▶  src/core  ─▶  src/data-access  ─▶  src/db\nsrc/features ┘      │\n                    └─▶  src/integrations  ─▶  (provider SDKs and APIs)\n                                 │\n                                 └─▶  src/emulated  (doubles, picked by mode)\n\nsrc/ui, design/system   presentational only; import no layer\n                        (src/ui may use the pure helpers in src/core/shared)"
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/layers.svg",
+            "alt": "Pigeon’s layers and which way imports may point. Four layers in a row, each importing only the one to its right: the edges (src/app and src/features), the domain (src/core), the queries (src/data-access) and the database (src/db). src/core also calls src/integrations, which runs either the real provider APIs or the doubles in src/emulated, picked by mode. src/ui and design/system are presentational and import no layer."
+          },
+          {
+            "kind": "text",
+            "text": " Imports point one way. An arrow is the only direction a layer may reach."
+          }
+        ]
       },
       {
         "kind": "table",
@@ -2473,6 +2615,20 @@ export const DOCS_PAGES: DocsPage[] = [
         "id": "how-a-message-flows"
       },
       {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/conversation-path.svg",
+            "alt": "How a conversation moves through Pigeon, by autonomy setting: it arrives, Ami sorts and drafts, and the pigeonhole’s setting decides whether Ami sends alone, a person approves first, or a person sends."
+          },
+          {
+            "kind": "text",
+            "text": " One conversation, three possible lanes. The pigeonhole it is sorted into decides which lane it takes."
+          }
+        ]
+      },
+      {
         "kind": "list",
         "ordered": true,
         "items": [
@@ -2484,15 +2640,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A message arrives through one of four doors: - Email: the inbound webhook at "
-            },
-            {
-              "kind": "code",
-              "text": "/api/integrations/email/events"
-            },
-            {
-              "kind": "text",
-              "text": ", or the "
+              "text": " A message arrives through one of three doors: - Email: the "
             },
             {
               "kind": "code",
@@ -2500,7 +2648,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " cron polling a connected Gmail account. - Slack: the events route at "
+              "text": " job reads a connected Gmail account, daily and whenever someone presses Sync now. - Slack: the events route at "
             },
             {
               "kind": "code",
@@ -2612,7 +2760,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " An approved draft waits out its undo window, then a send sweep dispatches it through the channel it came from. On Vercel Hobby the sweep rides the requests that already exist (intake, an approval, the composer send, the kicks in "
+              "text": " An approved draft waits out its undo window, then a send sweep dispatches it through the channel it came from. On Vercel Hobby the sweep rides the requests that already exist (intake, an approval, the composer send: the kicks, "
             },
             {
               "kind": "code",
@@ -2628,7 +2776,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " cron is the safety net (decision 0027)."
+              "text": " cron is the safety net."
             }
           ],
           [
@@ -2663,6 +2811,49 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "heading",
         "level": 2,
+        "text": "Before a reply reaches a customer",
+        "id": "before-a-reply-reaches-a-customer"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/six-conditions.svg",
+            "alt": "Six conditions in a row: sorted with 60% confidence or more; not about prices, contracts or legal; allowed by the pigeonhole’s autonomy; any refund up to $200 approved by a person; 10 seconds to undo; sent once, in the customer’s own thread."
+          },
+          {
+            "kind": "text",
+            "text": " Six conditions hold before anything Ami wrote reaches a customer."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "When one of them fails, Ami steps back and a person takes over:"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/handoff.svg",
+            "alt": "A handoff in five steps: Ami steps back and says why, a holding reply names who will answer, a handoff note carries the rule and the facts, a person replies as themselves, and that person marks the conversation done."
+          },
+          {
+            "kind": "text",
+            "text": " A handoff, from the moment Ami steps back to the moment a person marks the conversation done."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
         "text": "Adapter modes",
         "id": "adapter-modes"
       },
@@ -2679,7 +2870,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": ", decision 0008):"
+            "text": "):"
           }
         ]
       },
@@ -2801,7 +2992,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " refuses live keys outside production and test keys inside it (with the documented exception of Stripe billing), and "
+            "text": " refuses live keys outside production and test keys inside it, and "
           },
           {
             "kind": "code",
@@ -2810,6 +3001,20 @@ export const DOCS_PAGES: DocsPage[] = [
           {
             "kind": "text",
             "text": " refuses to serve a double on any deployment."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/connectors-architecture.svg",
+            "alt": "Connectors architecture in three tiers. Left: the external services (Gmail, Slack, the chat widget, Stripe, Notion, GitHub). Middle: Pigeon’s ingress routes, signed OAuth callbacks and the adapter layer with its environment mode guard. Right: the core that uses them (inbox and conversations, Ami, flocks and Return flight)."
+          },
+          {
+            "kind": "text",
+            "text": " Every provider is reached through one adapter, and the core never talks to a provider directly."
           }
         ]
       },
@@ -2890,7 +3095,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " is unset) and calls one core function. Every job is idempotent, because delivery is at-least-once. Every schedule is daily or slower (the Vercel Hobby ceiling, decision 0027), and the freshness-sensitive work rides the intake and approval requests through the kicks ("
+            "text": " is unset) and calls one core function. Every job is idempotent, because delivery is at-least-once. Every schedule is daily or slower, which fits the Vercel Hobby plan, and the freshness-sensitive work rides the intake and approval requests through the kicks ("
           },
           {
             "kind": "code",
@@ -3149,7 +3354,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Better Auth with magic links (sent through Resend) and Google sign-in (decision 0003). Server code resolves the caller with "
+            "text": "Better Auth with magic links (sent through Resend) and Google sign-in. Server code resolves the caller with "
           },
           {
             "kind": "code",
@@ -3223,185 +3428,6 @@ export const DOCS_PAGES: DocsPage[] = [
             "text": ". The order of authority for how something should look and read is: acceptance criteria, then prototypes, then the design system."
           }
         ]
-      },
-      {
-        "kind": "heading",
-        "level": 2,
-        "text": "Where decisions are recorded",
-        "id": "where-decisions-are-recorded"
-      },
-      {
-        "kind": "table",
-        "head": [
-          [
-            {
-              "kind": "text",
-              "text": "Decision"
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "Topic"
-            }
-          ]
-        ],
-        "rows": [
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0001"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Stack, hosting, and deploys"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0002"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Database"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0003"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Auth"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0004"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Email"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0005"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "AI model and gateway"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0006"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Payments"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0007"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Background jobs"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0008"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "External services and adapter modes"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0009"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Environments and branches"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0010"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Testing and verification"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "text",
-                "text": "0011+"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Later, narrower calls (connectors, copy, Gmail sync, Notion)"
-              }
-            ]
-          ]
-        ]
       }
     ]
   },
@@ -3423,31 +3449,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Self-hosted Pigeon runs on "
-          },
-          {
-            "kind": "text",
-            "text": "Vercel with Neon Postgres",
-            "bold": true
-          },
-          {
-            "kind": "text",
-            "text": ", and only there. The build, the cron jobs, the AI Gateway and the database all come from your own Vercel account, so there are no servers to run and no scheduler to set up."
-          }
-        ]
-      },
-      {
-        "kind": "heading",
-        "level": 2,
-        "text": "Deploy Pigeon to Vercel in a few minutes",
-        "id": "deploy-pigeon-to-vercel-in-a-few-minutes"
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "The Deploy with Vercel button is the recommended way to self-host. One click clones Pigeon into your GitHub account, creates a Neon Postgres database, and runs the migrations in the build. It asks for the two values below and nothing else, and a few minutes later your own Pigeon is live on your own Vercel account, on the free Hobby plan: the frequent work happens when a message arrives, and one daily catch-up cron keeps everything current."
+            "text": "Pigeon is built for Vercel. One click gives you your own copy, with a database, scheduled jobs and an AI model already wired up, and it runs on the free Hobby plan. There are no servers to manage and nothing to keep patched."
           }
         ]
       },
@@ -3458,146 +3460,392 @@ export const DOCS_PAGES: DocsPage[] = [
             "kind": "image",
             "src": "https://vercel.com/button",
             "alt": "Deploy with Vercel",
-            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables"
+            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&repository-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CCREDENTIAL_ENCRYPTION_KEYS&envDescription=BETTER_AUTH_SECRET%3A+run+%22openssl+rand+-base64+32%22+in+a+terminal+and+paste+the+result.+RESEND_API_KEY%3A+create+one+at+resend.com%2Fapi-keys.+CREDENTIAL_ENCRYPTION_KEYS%3A+run+echo+%221%3A%24%28openssl+rand+-base64+32%29%22+and+paste+the+result.+Everything+else+%28Google%2C+Slack%2C+GitHub%2C+Notion%2C+Stripe%29+is+optional%3A+add+it+in+Project+Settings+when+you+connect+that+service.&envLink=https%3A%2F%2Ftrypigeon.app%2Fdocs%2Fself-hosting%23environment-variables&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&demo-title=Pigeon&demo-description=The+open-source+shared+inbox%3A+Ami+sorts+and+drafts%2C+people+approve%2C+and+customers+hear+when+their+fix+ships.&demo-url=https%3A%2F%2Ftrypigeon.app&demo-image=https%3A%2F%2Ftrypigeon.app%2Fog.png"
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
+        "text": "Why Pigeon runs on Vercel",
+        "id": "why-pigeon-runs-on-vercel"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Everything Pigeon needs comes from one Vercel account, so self-hosting is a deploy, not an operations project."
+          }
+        ]
+      },
+      {
+        "kind": "table",
+        "head": [
+          [
+            {
+              "kind": "text",
+              "text": "Vercel gives you"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "What Pigeon does with it"
+            }
+          ]
+        ],
+        "rows": [
+          [
+            [
+              {
+                "kind": "text",
+                "text": "One-click deploy",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The button clones the repository into your GitHub account, creates the project, and ships it."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Neon Postgres from the Marketplace",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Your database is created for you and its connection string is added to the project. No separate signup."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Migrations in the build",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Every deploy migrates the database before the new code goes live, so the first deploy creates the schema and every later one keeps it current."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "AI Gateway",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami’s model calls go through the gateway. Your project signs in to it with its own identity, so Ami works without an AI key. Add your own key any time."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Cron jobs",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The daily catch-up jobs are declared in the repository and scheduled by Vercel. There is no scheduler to run."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Preview deployments",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Every pull request on your fork gets its own URL, so you can try a change before it reaches customers."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "The Hobby plan",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pigeon is designed to fit it. The frequent work happens when a message arrives, and one daily cron catches up on the rest. No Pro plan required."
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
+        "text": "Deploy in a few minutes",
+        "id": "deploy-in-a-few-minutes"
+      },
+      {
+        "kind": "heading",
+        "level": 3,
+        "text": "1. Gather three values",
+        "id": "1-gather-three-values"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The deploy flow asks for exactly three values. Everything else can wait until you connect the service it belongs to."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "code",
+            "text": "BETTER_AUTH_SECRET",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " signs your workspace’s sessions. Generate one in your terminal:"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "lang": "bash",
+        "text": "openssl rand -base64 32"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "code",
+            "text": "RESEND_API_KEY",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " powers magic-link sign-in and outbound email. Create one at "
+          },
+          {
+            "kind": "link",
+            "href": "https://resend.com/api-keys",
+            "text": "resend.com/api-keys"
+          },
+          {
+            "kind": "text",
+            "text": ". A free Resend account is enough to start."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "code",
+            "text": "CREDENTIAL_ENCRYPTION_KEYS",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " encrypts the access tokens of the services you connect, so they are not readable in the database. Generate one in your terminal and paste the whole line, including the "
+          },
+          {
+            "kind": "code",
+            "text": "1:"
+          },
+          {
+            "kind": "text",
+            "text": " at the start:"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "lang": "bash",
+        "text": "echo \"1:$(openssl rand -base64 32)\""
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Keep a copy somewhere safe. If this key is lost, every connected service has to be connected again."
           }
         ]
       },
       {
         "kind": "heading",
         "level": 3,
-        "text": "Before you click: what to gather",
-        "id": "before-you-click-what-to-gather"
+        "text": "2. Press Deploy",
+        "id": "2-press-deploy"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "https://vercel.com/button",
+            "alt": "Deploy with Vercel",
+            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&repository-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CCREDENTIAL_ENCRYPTION_KEYS&envDescription=BETTER_AUTH_SECRET%3A+run+%22openssl+rand+-base64+32%22+in+a+terminal+and+paste+the+result.+RESEND_API_KEY%3A+create+one+at+resend.com%2Fapi-keys.+CREDENTIAL_ENCRYPTION_KEYS%3A+run+echo+%221%3A%24%28openssl+rand+-base64+32%29%22+and+paste+the+result.+Everything+else+%28Google%2C+Slack%2C+GitHub%2C+Notion%2C+Stripe%29+is+optional%3A+add+it+in+Project+Settings+when+you+connect+that+service.&envLink=https%3A%2F%2Ftrypigeon.app%2Fdocs%2Fself-hosting%23environment-variables&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&demo-title=Pigeon&demo-description=The+open-source+shared+inbox%3A+Ami+sorts+and+drafts%2C+people+approve%2C+and+customers+hear+when+their+fix+ships.&demo-url=https%3A%2F%2Ftrypigeon.app&demo-image=https%3A%2F%2Ftrypigeon.app%2Fog.png"
+          }
+        ]
       },
       {
         "kind": "paragraph",
         "spans": [
           {
             "kind": "text",
-            "text": "The button asks for exactly two values; everything else is added later in your project’s settings, when you connect each service."
+            "text": "Vercel clones Pigeon into your GitHub account, creates a Neon Postgres database, asks for the three values, and runs the migrations in the build. A few minutes later your own Pigeon is live on your own Vercel account."
           }
         ]
       },
       {
-        "kind": "list",
-        "ordered": true,
-        "items": [
+        "kind": "heading",
+        "level": 3,
+        "text": "3. Sign in",
+        "id": "3-sign-in"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Open your new domain and sign in with a magic link. The first sign-in walks you through setup and creates your workspace."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 3,
+        "text": "4. Connect services when you want them",
+        "id": "4-connect-services-when-you-want-them"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Each connector needs credentials from its provider. Add them to your Vercel project under Project Settings, Environment Variables, then redeploy."
+          }
+        ]
+      },
+      {
+        "kind": "table",
+        "head": [
           [
             {
-              "kind": "code",
-              "text": "BETTER_AUTH_SECRET",
-              "bold": true
-            },
-            {
               "kind": "text",
-              "text": ": generate one in your terminal with "
-            },
-            {
-              "kind": "code",
-              "text": "openssl rand -base64 32"
-            },
-            {
-              "kind": "text",
-              "text": ". It signs your workspace’s sessions."
+              "text": "To unlock"
             }
           ],
           [
             {
-              "kind": "code",
-              "text": "RESEND_API_KEY",
-              "bold": true
-            },
-            {
               "kind": "text",
-              "text": ": from the Resend dashboard, under API keys. It powers magic-link sign-in and outbound email."
+              "text": "Create credentials at"
             }
           ]
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "The other credentials can wait until you want the feature each one unlocks. When you do, here is where they are issued, and you add them to your Vercel project’s Environment Variables in Project Settings:"
-          }
-        ]
-      },
-      {
-        "kind": "list",
-        "ordered": false,
-        "items": [
+        ],
+        "rows": [
           [
-            {
-              "kind": "text",
-              "text": "Google Cloud OAuth client",
-              "bold": true
-            },
-            {
-              "kind": "text",
-              "text": ": the Google Cloud console, under APIs & Services → Credentials. Unlocks \"Continue with Google\" and the Gmail connector."
-            }
+            [
+              {
+                "kind": "text",
+                "text": "\"Continue with Google\" and the Gmail connector"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Google Cloud console, under APIs & Services, Credentials"
+              }
+            ]
           ],
           [
-            {
-              "kind": "text",
-              "text": "Slack app",
-              "bold": true
-            },
-            {
-              "kind": "text",
-              "text": ": "
-            },
-            {
-              "kind": "link",
-              "href": "https://api.slack.com/apps",
-              "text": "api.slack.com/apps"
-            },
-            {
-              "kind": "text",
-              "text": ". Unlocks the Slack connector."
-            }
+            [
+              {
+                "kind": "text",
+                "text": "The Slack connector"
+              }
+            ],
+            [
+              {
+                "kind": "link",
+                "href": "https://api.slack.com/apps",
+                "text": "api.slack.com/apps"
+              }
+            ]
           ],
           [
-            {
-              "kind": "text",
-              "text": "GitHub App",
-              "bold": true
-            },
-            {
-              "kind": "text",
-              "text": ": your GitHub settings, under Developer settings → GitHub Apps. Unlocks the GitHub connector, flocks, and feedback delivery."
-            }
+            [
+              {
+                "kind": "text",
+                "text": "The GitHub connector, flocks and feedback delivery"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Your GitHub settings, under Developer settings, GitHub Apps"
+              }
+            ]
           ],
           [
-            {
-              "kind": "text",
-              "text": "Notion integration",
-              "bold": true
-            },
-            {
-              "kind": "text",
-              "text": ": "
-            },
-            {
-              "kind": "link",
-              "href": "https://www.notion.so/my-integrations",
-              "text": "notion.so/my-integrations"
-            },
-            {
-              "kind": "text",
-              "text": ". Unlocks the Notion connector."
-            }
+            [
+              {
+                "kind": "text",
+                "text": "The Notion connector"
+              }
+            ],
+            [
+              {
+                "kind": "link",
+                "href": "https://www.notion.so/my-integrations",
+                "text": "notion.so/my-integrations"
+              }
+            ]
           ],
           [
-            {
-              "kind": "text",
-              "text": "Stripe test keys",
-              "bold": true
-            },
-            {
-              "kind": "text",
-              "text": ": the Stripe dashboard, in test mode. Unlocks the billing screens."
-            }
+            [
+              {
+                "kind": "text",
+                "text": "Stripe lookups and the billing screens"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The Stripe dashboard, under Developers, API keys"
+              }
+            ]
           ]
         ]
       },
@@ -3611,11 +3859,11 @@ export const DOCS_PAGES: DocsPage[] = [
           {
             "kind": "link",
             "href": "#environment-variables",
-            "text": "environment-variables table"
+            "text": "environment variables table"
           },
           {
             "kind": "text",
-            "text": " further down this page is the per-variable reference, including what Pigeon does when each one is unset."
+            "text": " is the full reference, including what Pigeon does when each one is unset."
           }
         ]
       },
@@ -3724,7 +3972,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Yes on deployments"
+                "text": "Only for Google sign-in and Gmail"
               }
             ]
           ],
@@ -3812,19 +4060,19 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Stripe (test mode)"
+                "text": "Stripe"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pigeon’s own subscription billing"
+                "text": "Billing facts for Ami and the billing screens"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Only for the billing screens"
+                "text": "Only to connect Stripe"
               }
             ]
           ]
@@ -3833,8 +4081,17 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "heading",
         "level": 2,
-        "text": "Deploying to Vercel",
-        "id": "deploying-to-vercel"
+        "text": "Deploying by hand",
+        "id": "deploying-by-hand"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Prefer to set the project up yourself? These are the steps the Deploy button runs for you."
+          }
+        ]
       },
       {
         "kind": "list",
@@ -3848,7 +4105,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and import it as a Vercel project; the Deploy button above does both in one flow. "
+              "text": " and import it as a Vercel project. "
             },
             {
               "kind": "code",
@@ -3856,15 +4113,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " already sets the build command ("
-            },
-            {
-              "kind": "code",
-              "text": "pnpm db:migrate && pnpm build"
-            },
-            {
-              "kind": "text",
-              "text": "), the function timeouts, and the cron schedules."
+              "text": " already sets the build command, the function timeouts, and the cron schedules."
             }
           ],
           [
@@ -3894,7 +4143,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " below for Production (and Preview, if you use preview deploys). The two "
+              "text": " below for Production (and Preview, if you use preview deploys). The three "
             },
             {
               "kind": "text",
@@ -3934,20 +4183,22 @@ export const DOCS_PAGES: DocsPage[] = [
         "kind": "paragraph",
         "spans": [
           {
-            "kind": "code",
-            "text": "pnpm vercel:doctor"
-          },
+            "kind": "text",
+            "text": "The build command, for reference:"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "lang": "bash",
+        "text": "pnpm db:migrate && pnpm build"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
           {
             "kind": "text",
-            "text": " compares the live project’s settings with "
-          },
-          {
-            "kind": "code",
-            "text": "scripts/vercel/expected-settings.ts"
-          },
-          {
-            "kind": "text",
-            "text": " (it needs "
+            "text": "To compare your live project’s settings with what the repository expects (it needs "
           },
           {
             "kind": "code",
@@ -3955,9 +4206,14 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": ")."
+            "text": "):"
           }
         ]
+      },
+      {
+        "kind": "code",
+        "lang": "bash",
+        "text": "pnpm vercel:doctor"
       },
       {
         "kind": "heading",
@@ -3969,37 +4225,25 @@ export const DOCS_PAGES: DocsPage[] = [
         "kind": "paragraph",
         "spans": [
           {
+            "kind": "text",
+            "text": "The deploy flow links here. Two variables are marked "
+          },
+          {
+            "kind": "text",
+            "text": "Required",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": ": preview and production refuse to boot without them. Everything else is optional, and when a variable is unset the feature it powers switches itself off and says so. "
+          },
+          {
             "kind": "code",
             "text": "src/env.ts"
           },
           {
             "kind": "text",
-            "text": " is the source of truth: every variable is validated there, with a comment, one row per variable below. Preview and production refuse to boot without the two marked "
-          },
-          {
-            "kind": "text",
-            "text": "boot",
-            "bold": true
-          },
-          {
-            "kind": "text",
-            "text": "; Google OAuth is optional, and when it is unset the sign-in screen hides its button and the omission is logged once at startup. The deploy button’s pre-created list is generated by "
-          },
-          {
-            "kind": "code",
-            "text": "deployButtonUrl()"
-          },
-          {
-            "kind": "text",
-            "text": " in "
-          },
-          {
-            "kind": "code",
-            "text": "src/core/shared/deploy-button.ts"
-          },
-          {
-            "kind": "text",
-            "text": " and tested against this contract, so it cannot drift from it."
+            "text": " is the source of truth, with a comment on every variable."
           }
         ]
       },
@@ -4015,19 +4259,19 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Required?"
+              "text": "What it is for"
             }
           ],
           [
             {
               "kind": "text",
-              "text": "What it does"
+              "text": "Where to get it"
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Default"
+              "text": "If unset"
             }
           ]
         ],
@@ -4042,23 +4286,24 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Yes (Neon injects it)"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Postgres connection string (pooled). Cannot be localhost in production."
-              }
-            ],
-            [
-              {
-                "kind": "code",
-                "text": "postgres://localhost:5432/pigeon-ci"
+                "text": "Added for you.",
+                "bold": true
               },
               {
                 "kind": "text",
-                "text": " outside Vercel"
+                "text": " Postgres connection string (pooled)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Nothing to do: the Deploy button creates the Neon database and Vercel adds this"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "A local default outside Vercel"
               }
             ]
           ],
@@ -4072,22 +4317,17 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Boot",
+                "text": "Required.",
                 "bold": true
               },
               {
                 "kind": "text",
-                "text": " (preview and production refuse to boot without it)"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Session signing secret. Generate with "
+                "text": " Session signing secret. Generate with the command in "
               },
               {
-                "kind": "code",
-                "text": "openssl rand -base64 32"
+                "kind": "link",
+                "href": "#1-gather-three-values",
+                "text": "Gather three values"
               },
               {
                 "kind": "text",
@@ -4097,7 +4337,21 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "none"
+                "text": "Run "
+              },
+              {
+                "kind": "code",
+                "text": "openssl rand -base64 32"
+              },
+              {
+                "kind": "text",
+                "text": " in a terminal"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Deployments refuse to boot"
               }
             ]
           ],
@@ -4111,24 +4365,72 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Boot",
+                "text": "Required.",
                 "bold": true
               },
               {
                 "kind": "text",
-                "text": " (preview and production refuse to boot without it)"
+                "text": " Outbound email and magic-link sign-in."
+              }
+            ],
+            [
+              {
+                "kind": "link",
+                "href": "https://resend.com/api-keys",
+                "text": "resend.com/api-keys"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Outbound email and magic-link sign-in."
+                "text": "Deployments refuse to boot"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "CREDENTIAL_ENCRYPTION_KEYS"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "none"
+                "text": "Required.",
+                "bold": true
+              },
+              {
+                "kind": "text",
+                "text": " Encrypts stored connector tokens. One or more "
+              },
+              {
+                "kind": "code",
+                "text": "id:key"
+              },
+              {
+                "kind": "text",
+                "text": " entries separated by commas; the first encrypts, all of them decrypt."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Run "
+              },
+              {
+                "kind": "code",
+                "text": "echo \"1:$(openssl rand -base64 32)\""
+              },
+              {
+                "kind": "text",
+                "text": " in a terminal"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Deployments refuse to boot"
               }
             ]
           ],
@@ -4142,13 +4444,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Ami’s model calls through the Vercel AI Gateway. Unset, the gateway call falls back to Vercel OIDC per request."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Ami’s model calls through the Vercel AI Gateway. Unset, the gateway call falls back to Vercel OIDC per request."
+                "text": "Vercel dashboard, AI Gateway, API keys"
               }
             ],
             [
@@ -4168,39 +4470,19 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Which model Ami uses."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Which model Ami uses."
+                "text": "A model id from the AI Gateway model list"
               }
             ],
             [
               {
                 "kind": "code",
                 "text": "openai/gpt-4.1-mini"
-              },
-              {
-                "kind": "text",
-                "text": " ("
-              },
-              {
-                "kind": "code",
-                "text": "DEFAULT_GATEWAY_MODEL"
-              },
-              {
-                "kind": "text",
-                "text": " in "
-              },
-              {
-                "kind": "code",
-                "text": "src/integrations/ami/gateway.ts"
-              },
-              {
-                "kind": "text",
-                "text": ")"
               }
             ]
           ],
@@ -4214,27 +4496,23 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
-              }
-            ],
-            [
-              {
-                "kind": "text",
                 "text": "Public base URL sign-in links and OAuth redirects are built on."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Derived: production prefers "
+                "text": "Your own domain, for example "
               },
               {
                 "kind": "code",
-                "text": "VERCEL_PROJECT_PRODUCTION_URL"
-              },
+                "text": "https://support.example.com"
+              }
+            ],
+            [
               {
                 "kind": "text",
-                "text": ", then branch and deployment URLs"
+                "text": "Derived from your Vercel production domain"
               }
             ]
           ],
@@ -4248,13 +4526,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Extra origins the auth server trusts, comma separated (for hosts a deployment serves but code cannot name)."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Extra origins the auth server trusts, comma separated (for hosts a deployment serves but code cannot name)."
+                "text": "Your own extra domains"
               }
             ],
             [
@@ -4274,12 +4552,6 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
-              }
-            ],
-            [
-              {
-                "kind": "text",
                 "text": "Bearer token for "
               },
               {
@@ -4289,6 +4561,20 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "text",
                 "text": " and the Sync now action."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Run "
+              },
+              {
+                "kind": "code",
+                "text": "openssl rand -base64 32"
+              },
+              {
+                "kind": "text",
+                "text": " in a terminal"
               }
             ],
             [
@@ -4308,12 +4594,6 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
-              }
-            ],
-            [
-              {
-                "kind": "text",
                 "text": "The one sender identity on every outbound email: a bare address or a named sender like "
               },
               {
@@ -4323,6 +4603,12 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "text",
                 "text": "."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "An address on a domain you verified in Resend"
               }
             ],
             [
@@ -4342,12 +4628,6 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
-              }
-            ],
-            [
-              {
-                "kind": "text",
                 "text": "The "
               },
               {
@@ -4362,7 +4642,21 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Unset: the GitHub half of the delivery is skipped, and the destination is never guessed"
+                "text": "The "
+              },
+              {
+                "kind": "code",
+                "text": "owner/repo"
+              },
+              {
+                "kind": "text",
+                "text": " of a GitHub repository your App can reach"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: the GitHub half of the delivery is skipped: the destination is never guessed"
               }
             ]
           ],
@@ -4376,13 +4670,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Proves the installing user during GitHub connect."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Proves the installing user during GitHub connect (audit finding 3)."
+                "text": "GitHub, Developer settings, GitHub Apps, your App"
               }
             ],
             [
@@ -4402,13 +4696,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Pair with the client id above."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pair with the client id above."
+                "text": "Same page, Generate a new client secret"
               }
             ],
             [
@@ -4428,13 +4722,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "The GitHub App Pigeon acts as."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "The GitHub App Pigeon acts as."
+                "text": "Same page, App ID"
               }
             ],
             [
@@ -4454,19 +4748,19 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "The App’s slug, for the install URL on the Connectors page."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "The App’s slug, for the install URL on the Connectors page (W-56)."
+                "text": "The last part of your App’s public URL"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "none"
+                "text": "The Connectors page shows no install link"
               }
             ]
           ],
@@ -4480,19 +4774,19 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
-              }
-            ],
-            [
-              {
-                "kind": "text",
                 "text": "The App’s private key (escaped newlines are normalized)."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "none"
+                "text": "Same page, Generate a private key"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The GitHub connector is unavailable"
               }
             ]
           ],
@@ -4506,13 +4800,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Google sign-in and the Gmail connector."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Google sign-in and the Gmail connector."
+                "text": "Google Cloud console, APIs & Services, Credentials"
               }
             ],
             [
@@ -4532,13 +4826,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Pair with the client id above."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pair with the client id above."
+                "text": "Same OAuth client"
               }
             ],
             [
@@ -4552,59 +4846,30 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
-                "text": "GOOGLE_OAUTH_VERIFIED"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Optional"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Set to "
-              },
-              {
-                "kind": "code",
-                "text": "1"
-              },
-              {
-                "kind": "text",
-                "text": " once Google approves OAuth verification of Pigeon’s own client. It hides the \"unverified app\" warning on the hosted Connect Gmail card. Self-hosted forks use their own Google client and never set it."
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Unset: the warning shows when the hosted client is in use"
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
                 "text": "NOTION_OAUTH_CLIENT_ID"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Notion connector OAuth."
+              }
+            ],
+            [
+              {
+                "kind": "link",
+                "href": "https://www.notion.so/my-integrations",
+                "text": "notion.so/my-integrations"
+              },
+              {
+                "kind": "text",
+                "text": ", a public integration"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Notion connector OAuth (W-55, decision 0019)."
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Unset: Connect Notion refuses with the decision 0017 words"
+                "text": "Unset: Connect Notion is unavailable"
               }
             ]
           ],
@@ -4618,13 +4883,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Pair with the client id above."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pair with the client id above."
+                "text": "Same integration"
               }
             ],
             [
@@ -4644,13 +4909,18 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Slack connector OAuth."
               }
             ],
             [
               {
+                "kind": "link",
+                "href": "https://api.slack.com/apps",
+                "text": "api.slack.com/apps"
+              },
+              {
                 "kind": "text",
-                "text": "Slack connector OAuth (W-53)."
+                "text": ", your app, Basic Information"
               }
             ],
             [
@@ -4670,13 +4940,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Pair with the client id above."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pair with the client id above."
+                "text": "Same page"
               }
             ],
             [
@@ -4696,13 +4966,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Incoming webhook that posts feedback notes to your team’s Slack."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Incoming webhook that posts feedback notes to your team’s Slack."
+                "text": "Your Slack app, Incoming Webhooks"
               }
             ],
             [
@@ -4722,13 +4992,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Verifies Slack event callbacks."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Verifies Slack event callbacks (C-11)."
+                "text": "Your Slack app, Basic Information"
               }
             ],
             [
@@ -4748,13 +5018,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Incoming webhook that posts to your team’s Slack when someone signs up."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Incoming webhook that posts to your team’s Slack when someone signs up."
+                "text": "Your Slack app, Incoming Webhooks"
               }
             ],
             [
@@ -4774,30 +5044,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Stripe lookups and the billing screens."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pigeon’s own billing. "
-              },
-              {
-                "kind": "text",
-                "text": "Test-mode keys only",
-                "bold": true
-              },
-              {
-                "kind": "text",
-                "text": "; "
-              },
-              {
-                "kind": "code",
-                "text": "sk_live_"
-              },
-              {
-                "kind": "text",
-                "text": " is refused everywhere (decision 0006)."
+                "text": "Stripe dashboard, Developers, API keys"
               }
             ],
             [
@@ -4817,13 +5070,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Optional"
+                "text": "Verifies Stripe webhook deliveries."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Verifies Stripe webhook deliveries."
+                "text": "Stripe dashboard, Developers, Webhooks, your endpoint"
               }
             ],
             [
@@ -4869,7 +5122,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": ". In production it refuses test keys, except the Stripe billing key, which is test mode everywhere in v1 (decision 0006)."
+            "text": ", so a preview deployment can never act on live customers."
           }
         ]
       },
@@ -5141,15 +5394,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "The Stripe dashboard for now. "
-              },
-              {
-                "kind": "code",
-                "text": "scripts/stripe/setup-webhook.ts --dry-run"
-              },
-              {
-                "kind": "text",
-                "text": " prints the plan, but registration isn’t wired up yet"
+                "text": "The Stripe dashboard, under Developers, Webhooks"
               }
             ]
           ]
@@ -5160,7 +5405,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Inbound email needs no webhook: the Gmail sync is the only inbound path (decision 0025)."
+            "text": "Inbound email needs no webhook: the Gmail sync is the only inbound path."
           }
         ]
       },
@@ -5186,31 +5431,27 @@ export const DOCS_PAGES: DocsPage[] = [
         "id": "never-do-this-against-production"
       },
       {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Never run either of these against your production database. They wipe or overwrite the workspace data:"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "lang": "bash",
+        "text": "pnpm db:seed\npnpm db:reset"
+      },
+      {
         "kind": "list",
         "ordered": false,
         "items": [
           [
             {
-              "kind": "code",
-              "text": "pnpm db:seed"
-            },
-            {
               "kind": "text",
-              "text": " or "
-            },
-            {
-              "kind": "code",
-              "text": "pnpm db:reset"
-            },
-            {
-              "kind": "text",
-              "text": " (they wipe or overwrite the workspace data)"
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "Set "
+              "text": "Never set "
             },
             {
               "kind": "code",
@@ -5306,6 +5547,20 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "/docs-diagrams/connectors-architecture.svg",
+            "alt": "Connectors architecture in three tiers: external services on the left, Pigeon’s ingress, OAuth callbacks and adapter layer in the middle, and the core that uses them on the right."
+          },
+          {
+            "kind": "text",
+            "text": " Where a connector sits: the adapter layer in the middle is the part you write."
+          }
+        ]
+      },
+      {
         "kind": "heading",
         "level": 2,
         "text": "You may not need to build it yourself",
@@ -5316,12 +5571,12 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "The easiest path can be to ask instead of build. Open an issue in the "
+            "text": "The easiest path can be to ask instead of build. "
           },
           {
             "kind": "link",
-            "href": "https://github.com/obvious-labs/pigeon/issues",
-            "text": "Pigeon repository"
+            "href": "https://github.com/obvious-labs/pigeon/issues/new",
+            "text": "Open an issue in the Pigeon repository"
           },
           {
             "kind": "text",
@@ -5422,23 +5677,6 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "A new provider usually also deserves a decision record in "
-          },
-          {
-            "kind": "code",
-            "text": "docs/decisions/"
-          },
-          {
-            "kind": "text",
-            "text": ". See 0019 (Notion) for the size and shape."
-          }
-        ]
-      },
-      {
         "kind": "heading",
         "level": 2,
         "text": "The pieces",
@@ -5521,15 +5759,6 @@ export const DOCS_PAGES: DocsPage[] = [
               "text": "Core consumes the adapter: the inbox and Ami, and the flocks and Return flight flows that use it."
             }
           ]
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "Decision records 0008, 0018 and 0019 own the details of each tier."
-          }
         ]
       },
       {
@@ -5944,7 +6173,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": ". The build and CI must work with none of them set. When a deployed environment lacks them, the connect flow refuses with an explanation (decision 0017 sets the wording) rather than pretending to connect. Add each variable to "
+            "text": ". The build and CI must work with none of them set. When a deployed environment lacks them, the connect flow refuses with an explanation rather than pretending to connect. Add each variable to "
           },
           {
             "kind": "code",
@@ -6490,7 +6719,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", a 1.34:1 pair, axe serious on the phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside "
+              "text": ", 1.34:1, axe serious on the phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside "
             },
             {
               "kind": "code",
@@ -6517,13 +6746,13 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " must be ported with its media query, not unconditionally; flattening it once defeated the shared 44px touch target at every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
+              "text": " must be ported with its media query, not unconditionally, flattening it once defeated the shared 44px touch target at every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "No flexbox in email HTML: table layout only.",
+              "text": "No flexbox in email HTML, table layout only.",
               "bold": true
             },
             {
@@ -6579,7 +6808,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Q-6’s demo numbers are load-bearing everywhere",
+              "text": "The demo workspace’s numbers are load-bearing everywhere",
               "bold": true
             },
             {
@@ -6686,7 +6915,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", with stated boundaries the deploy-parity check proves (decision 0010)."
+              "text": ", with stated boundaries the deploy-parity check proves."
             }
           ],
           [
@@ -6726,7 +6955,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", because it only covers the non-Error branch, so provider status lines sail through to query params. The failure sentence is a named constant in "
+              "text": ", it only covers the non-Error branch, so provider status lines sail through to query params. The failure sentence is a named constant in "
             },
             {
               "kind": "code",
@@ -6807,7 +7036,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") and the run is fine, only the formatter dies; "
+              "text": "), the run is fine, only the formatter dies; "
             },
             {
               "kind": "code",
@@ -6844,7 +7073,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " throws), so build test form data with "
+              "text": " throws), build test form data with "
             },
             {
               "kind": "code",
@@ -6981,7 +7210,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") is not a fallback, it is a refusal wearing a costume: Resend rejects the domain outright. When a fallback chain ends, end it: return \"nothing sent,\" write no marker, and let the next call try again."
+              "text": ") is not a fallback, it is a refusal wearing a costume, Resend rejects the domain outright. When a fallback chain ends, end it: return \"nothing sent,\" write no marker, and let the next call try again."
             }
           ],
           [
@@ -6992,7 +7221,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The reply-send alert led with whatever the provider adapter returned; the checker caught \"Gmail has no thread 0dffa1e2-…\" on screen. "
+              "text": " The reply-send alert led with whatever the provider adapter returned, the checker caught \"Gmail has no thread 0dffa1e2-…\" on screen. "
             },
             {
               "kind": "code",
@@ -7008,7 +7237,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " said \"Sent to all 0\" for a failed update because the same line template serves every tally. Copy that counts things needs its zero case worded separately. The honest failure words ("
+              "text": " said \"Sent to all 0\" for a failed update because the same line template serves every tally. Copy that counts things needs its zero case worded separately, the honest failure words ("
             },
             {
               "kind": "code",
@@ -7027,7 +7256,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The sweep’s missing list padding (D-4) traced to the reference’s "
+              "text": " The sweep’s missing list padding traced to the reference’s "
             },
             {
               "kind": "code",
@@ -7062,7 +7291,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it away; the row’s "
+              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it away, the row’s "
             },
             {
               "kind": "code",
@@ -7070,7 +7299,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " stayed null, and the real-mode lookup the very next merge built read exactly that column, so the Stripe leg stayed a silent skip on every workspace that had connected Stripe (decision 0025’s revisit-when). The fix is one field on the connect flow’s existing upsert ("
+              "text": " stayed null, and the real-mode lookup the very next merge built read exactly that column, so the Stripe leg stayed a silent skip on every workspace that had connected Stripe. The fix is one field on the connect flow’s existing upsert ("
             },
             {
               "kind": "code",
@@ -7092,7 +7321,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A composite popover body opts out of the popover’s own focus contract, so the call site must carry it (menus package · D-25 to D-27).",
+              "text": "A composite popover body opts out of the popover’s own focus contract, so the call site must carry it.",
               "bold": true
             },
             {
@@ -7105,7 +7334,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", so its own menu runs and person card cannot sit inside one "
+              "text": ", its own menu runs and person card cannot sit inside one "
             },
             {
               "kind": "code",
@@ -7135,7 +7364,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (AL-10).",
+              "text": ".",
               "bold": true
             },
             {
@@ -7167,7 +7396,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " row, so one tokenless-but-stamped row is the \"disconnected while working\" lie. "
+              "text": " row, one tokenless-but-stamped row is the \"disconnected while working\" lie. "
             },
             {
               "kind": "code",
@@ -7183,7 +7412,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") now drives the cards and both counts: deployed mode demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing: emulated CI rows and the demo reseed’s display row are legitimately tokenless."
+              "text": ") now drives the cards and both counts: deployed mode demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing,   emulated CI rows and the demo reseed’s display row are legitimately tokenless."
             }
           ],
           [
@@ -7228,7 +7457,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") in its body or the whole suite fails. Reuse the edge’s existing schema, and the address dialog parses with the same "
+              "text": ") in its body or the whole suite fails. Reuse the edge’s existing schema, the address dialog parses with the same "
             },
             {
               "kind": "code",
@@ -7318,7 +7547,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " event does not bubble, so React’s delegated prop silently never fires and the browser closes the element behind React’s back: the scrim stayed mounted, intercepting every click, and a deep-link param survived a reload. Listen for "
+              "text": " event does not bubble, so React’s delegated prop silently never fires and the browser closes the element behind React’s back, the scrim stayed mounted, intercepting every click, and a deep-link param survived a reload. Listen for "
             },
             {
               "kind": "code",
@@ -7342,13 +7571,13 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "; the pigeonhole dialog rendered the component without it, so even a correctly owned Escape had nothing to call."
+              "text": ", the pigeonhole dialog rendered the component without it, so even a correctly owned Escape had nothing to call."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "A chat’s stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20).",
+              "text": "A chat’s stored subject is its first message, so every duplication is a truncation mismatch.",
               "bold": true
             },
             {
@@ -7367,12 +7596,12 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A server-render crash is a client React #441 (S-1).",
+              "text": "A server-render crash is a client React #441.",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " The settings screen’s recurring minified #441 was never a client bug: the first-workspace create raced itself (two requests in the sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the server message. The fix belongs at the create’s transaction boundary: catch the unique violation, re-read membership, resolve to the winner, and the regression test is a db test that commits a concurrent winner between the loser’s read and its insert. When a production-only minified error has no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing the client tree."
+              "text": " The settings screen’s recurring minified #441 was never a client bug: the first-workspace create raced itself (two requests in the sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the server message. The fix belongs at the create’s transaction boundary, catch the unique violation, re-read membership, resolve to the winner, and the regression test is a db test that commits a concurrent winner between the loser’s read and its insert. When a production-only minified error has no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing the client tree."
             }
           ],
           [
@@ -7383,7 +7612,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The sweep’s drift finding (S-2) read the site’s hand-rolled buttons, cards and chips as a refactor target, but the owner ruled the marketing pages may keep their own "
+              "text": " The sweep’s drift finding read the site’s hand-rolled buttons, cards and chips as a refactor target, but the owner ruled the marketing pages may keep their own "
             },
             {
               "kind": "code",
@@ -7391,7 +7620,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " rules and layout CSS, because the site’s fidelity bar is the prototype, not the component library. Sweep fixes there still ship, as site CSS (the hero’s full-width button stack below 480px) and shared markup (one 404 screen both sessions draw). Check which fidelity bar governs a surface before refactoring it; and when a shared screen must render outside its layout (the 404 in the app shell), the component imports its own stylesheets, because layout CSS cannot reach a route Next renders without the group layout."
+              "text": " rules and layout CSS, the site’s fidelity bar is the prototype, not the component library. Sweep fixes there still ship, as site CSS (the hero’s full-width button stack below 480px) and shared markup (one 404 screen both sessions draw). Check which fidelity bar governs a surface before refactoring it; and when a shared screen must render outside its layout (the 404 in the app shell), the component imports its own stylesheets, layout CSS cannot reach a route Next renders without the group layout."
             }
           ]
         ]
@@ -7451,7 +7680,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " per request (never cache it, because tokens rotate within the hour) and the model id defaults in gateway.ts. Off Vercel there is no OIDC token, so the refusal names the fix. If you add another gateway call, it inherits this for free; never cache the token at module scope."
+              "text": " per request (never cache it, tokens rotate within the hour) and the model id defaults in gateway.ts. Off Vercel there is no OIDC token, so the refusal names the fix. If you add another gateway call, it inherits this for free; never cache the token at module scope."
             }
           ],
           [
@@ -7537,7 +7766,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", prop from the page. Note: the join screen’s \"Join with Google\" anchor still renders without the flag; the same treatment there is follow-up work."
+              "text": ", prop from the page. Note: the join screen’s \"Join with Google\" anchor still renders without the flag, same treatment there is follow-up work."
             }
           ],
           [
@@ -7564,7 +7793,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " cron is the only safety net, now with the due-send dispatch folded in. If you add a sweep that must run \"soon after X\", ask what request accompanies X, so do not add a schedule (decision 0027)."
+              "text": " cron is the only safety net, now with the due-send dispatch folded in. If you add a sweep that must run \"soon after X\", ask what request accompanies X, do not add a schedule."
             }
           ],
           [
@@ -7641,7 +7870,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " in production, then the branch/deployment URLs; before this, production could build sign-in links on a deployment URL that stops resolving the moment the next deploy lands."
+              "text": " in production, then the branch/deployment URLs, before this, production could build sign-in links on a deployment URL that stops resolving the moment the next deploy lands."
             }
           ],
           [
@@ -7652,18 +7881,18 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The widget can say \"A person will answer here.\" while the conversation still sits in its sorted hole (\"Sent by Ami\", absent from the Needs you count, sortable by the catch-up pipeline), because the promise lives in UI copy, the state in five other places. The fix threads one fact (handed off, last outgoing is Ami) through all of them: the visitor handoff moves non-paused leashed chats into Needs a human, the Needs you predicate counts a handed-off thread owed a person’s reply, the status chip derives Needs you from the same inputs, the catch-up answerer skips the Needs a human hole outright (Trypigeon runs it at Draft only, which is how Ami drafted for a handoff that had no words), and the widget goes quiet once a person has replied, so the person-phase rule must bind after a person’s reply, not only at the handoff. A conversation’s owner of record is the queue, never the string the visitor last saw."
+              "text": " The widget can say \"A person will answer here.\" while the conversation still sits in its sorted hole (\"Sent by Ami\", absent from the Needs you count, sortable by the catch-up pipeline), the promise lives in UI copy, the state in five other places. The fix threads one fact (handed off, last outgoing is Ami) through all of them: the visitor handoff moves non-paused leashed chats into Needs a human, the Needs you predicate counts a handed-off thread owed a person’s reply, the status chip derives Needs you from the same inputs, the catch-up answerer skips the Needs a human hole outright (Trypigeon runs it at Draft only, which is how Ami drafted for a handoff that had no words), and the widget goes quiet once a person has replied, the person-phase rule must bind after a person’s reply, not only at the handoff. A conversation’s owner of record is the queue, never the string the visitor last saw."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "A gate belongs with the other gates, and its reason names itself (AL-3, amendments 2–4).",
+              "text": "A gate belongs with the other gates, and its reason names itself.",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " The chat Send path first grew a standalone W-29 block that moved the thread and wrote a note but skipped the holding line; the visitor got silence and the copy was generic. Folding the deterministic matcher into "
+              "text": " The chat Send path first grew a standalone handoff-rule block that moved the thread and wrote a note but skipped the holding line, the visitor got silence and the copy was generic. Folding the deterministic matcher into "
             },
             {
               "kind": "code",
@@ -7695,7 +7924,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " draft; "
+              "text": " draft, "
             },
             {
               "kind": "code",
@@ -7703,7 +7932,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (W-32) reserves that row for the dispatch pipeline, so decision-record parity for a chat send is the send-dispatch work’s, not the chat edge’s."
+              "text": " reserves that row for the dispatch pipeline, so decision-record parity for a chat send is the send-dispatch work’s, not the chat edge’s."
             }
           ],
           [
@@ -7808,7 +8037,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " row after; any retry finds the sent row and sends nothing. The accepted caveat: a crash between send and mark-sent can still double-comment on a cold retry; the db test covers that path. A faulted or refused comment is a named partial case in the ledger (K-11 convention); the landing still succeeds. Unknown errors rethrow, because they are bugs. New ledger event kinds join the union in "
+              "text": " row after; any retry finds the sent row and sends nothing. The accepted caveat: a crash between send and mark-sent can still double-comment on a cold retry, the db test covers that path. A faulted or refused comment is a named partial case in the ledger; the landing still succeeds. Unknown errors rethrow, they are bugs. New ledger event kinds join the union in "
             },
             {
               "kind": "code",
@@ -7843,7 +8072,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " status the checker’s simulation route writes, and the flock lands through the one existing path. A missing read (no connector, no PR, or a faulted call (faults are caught) skips the flock until the next sweep. A workspace whose issues are linked but has no GitHub connector never lands by PR; the stored "
+              "text": " status the checker’s simulation route writes, and the flock lands through the one existing path. A missing read (no connector, no PR, or a faulted call, faults are caught) skips the flock until the next sweep. A workspace whose issues are linked but has no GitHub connector never lands by PR; the stored "
             },
             {
               "kind": "code",

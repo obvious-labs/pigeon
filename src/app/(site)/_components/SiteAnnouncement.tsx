@@ -1,15 +1,13 @@
-import { GITHUB_URL } from '../links';
-
 /**
  * The home page's one announcement: Pigeon is an autonomous, open-source
  * product, managed by Obvious. The sentence is the site's own, word for word;
  * two of its words carry the links instead of a separate link row, so the bar
  * stays one sentence. Those two links take a dotted underline — an aside
  * rather than one of the site's standard solid-underlined links — with the
- * brand accent on the ink surface. The call to action shares the sentence's row
- * wherever one row fits, and drops beneath it as one unbroken line when it does
- * not, so the bar reads as a single line at width and as the accepted stack on a
- * phone.
+ * brand accent on the ink surface. The bar is the sentence alone: there is no
+ * separate call to action, and the sentence never wraps. On a phone, where it
+ * is wider than the screen, it stays one line and scrolls sideways, so the bar
+ * is one line tall at every width.
  *
  * It sits at the very top of the page, above the header, so it is the first
  * thing the page says. It is in normal document flow — not fixed, not sticky —
@@ -20,15 +18,10 @@ import { GITHUB_URL } from '../links';
  * static markup — no database, no request-time read — so the page still loads
  * in full when the app and its services are down (P-2).
  *
- * All three destinations are knowingly early: the explainer at
- * https://obvious.ai/autonomous-faq ships as a page separately, and the
- * repository is still private, so it and its new-issue route both 404 for the
- * public until launch. The build owner chose to link all three as given rather
- * than wait, hide or redirect them. Do not "fix" any of them.
+ * The explainer at https://obvious.ai/autonomous-faq ships as a page
+ * separately. The build owner chose to link it as given rather than wait, hide
+ * or redirect it. Do not "fix" it.
  */
-
-/** The repository's new-issue form, built from the shared repository URL. */
-const NEW_ISSUE_URL = `${GITHUB_URL}/issues/new`;
 
 export function SiteAnnouncement() {
   return (
@@ -45,9 +38,6 @@ export function SiteAnnouncement() {
           </a>
           .
         </p>
-        <a className="site-announce-cta" href={NEW_ISSUE_URL}>
-          Request features on Github
-        </a>
       </div>
     </aside>
   );

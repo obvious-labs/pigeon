@@ -1,9 +1,19 @@
 # Getting started
 
-This guide takes you from a fresh clone to a running Pigeon, signed in to a
-demo workspace full of conversations. You won't need an account with any
-provider: locally, every third party (Gmail, Slack, Stripe, Notion, GitHub,
-email, and the AI model) runs as a scripted double.
+There are two ways to start. The fastest is your own live Pigeon on Vercel:
+one click, three values, a few minutes, and it runs on the free Hobby plan.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&repository-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CCREDENTIAL_ENCRYPTION_KEYS&envDescription=BETTER_AUTH_SECRET%3A+run+%22openssl+rand+-base64+32%22+in+a+terminal+and+paste+the+result.+RESEND_API_KEY%3A+create+one+at+resend.com%2Fapi-keys.+CREDENTIAL_ENCRYPTION_KEYS%3A+run+echo+%221%3A%24%28openssl+rand+-base64+32%29%22+and+paste+the+result.+Everything+else+%28Google%2C+Slack%2C+GitHub%2C+Notion%2C+Stripe%29+is+optional%3A+add+it+in+Project+Settings+when+you+connect+that+service.&envLink=https%3A%2F%2Ftrypigeon.app%2Fdocs%2Fself-hosting%23environment-variables&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&demo-title=Pigeon&demo-description=The+open-source+shared+inbox%3A+Ami+sorts+and+drafts%2C+people+approve%2C+and+customers+hear+when+their+fix+ships.&demo-url=https%3A%2F%2Ftrypigeon.app&demo-image=https%3A%2F%2Ftrypigeon.app%2Fog.png)
+
+[Self-hosting](self-hosting.md) walks through the three values the button asks
+for and what to connect afterwards.
+
+## Or run it locally
+
+The rest of this guide takes you from a fresh clone to a running Pigeon,
+signed in to a demo workspace full of conversations. You won't need an
+account with any provider: locally, every third party (Gmail, Slack, Stripe,
+Notion, GitHub, email, and the AI model) runs as a scripted double.
 
 <!-- TODO(open-source): replace the manual database step with `pnpm dev:up`
 (a Neon development branch plus `vercel env pull`) once it exists. -->
@@ -69,7 +79,9 @@ pnpm dev
 Sign-in normally sends a magic link by email. Locally, the test sign-in route
 skips the inbox and signs you straight in as any address:
 
-<http://localhost:3000/api/dev/test-sign-in?email=wren.castellanos%40birdseed.example>
+```text
+http://localhost:3000/api/dev/test-sign-in?email=wren.castellanos%40birdseed.example
+```
 
 The seeded team, from the acceptance criteria:
 
@@ -129,16 +141,6 @@ flock landings, billing) are plain routes under `/api/cron/`. Set
 
 ```bash
 curl -X GET http://localhost:3000/api/cron/ami-dispatch -H "Authorization: Bearer $CRON_SECRET"
-```
-
-**Send yourself a customer email.** Set `EMAIL_INTAKE_WEBHOOK_SECRET` to any
-value in `.env.local`, restart, then sign and deliver a message to the intake
-webhook exactly as the real provider would:
-
-```bash
-pnpm tsx scripts/email/send-inbound.ts --base-url=http://localhost:3000 \
-  --from="Nell Abara <nell.abara@fieldnote.example>" --to=support@birdseed.example \
-  --subject="Charged twice" --body="I was charged twice this month."
 ```
 
 **Force a failure.** With `ALLOW_FAULT_SWITCHES=1`, `POST /api/dev/fault` arms

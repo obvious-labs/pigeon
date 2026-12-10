@@ -33,6 +33,7 @@
     "db:check": "drizzle-kit check",
     "docs:build": "tsx scripts/docs-build.ts",
     "docs:check": "pnpm docs:build && git diff --exit-code 'src/app/(site)/docs/_content.ts'",
+    "site:screens": "tsx scripts/site-screens.ts",
     "slack:probe": "tsx scripts/probe-slack-challenge.ts",
     "vercel:sync": "tsx scripts/vercel/sync.ts",
     "vercel:doctor": "tsx scripts/vercel/doctor.ts",

@@ -4,14 +4,104 @@
  * at the top when they ship. The page reads nothing else, so the changelog is
  * the same signed in or out and nobody can edit it from the app.
  */
+import type { ScreenView } from './_components/Screen';
+
+/** A part of the real interface that shows the change (see Screen). */
+interface ChangelogScreen {
+  src: string;
+  label: string;
+  view: ScreenView;
+  frameHeight?: number;
+}
+
 export interface ChangelogEntry {
   date: string;
   label: 'New' | 'Fixed';
   heading: string;
   text: string;
+  screen?: ChangelogScreen;
 }
 
 export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'Deploy your own Pigeon to Vercel in one click',
+    text: 'The Deploy with Vercel button clones Pigeon into your GitHub account, creates a Neon Postgres database, and runs the migrations in the build. It asks for three values and nothing else, and it fits the free Hobby plan: sends go out when a message arrives, and one daily cron catches up on the rest.',
+  },
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'Ami works without an AI key',
+    text: 'On Vercel, Ami reaches its model through the AI Gateway using the project’s own identity, so a fresh deployment sorts and drafts from the first message. Add your own gateway key any time to pick the model and lift the limits.',
+  },
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'Return flight leaves when the fix merges',
+    text: 'Link a flock to a GitHub issue and Pigeon watches for the pull request that fixes it. When it merges, the flock lands, everyone who reported the problem hears about it, and the issue gets one comment saying who was told.',
+    screen: {
+      src: '/site/ui/return-flight.html',
+      label:
+        'A flock’s linked GitHub issue, from Reported through Fix in review to Shipped when pull request 461 merged. Below it, Return flight: sent, all 14 people were told.',
+      view: { x: 882, y: 146, w: 380, h: 542 },
+    },
+  },
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'Drafts that know the customer’s billing',
+    text: 'With Stripe connected, Ami reads the customer’s real charges and subscription while it drafts, so a billing reply quotes the amount and the date instead of asking for them. A refund Ami proposes is made before the reply that mentions it goes out.',
+    screen: {
+      src: '/site/ui/inbox.html',
+      label:
+        'What Ami checked for a double charge: two $58.00 charges in Stripe, the refund policy in Notion, and the customer’s history. Below it, Ami’s draft reply with a refund, waiting for Approve and send.',
+      view: { x: 564, y: 296, w: 444, h: 672 },
+      frameHeight: 1200,
+    },
+  },
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'Answers from your Notion pages',
+    text: 'Connect Notion and Ami uses your synced pages as facts when it drafts a how-to reply, and the draft shows which page each answer came from.',
+    screen: {
+      src: '/site/ui/connector-notion.html',
+      label:
+        'The Notion connector: 142 pages synced, read only. Ami reads the pages you share with Pigeon, and Pigeon changes nothing in Notion.',
+      view: { x: 381, y: 194, w: 518, h: 411 },
+    },
+  },
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'Slack channels route to the right pigeonhole',
+    text: 'Connecting Slack now maps your workspace’s real channels, so a message in a customer channel lands in the inbox like any other conversation.',
+  },
+  {
+    date: '2026-12-10',
+    label: 'New',
+    heading: 'The docs are on the site',
+    text: 'Getting started, architecture, self-hosting and the connector guide now live at /docs, generated from the same files as the repository, with commands you can copy in one click.',
+  },
+  {
+    date: '2026-12-10',
+    label: 'Fixed',
+    heading: 'Every clock reads in your time zone',
+    text: 'Ami’s activity log and the flock charts showed times in the server’s zone. They now follow the zone of the person reading them.',
+  },
+  {
+    date: '2026-12-10',
+    label: 'Fixed',
+    heading: 'Chat visitors get an answer after a person steps in',
+    text: 'When a teammate replied in a chat and the visitor wrote back, the follow-up could sit unanswered. Ami now picks the thread back up, or holds it for the person, and says which.',
+    screen: {
+      src: '/site/ui/chat-widget.html',
+      label:
+        'The chat widget on a customer’s site. A visitor asks how to get started, Ami is writing, and Talk to a person is one tap away.',
+      view: { x: 864, y: 80, w: 400, h: 640 },
+    },
+  },
   // TODO(open-source): set this entry's date to the launch day.
   {
     date: '2026-12-09',
@@ -30,6 +120,12 @@ export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
     label: 'Fixed',
     heading: 'Each Needs a human row says why it stopped',
     text: 'When a conversation in the Needs a human queue shows a reason chip, the chip stays with its row instead of drifting onto the line below it.',
+    screen: {
+      src: '/site/ui/handoff.html',
+      label:
+        'The Needs a human queue. Each row carries the reason Ami stepped back: Contract question, Upset twice, Legal and security.',
+      view: { x: 232, y: 0, w: 320, h: 532 },
+    },
   },
   {
     date: '2026-12-08',
