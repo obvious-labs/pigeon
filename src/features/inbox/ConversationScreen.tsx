@@ -48,7 +48,7 @@ interface ConversationScreenData {
   assigneeName: string | null;
   /** "Snoozed until today, 5:00 PM", while the snooze lasts (W-17, CK-5). */
   snoozedChip: string | null;
-  /** "Promised a reply today", while the holding reply stands (W-35). */
+  /** "Promised a follow-up", while the holding reply stands (W-35, HR-1). */
   promisedChip: string | null;
   /** "Sent by Wren", once a human's reply went out (W-39). */
   sentByChip: string | null;
