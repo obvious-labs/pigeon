@@ -123,8 +123,8 @@ export function PigeonholeDialog({
         actions={
           // The dialog directive (Dec 10 2026, DESIGN-SYSTEM.md): cancel/
           // secondary left of the primary, which sits rightmost — its DOM
-          // order is its tab order (PR #228's pattern; see BUILD-NOTES.md's
-          // handback on this dialog).
+          // order is its tab order (PR #228's pattern, handed back from
+          // PR #184's dialog work).
           <>
             <Button tone="quiet" onClick={onClose}>
               Cancel
