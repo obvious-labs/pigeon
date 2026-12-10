@@ -13,14 +13,14 @@ afterEach(() => {
 });
 
 describe('flockLandingsConnectors', () => {
-  it('returns the emulated delivery connectors in emulated mode', () => {
+  it('returns the global Slack connector and the per-workspace Gmail builder in emulated mode', () => {
     mockedEnv.mockReturnValue({ appEnv: 'ci' } as ReturnType<typeof getEnv>);
 
     const wiring = flockLandingsConnectors({} as AnyDb);
 
     expect(wiring.githubConnectorForWorkspace).toBeInstanceOf(Function);
+    expect(wiring.gmailConnectorForWorkspace).toBeInstanceOf(Function);
     expect(wiring.delivery.slack).toBeDefined();
-    expect(wiring.delivery.email).toBeDefined();
   });
 
   it('builds no delivery Slack connector in production when none exists (decision 0008)', () => {
@@ -32,6 +32,5 @@ describe('flockLandingsConnectors', () => {
     const wiring = flockLandingsConnectors({} as AnyDb);
 
     expect(wiring.delivery.slack).toBeUndefined();
-    expect(wiring.delivery.email).toBeDefined();
   });
 });

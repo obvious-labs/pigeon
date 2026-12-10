@@ -55,3 +55,14 @@ What follows are the lessons that keep applying to this repo.
 - **Some runtimes' `FormData` constructor rejects entry iterables**
   (`new FormData([['k','v']])` throws) — build test form data with
   `new FormData()` plus `.set()`.
+- **A connector built "per workspace" must still check that the workspace
+  connected anything.** In emulated mode the scripted double answers every call,
+  so a builder that hands it out unconditionally makes "no Gmail connected"
+  untestable and the honest fallback unreachable. `gmailConnectorForWorkspace`
+  reads the connector row first and returns `undefined` when the workspace holds
+  no connected Gmail — in every mode — so callers fall to their next channel
+  instead of riding a connection that does not exist. Related: a sender address
+  invented from the workspace name (`support@<slug>.example`) is not a fallback,
+  it is a refusal wearing a costume — Resend rejects the domain outright. When a
+  fallback chain ends, end it: return "nothing sent," write no marker, and let
+  the next call try again.

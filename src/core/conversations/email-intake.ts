@@ -23,22 +23,10 @@ import {
   getOrganizationBySupportAddress,
   touchConversation,
 } from '@/data-access/email-intake';
-import { createEmailIntakeConnectorFor } from '@/integrations/email';
 import type { InboundEmailEvent } from '@/integrations/email/intake-types';
 import type { AmiModel } from '@/integrations/ami/types';
 import { answerOnArrival } from '@/core/ami/arrival';
 import { enforceIntakeHandoff } from './intake-handoff';
-
-/**
- * The slice of the environment the intake webhook reads: the adapter mode
- * selector and the intake signing secret. Structural so core stays free of
- * the env edge; the route passes its parsed env directly.
- */
-export type EmailIntakeEnv = {
-  appEnv: 'sandbox' | 'ci' | 'preview' | 'production';
-  emailIntakeWebhookSecret?: string;
-  resendApiKey?: string;
-};
 
 /** The subject a new conversation carries, minus the reply prefix. */
 export function subjectFromEmail(subject: string): string {
@@ -265,61 +253,4 @@ export async function intakeEmail(
     await answerOnArrival(db, { organizationId, conversationId }, ami);
   }
   return { ok: true, organizationId, conversationId, created };
-}
-
-/** What a verified (or refused) webhook delivery produced. The route maps each kind to a status. */
-export type EmailWebhookOutcome =
-  | { kind: 'secret_unconfigured' }
-  | { kind: 'unauthorized' }
-  | { kind: 'unrecognized' }
-  | { kind: 'ignored'; reason: 'unknown_recipient' | 'connector_not_connected' }
-  | {
-      kind: 'received';
-      organizationId: string;
-      conversationId: string;
-      created: boolean;
-    };
-
-/**
- * The edge's one core call (decision 0008): pick the adapter mode from the
- * environment, verify the delivery's signature through it, parse the event,
- * and file it. Routes stay thin — they read the body, call this, shape the
- * HTTP response — and never import the integrations layer themselves.
- *
- * When the adapter's body fetch fails (metadata-only payloads need one),
- * the error propagates: the provider retries a 500, which is the correct
- * answer to "the mail arrived but we could not read it".
- */
-export async function intakeEmailWebhook(
-  db: AnyDb,
-  env: EmailIntakeEnv,
-  headers: Headers,
-  rawBody: string,
-): Promise<EmailWebhookOutcome> {
-  const secret = env.emailIntakeWebhookSecret;
-  if (!secret) {
-    return { kind: 'secret_unconfigured' };
-  }
-  const connector = createEmailIntakeConnectorFor(env);
-
-  if (!connector.verifyEvent(headers, rawBody)) {
-    return { kind: 'unauthorized' };
-  }
-  const event = connector.parseEvent(rawBody);
-  if (!event) {
-    return { kind: 'unrecognized' };
-  }
-  if (event.body === '' && connector.fetchBody !== undefined) {
-    event.body = await connector.fetchBody(event);
-  }
-  const result = await intakeEmail(db, event);
-  if (!result.ok) {
-    return { kind: 'ignored', reason: result.reason };
-  }
-  return {
-    kind: 'received',
-    organizationId: result.organizationId,
-    conversationId: result.conversationId,
-    created: result.created,
-  };
 }
