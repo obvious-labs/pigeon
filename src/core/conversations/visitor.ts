@@ -731,12 +731,12 @@ export async function handVisitorToPerson(
   // thread an earlier empty handoff created has a row but no visitor
   // message, and the line must not claim to carry words that do not exist
   // (retest defect 8).
-  const visitorWroteWords = input.conversationId
-    ? (await listMessages(db, input.organizationId, conversationRow.id)).some(
-        (row) => row.direction === 'incoming',
-      )
-    : false;
-  // The handoff's message and its log line commit together or not at all.
+  const priorRows = input.conversationId
+    ? await listMessages(db, input.organizationId, conversationRow.id)
+    : [];
+  const visitorWroteWords = priorRows.some((row) => row.direction === 'incoming');
+  // The handoff's message, its note and its log line commit together or not at all.
+  const handoffLine = handoffChatLine(personName, visitorWroteWords);
   await db.transaction(async (tx) => {
     await addMessage(tx, {
       id: randomUUID(),
@@ -744,8 +744,35 @@ export async function handVisitorToPerson(
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
-      body: handoffChatLine(personName, visitorWroteWords),
+      body: handoffLine,
       sentByType: 'ami',
+      // W-3/AL-7: the tap's line is Ami's voice but not an answer — the
+      // same persisted marker the step-back writer stamps, so the queue
+      // row reads "Ami stepped back" and never mistakes this handoff for
+      // a send.
+      isHoldingReply: true,
+    });
+    // CK-4/A-13: the note rides the same transaction, its holding reply
+    // body paired with the line exactly — the body join the answered-alone
+    // counts read, so the promise is never counted as an answer Ami sent
+    // alone. The words follow the step-back writer's: a rule the visitor's
+    // own words tripped names itself; otherwise the note says who owes the
+    // reply. The facts carry the visitor's words when they wrote any —
+    // never claimed words on an empty handoff (retest defect 8).
+    const lastIncoming = priorRows.filter((row) => row.direction === 'incoming').at(-1);
+    const noteReason = handoffReasonFor({
+      subject: conversationRow.subject ?? '',
+      latestIncomingBody: lastIncoming?.body ?? null,
+    });
+    await upsertHandoffNote(tx, {
+      organizationId: input.organizationId,
+      conversationId: conversationRow.id,
+      theRule: noteReason
+        ? HANDOFF_RULE_WORDS
+        : 'The visitor asked for a person; a person owes the reply.',
+      theFacts: lastIncoming?.body ?? conversationRow.subject ?? '',
+      holdingReplySentAt: new Date(),
+      holdingReplyBody: handoffLine,
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,
