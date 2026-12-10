@@ -90,6 +90,17 @@ async function sortWithGateway(
         // about prices, contracts or legal matters belongs with a person,
         // wherever the model's confidence would otherwise put it.
         `${HANDOFF_RULE_WORDS}\n` +
+        // The rule above scopes what a person must answer, not every
+        // question (Dec 10 production test: "How do I connect Slack so my
+        // team gets pinged?" landed in the reserved hole at 96% — the
+        // unscoped rule read as a sort instruction). Without this line a
+        // plain product question drifts to the human queue.
+        'That rule decides where a person must answer; it does not make every ' +
+        'question an escalation. An ordinary how-to question about using the ' +
+        'product belongs where how-to questions are sorted, even if you know ' +
+        'the answer. The reserved human queue is only for messages a person ' +
+        'must answer: contracts, legal matters, an upset customer, or an ' +
+        'explicit request for a person.\n' +
         // CK-12: the settings panel promises "where it would land, and
         // why" — the reason is the why line's words, one sentence naming
         // what the message itself says.
