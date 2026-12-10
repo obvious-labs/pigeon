@@ -61,6 +61,17 @@
   font-size: 13px;
 }
 
+/* CK-14: the link to the makers' GitHub issue, quiet like the meta line. */
+.fb-note-issue {
+  align-self: center;
+  color: var(--text-meta);
+  font-size: 13px;
+}
+
+.fb-note-issue:hover {
+  color: var(--text-body);
+}
+
 @media (max-width: 799px) {
   .fb-page {
     padding: var(--space-5) var(--space-4) var(--space-8);

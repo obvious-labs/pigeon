@@ -5,6 +5,7 @@ import { Chip } from '@design/components/Chip';
 import { EmptyState } from '@design/components/EmptyState';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { createFeedbackNoteAction } from './new-note-action';
+import { NOTE_ISSUE_LINK_LABEL } from '@/core/feedback/copy';
 import {
   listTeamNotes,
   type FeedbackStatus,
@@ -40,6 +41,14 @@ function NoteCard({ note, now }: { note: FeedbackNoteView; now: Date }) {
           {note.authorName ?? 'A teammate'}, {formatWhen(note.createdAt, now)}
         </span>
         <Chip tone={STATUS_TONES[note.status]}>{note.statusLabel}</Chip>
+        {/* CK-14: once delivery landed, the note links to the makers'
+            GitHub issue, where its later status is visible; a delivery
+            failure leaves no link and never broke the submission. */}
+        {note.issueUrl ? (
+          <a className="fb-note-issue" href={note.issueUrl}>
+            {NOTE_ISSUE_LINK_LABEL}
+          </a>
+        ) : null}
       </div>
     </Card>
   );

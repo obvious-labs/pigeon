@@ -6,11 +6,11 @@
  * upsert stamps `lastSyncedAt` at write time, exactly as the moved helper
  * did; the state words are the row's own.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import type { ConnectorKind } from '@/core/shared/enums';
-import { chatWidgetSite, connector, slackChannel, user } from '@/db/schema';
+import { chatWidgetSite, connector, connectorVote, slackChannel, user } from '@/db/schema';
 import type { AnyDb } from './types';
 
 /** One connector row as the page draws it, with the connected person's name. */
@@ -243,4 +243,42 @@ export async function setConnectorStarterPrompts(
     .update(connector)
     .set({ starterPrompts: [...prompts] })
     .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, 'chat_widget')));
+}
+
+/**
+ * Connector votes (CK-3): the numbers the nest and the changelog display.
+ * Deliberately not organization-scoped — a vote is a person's demand for a
+ * connector, and the counts every screen shows are global. The unique index
+ * on (person, connector) makes a second vote by the same person a no-op.
+ */
+
+/** Cast the person's one vote for a nest connector; false when they had already voted. */
+export async function addConnectorVote(
+  db: AnyDb,
+  input: { personId: string; connectorKey: string },
+): Promise<boolean> {
+  const inserted = await db
+    .insert(connectorVote)
+    .values({ id: randomUUID(), connectorKey: input.connectorKey, personId: input.personId })
+    .onConflictDoNothing()
+    .returning();
+  return inserted.length > 0;
+}
+
+/** Global vote counts by nest connector key. */
+export async function countConnectorVotes(db: AnyDb): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ key: connectorVote.connectorKey, n: sql<number>`count(*)::int` })
+    .from(connectorVote)
+    .groupBy(connectorVote.connectorKey);
+  return Object.fromEntries(rows.map((row) => [row.key, row.n]));
+}
+
+/** The nest connector keys the person has voted for. */
+export async function listPersonConnectorVotes(db: AnyDb, personId: string): Promise<string[]> {
+  const rows = await db
+    .select({ key: connectorVote.connectorKey })
+    .from(connectorVote)
+    .where(eq(connectorVote.personId, personId));
+  return rows.map((row) => row.key);
 }

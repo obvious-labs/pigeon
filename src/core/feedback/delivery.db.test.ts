@@ -52,7 +52,10 @@ describe('feedback note delivery (woc_feedbackDeliv1)', () => {
     expect(double.slackPosts).toHaveLength(1);
 
     const issue = double.issues[0]!;
-    expect(issue.note.title).toBe('Let us snooze a whole flock, not just one conversation.');
+    // CK-14: the title is a short summary — who it is from, then the note.
+    expect(issue.note.title).toBe(
+      'Feedback from Bird Seed: Let us snooze a whole flock, not just one conversation.',
+    );
     expect(issue.body).toContain('Let us snooze a whole flock, not just one conversation.');
     expect(issue.body).toContain('Wren Castellanos');
     expect(issue.body).toContain('the Bird Seed workspace');

@@ -3,17 +3,24 @@ import { chipClass } from '@design/components/Chip';
 import { buttonClass } from '@design/components/Button';
 import { CHANGELOG_ENTRIES, changelogDate } from '../changelog-entries';
 import { DocPage } from '../_components/DocPage';
+import { getDb } from '@/db';
+import { loadNestLeaderLine } from '@/core/connectors/page';
 
 export const metadata: Metadata = {
   title: 'Pigeon changelog',
 };
+
+/** The vote counts the "Next up" line quotes are real (CK-3); a fresh read
+ * at most every five minutes keeps the public page cheap. */
+export const revalidate = 300;
 
 /**
  * The changelog, drawn from visit.html's site-changelog state, word for word
  * (P-4). The entries come from changelog-entries.ts, newest first; the page
  * is the same signed in or out and nothing here is editable from the app.
  */
-export default function ChangelogPage() {
+export default async function ChangelogPage() {
+  const nestLine = await loadNestLeaderLine(await getDb());
   return (
     <DocPage current="changelog">
       <section className="cl-section">
@@ -64,10 +71,7 @@ export default function ChangelogPage() {
           <div className="cl-panel-copy">
             <p className="cl-eyebrow-on-ink pg-t-eyebrow">Next up</p>
             <h2 className="cl-panel-heading">You decide what lands next.</h2>
-            <p className="cl-panel-line">
-              The Jira connector is ahead with 23 votes. Vote from the Connectors page in your
-              workspace.
-            </p>
+            <p className="cl-panel-line">{nestLine}</p>
           </div>
           <a className={buttonClass('primary', 'lg')} href="/#connectors">
             See what&apos;s in the nest
