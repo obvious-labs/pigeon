@@ -604,11 +604,15 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
 
     // No send before a person has replied.
     const emailDouble = createEmailDouble();
-    const quiet = await emailFallbackIfClosed(db, { email: emailDouble }, {
-      organizationId: orgId,
-      conversationId: state.conversationId,
-      visitorToken: 'visitor-token-1',
-    });
+    const quiet = await emailFallbackIfClosed(
+      db,
+      { email: emailDouble },
+      {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-1',
+      },
+    );
     expect(quiet.sent).toBe(false);
     expect(emailDouble.outbox).toHaveLength(0);
 
@@ -629,11 +633,15 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       sentByUserId: wrenId,
     });
 
-    const sent = await emailFallbackIfClosed(db, { email: emailDouble }, {
-      organizationId: orgId,
-      conversationId: state.conversationId,
-      visitorToken: 'visitor-token-1',
-    });
+    const sent = await emailFallbackIfClosed(
+      db,
+      { email: emailDouble },
+      {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-1',
+      },
+    );
     expect(sent.sent).toBe(true);
     expect(emailDouble.outbox).toHaveLength(1);
     const sent_email = must(emailDouble.outbox[0], 'sent email');
@@ -642,11 +650,15 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(sent_email.text).toContain('Fixed in the latest release');
 
     // pagehide can fire twice; the activity log holds the send.
-    const again = await emailFallbackIfClosed(db, { email: emailDouble }, {
-      organizationId: orgId,
-      conversationId: state.conversationId,
-      visitorToken: 'visitor-token-1',
-    });
+    const again = await emailFallbackIfClosed(
+      db,
+      { email: emailDouble },
+      {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-1',
+      },
+    );
     expect(again.sent).toBe(false);
     expect(emailDouble.outbox).toHaveLength(1);
   });
@@ -687,11 +699,15 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     // the send is threadless.
     const gmail = createGmailDouble({ supportAddress: 'support@birdseed.example' });
     const emailDouble = createEmailDouble();
-    const result = await emailFallbackIfClosed(db, { gmail, email: emailDouble }, {
-      organizationId: orgId,
-      conversationId: state.conversationId,
-      visitorToken: 'visitor-token-gmail',
-    });
+    const result = await emailFallbackIfClosed(
+      db,
+      { gmail, email: emailDouble },
+      {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-gmail',
+      },
+    );
 
     expect(result.sent).toBe(true);
     expect(emailDouble.outbox).toHaveLength(0);
@@ -738,16 +754,24 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     // them, and the loser reads the sent marker and stands down.
     const emailDouble = createEmailDouble();
     const [first, second] = await Promise.all([
-      emailFallbackIfClosed(db, { email: emailDouble }, {
-        organizationId: orgId,
-        conversationId: state.conversationId,
-        visitorToken: 'visitor-token-race',
-      }),
-      emailFallbackIfClosed(db, { email: emailDouble }, {
-        organizationId: orgId,
-        conversationId: state.conversationId,
-        visitorToken: 'visitor-token-race',
-      }),
+      emailFallbackIfClosed(
+        db,
+        { email: emailDouble },
+        {
+          organizationId: orgId,
+          conversationId: state.conversationId,
+          visitorToken: 'visitor-token-race',
+        },
+      ),
+      emailFallbackIfClosed(
+        db,
+        { email: emailDouble },
+        {
+          organizationId: orgId,
+          conversationId: state.conversationId,
+          visitorToken: 'visitor-token-race',
+        },
+      ),
     ]);
     const sends = Number(first.sent) + Number(second.sent);
     expect(sends).toBe(1);
@@ -772,11 +796,15 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       sentByUserId: wrenId,
     });
     const emailDouble = createEmailDouble();
-    const result = await emailFallbackIfClosed(db, { email: emailDouble }, {
-      organizationId: orgId,
-      conversationId: state.conversationId,
-      visitorToken: 'visitor-token-1',
-    });
+    const result = await emailFallbackIfClosed(
+      db,
+      { email: emailDouble },
+      {
+        organizationId: orgId,
+        conversationId: state.conversationId,
+        visitorToken: 'visitor-token-1',
+      },
+    );
     expect(result.sent).toBe(false);
     expect(emailDouble.outbox).toHaveLength(0);
   });

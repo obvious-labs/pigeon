@@ -20,11 +20,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const outcome = await emailFallbackIfClosed(getDb(), {}, {
-      organizationId: auth.organizationId,
-      conversationId: body.conversationId,
-      visitorToken: body.visitorToken,
-    });
+    const outcome = await emailFallbackIfClosed(
+      getDb(),
+      {},
+      {
+        organizationId: auth.organizationId,
+        conversationId: body.conversationId,
+        visitorToken: body.visitorToken,
+      },
+    );
     return Response.json(outcome, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof VisitorChatNotFoundError) {

@@ -11,10 +11,9 @@
  */
 import { getEnv } from '@/env';
 import { AdapterNotImplementedError } from '../errors';
-import { resolveAdapterMode, type AdapterMode } from '../modes';
+import type { AdapterMode } from '../modes';
 import { createEmailDouble } from '@/emulated/email-double';
 import { createResendEmailConnector } from './resend';
-import type { Env } from '@/env';
 import type { EmailConnector } from './types';
 
 export type { EmailConnector } from './types';

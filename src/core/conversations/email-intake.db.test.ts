@@ -8,12 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { eq } from 'drizzle-orm';
 
-import {
-  intakeEmail,
-  isUniqueViolation,
-  subjectFromEmail,
-  senderName,
-} from './email-intake';
+import { intakeEmail, isUniqueViolation, subjectFromEmail, senderName } from './email-intake';
 import { createEmailIntakeMessage } from '@/data-access/email-intake';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { approveDraftForSend } from '@/core/ami/send';

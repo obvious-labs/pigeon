@@ -32,16 +32,20 @@ export async function sendFlockUpdateAction(
   // workspace context deliberately does not carry.
   const { user } = await requireAuthSession();
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  const result = await sendFlockUpdate(db, async (_db, organizationId) => ({
-    gmail: await gmailConnectorForWorkspace(db, organizationId),
-    ...flockLiveConnectors().delivery,
-  }), {
-    organizationId,
-    flockId: parsed.data.flockId,
-    senderId: userId,
-    senderName: user.name ?? 'A teammate',
-    body: parsed.data.body,
-  });
+  const result = await sendFlockUpdate(
+    db,
+    async (_db, organizationId) => ({
+      gmail: await gmailConnectorForWorkspace(db, organizationId),
+      ...flockLiveConnectors().delivery,
+    }),
+    {
+      organizationId,
+      flockId: parsed.data.flockId,
+      senderId: userId,
+      senderName: user.name ?? 'A teammate',
+      body: parsed.data.body,
+    },
+  );
   if (!result.ok) {
     return actionFail('That flock is no longer in the air.');
   }

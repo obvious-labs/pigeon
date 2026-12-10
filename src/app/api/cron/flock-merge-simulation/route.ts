@@ -23,10 +23,14 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Send JSON with a flockId.' }, { status: 400 });
   }
   const { delivery } = flockLiveConnectors();
-  const result = await simulateFlockMerge(getDb(), async (_db, organizationId) => ({
-    gmail: await gmailConnectorForWorkspace(getDb(), organizationId),
-    ...(delivery.slack ? { slack: delivery.slack } : {}),
-  }), { flockId: body.flockId });
+  const result = await simulateFlockMerge(
+    getDb(),
+    async (_db, organizationId) => ({
+      gmail: await gmailConnectorForWorkspace(getDb(), organizationId),
+      ...(delivery.slack ? { slack: delivery.slack } : {}),
+    }),
+    { flockId: body.flockId },
+  );
   if (!result.ok) {
     return Response.json({ error: result.reason }, { status: 404 });
   }

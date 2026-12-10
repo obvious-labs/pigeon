@@ -147,7 +147,7 @@ export {
   checkAllFlockLandings,
   simulateFlockMerge,
 } from './landings';
-export type { FlockDeliveryConnectors, FlockDeliveryProvider } from './landings';
+export type { FlockDeliveryConnectors } from './landings';
 export {
   raiseHunch,
   clusterHunches,

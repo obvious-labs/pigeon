@@ -21,13 +21,17 @@ export async function retryMissedNotesAction(
 ): Promise<ActionResult<{ sent: number; failed: number }>> {
   if (!z.string().min(1).safeParse(flockId).success) return actionInputFail();
   const { db, organizationId } = await requireWorkspaceContext();
-  const result = await retryMissedReturnFlightNotes(db, async (_db, organizationId) => ({
-    gmail: await gmailConnectorForWorkspace(db, organizationId),
-    ...flockLiveConnectors().delivery,
-  }), {
-    organizationId,
-    flockId,
-  });
+  const result = await retryMissedReturnFlightNotes(
+    db,
+    async (_db, organizationId) => ({
+      gmail: await gmailConnectorForWorkspace(db, organizationId),
+      ...flockLiveConnectors().delivery,
+    }),
+    {
+      organizationId,
+      flockId,
+    },
+  );
   if (!result.ok) {
     return actionFail('The retry could not run. No second note was sent. Try again.');
   }
