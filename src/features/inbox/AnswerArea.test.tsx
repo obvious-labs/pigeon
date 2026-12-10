@@ -319,22 +319,25 @@ describe('the Draft only draft card', () => {
     expect(html).not.toContain('Approve and send');
   });
 
-  it('carries Ami’s draft text into the taken-over composer — a take-over never erases it', () => {
-    // The live finding: the taken card rendered a Composer with no
-    // defaultValue, so the draft text vanished from the screen.
+  it('opens the taken-over composer EMPTY — the take-over never writes Ami’s words under Wren’s name (W-27, the Dec 10 dogfood walk, defect 2)', () => {
+    // The Dec 10 dogfood walk (defect 2) found the composer prefilled with the draft text; the
+    // criterion (W-27) and the answer prototype (inbox-take-over) draw an
+    // empty composer: "Your reply to Nell", "Sends from Wren, not from
+    // Ami.", with nothing in it.
     const takenCard: AnswerAreaProps['card'] = {
       kind: 'taken',
       line: 'You took this one. Ami’s draft is set aside.',
       composer: {
         label: 'Your reply to Nell',
         note: 'Sends from Wren, not from Ami.',
-        body: 'Hi there! The difference is in how much Ami does on its own.',
+        body: '',
       },
     };
     const html = renderToStaticMarkup(
       <AnswerArea {...base} handoff={false} loopIn={null} card={takenCard} paused={false} />,
     );
-    expect(html).toContain('Hi there! The difference is in how much Ami does on its own.');
+    expect(html).toContain('<textarea');
+    expect(html).not.toContain('Hi there! The difference is in how much Ami does on its own.');
   });
 });
 

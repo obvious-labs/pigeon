@@ -287,7 +287,10 @@ export async function failStaleSendingDrafts(
   return rows.length;
 }
 
-/** Ami steps back: the person owns the conversation (W-27). */
+/** Ami steps back: the person owns the conversation (W-27). A failed draft
+ * steps aside too (the Dec 10 dogfood walk, defect 1): a person taking over a failed send must
+ * get the control's promised outcome — the draft set aside, a fresh composer
+ * — never a silent success with nothing changed. */
 export async function setDraftAside(
   db: AnyDb,
   input: { organizationId: string; draftId: string },
@@ -298,7 +301,11 @@ export async function setDraftAside(
     .where(
       and(
         eq(amiDraft.id, input.draftId),
-        or(eq(amiDraft.status, 'draft'), eq(amiDraft.status, 'pending_send')),
+        or(
+          eq(amiDraft.status, 'draft'),
+          eq(amiDraft.status, 'pending_send'),
+          eq(amiDraft.status, 'failed'),
+        ),
         // The draft table carries no organization column; scope through the
         // conversation's workspace so a foreign draft id does nothing.
         inArray(amiDraft.conversationId, conversationsInOrganization(db, input.organizationId)),

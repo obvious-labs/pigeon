@@ -79,6 +79,7 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
           { href: '#connectors', label: 'Connectors' },
           { href: '#open-source', label: 'Open source' },
           { href: '#pricing', label: 'Pricing' },
+          { href: '#questions', label: 'Questions' },
           { href: '/changelog', label: 'Changelog' },
           { href: GITHUB_URL, label: 'GitHub' },
         ]

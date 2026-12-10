@@ -273,7 +273,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     // double's no-thread refusal.
     externalThreadId: 'thread-dark-mode',
     draft: {
-      body: "Hi Nell, you're right, and I'm sorry about that. A payment retry on November 3rd charged your card a second time even though the first had gone through. I've refunded the duplicate $58.00, and it should reach your card in 3 to 5 business days. Nothing else on your account has changed.",
+      body: 'Hi Nell, you’re right, and I’m sorry about that. A payment retry on November 3rd charged your card a second time even though the first had gone through. I’ve refunded the duplicate $58.00, and it should reach your card in 3 to 5 business days. Nothing else on your account has changed.',
       refundCents: 5800,
     },
   },
@@ -286,7 +286,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     at: '2026-12-08T10:02:00Z',
     conf: 97,
     draft: {
-      body: "Hi Anders, I've reissued the October invoice with your VAT ID and sent it to your billing address, so your accountant has a copy that shows it. Your next invoice will carry the number automatically. Write back if anything else is missing.",
+      body: 'Hi Anders, I’ve reissued the October invoice with your VAT ID and sent it to your billing address, so your accountant has a copy that shows it. Your next invoice will carry the number automatically. Write back if anything else is missing.',
     },
   },
   {
@@ -311,7 +311,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T09:17:00Z',
       body: REPLY(
         'Yusuf',
-        "done. Receipts now go to your finance address, and I've resent this month's receipt there. Nothing else on the account has changed.",
+        'done. Receipts now go to your finance address, and I’ve resent this month’s receipt there. Nothing else on the account has changed.',
       ),
     },
   },
@@ -347,7 +347,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-11-30T09:06:00Z',
       body: REPLY(
         'Katya',
-        "the seat is off the plan and your next invoice drops by $29.00. The seat's data stays, so nothing your teammate worked on is lost.",
+        'the seat is off the plan and your next invoice drops by $29.00. The seat’s data stays, so nothing your teammate worked on is lost.',
       ),
     },
   },
@@ -391,7 +391,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     hole: 'feature_request',
     name: 'Ines Okafor',
     subject: 'A budget alert on projects',
-    body: "I'd love an alert when a project reaches 80 percent of its budget.",
+    body: 'I’d love an alert when a project reaches 80 percent of its budget.',
     at: '2026-12-08T09:40:00Z',
     conf: 92,
     reply: {
@@ -399,7 +399,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T09:41:00Z',
       body: REPLY(
         'Ines',
-        "added to the feature request board with your description. I'll write to you here when it ships.",
+        'added to the feature request board with your description. I’ll write to you here when it ships.',
       ),
     },
   },
@@ -416,7 +416,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T08:56:00Z',
       body: REPLY(
         'Alba',
-        "there is no Zapier connection yet. I've noted your vote for one, and I'll write here the moment it exists.",
+        'there is no Zapier connection yet. I’ve noted your vote for one, and I’ll write here the moment it exists.',
       ),
     },
   },
@@ -433,7 +433,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T08:11:00Z',
       body: REPLY(
         'Ravi',
-        "the report you described is on the feature board. I'll let you know here when it ships.",
+        'the report you described is on the feature board. I’ll let you know here when it ships.',
       ),
     },
   },
@@ -450,7 +450,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T07:31:00Z',
       body: REPLY(
         'Cedric',
-        "not yet. Recurring invoices are on the feature board with your vote, and I'll write here when it lands.",
+        'not yet. Recurring invoices are on the feature board with your vote, and I’ll write here when it lands.',
       ),
     },
   },
@@ -467,7 +467,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T06:06:00Z',
       body: REPLY(
         'Linnea',
-        "Jira is coming but is not connected yet. Your vote is noted on the Connectors page, and I'll write here when it arrives.",
+        'Jira is coming but is not connected yet. Your vote is noted on the Connectors page, and I’ll write here when it arrives.',
       ),
     },
   },
@@ -484,7 +484,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T06:51:00Z',
       body: REPLY(
         'Bastien',
-        "text message reminders are not built yet. I've added your vote to the feature board and will write here when it ships.",
+        'text message reminders are not built yet. I’ve added your vote to the feature board and will write here when it ships.',
       ),
     },
   },
@@ -501,7 +501,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-07T14:21:00Z',
       body: REPLY(
         'Cosima',
-        "manager approvals are not built yet. Your request is on the feature board, and I'll write here when it ships.",
+        'manager approvals are not built yet. Your request is on the feature board, and I’ll write here when it ships.',
       ),
     },
   },
@@ -571,7 +571,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T10:03:00Z',
       body: REPLY(
         'Chidi',
-        "on the sign-in page choose Forgot your password and we'll email you a link. It works for 15 minutes.",
+        'on the sign-in page choose Forgot your password and we’ll email you a link. It works for 15 minutes.',
       ),
     },
   },
@@ -622,7 +622,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T09:31:00Z',
       body: REPLY(
         'Fabio',
-        "open the report, choose Share, and pick the client's email. They get a read-only link that needs no account.",
+        'open the report, choose Share, and pick the client’s email. They get a read-only link that needs no account.',
       ),
     },
   },
@@ -639,7 +639,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T09:30:00Z',
       body: REPLY(
         'Naomi',
-        "your exports go to the Downloads folder on your computer. The Downloads page in Bird Seed also lists every export you've made.",
+        'your exports go to the Downloads folder on your computer. The Downloads page in Bird Seed also lists every export you’ve made.',
       ),
     },
   },
@@ -843,7 +843,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T05:59:00Z',
       body: REPLY(
         'Bryn',
-        "open your account menu, choose Profile, and type the new address. We'll email it once to confirm it's yours.",
+        'open your account menu, choose Profile, and type the new address. We’ll email it once to confirm it’s yours.',
       ),
     },
   },
@@ -857,7 +857,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     at: '2026-12-08T09:40:00Z',
     conf: 91,
     draft: {
-      body: "Hi Lior, sorry about that. Pasting images into the new editor fails, and a fix is in review. Until it ships, use the paper clip button to attach the logo instead. I'll write here the moment the fix is live.",
+      body: 'Hi Lior, sorry about that. Pasting images into the new editor fails, and a fix is in review. Until it ships, use the paper clip button to attach the logo instead. I’ll write here the moment the fix is live.',
     },
   },
   {
@@ -869,7 +869,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     at: '2026-12-08T09:05:00Z',
     conf: 90,
     draft: {
-      body: "Hi Zane, thanks for the report. Image paste is broken in the new editor, and the fix is in review now. Until it ships, the paper clip button still attaches images. I'll write here when it's fixed.",
+      body: 'Hi Zane, thanks for the report. Image paste is broken in the new editor, and the fix is in review now. Until it ships, the paper clip button still attaches images. I’ll write here when it’s fixed.',
     },
   },
   {
@@ -881,19 +881,19 @@ export const CONVERSATIONS: ConversationSpec[] = [
     at: '2026-12-08T08:15:00Z',
     conf: 92,
     draft: {
-      body: "Hi Perrin, that's the same editor paste bug several teams have hit. A fix is in review. Until it ships, please attach the screenshot with the paper clip button. I'll write here when the fix is live.",
+      body: 'Hi Perrin, that’s the same editor paste bug several teams have hit. A fix is in review. Until it ships, please attach the screenshot with the paper clip button. I’ll write here when the fix is live.',
     },
   },
   {
     id: 'cnv-eero-paste-invoices',
     hole: 'bug',
     name: 'Eero Salazar',
-    subject: "Can't paste images into invoices",
-    body: "Can't paste images into invoices",
+    subject: 'Can’t paste images into invoices',
+    body: 'Can’t paste images into invoices',
     at: '2026-12-08T07:20:00Z',
     conf: 89,
     draft: {
-      body: "Hi Eero, sorry about that. Pasting images into invoices is broken in the new editor and a fix is in review. The paper clip button still works in the meantime. I'll write here the moment it's fixed.",
+      body: 'Hi Eero, sorry about that. Pasting images into invoices is broken in the new editor and a fix is in review. The paper clip button still works in the meantime. I’ll write here the moment it’s fixed.',
     },
   },
   {
@@ -920,7 +920,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     hole: 'urgent',
     name: 'Chidi Nakagawa',
     subject: 'Timesheets vanished after the sync',
-    body: "All of last week's timesheets are gone after the overnight sync. This is urgent, we invoice today.",
+    body: 'All of last week’s timesheets are gone after the overnight sync. This is urgent, we invoice today.',
     at: '2026-12-08T09:33:00Z',
     conf: 88,
   },
@@ -947,7 +947,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T10:11:00Z',
       body: REPLY(
         'Edda',
-        "thank you, that made the team's morning. I've shared it in our wins channel.",
+        'thank you, that made the team’s morning. I’ve shared it in our wins channel.',
       ),
     },
   },
@@ -962,21 +962,21 @@ export const CONVERSATIONS: ConversationSpec[] = [
     reply: {
       by: 'ami',
       at: '2026-12-08T09:21:00Z',
-      body: REPLY('Luz', "thank you kindly. I've shared your note with the whole team."),
+      body: REPLY('Luz', 'thank you kindly. I’ve shared your note with the whole team.'),
     },
   },
   {
     id: 'cnv-agnes-best-timesheets',
     hole: 'kind_words',
     name: 'Agnes Okonkwo',
-    subject: "Best timesheets I've used",
-    body: "This is the best timesheet tool I've used in ten years of freelancing.",
+    subject: 'Best timesheets I’ve used',
+    body: 'This is the best timesheet tool I’ve used in ten years of freelancing.',
     at: '2026-12-08T08:40:00Z',
     conf: 94,
     reply: {
       by: 'ami',
       at: '2026-12-08T08:41:00Z',
-      body: REPLY('Agnes', "what a note to wake up to, thank you. I've shared it with the team."),
+      body: REPLY('Agnes', 'what a note to wake up to, thank you. I’ve shared it with the team.'),
     },
   },
   {
@@ -990,7 +990,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     reply: {
       by: 'ami',
       at: '2026-12-08T08:01:00Z',
-      body: REPLY('Elodie', "glad it's all working. Thanks for writing back to say so."),
+      body: REPLY('Elodie', 'glad it’s all working. Thanks for writing back to say so.'),
     },
   },
   {
@@ -1004,7 +1004,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     reply: {
       by: 'ami',
       at: '2026-12-08T07:16:00Z',
-      body: REPLY('Hallie', "congratulations on the launch. I've shared your note with the team."),
+      body: REPLY('Hallie', 'congratulations on the launch. I’ve shared your note with the team.'),
     },
   },
   // --- Needs a human: 3, with Ami's handoff notes (W-34 to W-36) -------------
@@ -1019,7 +1019,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
     since: '2025-01-01',
     renews: '2026-12-01',
     subject: 'Changing our renewal terms',
-    body: "Hi, our renewal is coming up on December 1st. Before we sign again we'd like to talk about a two-year term, and whether the contract can include a clause about where our data is stored. Who should I speak to?",
+    body: 'Hi, our renewal is coming up on December 1st. Before we sign again we’d like to talk about a two-year term, and whether the contract can include a clause about where our data is stored. Who should I speak to?',
     at: '2026-12-08T10:05:00Z',
     conf: 89,
     // W-39: the emulated send rides the Gmail double's scripted inbox.
@@ -1034,7 +1034,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
         'Data storage clauses are part of the Agency plan. Marisol handled the last two-year deal in September.',
       holdingAt: '2026-12-08T10:06:00Z',
       holdingBody:
-        "Hi Viktor, thanks for raising this ahead of the renewal. Contract terms are handled personally by our team, so I've passed this to Wren with everything you've said. You'll hear from her today.",
+        'Hi Viktor, thanks for raising this ahead of the renewal. Contract terms are handled personally by our team, so I’ve passed this to Wren with everything you’ve said. You’ll hear from her today.',
     },
   },
   {
@@ -1057,7 +1057,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       // ask-for-a-person path (Viktor) sends, naming who will answer.
       holdingAt: '2026-12-08T09:23:00Z',
       holdingBody:
-        "Hi Paola, I'm sorry our first reply never reached you. I've passed your data deletion request to Wren, who will write back to you today.",
+        'Hi Paola, I’m sorry our first reply never reached you. I’ve passed your data deletion request to Wren, who will write back to you today.',
     },
   },
   {
@@ -1080,7 +1080,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       // holds the customer with a reply that names who will follow up.
       holdingAt: '2026-12-07T13:11:00Z',
       holdingBody:
-        "Hi Emeka, thanks for sending the questionnaire. Security forms are handled personally by our team, so I've passed this to Wren with everything you've attached. You'll hear from her today.",
+        'Hi Emeka, thanks for sending the questionnaire. Security forms are handled personally by our team, so I’ve passed this to Wren with everything you’ve attached. You’ll hear from her today.',
     },
   },
   // --- Done, sent by Wren (the Done filter, W-14) ----------------------------
@@ -1098,7 +1098,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T08:30:00Z',
       body: REPLY(
         'Otti',
-        "I'm sorry to hear it. I've cancelled the plan and refunded the year in full; the money reaches your card in 3 to 5 business days.",
+        'I’m sorry to hear it. I’ve cancelled the plan and refunded the year in full; the money reaches your card in 3 to 5 business days.',
       ),
     },
   },
@@ -1116,7 +1116,7 @@ export const CONVERSATIONS: ConversationSpec[] = [
       at: '2026-12-08T07:50:00Z',
       body: REPLY(
         'Calla',
-        "I've answered your lawyer's question by email and copied you. Anything further, they can reach me directly.",
+        'I’ve answered your lawyer’s question by email and copied you. Anything further, they can reach me directly.',
       ),
     },
   },
@@ -1162,7 +1162,7 @@ export const FLOCKS = [
     quotedMembers: [
       { name: 'Maria Vega', body: 'Export button does nothing??' },
       { name: 'Tobias Lindqvist', body: 'CSV download broken on my Mac' },
-      { name: 'Aiko Tanaka', body: "Can't export since yesterday" },
+      { name: 'Aiko Tanaka', body: 'Can’t export since yesterday' },
     ],
     memberCount: 41,
     // The prototype's flock screen draws "29 teams" beside 41 people

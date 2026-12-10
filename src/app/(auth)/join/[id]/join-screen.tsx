@@ -82,7 +82,7 @@ export function JoinScreen({
               <p className="sign-in-line">
                 It was sent to {email}. Sign in as {email} to join
                 {inviterName
-                  ? ` — ask ${inviterName} to send it again if the address is wrong.`
+                  ? `, and ask ${inviterName} to send it again if the address is wrong.`
                   : '.'}
               </p>
             </div>

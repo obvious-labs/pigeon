@@ -8,6 +8,7 @@ import { AdapterNotImplementedError } from '../errors';
 import { fetchWithDeadline } from '../deadline';
 import { getVercelOidcToken } from '@vercel/oidc';
 import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
+import { DEFAULT_GATEWAY_MODEL } from '@/core/shared/gateway-model';
 import type { AdapterMode } from '../modes';
 import type {
   AmiModel,
@@ -46,8 +47,8 @@ const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
  * The model id used when AI_GATEWAY_MODEL is unset (D-07). A chat
  * model from the gateway's catalog, read from https://ai-gateway.vercel.sh/v1/models
  * in December 2026; the hosted deployment pins its own id explicitly.
+ * Owned by gateway-model.ts, which maps ids to the site's public names.
  */
-const DEFAULT_GATEWAY_MODEL = 'openai/gpt-4.1-mini';
 
 /**
  * The gateway call deadline (the /onboarding 504, T7, 2026-12-08): a hung
@@ -174,7 +175,7 @@ export function stripDashes(text: string): string {
  * back to you". A person approves and sends that draft under their own
  * name, and nothing tracks a promise written into it — no chip, no
  * reminder, no assignment. The tracked-promise machinery (the holding
- * line's "a person will follow up" and its "Promised a follow-up" chip)
+ * line's "a person will follow up" and its "Promised a reply today" chip)
  * is for Ami's own holding replies, not drafts, and stays untouched. The
  * rule rides the draft prompt only: sorting decides where a message goes,
  * and the rule says nothing about that. gateway.test.ts pins the words.
