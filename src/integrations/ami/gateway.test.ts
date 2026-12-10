@@ -247,7 +247,7 @@ describe('the handoff rule and drafting honesty words', () => {
 });
 
 /**
- * The draft-side W-29 scoping carve-out (SR-2, OD-17-A): the live-fact
+ * The draft-side W-29 scoping carve-out (SR-2): the live-fact
  * billing fix. The bare handoff rule deferred every billing question even
  * with the customer's own charges, subscriptions and invoices in the Facts;
  * this pin holds the carve-out sentence word for word, proves it rides the

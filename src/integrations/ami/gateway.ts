@@ -267,7 +267,7 @@ function visitorKnowledgeWords(facts: string[]): string {
 }
 
 /**
- * The draft-side W-29 scoping carve-out (SR-2, OD-17-A): the bare handoff
+ * The draft-side W-29 scoping carve-out (SR-2, the live-fact billing fix): the bare handoff
  * rule read "questions about prices" as covering the customer's own billing
  * facts, so the model deferred every billing question to a person even with
  * the live Stripe snapshot sitting in its Facts (checker v2's probe: 15 live
@@ -462,7 +462,7 @@ async function draftWithGateway(
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
         `${HANDOFF_RULE_WORDS}\n` +
-        // SR-2 (OD-17-A): the scoping carve-out. Sits between the rule and
+        // SR-2 (the live-fact billing fix): the scoping carve-out. Sits between the rule and
         // the honesty words so the model reads the scope before it reaches
         // the deferral template. Common code: both framings get it.
         `${DRAFT_HANDOFF_SCOPE_WORDS}\n` +
