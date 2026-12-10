@@ -30,21 +30,3 @@ export interface InboundEmailEvent {
   threadId?: string;
   receivedAt: string;
 }
-
-/**
- * The webhook the route calls: verify an event's signature, then apply
- * it. Verification is the adapter's job, not the route's, so a caller
- * cannot skip it by reaching for a different edge.
- */
-export interface EmailIntakeConnector {
-  /** True when the event's signature verifies against the secret. */
-  verifyEvent(headers: Headers, rawBody: string): boolean;
-  /** The event the raw body carries, once verified. */
-  parseEvent(rawBody: string): InboundEmailEvent | null;
-  /**
-   * The body for a metadata-only event (the real provider's payloads),
-   * fetched from the provider with the event's own ids. Emulated mode
-   * omits it — its sender carries the body inline.
-   */
-  fetchBody?(event: InboundEmailEvent): Promise<string>;
-}

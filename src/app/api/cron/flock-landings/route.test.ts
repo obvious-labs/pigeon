@@ -30,10 +30,11 @@ afterEach(() => {
 });
 
 describe('GET /api/cron/flock-landings', () => {
-  it('runs the sweep with the per-workspace GitHub builder', async () => {
+  it('runs the sweep with the per-workspace GitHub and Gmail builders', async () => {
     const github = createGithubDouble();
     mockedConnectors.mockReturnValue({
       githubConnectorForWorkspace: vi.fn().mockResolvedValue(github),
+      gmailConnectorForWorkspace: vi.fn().mockResolvedValue(undefined),
       delivery: {},
     });
     mockedCheck.mockResolvedValue({ landed: ['flock-1'], notes: 2, failed: 0 });
@@ -41,7 +42,7 @@ describe('GET /api/cron/flock-landings', () => {
     const response = await GET(cronRequest());
 
     expect(response.status).toBe(200);
-    expect(mockedCheck).toHaveBeenCalledWith(getDb(), expect.any(Function), {});
+    expect(mockedCheck).toHaveBeenCalledWith(getDb(), expect.any(Function), expect.any(Function));
     await expect(response.json()).resolves.toEqual({
       landed: ['flock-1'],
       notes: 2,
@@ -52,6 +53,7 @@ describe('GET /api/cron/flock-landings', () => {
   it('still runs the sweep when a workspace has no GitHub connector', async () => {
     mockedConnectors.mockReturnValue({
       githubConnectorForWorkspace: vi.fn().mockResolvedValue(null),
+      gmailConnectorForWorkspace: vi.fn().mockResolvedValue(undefined),
       delivery: {},
     });
     mockedCheck.mockResolvedValue({ landed: [], notes: 0, failed: 0 });

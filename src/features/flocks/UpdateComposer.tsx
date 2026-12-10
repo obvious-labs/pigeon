@@ -7,7 +7,7 @@ import { Field } from '@design/components/Field';
 import {
   SAID_SO_FAR_EXPLAINER,
   WRITE_UPDATE_LABEL,
-  updateSentNotice,
+  updateResultWords,
 } from '../../core/flocks/copy';
 import type { ActionResult } from '@/core/shared/action-result';
 
@@ -43,11 +43,7 @@ export function UpdateComposer({
     }
     setBody('');
     setOpen(false);
-    setNotice(
-      result.data.failed > 0
-        ? `${updateSentNotice(result.data.sent)} ${result.data.failed} notes weren't delivered.`
-        : updateSentNotice(result.data.sent),
-    );
+    setNotice(updateResultWords(result.data.sent, result.data.failed));
   }
 
   if (!open) {

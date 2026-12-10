@@ -26,6 +26,13 @@ What follows are the lessons that keep applying to this repo.
   crosses `/`, so `@/core/*` bans nested paths; negation inside one group object
   (`['@/core/*', '!@/core/shared/**']`) carves out exceptions; extglobs
   (`@/core/!(shared)*`) silently match nothing.
+- **A person-directed action must not borrow the intake pipeline's verdict
+  steps.** "Ask Ami for a starting point" ran the full answer pipeline and
+  re-sorted the conversation it was asked about (95% → 78%); gate sort,
+  re-route and counter side effects behind the mode, and persist the
+  distinction a row renderer needs at the write site (the holding line rides
+  `message.is_holding_reply`, so the queue can say "Ami stepped back" instead
+  of "Sent by Ami").
 - **Verification mechanisms (test sign-in, clock override, fault switches) are
   off-production only**, with stated boundaries the deploy-parity check proves
   (decision 0010).
@@ -55,3 +62,30 @@ What follows are the lessons that keep applying to this repo.
 - **Some runtimes' `FormData` constructor rejects entry iterables**
   (`new FormData([['k','v']])` throws) — build test form data with
   `new FormData()` plus `.set()`.
+- **A connector built "per workspace" must still check that the workspace
+  connected anything.** In emulated mode the scripted double answers every call,
+  so a builder that hands it out unconditionally makes "no Gmail connected"
+  untestable and the honest fallback unreachable. `gmailConnectorForWorkspace`
+  reads the connector row first and returns `undefined` when the workspace holds
+  no connected Gmail — in every mode — so callers fall to their next channel
+  instead of riding a connection that does not exist. Related: a sender address
+  invented from the workspace name (`support@<slug>.example`) is not a fallback,
+  it is a refusal wearing a costume — Resend rejects the domain outright. When a
+  fallback chain ends, end it: return "nothing sent," write no marker, and let
+  the next call try again.
+- **A failure sentence is never allowed to quote the machine (woc_er7 · todo_73XtgkNm).**
+  The reply-send alert led with whatever the provider adapter returned — the checker caught
+  "Gmail has no thread 0dffa1e2-…" on screen. `notSentWords` now refuses any reason
+  carrying an internal id and falls back to the designed sentence; and a record line that
+  reports a count must know whether that count is zero: `flockUpdateLine` said "Sent to
+  all 0" for a failed update because the same line template serves every tally. Copy that
+  counts things needs its zero case worded separately — the honest failure words
+  (`UPDATE_NOT_SENT_WORDS`) and the count words are not two tones of one message, they are
+  two messages.
+- **A reference selector that assumes a different nesting is dead code, not a
+  safety net.** The sweep's missing list padding (D-4) traced to the reference's
+  `.pg-shell-main:has(.pg-inbox) > .pg-queue` rule never matching production's
+  `.pg-inbox > .pg-inbox-list > .pg-queue` nesting, with a local `padding: 0`
+  override masking the miss. Port the rule to the real nesting (scope
+  desktop/phone explicitly), then pin the nesting-to-rule contract in a static
+  CSS test, so the next restructure cannot silently strand a reference rule.

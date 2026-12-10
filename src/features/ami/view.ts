@@ -58,12 +58,19 @@ export function activityChip(
   action: string,
   actorType: string,
   holeOwnerName?: string | null,
+  draftApprovedByName?: string | null,
 ): ActivityChip {
   if (action === 'drafted') return { words: 'Waiting for approval', tone: 'violet' };
   if (action === 'sent') {
-    return actorType === 'ami'
-      ? { words: 'Sent alone', tone: 'green' }
-      : { words: 'Sent', tone: 'green' };
+    if (actorType === 'ami') {
+      // AL-5: a send a person approved names the approval, never "Sent
+      // alone" — the approver rides the row through the draft's
+      // approvedById; a send Ami truly made alone keeps its own words.
+      return draftApprovedByName
+        ? { words: `Sent after ${firstName(draftApprovedByName)} approved`, tone: 'green' }
+        : { words: 'Sent alone', tone: 'green' };
+    }
+    return { words: 'Sent', tone: 'green' };
   }
   if (action === 'approved') return { words: 'Approved', tone: 'green' };
   if (action === 'handed_off') {
@@ -255,7 +262,12 @@ export function toActivityView(row: ActivityRow): AmiActivityView {
     headline: activityHeadline(row),
     context: activityContext(row),
     evidence: activityEvidence(row),
-    chip: activityChip(row.entry.action, row.entry.actorType, row.holeOwnerName),
+    chip: activityChip(
+      row.entry.action,
+      row.entry.actorType,
+      row.holeOwnerName,
+      row.draftApprovedByName,
+    ),
     byAmi: row.entry.actorType === 'ami',
   };
 }

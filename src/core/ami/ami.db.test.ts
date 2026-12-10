@@ -334,6 +334,40 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(thread.some((row) => row.sentByType === 'ami')).toBe(false);
   });
 
+  it('Ask Ami never re-sorts the conversation (AL-6)', async () => {
+    // Arrival put the conversation in How-to at 95%. The double's sort
+    // would answer Billing at 95 if the ask ran one — so a pigeonholeId
+    // that moved, or a sort call at all, is the defect. (The production
+    // report: 95% became 78% under the person's own button press.)
+    const holes = await db.select().from(pigeonhole).where(eq(pigeonhole.organizationId, orgId));
+    const howTo = must(
+      holes.find((hole) => hole.nameKey === 'how-to'),
+      'how-to hole',
+    );
+    const conv = await seedConversation({ pigeonholeId: howTo.id, sortConfidence: 95 });
+    await seedIncomingGmailMessage(conv.id);
+
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+      mode: 'ask',
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    // No sort call ran at all (AL-6), so the stored verdict stands.
+    expect(ami.sortCallCount()).toBe(0);
+    const reread = await getConversation(db, orgId, conv.id);
+    expect(must(reread, 'conversation').pigeonholeId).toBe(howTo.id);
+    expect(must(reread, 'conversation').sortConfidence).toBe(95);
+
+    // And no "Sorted into ..." line appears in the log either — an ask
+    // drafts, it does not re-file the conversation.
+    const feed = await listWorkspaceActivity(db, orgId);
+    expect(
+      feed.filter((row) => row.entry.conversationId === conv.id && row.entry.action === 'sorted'),
+    ).toHaveLength(0);
+  });
+
   it('Ask Ami on a handoff drafts from the thread the person already answered (W-7)', async () => {
     const conv = await seedConversation({
       sortConfidence: 95,
@@ -916,6 +950,42 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         await db.select().from(amiDraft).where(eq(amiDraft.id, liveDraftId)).limit(1)
       )[0];
       expect(must(liveRead, 'draft').status).toBe('sending');
+    });
+
+    it('an approved send logs as approved, never as Sent alone (AL-5)', async () => {
+      // W-27's shape: the person edits the draft, the edit is what
+      // sends, and the activity row my code writes must name the
+      // approval, not claim Ami answered alone.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Here is the path: Settings > Team.',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: draft.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+
+      const feed = await listWorkspaceActivity(db, orgId);
+      const sendRows = feed.filter(
+        (row) => row.entry.conversationId === conv.id && row.entry.action === 'sent',
+      );
+      expect(sendRows).toHaveLength(1);
+      expect(must(sendRows[0], 'sent row').draftApprovedByName).toBe('Wren Castellanos');
     });
 
     it('a refund without a person or over the cap never runs (W-29)', async () => {

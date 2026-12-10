@@ -14,10 +14,16 @@ export async function GET(request: Request): Promise<Response> {
   const denied = cronGuard(request);
   if (denied) return denied;
   const wiring = flockLandingsConnectors(getDb());
+  // E-1: email notes leave the workspace's own mailbox, so the sweep builds
+  // each workspace's Gmail connector from its own stored consent token —
+  // the same per-workspace shape the GitHub builder already uses.
   const result = await checkAllFlockLandings(
     getDb(),
     wiring.githubConnectorForWorkspace,
-    wiring.delivery,
+    async (_db, organizationId) => ({
+      gmail: await wiring.gmailConnectorForWorkspace(organizationId),
+      ...(wiring.delivery.slack ? { slack: wiring.delivery.slack } : {}),
+    }),
   );
   return Response.json(result);
 }
