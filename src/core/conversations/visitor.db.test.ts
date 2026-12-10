@@ -18,11 +18,7 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
-import {
-  countInboxRows,
-  listInboxRows,
-  listPigeonholeRows,
-} from './queue';
+import { countInboxRows, listInboxRows, listPigeonholeRows } from './queue';
 import { answerConversation } from '@/core/ami/answer';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
@@ -54,6 +50,11 @@ function must<T>(value: T | undefined, what: string): T {
     throw new Error(`${what} missing from returning()`);
   }
   return value;
+}
+
+/** The thread's Ami lines — the quiet rule (defect 3) bars new ones, not old ones. */
+function amiLineCountOf(state: { messages: { role: string }[] }): number {
+  return state.messages.filter((message) => message.role === 'ami').length;
 }
 
 describe('visitor chat (PGlite, Ami and email doubles)', () => {
@@ -397,7 +398,9 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       .from(conversation)
       .where(eq(conversation.id, handed.conversationId));
     expect(rows[0]).toMatchObject({
-      subject: 'Talk to a person',
+      // The row says what the visitor did (retest defect 7): a tap, no
+      // message yet — the tapped control is the only utterance.
+      subject: 'Asked for a person, no message yet',
       pigeonholeId: needsHumanId,
       status: 'needs_you',
       visitorToken: 'visitor-empty-handoff',
@@ -468,6 +471,10 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       sentByType: 'user',
       sentByUserId: wrenId,
     });
+    // Ami's first answer stays; the quiet rule bars only NEW Ami lines.
+    const amiLinesBefore = amiLineCountOf(
+      await readVisitorChat(db, orgId, state.conversationId, 'visitor-token-quiet'),
+    );
 
     // The visitor's follow-up after the person's reply gets no Ami line:
     // the thread is the person's, not Ami's (the leash must respect a
@@ -478,7 +485,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       text: 'Thanks — any update?',
     });
     expect(followUp.messages.at(-1)?.role).toBe('visitor');
-    expect(followUp.messages.filter((message) => message.role === 'ami')).toHaveLength(0);
+    expect(amiLineCountOf(followUp)).toBe(amiLinesBefore);
   });
 
   it('does not draft for an empty handoff and says so in the row (retest defects 7, 8)', async () => {
@@ -502,7 +509,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       organizationId: orgId,
       conversationId: handed.conversationId,
     });
-    expect(result.outcome).toBe('skipped');
+    expect(result.ok ? result.outcome : result.reason).toBe('skipped');
     const drafts = await db
       .select()
       .from(amiDraft)

@@ -16,22 +16,32 @@ export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | 'Sent by 
 export interface StatusInputs {
   hasActiveDraft: boolean;
   lastOutgoingSender: 'ami' | 'user' | null;
+  /**
+   * The thread sits handed to a person — in the Needs a human hole, or
+   * carrying a step-back reason — and their reply is not the last word.
+   */
+  handedOff: boolean;
 }
 
 /**
  * Draft beats reply (a new draft after a sent reply still waits on a
- * person); a sent reply beats the untouched default. A snooze is not a
- * chip — a snoozed row shows "Snoozed until ..." in its snippet.
+ * person); a sent reply beats the untouched default. A handed-off thread
+ * whose last outgoing is Ami's promise line reads "Needs you": the promise
+ * is not an answer, and a person still owes the reply (W-3). A snooze is
+ * not a chip — a snoozed row shows "Snoozed until ..." in its snippet.
  */
 export function deriveStatusChip(input: StatusInputs): StatusChip {
   if (input.hasActiveDraft) {
     return 'Ami drafted';
   }
-  if (input.lastOutgoingSender === 'ami') {
-    return 'Sent by Ami';
-  }
   if (input.lastOutgoingSender === 'user') {
     return 'Sent by Wren';
+  }
+  if (input.lastOutgoingSender === 'ami' && input.handedOff) {
+    return 'Needs you';
+  }
+  if (input.lastOutgoingSender === 'ami') {
+    return 'Sent by Ami';
   }
   return 'Needs you';
 }
@@ -76,8 +86,10 @@ function handoffReasonChip(reason: string | null): string | null {
   return AMI_COPY.handoffReasonChip[reason] ?? null;
 }
 
-/** Maps a joined data-access row onto the display shape. */
-export function toConversationRow(raw: QueueRowRaw): ConversationRow {
+/** Maps a joined data-access row onto the display shape. The handoff hole's
+ * id (resolved by the caller when it matters) lets a row sitting in Needs a
+ * human read as handed-off even without a step-back reason (W-3). */
+export function toConversationRow(raw: QueueRowRaw, handoffPigeonholeId?: string): ConversationRow {
   return {
     id: raw.conversation.id,
     pigeonholeId: raw.conversation.pigeonholeId,
@@ -88,6 +100,10 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
     chip: deriveStatusChip({
       hasActiveDraft: raw.hasActiveDraft,
       lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
+      handedOff:
+        raw.conversation.handoffReason !== null ||
+        (handoffPigeonholeId !== undefined &&
+          raw.conversation.pigeonholeId === handoffPigeonholeId),
     }),
     reasonChip: handoffReasonChip(raw.conversation.handoffReason),
     snoozedUntil: raw.conversation.snoozedUntil,

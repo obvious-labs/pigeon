@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChatWidgetFrame } from '@design/patterns/chat-widget/ChatWidgetFrame';
 import { buttonClass } from '@design/components/Button';
 import type { VisitorRefusal } from '@/core/conversations/visitor';
+import { postCloseToHost } from './close-chat';
 
 /** A chat message as the widget page receives it from the API. */
 interface ChatMessage {
@@ -77,6 +78,23 @@ const TALK_COPY = 'Talk to a person';
 const WAITING_NOTE = 'A person will answer here.';
 /** Ask the visitor for an address so C-9's email can reach them. */
 const EMAIL_PROMPT = 'If you leave your email, the answer can reach you after you close this page.';
+/**
+ * After a person replied, the waiting note goes (their answer is above) and
+ * the email box keeps its honest purpose (retest defect 4): the reply can
+ * also reach the visitor by email.
+ */
+const POST_REPLY_EMAIL_PROMPT =
+  'If you leave your email, the next reply can also reach you by email.';
+
+/** The note while a person owes the reply; gone once their reply is the last word. */
+export function waitingNote(personRepliedLast: boolean): string | null {
+  return personRepliedLast ? null : WAITING_NOTE;
+}
+
+/** The email box's words: after a person's reply, the reply can also reach them by email. */
+export function emailPrompt(personRepliedLast: boolean): string {
+  return personRepliedLast ? POST_REPLY_EMAIL_PROMPT : EMAIL_PROMPT;
+}
 const EMAIL_PLACEHOLDER = 'you@company.example';
 const EMAIL_SAVE = 'Save my email';
 
@@ -97,9 +115,6 @@ const REPLY_TOAST_REFUND_COPY = 'Sent, and the refund is on its way';
 export function replyToastCopy(personReplyRefunded: boolean): string {
   return personReplyRefunded ? REPLY_TOAST_REFUND_COPY : REPLY_TOAST_COPY;
 }
-
-/** The message the chat's Close button posts to the host page (C-6). */
-const CLOSE_MESSAGE = 'pigeon-widget:close';
 
 /**
  * The refusal screens, word for word from customer.html (C-10): a request
@@ -144,6 +159,22 @@ function rememberConversationId(id: string): void {
   sessionStorage.setItem(CONVERSATION_ID_KEY, id);
 }
 
+/**
+ * The id of the person reply the thread already shows, seeded from a
+ * restored thread (retest defect 5): the seen-reply ref used to start empty
+ * on a reload, so the poll re-fired the transient 'Sent' toast for a reply
+ * the visitor had already seen.
+ */
+function seedLastPersonReplyId(
+  messages: ChatMessage[],
+  seenReply: { current: string | undefined },
+): void {
+  const lastPerson = messages.findLast((message) => message.role === 'person');
+  if (lastPerson) {
+    seenReply.current = lastPerson.id;
+  }
+}
+
 export function WidgetChat({
   authorization,
   widgetKey,
@@ -160,11 +191,7 @@ export function WidgetChat({
   // The embed script's launcher listens for this and returns; standing alone
   // (never embedded), the chat has no parent to tell.
   const closeChat = () => {
-    if (window.parent === window) return;
-    window.parent.postMessage(
-      CLOSE_MESSAGE,
-      new URL(document.referrer, window.location.href).origin,
-    );
+    postCloseToHost();
   };
 
   const api = (path: string) => `/api/widget/${path}?key=${encodeURIComponent(widgetKey)}`;
@@ -235,6 +262,10 @@ export function WidgetChat({
         const state = (await response.json()) as ChatState;
         if (!alive) return;
         setMessages(state.messages);
+        // The toast is transient (retest defect 5): a restored thread
+        // already shows its person replies, so the seen-reply ref starts
+        // seeded and the first poll never re-toasts them.
+        seedLastPersonReplyId(state.messages, lastPersonReplyRef);
         setConversationId(state.conversationId);
         setPhase(state.phase);
       } catch {
@@ -432,6 +463,10 @@ export function WidgetChat({
 
   const lastIsAmiAnswer =
     bubbles.at(-1)?.key?.startsWith('err') === false && messages.at(-1)?.role === 'ami';
+  // After a person's reply the waiting note goes and the email box's words
+  // change (retest defect 4): the visitor reads the person's answer, not a
+  // promise of one.
+  const personRepliedLast = messages.at(-1)?.role === 'person';
 
   return (
     <ChatWidgetFrame
@@ -442,9 +477,11 @@ export function WidgetChat({
       onSubmit={onSubmit}
       actions={
         phase === 'person' ? (
-          <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
-            {WAITING_NOTE}
-          </span>
+          waitingNote(personRepliedLast) ? (
+            <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
+              {waitingNote(personRepliedLast)}
+            </span>
+          ) : null
         ) : (
           <>
             {lastIsAmiAnswer ? (
@@ -485,7 +522,7 @@ export function WidgetChat({
             onSubmit={(event) => void saveEmail(event)}
           >
             <span style={{ color: 'var(--text-secondary)', fontSize: 13, width: '100%' }}>
-              {EMAIL_PROMPT}
+              {emailPrompt(personRepliedLast)}
             </span>
             <input
               name="email"

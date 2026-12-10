@@ -4,11 +4,12 @@
  * state — the copy lives here so the criteria's wording has one home.
  */
 import type { AnyDb } from '@/data-access/types';
-import { findPigeonholesByName } from '@/data-access/inbox';
+import { findPigeonholesByName, getPigeonholeByNameKey } from '@/data-access/inbox';
 import { findConversationRows } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from '../conversations/rows';
 import type { PigeonholeSummary } from '../conversations/queue';
+import { HANDOFF_HOLE_NAME_KEY } from '../conversations/visitor';
 
 /** What the Find sheet shows when nothing matched (W-19). */
 export const NO_MATCHES = 'No matches';
@@ -27,12 +28,15 @@ export async function findInWorkspace(
   if (text === '') {
     return { conversations: [], pigeonholes: [] };
   }
-  const [conversationRows, pigeonholeRows] = await Promise.all([
+  const [conversationRows, pigeonholeRows, handoffHole] = await Promise.all([
     findConversationRows(db, organizationId, text),
     findPigeonholesByName(db, organizationId, text),
+    getPigeonholeByNameKey(db, organizationId, HANDOFF_HOLE_NAME_KEY),
   ]);
   return {
-    conversations: conversationRows.map(toConversationRow),
+    // The handoff hole's id keeps a handed-off row's chip identical to its
+    // queue rendering — one thread, one chip on every screen (W-3).
+    conversations: conversationRows.map((row) => toConversationRow(row, handoffHole?.id)),
     pigeonholes: pigeonholeRows.map((hole) => ({
       id: hole.id,
       name: hole.name,

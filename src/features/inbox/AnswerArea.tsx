@@ -55,6 +55,18 @@ export interface AnswerAreaProps {
 
 type Outcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
 
+/**
+ * Whether this thread's answer surface is open to the person: no card is
+ * showing, or the last card is their own sent reply (W-39 keeps the reply
+ * bar up after a person replies). One predicate for the reply bar AND the
+ * composer (defect 9): W-39 kept the bar up after a person's reply but the
+ * composer still keyed on `!card`, so Write the reply hid the bar and no
+ * textarea ever rendered — a person could not send a second reply.
+ */
+export function personCanReply(card: DraftCardView | null): boolean {
+  return !card || (card.kind === 'sent' && card.sentBy === 'user');
+}
+
 /** A plain notice card under the thread (the prototype's pg-plain-notice). */
 function PlainNotice({ title, words }: { title: string; words: string }) {
   return (
@@ -189,10 +201,9 @@ export function AnswerArea({
     );
   }
 
-  const humanRepliedCard = card?.kind === 'sent' && card.sentBy === 'user';
   // W-39: after a person's reply has gone out, the reply bar stays up so
   // they can write again; the sent-by line under it says where things stand.
-  const showReplyBar = (!card || humanRepliedCard) && !composerOpen && !paused;
+  const showReplyBar = personCanReply(card) && !composerOpen && !paused;
   const refundNotice = card?.kind === 'sent' ? card.refundNotice : null;
   const takenCard = card?.kind === 'taken' ? card : null;
 
@@ -410,13 +421,13 @@ export function AnswerArea({
         </p>
       ) : null}
 
-      {humanReply && (!card || humanRepliedCard) ? (
+      {humanReply && personCanReply(card) ? (
         <p className="pg-t-meta" data-testid="sent-by-line">
           {AMI_COPY.sentByLine(humanReply.who, humanReply.time, holeName)}
         </p>
       ) : null}
 
-      {!card && composerOpen ? (
+      {personCanReply(card) && composerOpen ? (
         <Composer
           kind="reply"
           label={AMI_COPY.composerLabel(customerFirstName)}

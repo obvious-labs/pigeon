@@ -53,8 +53,13 @@ import type { amiDraft, conversation, pigeonhole } from '@/db/schema';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
 const DEFAULT_HOLE_NAME_KEY = 'how-to';
-/** The hole a handed-off chat moves to (C-8). */
-const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
+/**
+ * The hole a handed-off chat moves to (C-8), and the hole Ami's catch-up
+ * pipeline never sorts or drafts in — a thread handed to a person is the
+ * person's, whatever autonomy the workspace tuned it to (W-3, retest
+ * defects 1 and 7). Exported for the answer pipeline's pre-sort gate.
+ */
+export const HANDOFF_HOLE_NAME_KEY = 'needs-a-human';
 /** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
 const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
@@ -259,6 +264,7 @@ export async function sendVisitorMessage(
     text: input.text,
     autonomy: hole.autonomy,
     paused,
+    pigeonholeId: conversationRow.pigeonholeId,
   });
 
   return readVisitorChat(db, input.organizationId, conversationRow.id, input.visitorToken);
@@ -321,9 +327,17 @@ async function replyWithinLeash(
     text: string;
     autonomy: string;
     paused?: boolean;
+    pigeonholeId: string;
   },
 ): Promise<void> {
-  if (input.paused || input.autonomy !== 'send') {
+  // Once a person has replied, the thread is theirs (retest defect 3): no
+  // Ami line rides on the visitor's follow-up, whatever the hole's autonomy
+  // says — the leash must respect a person's reply, not only the handoff.
+  const messages = await listMessages(db, input.organizationId, input.conversationId);
+  if (messages.some((row) => row.direction === 'outgoing' && row.sentByType === 'user')) {
+    return;
+  }
+  if (input.paused) {
     await addMessage(db, {
       id: randomUUID(),
       conversationId: input.conversationId,
@@ -332,6 +346,52 @@ async function replyWithinLeash(
       channel: 'chat',
       body: HOLDING_LINE_COPY,
       sentByType: 'ami',
+    });
+    return;
+  }
+  if (input.autonomy !== 'send') {
+    // The holding line is a handoff promise (W-28), and a promise moves
+    // the thread (W-3): a visitor-initiated handoff lands in Needs a
+    // human so the Needs you pill counts it and the chip reads Needs you,
+    // not 'Sent by Ami'. A promise is not a reason — no step-back reason
+    // is recorded (W-34, PR #199: never invent). The paused branch above
+    // stays put (W-67's catch-up design); the catch-up pipeline never
+    // sorts or drafts inside the handoff hole, wherever the thread sits.
+    const handoffHole = await getPigeonholeByNameKey(
+      db,
+      input.organizationId,
+      HANDOFF_HOLE_NAME_KEY,
+    );
+    const moveTarget =
+      handoffHole && handoffHole.id !== input.pigeonholeId ? handoffHole : undefined;
+    // The message, the move, and their log lines commit together or not
+    // at all.
+    await db.transaction(async (tx) => {
+      await addMessage(tx, {
+        id: randomUUID(),
+        conversationId: input.conversationId,
+        organizationId: input.organizationId,
+        direction: 'outgoing',
+        channel: 'chat',
+        body: HOLDING_LINE_COPY,
+        sentByType: 'ami',
+      });
+      if (moveTarget) {
+        await moveConversationState(tx, {
+          organizationId: input.organizationId,
+          conversationId: input.conversationId,
+          pigeonholeId: moveTarget.id,
+          status: 'needs_you',
+          handoffReason: null,
+        });
+        await recordActivity(tx, {
+          organizationId: input.organizationId,
+          conversationId: input.conversationId,
+          action: 'handed_off',
+          actorType: 'ami',
+          detail: `promised a person would follow up in the chat; moved to ${moveTarget.name}`,
+        });
+      }
     });
     return;
   }
@@ -366,17 +426,23 @@ async function replyWithinLeash(
 }
 
 /** The Ami bubble a handoff leaves in the chat, naming the hole's person. */
-function handoffChatLine(personFirstName: string | undefined): string {
+function handoffChatLine(personFirstName: string | undefined, visitorWroteWords: boolean): string {
   const who = personFirstName ?? 'the team';
+  // The empty handoff (retest defect 8) carries nothing to pass along, so
+  // the words must not claim words the visitor never sent.
+  if (!visitorWroteWords) {
+    return `Of course. I have let ${who} know you would like a person; they will follow up here.`;
+  }
   return `Of course. I have passed this to ${who} with everything so far, so you will not need to repeat yourself.`;
 }
 
 /**
  * The subject of a thread a visitor opens by choosing "Talk to a person"
  * before writing anything: the tapped control is the visitor's only
- * utterance, and it is what the team should see the thread about.
+ * utterance, and the row says so plainly (retest defect 7) — no customer
+ * words exist to carry, so the row never reads as if it held them.
  */
-const EMPTY_HANDOFF_SUBJECT = 'Talk to a person';
+const EMPTY_HANDOFF_SUBJECT = 'Asked for a person, no message yet';
 
 /**
  * The empty-state handoff (customer.html: "Choose Talk to a person at any
@@ -447,7 +513,7 @@ export async function handVisitorToPerson(
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
-      body: handoffChatLine(personName),
+      body: handoffChatLine(personName, input.conversationId !== undefined),
       sentByType: 'ami',
     });
     await recordActivity(tx, {

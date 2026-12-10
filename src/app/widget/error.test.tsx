@@ -20,6 +20,17 @@ import WidgetError from './error';
 const boom = Object.assign(new Error('render failed'), { digest: 'd1g3st' });
 
 describe('widget error boundary', () => {
+  it('renders inside the widget panel with the same Close as the chat (R-1)', () => {
+    const html = renderToStaticMarkup(<WidgetError error={boom} reset={() => {}} />);
+    // R-1: the outage screen drew over the host page with no panel and no
+    // close. It now carries the widget's own panel chrome and the chat's
+    // close control, so the visitor can dismiss a broken chat.
+    expect(html).toContain('class="pg-widget"');
+    expect(html).toContain('class="pg-widget-hd"');
+    expect(html).toContain('class="pg-widget-close"');
+    expect(html).toContain('aria-label="Close chat"');
+  });
+
   it('names the failure and offers Refresh, without the digest or cause', () => {
     const html = renderToStaticMarkup(<WidgetError error={boom} reset={() => {}} />);
     expect(html).toContain('Something went wrong');

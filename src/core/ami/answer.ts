@@ -9,6 +9,7 @@ import type { AnyDb } from '@/data-access/types';
 import type { AmiModel, LookupProvider } from '@/integrations/ami/types';
 import type { PlanId } from '@/integrations/billing/types';
 import { canAmiWork } from '@/core/billing/conversations';
+import { HANDOFF_HOLE_NAME_KEY } from '@/core/conversations/visitor';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import { getOrganization } from '@/data-access/workspace';
 import {
@@ -70,7 +71,15 @@ export async function answerConversation(
   }
   // W-29: prices, contracts and legal matters always go to a person, and a
   // hole at Never Ami or No reply never gets a draft — whatever the level.
-  if (conversationRow.handoffReason || !amiMayDraft(parseAutonomyLevel(hole.autonomy))) {
+  // A thread already sitting in the Needs a human hole is a handoff the
+  // visitor or a promise made: never sorted again and never drafted for
+  // (W-3, retest defect 7) — Trypigeon tuned that hole to Draft only, and
+  // an unsorted empty handoff was sorted and drafted here because of it.
+  if (
+    conversationRow.handoffReason ||
+    hole.nameKey === HANDOFF_HOLE_NAME_KEY ||
+    !amiMayDraft(parseAutonomyLevel(hole.autonomy))
+  ) {
     return { ok: true, outcome: 'skipped' };
   }
   // The leash (W-9, W-10): Ami works only after setup released it.
