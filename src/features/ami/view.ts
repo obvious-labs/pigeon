@@ -89,8 +89,8 @@ export function activityChip(
   if (action === 'done') return { words: 'Completed', tone: 'neutral' };
   if (action === 'reopened') return { words: 'Reopened', tone: 'neutral' };
   // woc_er6: when Ami skips a message (house rules, the leash, a paused
-  // workspace), the log notes it rather than staying silent. The stored
-  // detail carries the why — the writer's rule is in BUILD-NOTES.
+  // workspace), the log notes it rather than staying silent: the writer
+  // files one skipped line whose stored detail carries the why.
   if (action === 'skipped') return { words: 'Skipped', tone: 'neutral' };
   return { words: 'Sorted', tone: 'neutral' };
 }

@@ -1,5 +1,5 @@
 /**
- * The checker's merged-PR simulation (K-9, BUILD-NOTES recipe): mark a
+ * The checker's merged-PR simulation (K-9): mark a
  * flock's linked issue shipped — what a merged pull request writes —
  * then run the landing check for its workspace on the spot. Guarded by
  * the same CRON_SECRET bearer as the scheduled jobs; a checker runs it

@@ -2,7 +2,7 @@ import type { MarkerKind } from '@design/components/Marker';
 
 /**
  * The signed-in shell's navigation, with the exact counts the prototypes
- * draw (Q-6's demo numbers are load-bearing: BUILD-NOTES "Learned"). These
+ * draw (Q-6's demo numbers are load-bearing: docs/build-lessons.md). These
  * static values are the previews-only fallback: the app layout always
  * passes the workspace's live counts (W-13, W-63), which replace them.
  */

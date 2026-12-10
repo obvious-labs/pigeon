@@ -27,8 +27,6 @@
   provider and for Ami, and their fault switches.
 - [AGENTS.md](../AGENTS.md): the working rules, utility index, and patterns,
   written for AI coding agents and useful to people too.
-- [Build notes](BUILD-NOTES.md): what was learned during the v1 build.
-
-<!-- TODO(open-source): BUILD-NOTES.md and some decision records mention
-internal hosts, sandbox paths, database names and task ids. Scrub or split
-them before publishing. -->
+- [Build lessons](build-lessons.md): what was learned during the v1 build
+  that still applies; the full build diary is archived at the git tag
+  `archive/design-extraction`.
