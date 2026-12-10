@@ -2,9 +2,9 @@
  * Single server-side seam for reading and writing connector credentials.
  *
  * Every connector (Gmail, Slack, Stripe, Notion, GitHub) reads and writes its
- * stored tokens through this module. Reads decode `pgn1.` ciphertexts via
- * AES-256-GCM and pass through unprefixed values during rollout; writes are
- * controlled by `ENCRYPT_ON_WRITE`. Decryption failures transition the
+ * stored tokens through this module. Reads require valid `pgn1.` AES-256-GCM
+ * ciphertexts and fail closed on any unprefixed or invalid value; writes
+ * encrypt tokens before persistence. Decryption failures transition the
  * affected connector to `needs_attention` and log only non-secret context.
  */
 import type { ConnectorKind } from '@/core/shared/enums';
@@ -23,7 +23,6 @@ import {
   CredentialDecryptionError,
   decryptCredential,
   encryptCredential,
-  isEncryptedCredential,
   type CredentialAadContext,
   type CredentialKeyEntry,
 } from './crypto';
@@ -83,9 +82,6 @@ function decodeStoredValue(
   keys?: readonly CredentialKeyEntry[],
 ): string | undefined {
   if (raw === null) return undefined;
-  if (!isEncryptedCredential(raw)) {
-    return raw;
-  }
   return decryptCredential(raw, aad, resolveKeys(keys));
 }
 

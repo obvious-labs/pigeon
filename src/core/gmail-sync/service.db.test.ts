@@ -16,7 +16,9 @@ import type { GmailSyncAdapter } from './gmail-sync-adapter';
 
 import { eq } from 'drizzle-orm';
 
+import { encryptCredential } from '@/core/connectors/crypto';
 import { intakeEmail } from '@/core/conversations/email-intake';
+import { DEV_ONLY_CREDENTIAL_KEY } from '@/env';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
@@ -138,7 +140,11 @@ describe('gmail history sync (PGlite)', () => {
       kind: 'gmail',
       state: 'connected',
       externalAccount: 'support@birdseed.example',
-      accessToken: 'stored-token',
+      accessToken: encryptCredential(
+        'stored-token',
+        { organizationId: orgId, kind: 'gmail', column: 'access_token' },
+        [DEV_ONLY_CREDENTIAL_KEY],
+      ),
     });
   });
 
@@ -315,7 +321,11 @@ describe('gmail history sync (PGlite)', () => {
       kind: 'gmail',
       state: 'connected',
       externalAccount: 'help@northwind.example',
-      accessToken: 'stored-token-2',
+      accessToken: encryptCredential(
+        'stored-token-2',
+        { organizationId: otherOrgId, kind: 'gmail', column: 'access_token' },
+        [DEV_ONLY_CREDENTIAL_KEY],
+      ),
     });
 
     const failing = fakeMailbox('100');
