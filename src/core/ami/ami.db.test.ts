@@ -1618,7 +1618,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         .where(eq(activityLog.conversationId, conv.id));
       const refundEntries = logged.filter((entry) => entry.action === 'refunded');
       expect(refundEntries).toHaveLength(1);
-      expect(refundEntries[0].detail).toContain('Refunded $58.00 in Stripe');
+      expect(must(refundEntries[0], 'refund entry').detail).toContain('Refunded $58.00 in Stripe');
     });
 
     it('replies to a Slack-origin conversation through the Slack connector (C-11)', async () => {

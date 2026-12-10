@@ -255,14 +255,8 @@ export async function markDraftSendFailed(
  * card's refund notice reads them, and the activity log carries the
  * refund's own record.
  */
-export async function markDraftRefunded(
-  db: AnyDb,
-  input: { draftId: string },
-): Promise<void> {
-  await db
-    .update(amiDraft)
-    .set({ refundChargeId: null })
-    .where(eq(amiDraft.id, input.draftId));
+export async function markDraftRefunded(db: AnyDb, input: { draftId: string }): Promise<void> {
+  await db.update(amiDraft).set({ refundChargeId: null }).where(eq(amiDraft.id, input.draftId));
 }
 
 /**

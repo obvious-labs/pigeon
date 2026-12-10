@@ -124,12 +124,12 @@ export function billingFactsFromSnapshot(snapshot: CustomerBillingSnapshot): str
     );
   }
   for (const subscription of snapshot.subscriptions) {
-    lines.push(`subscription ${subscription.id}, ${subscription.status} — ${subscription.planName}`);
+    lines.push(
+      `subscription ${subscription.id}, ${subscription.status} — ${subscription.planName}`,
+    );
   }
   for (const invoice of snapshot.invoices) {
-    lines.push(
-      `invoice ${invoice.number} for $${invoice.totalUsd.toFixed(2)}, ${invoice.status}`,
-    );
+    lines.push(`invoice ${invoice.number} for $${invoice.totalUsd.toFixed(2)}, ${invoice.status}`);
   }
   return lines;
 }
