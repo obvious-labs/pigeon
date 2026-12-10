@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AmiChecked } from '@design/patterns/inbox/ami-checked/AmiChecked';
 import { AmiDraft } from '@design/patterns/inbox/ami-draft/AmiDraft';
 import { AmiWaiting } from '@design/patterns/inbox/ami-waiting/AmiWaiting';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
@@ -315,24 +316,8 @@ export function AnswerArea({
       aria-busy={pending}
     >
       {evidence ? (
-        <div className="pg-card pg-card--evidence" data-testid="evidence-card">
-          <p className="pg-checked-title">{evidence.title}</p>
-          <dl className="pg-checked">
-            {evidence.rows.map((row) => (
-              <div key={row.text}>
-                <dt>{row.source}</dt>
-                <dd>
-                  {row.sourceUrl ? (
-                    <a href={row.sourceUrl} target="_blank" rel="noreferrer">
-                      {row.text}
-                    </a>
-                  ) : (
-                    row.text
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <div data-testid="evidence-card">
+          <AmiChecked title={evidence.title} rows={evidence.rows} />
         </div>
       ) : null}
 
