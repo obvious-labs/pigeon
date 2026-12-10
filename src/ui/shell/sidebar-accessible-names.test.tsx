@@ -94,6 +94,8 @@ describe('accessible names come from the visible words (WCAG 2.5.3)', () => {
       <Sidebar activeView="inbox" onSignOut={async () => {}} counts={liveCounts} />,
     );
     expect(markup).toMatch(/<a class="pg-side-item" href="\/inbox\/all"[^>]*>/);
-    expect(markup).toContain('<span>Inbox</span>');
+    // The visible words render inside the truncation span (the Sidebar item
+    // pattern's pg-side-name); the name is still the link's own words.
+    expect(markup).toContain('<span class="pg-side-name" title="Inbox">Inbox</span>');
   });
 });
