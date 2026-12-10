@@ -90,7 +90,11 @@ describe('the account menu label', () => {
       onSignOut: async () => {},
       person: kwame,
     });
-    expect(html).toContain('aria-label="Kwame Oyelaran, account menu"');
+    // The trigger's visible words (initials, name, role) are its accessible
+    // name — no aria-label override (WCAG 2.5.3, label-content-name-mismatch).
+    expect(html).toContain('Kwame Oyelaran');
+    expect(html).toContain('pg-me-trigger');
+    expect(html).not.toContain('aria-label="Kwame Oyelaran, account menu"');
   });
 
   it('draws the demo person only when no session person was passed', async () => {
