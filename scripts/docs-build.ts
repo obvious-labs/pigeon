@@ -241,7 +241,7 @@ async function main() {
 
   const types = `export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; bold?: boolean }
   | { kind: 'link'; href: string; text: string };
 
 export type DocsBlock =

@@ -15,7 +15,7 @@ const docsDir = path.join(repoRoot, 'docs');
 /** Inline markdown, pre-resolved: links carry their final site or absolute href. */
 export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; bold?: boolean }
   | { kind: 'link'; href: string; text: string };
 
 export type ParsedBlock =
@@ -78,29 +78,88 @@ export function resolveRelativeLink(href: string, fileDir: string): string {
   return `/docs${site.length > 0 ? `/${site.join('/')}` : ''}`;
 }
 
-export function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
-  const spans: InlineSpan[] = [];
-  // Links (label may hold code ticks), then code spans, then bold, then italic.
-  const pattern = /\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
-  let last = 0;
-  for (const match of text.matchAll(pattern)) {
-    if (match.index > last) {
-      spans.push({ kind: 'text', text: typographic(text.slice(last, match.index)) });
-    }
-    if (match[2] !== undefined) {
-      const href = resolveRelativeLink(match[2]!, fileDir);
-      spans.push({ kind: 'link', href, text: inlineText(match[1]!) });
-    } else if (match[3] !== undefined) {
-      spans.push({ kind: 'code', text: match[3]! });
-    } else if (match[4] !== undefined) {
-      spans.push({ kind: 'text', text: typographic(match[4]!), bold: true });
-    } else if (match[5] !== undefined) {
-      spans.push({ kind: 'text', text: typographic(match[5]!), italic: true });
-    }
-    last = match.index + match[0].length;
+/** The emphasis a marker's enclosing context (bold, italic) passes down. */
+type Emphasis = { bold?: boolean; italic?: boolean };
+
+/**
+ * Inline markers, tried in this order at each position: links first (a label
+ * may hold code ticks), then code, then bold before italic (so `**` never
+ * parses as two italics).
+ */
+const MARKER_PATTERNS: Array<{ re: RegExp; kind: 'link' | 'code' | 'bold' | 'italic' }> = [
+  { re: /\[([^\]]+)\]\(([^)]+)\)/y, kind: 'link' },
+  { re: /`([^`]+)`/y, kind: 'code' },
+  { re: /\*\*([^*]+)\*\*/y, kind: 'bold' },
+  { re: /\*([^*]+)\*/y, kind: 'italic' },
+];
+
+type MarkerMatch =
+  | { kind: 'link'; end: number; label: string; href: string }
+  | { kind: 'code'; end: number; body: string }
+  | { kind: 'bold'; end: number; body: string }
+  | { kind: 'italic'; end: number; body: string };
+
+/** The inline marker starting exactly at `at`, if any (sticky match). */
+function matchMarkerAt(text: string, at: number): MarkerMatch | null {
+  for (const { re, kind } of MARKER_PATTERNS) {
+    re.lastIndex = at;
+    const match = re.exec(text);
+    if (match === null) continue;
+    return kind === 'link'
+      ? { kind, end: re.lastIndex, label: match[1]!, href: match[2]! }
+      : { kind, end: re.lastIndex, body: match[1]! };
   }
-  if (last < text.length) spans.push({ kind: 'text', text: typographic(text.slice(last)) });
+  return null;
+}
+
+export function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
+  return parseInline(text, fileDir, {});
+}
+
+/**
+ * Left-to-right inline pass. Bold and italic bodies recurse, so a code span
+ * nested inside emphasis parses into a chip instead of rendering literal
+ * backticks (task todo_0YGxRgo0, defect D1); the code span carries the
+ * emphasis's bold so a chip inside a bold lead-in stays strong.
+ */
+function parseInline(text: string, fileDir: string, emphasis: Emphasis): InlineSpan[] {
+  const spans: InlineSpan[] = [];
+  let last = 0;
+  for (let i = 0; i < text.length;) {
+    const marker = matchMarkerAt(text, i);
+    if (marker === null) {
+      i += 1;
+      continue;
+    }
+    if (i > last) spans.push(styledText(text.slice(last, i), emphasis));
+    if (marker.kind === 'link') {
+      spans.push({
+        kind: 'link',
+        href: resolveRelativeLink(marker.href, fileDir),
+        text: inlineText(marker.label),
+      });
+    } else if (marker.kind === 'code') {
+      const span: InlineSpan = { kind: 'code', text: marker.body };
+      if (emphasis.bold) span.bold = true;
+      spans.push(span);
+    } else {
+      const nested: Emphasis = { ...emphasis };
+      if (marker.kind === 'bold') nested.bold = true;
+      else nested.italic = true;
+      spans.push(...parseInline(marker.body, fileDir, nested));
+    }
+    last = marker.end;
+    i = marker.end;
+  }
+  if (last < text.length) spans.push(styledText(text.slice(last), emphasis));
   return spans;
+}
+
+function styledText(text: string, emphasis: Emphasis): InlineSpan {
+  const span: InlineSpan = { kind: 'text', text: typographic(text) };
+  if (emphasis.bold) span.bold = true;
+  if (emphasis.italic) span.italic = true;
+  return span;
 }
 
 function isBlockOpener(line: string): boolean {
@@ -161,30 +220,18 @@ export function parseBlocks(markdown: string, fileDir: string): ParsedBlock[] {
     if (/^[-*]\s/.test(line) || /^\d+\.\s/.test(line)) {
       const ordered = /^\d/.test(line);
       const items: InlineSpan[][] = [];
-      while (
-        i < lines.length &&
-        (/^[-*]\s/.test(lines[i]!) ||
-          /^\d+\.\s/.test(lines[i]!) ||
-          // A two-space indented line continues the previous item (soft wrap).
-          (items.length > 0 && /^\s{2,}\S/.test(lines[i]!)))
-      ) {
-        if (/^[-*]\s/.test(lines[i]!) || /^\d+\.\s/.test(lines[i]!)) {
-          const item = lines[i]!.replace(/^[-*]\s|^\d+\.\s/, '');
-          items.push(parseInlineSpans(item, fileDir));
-        } else {
-          // Soft-wrapped continuation: run the same inline pass as the
-          // opening line, so a link (or code span) wrapped onto its own
-          // line parses instead of rendering as literal markdown.
-          const spans = parseInlineSpans(lines[i]!.trim(), fileDir);
-          const first = spans[0];
-          if (first !== undefined && first.kind === 'text') {
-            first.text = ` ${first.text}`;
-          } else {
-            spans.unshift({ kind: 'text', text: ' ' });
-          }
-          items[items.length - 1]!.push(...spans);
-        }
+      while (i < lines.length && (/^[-*]\s/.test(lines[i]!) || /^\d+\.\s/.test(lines[i]!))) {
+        // Gather the opener line and every soft-wrapped continuation into one
+        // string, then run the inline pass once over the whole item: markers
+        // that cross the wrap (bold, code, links) parse instead of rendering
+        // literally (task todo_0YGxRgo0, defect D2).
+        const itemLines = [lines[i]!.replace(/^[-*]\s|^\d+\.\s/, '')];
         i += 1;
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]!)) {
+          itemLines.push(lines[i]!.trim());
+          i += 1;
+        }
+        items.push(parseInlineSpans(itemLines.join(' '), fileDir));
       }
       blocks.push({ kind: 'list', ordered, items });
       continue;

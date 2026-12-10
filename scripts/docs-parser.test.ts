@@ -70,6 +70,71 @@ describe('parseBlocks list items', () => {
   });
 });
 
+describe('parseBlocks emphasis boundaries', () => {
+  it('parses a code span nested inside a bold opener (getting-started EnvError bullet)', () => {
+    const blocks = parseBlocks(
+      [
+        '- **`EnvError: Live credential … is set while APP_ENV is sandbox`.** A key',
+        '  starting with `sk_live_` is in your environment.',
+      ].join('\n'),
+      docsDir,
+    );
+    const list = blocks.find((b) => b.kind === 'list');
+    if (list?.kind !== 'list') return;
+    const item = list.items[0]!;
+    expect(item).toContainEqual({
+      kind: 'code',
+      text: 'EnvError: Live credential … is set while APP_ENV is sandbox',
+      bold: true,
+    });
+    // No literal backticks survive in the rendered text.
+    expect(item.some((s) => s.kind === 'text' && s.text.includes('`'))).toBe(false);
+    // The trailing period after the code span stays bold.
+    expect(item[1]).toMatchObject({ kind: 'text', text: '.', bold: true });
+  });
+
+  it('parses a code span inside a bold opener that ends a sentence (build-lessons)', () => {
+    const blocks = parseBlocks(
+      ['- **Never run `pnpm db:reset` against the production database.** It truncates'].join('\n'),
+      docsDir,
+    );
+    const list = blocks.find((b) => b.kind === 'list');
+    if (list?.kind !== 'list') return;
+    const item = list.items[0]!;
+    expect(item).toContainEqual({ kind: 'code', text: 'pnpm db:reset', bold: true });
+    expect(item.some((s) => s.kind === 'text' && s.text.includes('`'))).toBe(false);
+    expect(item.some((s) => s.kind === 'text' && s.text.includes('**'))).toBe(false);
+  });
+
+  it('parses a bold marker that spans a soft-wrapped continuation line (build-lessons eighth bullet)', () => {
+    const blocks = parseBlocks(
+      [
+        '- **A person-directed action must not borrow the intake pipeline\u2019s verdict',
+        '  steps.** "Ask Ami for a starting point" ran the full answer pipeline.',
+      ].join('\n'),
+      docsDir,
+    );
+    const list = blocks.find((b) => b.kind === 'list');
+    if (list?.kind !== 'list') return;
+    const item = list.items[0]!;
+    const first = item[0]!;
+    expect(first).toMatchObject({ kind: 'text', bold: true });
+    expect(first.text.startsWith('A person-directed action')).toBe(true);
+    expect(first.text.endsWith('steps.')).toBe(true);
+    // No literal asterisks survive anywhere in the item.
+    expect(item.some((s) => s.kind === 'text' && s.text.includes('**'))).toBe(false);
+    expect(item.some((s) => s.kind === 'text' && !s.bold && s.text.includes('Ask Ami'))).toBe(true);
+  });
+
+  it('parses a code span whose markers cross a soft wrap inside a list item', () => {
+    const blocks = parseBlocks(['- Run `pnpm', '  db:reset` first.'].join('\n'), docsDir);
+    const list = blocks.find((b) => b.kind === 'list');
+    if (list?.kind !== 'list') return;
+    expect(list.items[0]).toContainEqual({ kind: 'code', text: 'pnpm db:reset' });
+    expect(list.items[0]!.some((s) => s.kind === 'text' && s.text.includes('`'))).toBe(false);
+  });
+});
+
 describe('parseBlocks tables', () => {
   it('keeps a link in a table cell (latent OD-11 part 2 blocker)', () => {
     const blocks = parseBlocks(

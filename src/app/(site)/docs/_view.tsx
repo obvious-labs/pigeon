@@ -122,7 +122,14 @@ function SpansView(span: InlineSpan, index: number) {
       );
     }
     case 'code':
-      return <code className="docs-code" key={index}>{span.text}</code>;
+      return (
+        <code
+          className={[span.bold ? 'docs-strong' : '', 'docs-code'].filter(Boolean).join(' ')}
+          key={index}
+        >
+          {span.text}
+        </code>
+      );
     case 'text':
       return (
         <span
