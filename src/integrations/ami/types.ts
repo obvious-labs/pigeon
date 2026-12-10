@@ -50,6 +50,22 @@ export interface DraftRequest {
    * adapter drafts without thread state.
    */
   openQuestion?: string;
+  /**
+   * Who the draft speaks to (NA-4, the Dec 10 owner walk). Absent or
+   * 'customer': the email pipeline's customer thread. 'site_visitor': a
+   * visitor on the product's public site through the chat widget — the
+   * draft answers as the product's support for visitors (what the product
+   * is and does), never as in-app how-to for signed-in members.
+   */
+  audience?: 'customer' | 'site_visitor';
+  /**
+   * Knowledge facts only the widget answering path knows (NA-1): how to
+   * sign up for the hosted product. The caller passes them only when they
+   * are true of the widget's own product, so their scope is the caller's
+   * honesty, never the model's. The gateway quotes them as facts the draft
+   * may answer from directly, like the connector facts beside them.
+   */
+  visitorKnowledge?: string[];
 }
 
 export interface DraftOutcome {

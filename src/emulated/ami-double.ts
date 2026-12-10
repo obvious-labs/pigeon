@@ -49,6 +49,10 @@ export interface AmiDouble extends AmiModel {
   lastDraftText(): string | undefined;
   /** The open question the last draft request carried (AMI-2's test seam). */
   lastOpenQuestion(): string | undefined;
+  /** The audience the last draft request carried (todo_veA3nV4z's seam). */
+  lastDraftAudience(): 'customer' | 'site_visitor' | undefined;
+  /** The visitor knowledge the last draft request carried (NA-1's seam). */
+  lastDraftVisitorKnowledge(): string[] | undefined;
   /** The query the last lookup request carried (A-4's test seam). */
   lastLookupQuery(): string | undefined;
   /** How many times sort() ran (AL-6's seam: an ask must not sort at all). */
@@ -258,6 +262,8 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   let lastSortText: string | undefined;
   let lastDraftText: string | undefined;
   let lastOpenQuestion: string | undefined;
+  let lastAudience: 'customer' | 'site_visitor' | undefined;
+  let lastVisitorKnowledge: string[] | undefined;
   let lastLookupQuery: string | undefined;
   let sortCallCount = 0;
   if (sorting) assertValidSorting(sorting);
@@ -298,6 +304,12 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     lastOpenQuestion() {
       return lastOpenQuestion;
     },
+    lastDraftAudience() {
+      return lastAudience;
+    },
+    lastDraftVisitorKnowledge() {
+      return lastVisitorKnowledge;
+    },
     lastLookupQuery() {
       return lastLookupQuery;
     },
@@ -323,6 +335,8 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
       lastHouseRules = request.houseRules;
       lastDraftText = request.text;
       lastOpenQuestion = request.openQuestion;
+      lastAudience = request.audience;
+      lastVisitorKnowledge = request.visitorKnowledge;
       return { text: draftText };
     },
   };
