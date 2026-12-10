@@ -4,6 +4,7 @@
  * importing src/data-access directly.
  */
 export {
+  countPartnershipPitchesInHowTo,
   getAmiDayStats,
   getLatestPauseEntry,
   getOrganizationRow,
