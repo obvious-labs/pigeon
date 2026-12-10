@@ -122,19 +122,6 @@ body {
   transform: none;
 }
 
-/* The account menu anchors to the trigger at the foot of the sidebar. */
-.shell-menu-anchor {
-  position: relative;
-}
-
-.shell-menu-anchor .pg-menu {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 0;
-  right: 0;
-  min-width: 0;
-}
-
 @media (min-width: 800px) {
   .shell {
     flex-wrap: nowrap;
@@ -394,18 +381,8 @@ body {
     color: var(--text-meta);
   }
 
-  /* The account block inside the bottom Menu sheet, drawn light on the sheet. */
-  .sheet .pg-me {
-    margin: var(--space-1) 0;
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--surface-alt);
-    color: var(--ink);
-  }
-
-  .sheet .pg-me small {
-    color: var(--text-meta);
-  }
+  /* The account block inside the bottom Menu sheet now renders through
+     the design system's sheet.css (.pg-phone-sheet .pg-me). */
 
   @keyframes shell-sheet-from-top {
     from {

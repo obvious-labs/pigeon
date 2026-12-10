@@ -1,4 +1,4 @@
-import type { AutonomyLevel } from '@/core/setup/service';
+import type { AutonomyLevel, SetupStep } from '@/core/setup/service';
 
 /**
  * Which view the setup wizard renders (W-9): the four steps, or the "All
@@ -26,6 +26,29 @@ export function isDoneScreen(input: {
   consentError?: string;
 }): boolean {
   return input.finished && (!input.replay || input.released) && !input.consentError;
+}
+
+/**
+ * The step the wizard renders (CK-2, 2026-12-09). A replay's ENTRY — the
+ * account menu's own `?replay=1`, with no `?resumed=1` marker — always
+ * renders step 1: the persisted step belongs to the first run, and resuming
+ * it on a replay is what dropped a finished workspace straight onto
+ * "Step 4 of 4: How long a leash?", one click away from rewriting the
+ * pigeonholes' levels without a word of warning. The moves a replay makes
+ * after it lands ride `?resumed=1` (the wizard keeps the replay on the
+ * address) and render the step they saved, exactly like a first run's moves.
+ * A consent refusal keeps the page's existing pin to step 1 whatever the
+ * replay says.
+ */
+export function replayEntryStep(input: {
+  replay: boolean;
+  resumed: boolean;
+  consentError?: string;
+  savedStep: SetupStep;
+}): SetupStep {
+  if (input.consentError !== undefined) return 1;
+  if (input.replay && !input.resumed) return 1;
+  return input.savedStep;
 }
 
 /**

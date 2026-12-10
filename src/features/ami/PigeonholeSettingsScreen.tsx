@@ -279,6 +279,9 @@ function PigeonholeDialog({
         title={isNew ? 'New pigeonhole' : `Edit ${hole.name}`}
         alert={error !== null}
         describedBy={error ? `${nameId}-error` : undefined}
+        // Escape closes through the Dialog's own handler (an alert
+        // intentionally holds, per the Dialog contract).
+        onClose={onClose}
         actions={
           <>
             <Button onClick={() => void save()} disabled={saving}>

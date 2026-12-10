@@ -10,6 +10,7 @@ import {
   ensureWorkspaceForUser,
   getSetupState,
 } from '@/core/setup/service';
+import { replayEntryStep } from './wizard-view';
 import { getDb } from '@/db';
 import { SetupWizard } from './setup-wizard';
 
@@ -33,6 +34,11 @@ export default async function OnboardingPage({
 }) {
   const params = await searchParams;
   const replay = params.replay === '1';
+  // ?resumed=1 marks the moves a replay makes AFTER it lands (the wizard
+  // keeps the replay on the address, CK-2): only the menu's own ?replay=1 —
+  // no resumed marker — is the entry, and only the entry resets the view to
+  // step 1. A mid-replay move must render the step it saved.
+  const resumed = params.resumed === '1';
   const connectedNotice = params.connected === '1';
   const consentError = typeof params.error === 'string' ? params.error : undefined;
 
@@ -53,19 +59,18 @@ export default async function OnboardingPage({
   // into the production 504 (T7, 2026-12-08). Step 2 fetches it on demand
   // through runSetupReadAction, which shows its own progress.
   const storedChoice = state.organization.setupPastMailChoices;
-  // The callback's redirect targets step 1 (?step=1) with the refusal
-  // sentence riding ?error=. The persisted step must not outvote it: a
-  // mismatch arriving while the row sat on step 2-4 rendered that step, and
-  // StepInbox — the only renderer of consentError — never mounted, so the
-  // sentence vanished (the wrong-account refusal, 2026-12-09). An error
-  // always pins step 1, where the Connect Gmail button and the sentence
-  // both live.
-  const step = consentError !== undefined ? 1 : asSetupStep(state.organization.setupStep);
+  const savedStep = asSetupStep(state.organization.setupStep);
+  // CK-2 (2026-12-09): a replay starts at step 1 — the persisted step is the
+  // first run's, and resuming it on a replay landed a finished workspace
+  // straight on step 4, one click from a silent rewrite of every level. The
+  // decision lives in wizard-view so the tests read the same logic.
+  const step = replayEntryStep({ replay, resumed, consentError, savedStep });
   return (
     <SetupWizard
       step={step}
       finished={state.finished}
       replay={replay}
+      resumed={resumed}
       released={params.released === '1'}
       connected={connected}
       connectedNotice={connectedNotice}
