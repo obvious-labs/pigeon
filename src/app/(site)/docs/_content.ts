@@ -4438,6 +4438,40 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
+                "text": "GOOGLE_OAUTH_VERIFIED"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Set to "
+              },
+              {
+                "kind": "code",
+                "text": "1"
+              },
+              {
+                "kind": "text",
+                "text": " once Google approves OAuth verification of Pigeon’s own client. It hides the \"unverified app\" warning on the hosted Connect Gmail card. Self-hosted forks use their own Google client and never set it."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Nothing to do until Google’s verification review lands; then set it in the hosted deployment’s environment"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The warning shows when the hosted client is in use"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
                 "text": "AI_GATEWAY_API_KEY"
               }
             ],
