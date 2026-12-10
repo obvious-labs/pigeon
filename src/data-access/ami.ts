@@ -227,12 +227,36 @@ export async function updatePigeonhole(
     ownerId: string | null;
     goesTo: string | null;
     autonomy: string;
+    tuned: boolean;
   }>,
 ): Promise<void> {
   await db
     .update(pigeonhole)
     .set(patch)
     .where(and(eq(pigeonhole.organizationId, organizationId), eq(pigeonhole.id, pigeonholeId)));
+}
+
+/**
+ * The hole's current autonomy level, or null when the id is unknown in this
+ * workspace. The tune marker (CK-2 retest, Dec 2026) compares the incoming
+ * level against this — a settings change that actually moves the level is
+ * what sets `tuned`, so the setup release never rewrites the choice back.
+ */
+export async function getPigeonholeAutonomy(
+  db: AnyDb,
+  input: { organizationId: string; pigeonholeId: string },
+): Promise<string | null> {
+  const [row] = await db
+    .select({ autonomy: pigeonhole.autonomy })
+    .from(pigeonhole)
+    .where(
+      and(
+        eq(pigeonhole.organizationId, input.organizationId),
+        eq(pigeonhole.id, input.pigeonholeId),
+      ),
+    )
+    .limit(1);
+  return row?.autonomy ?? null;
 }
 
 /** The workspace rename (W-49): one row, every screen reads it fresh. */

@@ -83,6 +83,13 @@ export const pigeonhole = pgTable(
      */
     goesTo: text('goes_to'),
     autonomy: text('autonomy').notNull().default('draft_only'),
+    /**
+     * Tuned (CK-2 retest, Dec 2026): the level was deliberately changed in
+     * Pigeonholes settings, so a setup release (first or replayed) never
+     * rewrites it — even when the team chose the starting level again.
+     * Rows from before the flag read false and keep the seed-default rule.
+     */
+    tuned: boolean('tuned').notNull().default(false),
     confidenceThreshold: integer('confidence_threshold').notNull().default(60),
     color: text('color').notNull().default('gray'),
     sortOrder: integer('sort_order').notNull().default(0),

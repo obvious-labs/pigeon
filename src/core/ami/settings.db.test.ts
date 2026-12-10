@@ -185,6 +185,74 @@ describe('Ami settings domain actions (PGlite)', () => {
     expect(must(row, 'shooed hole').autonomy).toBe('never');
   });
 
+  it('setPigeonholeAutonomy marks the hole tuned when the level changes (CK-2 retest)', async () => {
+    await setPigeonholeAutonomy(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      pigeonholeName: 'Billing',
+      level: 'send',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'tuned hole').tuned).toBe(true);
+  });
+
+  it('re-saving the level a hole already carries is not a tuning (CK-2 retest)', async () => {
+    // The settings page submits the current level on every unrelated edit;
+    // only a level that actually moves marks the hole tuned.
+    await setPigeonholeAutonomy(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      pigeonholeName: 'Billing',
+      level: 'draft_only',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'untouched hole').tuned).toBe(false);
+  });
+
+  it('editPigeonhole marks the hole tuned when the dialog moves the level (CK-2 retest)', async () => {
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Billing',
+      description: 'Money questions',
+      goesTo: null,
+      autonomy: 'ask_first',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'edited hole').tuned).toBe(true);
+  });
+
+  it('returning a hole to its starting level through settings keeps the tuned mark (CK-2 retest)', async () => {
+    // The defect's shape: change the level, then deliberately re-choose the
+    // starting level. The hole must still count as tuned, or a setup replay
+    // rewrites it again.
+    await setPigeonholeAutonomy(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      pigeonholeName: 'Billing',
+      level: 'send',
+      userId,
+    });
+    await setPigeonholeAutonomy(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      pigeonholeName: 'Billing',
+      level: 'draft_only',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    const returned = must(row, 'returned hole');
+    expect(returned.autonomy).toBe('draft_only');
+    expect(returned.tuned).toBe(true);
+  });
+
   it('editPigeonhole logs what changed, not a description edit that never happened (CK-4)', async () => {
     // An autonomy-only edit: same name, same description.
     await editPigeonhole(db, {
