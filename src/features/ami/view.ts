@@ -186,7 +186,7 @@ function headlineFromAction(row: {
         row.assigneeName ? firstName(row.assigneeName) : 'a teammate'
       }`;
     case 'looped_in':
-      // The OD-14 walk (defect 4b): the headline's default let the raw verb
+      // The Dec 10 dogfood walk (defect 4b): the headline's default let the raw verb
       // through ("looped_in by Wren"). The row says what happened in the
       // log's verb-first pattern — the loop-in act's own words, with the
       // person rows' actor attribution.

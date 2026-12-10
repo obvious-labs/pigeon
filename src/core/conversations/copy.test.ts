@@ -106,7 +106,7 @@ describe('the done notice (#inbox-done-reopen)', () => {
 });
 
 describe('promisedReplyChip (#inbox-done-reopen)', () => {
-  it('shows the criterion chip while the holding reply stands and no one has answered (W-35, OD-14 defect 4a)', () => {
+  it('shows the criterion chip while the holding reply stands and no one has answered (W-35, the Dec 10 dogfood walk, defect 4a)', () => {
     expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe(
       'Promised a reply today',
     );

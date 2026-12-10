@@ -190,7 +190,7 @@ export const HOLDING_LINE =
  * reply went out and no human reply has followed. The promise does not
  * expire at midnight — the fixed seed walk can land on another day, and a
  * promise Ami made is still open until a person answers. The wording is
- * the criterion's, "Promised a reply today" (W-35, the OD-14 walk's defect
+ * the criterion's, "Promised a reply today" (W-35, the Dec 10 dogfood walk's defect
  * 4a) — the build owner's call for this fix; the chip tracks HOLDING_LINE
  * in spirit but wears the criterion's own words.
  */

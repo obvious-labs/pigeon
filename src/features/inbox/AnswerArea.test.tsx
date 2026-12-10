@@ -319,8 +319,8 @@ describe('the Draft only draft card (AL-1)', () => {
     expect(html).not.toContain('Approve and send');
   });
 
-  it('opens the taken-over composer EMPTY — the take-over never writes Ami’s words under Wren’s name (W-27, OD-14 defect 2)', () => {
-    // The OD-14 walk found the composer prefilled with the draft text; the
+  it('opens the taken-over composer EMPTY — the take-over never writes Ami’s words under Wren’s name (W-27, the Dec 10 dogfood walk, defect 2)', () => {
+    // The Dec 10 dogfood walk (defect 2) found the composer prefilled with the draft text; the
     // criterion (W-27) and the answer prototype (inbox-take-over) draw an
     // empty composer: "Your reply to Nell", "Sends from Wren, not from
     // Ami.", with nothing in it.

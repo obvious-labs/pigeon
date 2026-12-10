@@ -1262,7 +1262,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(stripe.refunds).toHaveLength(0);
     });
 
-    it('a take-over works on a failed draft and writes its log line (OD-14 defect 1)', async () => {
+    it('a take-over works on a failed draft and writes its log line (the Dec 10 dogfood walk, defect 1)', async () => {
       // The walk's dead-button finding: setDraftAside only accepted draft or
       // pending_send, so a person taking over a failed draft got a silent
       // 200 with no notice, no set-aside and no activity row. The take-over

@@ -26,7 +26,7 @@ const props = {
 };
 
 describe('Google optionality on the join screen (DB-2)', () => {
-  it('writes the refusal line with ordinary punctuation — never an em dash (Q-5, OD-14 defect 4c)', () => {
+  it('writes the refusal line with ordinary punctuation — never an em dash (Q-5, the Dec 10 dogfood walk, defect 4c)', () => {
     // The walk found "to join — ask Wren Castellanos to send it again":
     // Q-5 bans em dashes in every word the product shows. The needles stop
     // at interpolation boundaries — renderToStaticMarkup splits adjacent

@@ -288,7 +288,7 @@ export async function failStaleSendingDrafts(
 }
 
 /** Ami steps back: the person owns the conversation (W-27). A failed draft
- * steps aside too (OD-14 defect 1): a person taking over a failed send must
+ * steps aside too (the Dec 10 dogfood walk, defect 1): a person taking over a failed send must
  * get the control's promised outcome — the draft set aside, a fresh composer
  * — never a silent success with nothing changed. */
 export async function setDraftAside(

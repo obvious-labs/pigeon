@@ -150,7 +150,7 @@ describe('activityHeadline', () => {
     ).toContain('by Wren');
   });
 
-  it('humanizes the looped-in row — never the raw verb (OD-14 defect 4b)', () => {
+  it('humanizes the looped-in row — never the raw verb (the Dec 10 dogfood walk, defect 4b)', () => {
     // The walk found the team log rendering "looped_in by Wren": the
     // headline's default fell through to the raw action verb. The row says
     // what happened, in the log's own verb-first pattern, with the actor

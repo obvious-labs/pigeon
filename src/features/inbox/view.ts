@@ -210,7 +210,7 @@ export type DraftCardView =
       notSentWords: string;
       draftOnly?: boolean;
     }
-  /** W-27 (OD-14 defect 2): the person took it — Ami's draft is set aside,
+  /** W-27 (the Dec 10 dogfood walk, defect 2): the person took it — Ami's draft is set aside,
    * and the composer opens EMPTY. The criterion reads "an empty composer
    * opens", so nothing of Ami's text rides in the field: a prefill there
    * reads as the person's own words under their name. */
@@ -327,7 +327,7 @@ export function toDraftCardView(
         // visitor's whole name.
         label: AMI_COPY.composerLabel(replyAddresseeOf(detail.customer.name)),
         note: AMI_COPY.composerNote(firstNameOf(personName)),
-        // W-27 (OD-14 defect 2): the criterion draws an empty composer —
+        // W-27 (the Dec 10 dogfood walk, defect 2): the criterion draws an empty composer —
         // "an empty composer opens". Ami's text stays on the set-aside
         // draft; the field is the person's own blank reply.
         body: '',
