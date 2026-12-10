@@ -57,4 +57,14 @@ describe('the thread restore (W-1 restore, W-5 reload)', () => {
   it('shows neither the start screen nor a bubble while restoring', () => {
     expect(widgetSource).toMatch(/phase === 'restoring' \? null : \(/);
   });
+
+  it('seeds the last person reply during restore so the poll does not re-toast it (retest defect 5)', () => {
+    // The dark 'Sent' toast re-appeared after a reload because the seen-reply
+    // ref started empty; the restore must seed it before the poll can compare.
+    expect(widgetSource).toContain('seedLastPersonReplyId(');
+    // The seed happens in the restore path, not only on a fresh send.
+    expect(widgetSource).toMatch(
+      /rememberedConversationId\(\)[\s\S]{0,600}seedLastPersonReplyId\(/,
+    );
+  });
 });

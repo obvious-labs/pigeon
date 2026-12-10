@@ -18,7 +18,12 @@ import {
   readVisitorChat,
   sendVisitorMessage,
 } from './visitor';
-import { listPigeonholeRows } from './queue';
+import {
+  countInboxRows,
+  listInboxRows,
+  listPigeonholeRows,
+} from './queue';
+import { answerConversation } from '@/core/ami/answer';
 import { saveWidgetSites } from '@/core/connectors/connect';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
@@ -397,6 +402,114 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       status: 'needs_you',
       visitorToken: 'visitor-empty-handoff',
     });
+  });
+
+  it('moves a leashed chat to Needs a human and counts it under Needs you (W-3, retest defect 1)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    // Trypigeon production: How-to sits at Draft only, so the first chat
+    // gets the holding line and the person phase while the row stayed in
+    // How-to, chip 'Sent by Ami' — the W-3 retest defect. The promise must
+    // move the thread and the Needs you pill must count it.
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
+
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-w3',
+      text: 'How do I get started?',
+    });
+    expect(state.messages.at(-1)?.role).toBe('ami');
+
+    // The holding reply is a handoff: the thread lands in Needs a human.
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(needsHumanId);
+    expect(row?.status).toBe('needs_you');
+    // A promise is not a reason — Ami's step-back reasons stay the only
+    // reasons (W-34, PR #199: never invent).
+    expect(row?.handoffReason).toBeNull();
+
+    // The Needs you pill counts it, and the row reads Needs you, not
+    // 'Sent by Ami'.
+    expect(await countInboxRows(db, orgId, 'needs_you')).toBeGreaterThanOrEqual(1);
+    const queueRows = await listInboxRows(db, orgId, 'needs_you');
+    expect(queueRows.find((queueRow) => queueRow.id === state.conversationId)?.chip).toBe(
+      'Needs you',
+    );
+
+    // A follow-up while nobody has replied keeps the thread where the
+    // promise put it.
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-w3',
+      text: 'Still here',
+    });
+    const after = await getConversation(db, orgId, state.conversationId);
+    expect(after?.pigeonholeId).toBe(needsHumanId);
+  });
+
+  it('keeps Ami quiet once a person has replied (retest defect 3)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-quiet',
+      text: 'I was charged twice this month.',
+    });
+    await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-quiet',
+    });
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: state.conversationId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Hi, Wren here — refunding the duplicate now.',
+      sentByType: 'user',
+      sentByUserId: wrenId,
+    });
+
+    // The visitor's follow-up after the person's reply gets no Ami line:
+    // the thread is the person's, not Ami's (the leash must respect a
+    // person's reply, not only the handoff).
+    const followUp = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-quiet',
+      text: 'Thanks — any update?',
+    });
+    expect(followUp.messages.at(-1)?.role).toBe('visitor');
+    expect(followUp.messages.filter((message) => message.role === 'ami')).toHaveLength(0);
+  });
+
+  it('does not draft for an empty handoff and says so in the row (retest defects 7, 8)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const handed = await handVisitorToPerson(db, {
+      organizationId: orgId,
+      visitorToken: 'visitor-empty-w3',
+    });
+
+    // The row says what happened: a tap, no message yet (defect 7).
+    const row = await getConversation(db, orgId, handed.conversationId);
+    expect(row?.subject).toBe('Asked for a person, no message yet');
+    // And the line to the visitor does not claim to carry words it was
+    // never given (defect 8).
+    expect(handed.messages[0]?.body).not.toContain('with everything so far');
+
+    // The catch-up pipeline must not sort or draft for a thread sitting in
+    // Needs a human — Trypigeon runs that hole at Draft only, which is how
+    // a draft for an empty handoff reached production.
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: handed.conversationId,
+    });
+    expect(result.outcome).toBe('skipped');
+    const drafts = await db
+      .select()
+      .from(amiDraft)
+      .where(eq(amiDraft.conversationId, handed.conversationId));
+    expect(drafts).toHaveLength(0);
+    const after = await getConversation(db, orgId, handed.conversationId);
+    expect(after?.sortConfidence).toBeNull();
   });
 
   it('refuses a poll with the wrong visitor token', async () => {
