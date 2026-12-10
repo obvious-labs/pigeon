@@ -42,6 +42,7 @@ import {
   seedAutonomyFor,
 } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
+import { isReservedHoleAutonomy } from '@/core/ami/settings';
 import {
   isValidSupportAddress,
   SUPPORT_ADDRESS_ERROR,
@@ -694,8 +695,15 @@ export async function releaseAmi(
   // settings marks the hole tuned, and a tuned hole is never rewritten —
   // even when it sits back on its starting level. A legacy row with no
   // flag behaves as before: only one still on its seed default is set.
+  // A-11: the sweep also never reaches the reserved holes — Shooed's No
+  // reply and Needs a human's Never Ami are the product's word that Ami
+  // never drafts or sends there, so the starting choice never overwrites
+  // one, even while it still sits at its seed default.
   const atSeedDefault = holes.filter(
-    (hole) => !hole.tuned && hole.autonomy === seedAutonomyFor(hole.nameKey),
+    (hole) =>
+      !hole.tuned &&
+      hole.autonomy === seedAutonomyFor(hole.nameKey) &&
+      !isReservedHoleAutonomy(hole.autonomy),
   );
   await db.transaction(async (tx) => {
     for (const hole of atSeedDefault) {

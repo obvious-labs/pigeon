@@ -5,8 +5,10 @@ import { useState } from 'react';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { Marker } from '@design/components/Marker';
+import { Toast } from '@design/components/Toast';
 import type { PigeonholeRowView, PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 import { PigeonholeDialog } from './PigeonholeDialog';
+import { useSavedPigeonholeToast } from './useSavedPigeonholeToast';
 
 /** The chip tone an autonomy level draws (the prototype's mapping). */
 function autonomyTone(autonomy: string): 'neutral' | 'violet' | 'green' | 'solid' {
@@ -38,9 +40,12 @@ export function PigeonholeTable({
   editPigeonhole: PigeonholeSettingsScreenProps['editPigeonhole'];
 }) {
   const [dialog, setDialog] = useState<'new' | PigeonholeRowView | null>(openNew ? 'new' : null);
+  // CK-9: the save confirmation outlives the dialog that drew it.
+  const { saved, onSaved } = useSavedPigeonholeToast();
 
   return (
     <>
+      {saved ? <Toast>Pigeonhole saved: {saved}</Toast> : null}
       <Card>
         <div className="pigeonhole-settings-table">
           {holes.map((hole) => (
@@ -86,6 +91,7 @@ export function PigeonholeTable({
           addPigeonhole={addPigeonhole}
           editPigeonhole={editPigeonhole}
           onClose={() => setDialog(null)}
+          onSaved={onSaved}
         />
       ) : null}
     </>

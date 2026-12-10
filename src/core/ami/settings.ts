@@ -18,6 +18,7 @@ import {
   setAmiPausedAt,
   updatePigeonhole,
 } from '@/data-access/ami';
+import { listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import { and, eq } from 'drizzle-orm';
 import { pigeonhole } from '@/db/schema';
@@ -40,6 +41,17 @@ type ReservedAutonomy = (typeof RESERVED_AUTONOMY)[number];
 
 function isReservedAutonomy(value: string): value is ReservedAutonomy {
   return (RESERVED_AUTONOMY as readonly string[]).includes(value);
+}
+
+/**
+ * Whether a hole's autonomy is one of the reserved levels (A-11). Setup's
+ * release sweep and any other bulk writer must leave these holes alone:
+ * Shooed's No reply and Needs a human's Never Ami are the product's word
+ * that Ami never drafts or sends there, whatever starting level the
+ * workspace picked.
+ */
+export function isReservedHoleAutonomy(autonomy: string): boolean {
+  return isReservedAutonomy(autonomy);
 }
 
 /** The non-member destinations the "Goes to" select offers (W-45). */
@@ -77,7 +89,9 @@ export function firstName(name: string): string {
 export function goesToLabel(goesTo: string | null, ownerName: string | null): string {
   if (goesTo === 'ami') return 'Ami';
   if (goesTo === 'everyone') return 'Everyone';
-  if (goesTo === 'nobody') return 'Nobody';
+  // CK-9: one word for the empty assignee everywhere — the list row and the
+  // editor's select both say Unassigned.
+  if (goesTo === 'nobody') return 'Unassigned';
   if (goesTo === 'page') return ownerName ? `${firstName(ownerName)}, by page` : 'By page';
   return ownerName ? firstName(ownerName) : 'Unassigned';
 }
@@ -183,6 +197,38 @@ export class PigeonholeNameTakenError extends Error {
     super('Another pigeonhole has that name. Pick a different one.');
     this.name = 'PigeonholeNameTakenError';
   }
+}
+
+/**
+ * A-11: the reserved holes (Shooed's No reply, Needs a human's Never Ami)
+ * have no level to set — Ami never drafts or sends there — so an autonomy
+ * change on one is refused in the chip's own words.
+ */
+export class ReservedAutonomyError extends Error {
+  constructor(holeName: string, reserved: string) {
+    super(
+      `${holeName} is ${autonomyLabel(reserved)}. Ami never drafts or sends there, so there is no autonomy level to set.`,
+    );
+    this.name = 'ReservedAutonomyError';
+  }
+}
+
+/** A-18: a pigeonhole's destination must be a member of the same workspace. */
+export class GoesToNotMemberError extends Error {
+  constructor() {
+    super('Pick a person from this workspace.');
+    this.name = 'GoesToNotMemberError';
+  }
+}
+
+/**
+ * A-18: whether a member-id destination belongs to this workspace. The
+ * dialogs list members of the caller's workspace only, so a foreign id can
+ * only arrive from a stale or forged request — refused, not stored.
+ */
+async function isMemberOf(db: AnyDb, organizationId: string, userId: string): Promise<boolean> {
+  const members = await listMemberNames(db, organizationId);
+  return members.some((member) => member.id === userId);
 }
 
 export class WorkspaceNameEmptyError extends Error {
@@ -303,7 +349,8 @@ export async function resumeAmi(
 /**
  * Change one pigeonhole's autonomy level (W-46): the change takes effect on
  * the next message, and the log records it. Reserved behaviors (Shooed's
- * no-reply, Needs a human's never-Ami) are not levels and cannot be set.
+ * no-reply, Needs a human's never-Ami) are not levels and cannot be set —
+ * the refusal carries the chip's own words (A-11, W-48).
  */
 export async function setPigeonholeAutonomy(
   db: AnyDb,
@@ -317,6 +364,16 @@ export async function setPigeonholeAutonomy(
 ): Promise<void> {
   if (!isAutonomyLevel(input.level)) {
     throw new Error(`Unknown autonomy level: ${input.level}`);
+  }
+  // The hole's own row decides whether its behavior is reserved (A-11):
+  // Shooed and Needs a human are refused, not written.
+  const holes = await listPigeonholes(db, input.organizationId);
+  const hole = holes.find((candidate) => candidate.id === input.pigeonholeId);
+  if (!hole) {
+    throw new Error(`Unknown pigeonhole: ${input.pigeonholeId}`);
+  }
+  if (isReservedAutonomy(hole.autonomy)) {
+    throw new ReservedAutonomyError(hole.name, hole.autonomy);
   }
   // The autonomy change and its log line commit together or not at all.
   await db.transaction(async (tx) => {
@@ -347,6 +404,10 @@ export async function setPigeonholeAutonomy(
  * Edit a pigeonhole's description, destination and level (W-45, W-46).
  * A description change is how Ami's sorting changes (W-45), so the log
  * line says so. The name is editable too; a taken name is refused (W-47).
+ * The nameKey is immutable after create (A-2): it is the string the Ami
+ * pipeline and the /inbox/<nameKey> queue URLs look the hole up by, so an
+ * edit never rewrites it — only addPigeonhole mints one. A destination
+ * that is not a member of this workspace is refused (A-18).
  */
 export async function editPigeonhole(
   db: AnyDb,
@@ -357,7 +418,14 @@ export async function editPigeonhole(
     description: string;
     /** A member id, a special destination, or null (the owner handles it). */
     goesTo: string | null;
-    autonomy: string;
+    /**
+     * The level to set, or null to leave autonomy untouched. A reserved
+     * hole (Shooed, Needs a human) has no level to set — its behavior is
+     * the product's chip word — so a save that omits autonomy is the
+     * normal edit for it, and sending a real level for it is refused with
+     * the chip's own words (A-11). A hole's own row decides reservedness.
+     */
+    autonomy: string | null;
     userId: string | null;
   },
 ): Promise<void> {
@@ -365,20 +433,25 @@ export async function editPigeonhole(
   if (name.length === 0) {
     throw new PigeonholeNameTakenError();
   }
-  if (!isAutonomyLevel(input.autonomy) && !isReservedAutonomy(input.autonomy)) {
+  if (
+    input.autonomy !== null &&
+    !isAutonomyLevel(input.autonomy) &&
+    !isReservedAutonomy(input.autonomy)
+  ) {
     throw new Error(`Unknown autonomy level: ${input.autonomy}`);
   }
-  const nameKey = pigeonholeNameKey(name);
-  if (await nameKeyTaken(db, input.organizationId, nameKey, input.pigeonholeId)) {
+  // input.autonomy === null: no level in this save — leave the stored
+  // behavior (a reserved hole's chip included) exactly as it is.
+  if (await nameKeyTaken(db, input.organizationId, pigeonholeNameKey(name), input.pigeonholeId)) {
     throw new PigeonholeNameTakenError();
   }
   // A member destination owns the hole (goesTo null, ownerId set); a
   // special destination (Ami, Everyone, Nobody) leaves it ownerless.
   const goesTo = input.goesTo !== null && isGoesToSpecial(input.goesTo) ? input.goesTo : null;
   const ownerId = input.goesTo !== null && !isGoesToSpecial(input.goesTo) ? input.goesTo : null;
-  // A reserved behavior (Never Ami, No reply) is not a level the dialog
-  // offers; the edit keeps whatever the hole already had.
-  const autonomy = isReservedAutonomy(input.autonomy) ? undefined : input.autonomy;
+  if (ownerId !== null && !(await isMemberOf(db, input.organizationId, ownerId))) {
+    throw new GoesToNotMemberError();
+  }
   // CK-4: the log line says what actually changed. The old row decides —
   // an autonomy-only edit must not read "edited … by the new description".
   const existing = await db
@@ -396,8 +469,18 @@ export async function editPigeonhole(
   }
   const descriptionChanged = before.description !== input.description.trim();
   const nameChanged = before.name !== name;
-  const autonomyChanged = autonomy !== undefined && before.autonomy !== autonomy;
-  // The edit and its log line commit together or not at all.
+  // A-11: a reserved behavior (Shooed, Needs a human) is the product's
+  // chip word, not a level the dialog offers — a save that names one keeps
+  // the hole's own behavior, and a save that aims a real level at a
+  // reserved hole is refused in the chip's own words.
+  const reserved = isReservedAutonomy(before.autonomy);
+  if (reserved && input.autonomy !== null && !isReservedAutonomy(input.autonomy)) {
+    throw new ReservedAutonomyError(before.name, before.autonomy);
+  }
+  const autonomyChanged =
+    input.autonomy !== null && !reserved && before.autonomy !== input.autonomy;
+  // The edit and its log line commit together or not at all. No nameKey in
+  // the patch: the key is immutable after create (A-2).
   await db.transaction(async (tx) => {
     // The Edit dialog submits the level on every save (CK-2 retest, Dec
     // 2026): mark the hole tuned only when the level actually moves, the
@@ -408,23 +491,22 @@ export async function editPigeonhole(
     });
     await updatePigeonhole(tx, input.organizationId, input.pigeonholeId, {
       name,
-      nameKey,
       description: input.description.trim(),
       ownerId,
       goesTo,
-      ...(autonomy === undefined
+      ...(reserved || input.autonomy === null
         ? {}
         : {
-            autonomy,
-            ...(current === null || current !== autonomy ? { tuned: true } : {}),
+            autonomy: input.autonomy,
+            ...(current === null || current !== input.autonomy ? { tuned: true } : {}),
           }),
     });
     const sentences: string[] = [];
     if (descriptionChanged) {
       sentences.push(`Pigeonhole ${name} edited. Ami sorts new messages by the new description.`);
     }
-    if (autonomyChanged && autonomy !== undefined) {
-      sentences.push(`Autonomy for ${name} set to ${autonomyLabel(autonomy)}.`);
+    if (autonomyChanged && input.autonomy !== null) {
+      sentences.push(`Autonomy for ${name} set to ${autonomyLabel(input.autonomy)}.`);
     }
     if (nameChanged) {
       sentences.push(`Pigeonhole ${before.name} renamed to ${name}.`);
@@ -470,8 +552,13 @@ export async function addPigeonhole(
     throw new PigeonholeNameTakenError();
   }
   const sortOrder = await nextPigeonholeSortOrder(db, input.organizationId);
+  // A member destination owns the hole (goesTo null, ownerId set); a
+  // special destination (Ami, Everyone, Nobody) leaves it ownerless.
   const goesTo = input.goesTo !== null && isGoesToSpecial(input.goesTo) ? input.goesTo : null;
   const ownerId = input.goesTo !== null && !isGoesToSpecial(input.goesTo) ? input.goesTo : null;
+  if (ownerId !== null && !(await isMemberOf(db, input.organizationId, ownerId))) {
+    throw new GoesToNotMemberError();
+  }
   // The new hole and its log line commit together or not at all.
   const inserted = await db.transaction(async (tx) => {
     const created = await insertPigeonhole(tx, {
@@ -534,6 +621,6 @@ export async function listGoesToOptions(
     ...members.map((m) => ({ value: m.id, label: m.name })),
     { value: 'ami', label: 'Ami' },
     { value: 'everyone', label: 'Everyone' },
-    { value: 'nobody', label: 'Nobody' },
+    { value: 'nobody', label: 'Unassigned' },
   ];
 }

@@ -38,7 +38,8 @@ export interface PigeonholeSettingsScreenProps {
     name: string;
     description: string;
     goesTo: string | null;
-    autonomy: string;
+    /** Omitted for a reserved hole: its chip is the behavior, no level to set (A-11). */
+    autonomy?: string;
   }) => Promise<ActionResult<null>>;
   /** Ami's suggestion banner (W-47): null when the workspace already has
    * the suggested hole or the visitor dismissed it this visit. */
