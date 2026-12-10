@@ -255,7 +255,9 @@ describe('typographicPass (Q-10, todo_zEkbFRpT)', () => {
  * app does not have (it is Move) — and there was no Snooze answer at all,
  * so a snooze question got a moving answer in Ami's mouth. The snapshot
  * pins the audited list word for word: changing an entry is a deliberate,
- * reviewed diff, not a drive-by.
+ * reviewed diff, not a drive-by. The three autonomy-level entries are the
+ * product's own words from autonomyGuide (core/ami/settings.ts), pinned
+ * here by AMI-2 so a levels question gets an answer, not a confession.
  */
 describe('the product-help audit (AF-1)', () => {
   it('the entries are the audited list, word for word (snapshot)', () => {
@@ -266,6 +268,9 @@ describe('the product-help audit (AF-1)', () => {
       'Snooze a conversation: open it, use Snooze, pick when it should come back.',
       'Move a conversation: open it, use Move, pick the destination pigeonhole.',
       'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+      'Draft only: Ami writes a draft and waits for a person to send it.',
+      'Ask first: Ami sends after one tap of approval.',
+      'Send: Ami replies on its own and logs what it did.',
     ]);
   });
 
