@@ -13,6 +13,7 @@ import {
   FIRST_DAY_CHECKLIST,
   FIRST_DAY_TITLE,
   GENERIC_EMPTY_QUEUE,
+  emptyHoleQueueWords,
   gmailFreshnessWords,
   firstDayMailto,
   HOLDING_REPLY_CONTEXT,
@@ -20,6 +21,7 @@ import {
   NO_CONVERSATION_OPEN,
   promisedReplyChip,
   snoozedNotice,
+  sortAttributionChip,
 } from './copy';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
@@ -37,6 +39,11 @@ describe('the empty queue (#inbox-empty-queue)', () => {
       title: 'Nothing here',
       words: 'No conversations match this filter yet.',
     });
+  });
+
+  it('names the hole for an empty pigeonhole queue on the All filter (Dec 10 retest)', () => {
+    // No filter is applied there, so the filter words would be false.
+    expect(emptyHoleQueueWords('Urgent')).toBe('No mail in Urgent yet.');
   });
 
   it("carries the empty detail pane's words", () => {
@@ -88,6 +95,20 @@ describe('promisedReplyChip (#inbox-done-reopen)', () => {
 
   it('shows nothing when Ami never sent a holding reply', () => {
     expect(promisedReplyChip(null, false)).toBeNull();
+  });
+});
+
+describe("the header's sort-attribution chip (the Dec 10 retest)", () => {
+  it('credits the person who moved it last, named like the activity log', () => {
+    expect(sortAttributionChip(95, 'Imani Okafor')).toBe('Moved by Imani');
+  });
+
+  it("keeps Ami's sort words when no person moved it", () => {
+    expect(sortAttributionChip(95, null)).toBe('Sorted by Ami, 95% sure');
+  });
+
+  it('shows no chip when there is no sort and no move', () => {
+    expect(sortAttributionChip(null, null)).toBeNull();
   });
 });
 

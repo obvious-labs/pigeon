@@ -12,6 +12,7 @@ import {
   getConversation,
   getCustomer,
   getHandoffForConversation,
+  getLatestRoutingAct,
   getPigeonholeById,
   getUserById,
   getLatestDraftForConversation,
@@ -117,6 +118,13 @@ export interface ConversationDetail {
   sortAlternativeName: string | null;
   /** Percent 0-100; null when a person sorted the conversation (W-16). */
   sortConfidence: number | null;
+  /**
+   * The conversation's newest routing act when a person holds it: the
+   * mover's name for the header's "Moved by ..." chip (the Dec 10 retest).
+   * Null when Ami's sort is the latest routing act, or no move exists —
+   * then the sort confidence (or no chip) stays the last word.
+   */
+  lastPersonMove: { movedByName: string } | null;
   assignedTo: { id: string; name: string } | null;
   /** Set while snoozed (W-17); null once the snooze has passed. */
   snoozedUntil: Date | null;
@@ -153,23 +161,32 @@ export async function getConversationDetail(
     throw new RowNotFoundError('customer', conversationRow.customerId);
   }
 
-  const [assignee, messageRows, conversationCount, draftRow, handoffRow, loopInRows, earlier] =
-    await Promise.all([
-      conversationRow.assignedToId
-        ? getUserById(db, conversationRow.assignedToId)
-        : Promise.resolve(undefined),
-      listMessages(db, organizationId, conversationId),
-      countCustomerConversations(db, organizationId, conversationRow.customerId),
-      getLatestDraftForConversation(db, organizationId, conversationId),
-      getHandoffForConversation(db, organizationId, conversationId),
-      listLoopInsForConversation(db, organizationId, conversationId),
-      listCustomerEarlierConversations(
-        db,
-        organizationId,
-        conversationRow.customerId,
-        conversationId,
-      ),
-    ]);
+  const [
+    assignee,
+    messageRows,
+    conversationCount,
+    draftRow,
+    handoffRow,
+    loopInRows,
+    earlier,
+    routingAct,
+  ] = await Promise.all([
+    conversationRow.assignedToId
+      ? getUserById(db, conversationRow.assignedToId)
+      : Promise.resolve(undefined),
+    listMessages(db, organizationId, conversationId),
+    countCustomerConversations(db, organizationId, conversationRow.customerId),
+    getLatestDraftForConversation(db, organizationId, conversationId),
+    getHandoffForConversation(db, organizationId, conversationId),
+    listLoopInsForConversation(db, organizationId, conversationId),
+    listCustomerEarlierConversations(
+      db,
+      organizationId,
+      conversationRow.customerId,
+      conversationId,
+    ),
+    getLatestRoutingAct(db, organizationId, conversationId),
+  ]);
 
   // The facts ride on the draft: no draft, no evidence card (W-22).
   const facts = draftRow
@@ -233,6 +250,15 @@ export async function getConversationDetail(
         null)
       : null,
     sortConfidence: conversationRow.sortConfidence,
+    // "Moved by ..." only when the newest routing act is a person's move
+    // (the Dec 10 retest): a newer Ami sort, or a mover whose user row is
+    // gone, leaves the chip to Ami's sort confidence alone. The name rides
+    // the activity log's user join; the deleted-user case keeps the old
+    // honesty of no claim rather than a misattributed one.
+    lastPersonMove:
+      routingAct?.action === 'moved' && routingAct.actorType === 'user' && routingAct.movedByName
+        ? { movedByName: routingAct.movedByName }
+        : null,
     assignedTo: assignee ?? null,
     snoozedUntil: conversationRow.snoozedUntil,
     holdingReplySentAt: holdingReplySentAt,

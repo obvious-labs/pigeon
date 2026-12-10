@@ -136,7 +136,7 @@ export default async function FlocksPage() {
     : null;
 
   return (
-    <main className="fl-page">
+    <section className="fl-page">
       <header className="fl-head">
         <h1 className="pg-t-page">Flocks</h1>
         <p className="fl-lead">{FLOCKS_LEAD}</p>
@@ -221,6 +221,6 @@ export default async function FlocksPage() {
           </ul>
         </section>
       ) : null}
-    </main>
+    </section>
   );
 }

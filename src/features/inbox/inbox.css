@@ -38,6 +38,20 @@
   display: flex;
 }
 
+/*
+ * Full-width queues (the owner's Dec 10 override of the prototype's framed
+ * column): the list area spans its whole column with no outer padding, so
+ * the rows use the space — 80px gutters and the 1240px cap left a narrow
+ * strip floating in dead margins, widest in the conversation view's middle
+ * column. Scoped to the list column, so the details pane keeps its own
+ * padding; the phone layout below restores a compact padding, where the
+ * column is the screen itself.
+ */
+.pg-inbox-list .pg-queue {
+  max-width: none;
+  padding: 0;
+}
+
 /* The back link only shows on the phone, where the list column hides. */
 .pg-back {
   display: none;
@@ -285,6 +299,10 @@
   }
 
   .pg-inbox-conversation {
+    padding: var(--space-4);
+  }
+
+  .pg-inbox-list .pg-queue {
     padding: var(--space-4);
   }
 

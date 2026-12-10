@@ -60,7 +60,7 @@ export default async function FeedbackPage() {
   const now = new Date();
 
   return (
-    <main className="fb-page">
+    <section className="fb-page">
       <FeedbackRefresher />
       <header className="fb-head">
         <h1 className="fb-page-title">Feedback</h1>
@@ -80,6 +80,6 @@ export default async function FeedbackPage() {
           ))}
         </div>
       )}
-    </main>
+    </section>
   );
 }

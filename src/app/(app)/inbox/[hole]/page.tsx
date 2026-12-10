@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import {
   EMPTY_QUEUE_TITLE,
+  emptyHoleQueueWords,
   emptyQueueWords,
   FILTER_EMPTY_WORDS,
   FIRST_DAY_CHECKLIST,
@@ -159,7 +160,11 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
           title: EMPTY_QUEUE_TITLE,
           words: emptyQueueWords(holeView.name, holeView.open),
         }
-      : { title: GENERIC_EMPTY_QUEUE.title, words: GENERIC_EMPTY_QUEUE.words };
+      : !isAll && filter === 'all'
+        ? // The Dec 10 retest: an empty hole has no filter to fail to match,
+          // so the All filter names the hole instead of the filter words.
+          { title: GENERIC_EMPTY_QUEUE.title, words: emptyHoleQueueWords(holeView.name) }
+        : { title: GENERIC_EMPTY_QUEUE.title, words: GENERIC_EMPTY_QUEUE.words };
 
   const nextLimit = limit + DEFAULT_LIMIT;
   const showMoreHref =
