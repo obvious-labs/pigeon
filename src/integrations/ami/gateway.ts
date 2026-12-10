@@ -135,7 +135,10 @@ export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
 
 /** The prompt paragraph: the steps as the model reads them. */
 const PRODUCT_HELP_WORDS = [
-  'Product how-to you may answer from directly:',
+  // "steps" (todo_veA3nV4z, the owner walk): a model once echoed the old
+  // label's "product how-to" back as a refusal category ("product how
+  // tos"); a noun it cannot turn into a scope it refuses helps.
+  'Product how-to steps you may answer from directly:',
   ...PRODUCT_HELP_STEPS.map(({ step }) => `- ${step}`),
 ].join('\n');
 
@@ -185,16 +188,82 @@ export function stripDashes(text: string): string {
  * the team can help" — and bans every claim of an action nobody takes,
  * including the "Honest answer:" opener the same draft once carried
  * (stripped deterministically by stripHonestyOpener below).
+ *
+ * MINOR (todo_veA3nV4z, the same walk): the example copy contracts where
+ * the product's voice does — "I don't know this one", Q-10 curly — the
+ * words the model mimics when it says it does not know. Every D-1
+ * guarantee is unchanged.
  */
 export const DRAFT_HONESTY_WORDS =
-  'When you do not know the answer, say so plainly in one line and offer a person instead, ' +
-  'for example: I do not know this one; a person on the team can help. Do not claim an ' +
+  'When you don’t know the answer, say so plainly in one line and offer a person instead, ' +
+  'for example: I don’t know this one; a person on the team can help. Do not claim an ' +
   'action nobody takes: never write that you are handing the question to a person, passing ' +
   'it along, or escalating it, and never promise to follow up, to check with the team, or ' +
   'to get back to anyone later. A person sends this draft under their own name, and nothing ' +
   'tracks a promise written into it: saying that a person can help is honest, saying that ' +
   'you are handing it to one is not. Begin the draft with the reply itself, never with a ' +
   'label such as Honest answer:.';
+
+/**
+ * The visitor framing (NA-4, todo_veA3nV4z, the Dec 10 owner walk): on the
+ * site widget Ami answered "what's a pigeonhole" with rename steps from
+ * the sidebar and "can you snooze THIS convo" with the in-app Snooze
+ * click-path — member answers to a visitor who was never signed in. The
+ * paragraph rides the draft prompt only when the caller says the audience
+ * is a site visitor: Ami answers as the product's support for visitors
+ * (what the product is and does), scopes the member how-to above to the
+ * signed-in app, and points member-only questions at the team.
+ */
+const VISITOR_WORDS =
+  'You are answering a visitor on the product’s public site, not a signed-in teammate. ' +
+  'Answer as the product’s support for visitors: explain what the product is and what it does. ' +
+  'The how-to steps above are written for the signed-in app; a member-only action (snoozing or ' +
+  'renaming conversations, changing pigeonhole settings) is nothing a visitor can do, so for ' +
+  'those say a person on the team can help with their account. Write like a helpful person: ' +
+  'contractions are welcome.';
+
+/**
+ * The widget's honesty rule (NA-2, todo_veA3nV4z, the Dec 10 owner walk):
+ * the email rule's offer, "a person on the team can help", left the
+ * widget visitor holding nothing — the thread stayed in How-to as "Ami
+ * drafted", nobody was assigned, and the visitor was not told how to
+ * reach anyone. The widget's example gives the visitor their next step:
+ * the prototype's own words ("A person is one tap away") and the Talk
+ * control's exact label, which stays visible while Ami holds the thread.
+ * The alternative — surfacing the thread in Needs you — is the draft
+ * lifecycle's, owned elsewhere; the reply pointing at a control the
+ * visitor can already see needs no lifecycle change and works at every
+ * autonomy level. Every D-1 guarantee rides unchanged.
+ */
+export const DRAFT_HONESTY_WORDS_VISITOR =
+  'When you don’t know the answer, say so plainly and name the visitor’s next step: the Talk ' +
+  'to a person control below, where a person on the team will answer them. For example: ' +
+  'I don’t know this one, but a person is one tap away: tap Talk to a person ' +
+  'below and someone on the team will answer you right here. Do not claim an ' +
+  'action nobody takes: never write that you are handing the question to a person, passing ' +
+  'it along, or escalating it, and never promise to follow up, to check with the team, or ' +
+  'to get back to anyone later. A person sends this draft under their own name, and nothing ' +
+  'tracks a promise written into it: saying that a person can help is honest, saying that ' +
+  'you are handing it to one is not. Begin the draft with the reply itself, never with a ' +
+  'label such as Honest answer:.';
+
+/**
+ * The visitor knowledge paragraph (NA-1, todo_veA3nV4z): the facts the
+ * widget path passes ride the prompt as facts the draft may answer from
+ * directly, like the connector facts. The caller owns their scope — the
+ * gateway quotes what it is given and nothing more, so an empty list
+ * leaves no hosted fact anywhere in the prompt.
+ */
+function visitorKnowledgeWords(facts: string[]): string {
+  const lines = facts
+    .map((fact) => fact.trim())
+    .filter((fact) => fact !== '')
+    .map((fact) => `- ${fact}`);
+  if (lines.length === 0) {
+    return '';
+  }
+  return `Facts about this site you may answer from directly:\n${lines.join('\n')}\n`;
+}
 
 /**
  * The honesty-opener backstop (todo_Mtujo9tE): the prompt bans the label
@@ -344,6 +413,9 @@ async function draftWithGateway(
   // W-44: the workspace's house rules ride every draft request, so a rule
   // added mid-day binds the very next draft.
   const rules = (request.houseRules ?? []).map((rule) => `- ${rule}`).join('\n');
+  // NA-4 (todo_veA3nV4z): the widget drafts for a site visitor; the
+  // framing scopes the member how-to above to the signed-in app.
+  const visitor = request.audience === 'site_visitor';
   const content = await complete(options, [
     {
       role: 'system',
@@ -359,13 +431,19 @@ async function draftWithGateway(
         "If the thread names the customer's latest unanswered message, write the reply to that " +
         'message only. Questions earlier in the thread that already have a reply after them are ' +
         'answered; do not answer them again.\n' +
+        // NA-4: visitor framing, only for the widget path.
+        (visitor ? `${VISITOR_WORDS}\n` : '') +
+        // NA-1: the widget path's own knowledge, scoped by its caller.
+        visitorKnowledgeWords(request.visitorKnowledge ?? []) +
         // W-29/A-3: the handoff rule rides the draft prompt — the model must
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
         `${HANDOFF_RULE_WORDS}\n` +
         // todo_SC8xJem0: drafts never promise a follow-up the approving
         // person would have to keep. The rule governs what a draft may say.
-        `${DRAFT_HONESTY_WORDS}\n` +
+        // NA-2 (todo_veA3nV4z): on the widget the example names the
+        // visitor's next step, the Talk control.
+        `${visitor ? DRAFT_HONESTY_WORDS_VISITOR : DRAFT_HONESTY_WORDS}\n` +
         // Q-5: the dash ban rides the prompt, for the models that obey.
         `${NO_DASH_RULE_WORDS}\n` +
         'Answer with JSON only: {"text": string}.',

@@ -51,7 +51,7 @@ import type { PlanId } from '@/integrations/billing/types';
 import { HOLDING_LINE } from './copy';
 import { listHouseRules } from '@/data-access/ami';
 import type { AnyDb } from '@/data-access/types';
-import { getEnv } from '@/env';
+import { getEnv, type Env } from '@/env';
 import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
 import { normalizeSiteOrigin } from '@/core/connectors/copy';
 import { ChatReplyEmail } from '@/emails/customer';
@@ -78,6 +78,59 @@ import { findNeedsHumanHole } from './intake-handoff';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
 const DEFAULT_HOLE_NAME_KEY = 'how-to';
+
+/**
+ * The hosted product's sign-up answer (NA-1, todo_veA3nV4z, the Dec 10
+ * owner walk): the one knowledge fact the widget answering path carries
+ * beyond the connector lookups — "hi how do i sign up", asked twice on
+ * the public site, got "I do not know this one". The answer is the build
+ * owner's direction: opening Pigeon, the hosted product, at its sign-in
+ * address. Not a handoff — a fact the draft answers from directly.
+ *
+ * Its scope is the deployment's, never the model's: the answer is true
+ * only where this deployment serves the hosted product's own site. The
+ * marker is the same one the site launcher's gate reads (DB-5):
+ * SITE_WIDGET_KEY is the hosted product's own widget key — the hosted
+ * deployment sets it, a fork does not. Preview deployments of the hosted
+ * project carry the fact too, so a builder walk reads the exact words;
+ * local dev, sandbox and CI carry none. A self-hoster's widget answers
+ * about their own workspace, so it passes no hosted fact at all.
+ */
+const HOSTED_SIGNUP_FACT =
+  'Signing up: Pigeon is the hosted product. To use it, open ' +
+  'https://trypigeon.app/sign-in and sign in or create an account.';
+
+/**
+ * The knowledge the widget answering path passes to the draft, given the
+ * deployment's identity. Pure so the scope is testable without env vars.
+ */
+function visitorKnowledgeFacts(env: Pick<Env, 'appEnv' | 'siteWidgetKey'>): string[] {
+  if (env.siteWidgetKey === undefined) {
+    return [];
+  }
+  if (env.appEnv !== 'production' && env.appEnv !== 'preview') {
+    return [];
+  }
+  return [HOSTED_SIGNUP_FACT];
+}
+
+/**
+ * Test hook for the knowledge scope (the env.ts pattern): undefined
+ * restores the deployment's own judgment from getEnv(). getEnv caches per
+ * process, so a db test cannot flip process.env — the hook flips the
+ * decision instead.
+ */
+let visitorKnowledgeScopeOverride: Pick<Env, 'appEnv' | 'siteWidgetKey'> | undefined;
+export function setVisitorKnowledgeScopeForTests(
+  scope: Pick<Env, 'appEnv' | 'siteWidgetKey'> | undefined,
+): void {
+  visitorKnowledgeScopeOverride = scope;
+}
+
+/** The knowledge facts this deployment's widget honestly carries. */
+function knowledgeForThisDeployment(): string[] {
+  return visitorKnowledgeFacts(visitorKnowledgeScopeOverride ?? getEnv());
+}
 // The handed-off hole resolves through findNeedsHumanHole (both built-in
 // key spellings); the keys agent owns normalizing the writers (W-2).
 /** The activity detail that marks C-9's email as already sent. */
@@ -559,6 +612,12 @@ async function replyWithinLeash(
       })),
       houseRules: rules.map((rule) => rule.text),
       ...(openQuestion ? { openQuestion: openQuestion.body } : {}),
+      // NA-4 (todo_veA3nV4z): the widget speaks to a visitor on the public
+      // site — the draft answers in visitor terms, never member how-to.
+      audience: 'site_visitor',
+      // NA-1 (todo_veA3nV4z): the hosted sign-up fact, only where this
+      // deployment is the hosted product (the scope is the deployment's).
+      visitorKnowledge: knowledgeForThisDeployment(),
     });
   } catch (error) {
     console.warn(`visitor chat: model draft failed for ${input.conversation.id}`, error);

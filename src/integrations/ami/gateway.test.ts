@@ -21,6 +21,7 @@ import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
 import {
   createGatewayAmiModel,
   DRAFT_HONESTY_WORDS,
+  DRAFT_HONESTY_WORDS_VISITOR,
   PRODUCT_HELP_STEPS,
   stripDashes,
   typographicPass,
@@ -52,7 +53,12 @@ function recordingFetch(body: unknown): {
 /** One draft call against a model that answers with the given text. */
 async function draftWithModelReply(
   text: string,
-  request: { openQuestion?: string } = {},
+  request: {
+    openQuestion?: string;
+    /** todo_veA3nV4z: the widget path drafts for a site visitor. */
+    audience?: 'customer' | 'site_visitor';
+    visitorKnowledge?: string[];
+  } = {},
 ): Promise<{
   body: string;
   prompt: string;
@@ -195,8 +201,16 @@ describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
     expect(prompt).toContain(DRAFT_HONESTY_WORDS);
   });
 
+  it('the example copy uses the product’s natural contractions (todo_veA3nV4z, the owner walk)', () => {
+    // MINOR (the Dec 10 owner walk): "I do not know" reads stiff next to
+    // the rest of the product's voice. The example drives the replies, so
+    // the contraction rides here; Q-10 keeps it curly.
+    expect(DRAFT_HONESTY_WORDS).toContain('I don’t know this one');
+    expect(DRAFT_HONESTY_WORDS).not.toContain('I do not know');
+  });
+
   it('the new copy is Q-5 clean: no em or en dashes, no straight apostrophes', () => {
-    const words = `${HANDOFF_RULE_WORDS}\n${DRAFT_HONESTY_WORDS}`;
+    const words = `${HANDOFF_RULE_WORDS}\n${DRAFT_HONESTY_WORDS}\n${DRAFT_HONESTY_WORDS_VISITOR}`;
     expect(words).not.toMatch(/[\u2013\u2014]/);
     expect(words).not.toContain("'");
   });
@@ -245,8 +259,11 @@ describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
 describe('the drafting honesty rule and the honesty opener (todo_Mtujo9tE)', () => {
   it('the honesty rule is the fix copy, word for word (snapshot)', () => {
     expect(DRAFT_HONESTY_WORDS).toBe(
-      'When you do not know the answer, say so plainly in one line and offer a person instead, ' +
-        'for example: I do not know this one; a person on the team can help. Do not claim an ' +
+      // todo_veA3nV4z (the Dec 10 owner walk, MINOR): the example copy
+      // contracts where the product's voice does — "I don't know this one",
+      // Q-10 curly. Every D-1 guarantee below is unchanged.
+      'When you don’t know the answer, say so plainly in one line and offer a person instead, ' +
+        'for example: I don’t know this one; a person on the team can help. Do not claim an ' +
         'action nobody takes: never write that you are handing the question to a person, passing ' +
         'it along, or escalating it, and never promise to follow up, to check with the team, or ' +
         'to get back to anyone later. A person sends this draft under their own name, and nothing ' +
@@ -277,6 +294,63 @@ describe('the drafting honesty rule and the honesty opener (todo_Mtujo9tE)', () 
   it('the opener ban rides the draft prompt', async () => {
     const { prompt } = await draftWithModelReply('I do not know this one; a person can help.');
     expect(prompt).toContain('never with a label such as Honest answer:');
+  });
+});
+
+/**
+ * The site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk of PR
+ * #337's fix): the widget answers a visitor on the product's public site,
+ * and three findings share that answering path. NA-1: the hosted sign-up
+ * answer rides as knowledge the caller passes (its scope is the caller's
+ * honesty, never the model's). NA-4: the visitor framing overrides the
+ * member how-to. NA-2: the no-answer example names the visitor's next
+ * step, the widget's Talk control. MINOR: the copy contracts where the
+ * product's voice does.
+ */
+describe('the site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk)', () => {
+  it('a sign-up question gets the hosted sign-up fact, answerable directly (NA-1)', async () => {
+    const { prompt } = await draftWithModelReply('hi how do i sign up', {
+      audience: 'site_visitor',
+      visitorKnowledge: [
+        'Signing up: Pigeon is the hosted product. To use it, open ' +
+          'https://trypigeon.app/sign-in and sign in or create an account.',
+      ],
+    });
+    expect(prompt).toContain('https://trypigeon.app/sign-in');
+    expect(prompt).toContain('Facts about this site you may answer from directly:');
+  });
+
+  it('no knowledge passed, no sign-in address in the prompt (the self-hoster scope is the caller’s)', async () => {
+    const { prompt } = await draftWithModelReply('hi how do i sign up', {
+      audience: 'site_visitor',
+    });
+    expect(prompt).not.toContain('trypigeon.app');
+  });
+
+  it('the visitor framing rides the widget draft and only it (NA-4)', async () => {
+    const visitor = await draftWithModelReply("what's a pigeonhole", {
+      audience: 'site_visitor',
+    });
+    expect(visitor.prompt).toContain(
+      'answering a visitor on the product’s public site, not a signed-in teammate',
+    );
+    expect(visitor.prompt).toContain('a person on the team can help with their account');
+    expect(visitor.prompt).toContain('contractions are welcome');
+    const email = await draftWithModelReply('Can I snooze a conversation?');
+    expect(email.prompt).not.toContain('not a signed-in teammate');
+  });
+
+  it('the visitor no-answer example names the visitor’s next step: the Talk control (NA-2)', () => {
+    expect(DRAFT_HONESTY_WORDS_VISITOR).toContain('one tap away');
+    expect(DRAFT_HONESTY_WORDS_VISITOR).toContain('Talk to a person');
+  });
+
+  it('the visitor honesty words keep every D-1 guarantee (no false handoff, no opener)', () => {
+    expect(DRAFT_HONESTY_WORDS_VISITOR).not.toContain('or hand the question to a person');
+    expect(DRAFT_HONESTY_WORDS_VISITOR).toContain(
+      'never write that you are handing the question to a person',
+    );
+    expect(DRAFT_HONESTY_WORDS_VISITOR).toContain('never with a label such as Honest answer:');
   });
 });
 
