@@ -109,11 +109,24 @@ describe('setup service over PGlite with the scripted doubles', () => {
       // Readers address the built-ins by hyphenated key (visitor handoff's
       // 'needs-a-human', Ami settings' 'how-to'); the seed writes the same
       // shape. An underscore key here made the widget handoff 503 in every
-      // sign-up workspace (T7, 2026-12-09).
+      // sign-up workspace (T7, 2026-12-09) — and made only the hand-seeded
+      // demo workspace work (A-1).
       const keys = holes.map((hole) => hole.nameKey);
       expect(keys).toContain('needs-a-human');
       expect(keys).toContain('how-to');
       expect(keys.every((key) => !key.includes('_'))).toBe(true);
+      expect(keys.sort()).toEqual(
+        [
+          'bug',
+          'billing',
+          'how-to',
+          'feature-request',
+          'urgent',
+          'needs-a-human',
+          'kind-words',
+          'shooed',
+        ].sort(),
+      );
 
       const orgs = await listOrganizationsForUser(db, userId);
       expect(orgs).toHaveLength(1);
@@ -913,6 +926,29 @@ describe('setup service over PGlite with the scripted doubles', () => {
 
       const after = await listPigeonholes(db, organization.id);
       expect(after.find((hole) => hole.id === urgent.id)?.autonomy).toBe('send');
+    });
+
+    it('A-11: the release sweep never rewrites the reserved holes', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+
+      await releaseAmi(
+        db,
+        organization.id,
+        { startingAutonomy: 'send' },
+        new Date('2026-12-08T12:00:00Z'),
+      );
+
+      const after = await listPigeonholes(db, organization.id);
+      // Shooed and Needs a human are the product's word that Ami never
+      // drafts or sends there; the starting choice applies to the holes
+      // Ami works in, never to these two.
+      expect(after.find((hole) => hole.nameKey === 'shooed')?.autonomy).toBe('no_reply');
+      expect(after.find((hole) => hole.nameKey === 'needs-a-human')?.autonomy).toBe('never');
+      // The sweep still reaches the holes Ami works in.
+      expect(after.find((hole) => hole.nameKey === 'billing')?.autonomy).toBe('send');
     });
   });
 

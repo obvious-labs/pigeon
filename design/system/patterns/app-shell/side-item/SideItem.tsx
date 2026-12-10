@@ -31,6 +31,7 @@ export function SideItem({
   children,
 }: SideItemProps) {
   const className = `pg-side-item${kind === 'pigeonhole' ? ' pg-side-item--hole' : ''}`;
+  const name = typeof children === 'string' ? children : undefined;
   return (
     <a
       className={className}
@@ -38,7 +39,13 @@ export function SideItem({
       aria-current={current ? 'page' : undefined}
     >
       {marker}
-      <span>{children}</span>
+      {/* Long names truncate on one line (side-item.css); the truncation is
+          visual only — the full name stays in the link's own words, so the
+          accessible name still reads "Feature request" (WCAG 2.5.3: never
+          an aria-label override) — and `title` surfaces it on hover. */}
+      <span className="pg-side-name" title={name}>
+        {children}
+      </span>
       {count !== undefined ? (
         <span
           className={`pg-side-count${kind === 'pigeonhole' ? ' pg-side-count--hole' : ''}`}

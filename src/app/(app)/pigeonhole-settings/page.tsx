@@ -84,7 +84,7 @@ export default async function PigeonholeSettingsPage({
       holes={holes.map(({ hole, ownerName }) => {
         // A built-in hole whose goes_to was never set draws the prototype's
         // collective destination (How-to → Ami, Kind words → Everyone,
-        // Shooed → Nobody, Urgent → by page); an edited hole keeps its own.
+        // Shooed → Unassigned, Urgent → by page); an edited hole keeps its own.
         const goesTo = hole.goesTo ?? (hole.isBuiltIn ? builtinGoesTo(hole.nameKey) : null);
         return {
           id: hole.id,

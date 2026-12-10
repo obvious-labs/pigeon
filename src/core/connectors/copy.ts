@@ -6,6 +6,7 @@
  */
 
 /** gmail | slack | chat_widget | stripe | notion | github (W-50), from the shared tuple. */
+import { connectIncompleteWords } from '@/core/shared/error-words';
 import { CONNECTOR_KINDS, type ConnectorKind } from '@/core/shared/enums';
 
 export { CONNECTOR_KINDS };
@@ -74,6 +75,37 @@ export const SLACK_DECLINED_COPY = 'Slack was not connected. Nothing was read.';
  */
 export const SLACK_NOT_CONFIGURED_COPY = 'Slack is not configured in this environment yet.';
 export const NOTION_NOT_AVAILABLE_COPY = 'Notion is not available in this environment yet.';
+
+/**
+ * The `?connect=slack-failed&reason=<code>` landing's words (woc_er6/woc_er7:
+ * what happened, what was lost, the one thing to do). The callback names its
+ * failing step with the GitHub flow's reason-code pattern, and this map turns
+ * the code into the designed sentence — a silent bounce (the Dec 10
+ * production report: back to the page, nothing said) is its own defect. An
+ * unknown or absent code gets the honest generic sentence.
+ */
+export function slackConnectFlagWords(reason: string | undefined): string {
+  const words: Record<string, string> = {
+    declined:
+      "You left Slack's permission screen without allowing, so nothing was connected. Start again from Slack's card.",
+    session_ended:
+      'Your sign-in ended during the Slack connection. Nothing was connected. Sign in again, then connect Slack from its card.',
+    state_expired:
+      "The Slack connection expired before it finished. Nothing was connected. Start again from Slack's card.",
+    state_malformed:
+      "That Slack connection could not be verified. Nothing was connected. Start again from Slack's card.",
+    state_forged:
+      "That Slack connection could not be verified. Nothing was connected. Start again from Slack's card.",
+    state_invalid:
+      "That Slack connection could not be verified. Nothing was connected. Start again from Slack's card.",
+    wrong_workspace:
+      'That connection was started in a different workspace. Nothing was connected. Start the connection from this workspace.',
+    exchange_failed:
+      "Slack did not complete the connection. Nothing was connected. Try again from Slack's card.",
+    not_configured: SLACK_NOT_CONFIGURED_COPY,
+  };
+  return (reason && words[reason]) || connectIncompleteWords('Slack');
+}
 
 /** The "Still in the nest" section (W-50). The vote counts are real votes
  * (connector_vote, one per signed-in person per connector) read by the page

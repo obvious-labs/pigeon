@@ -23,7 +23,7 @@ import {
   getPigeonholeById,
   getPigeonholeByNameKey,
   getUserById,
-  listActivity,
+  hasLoggedDetail,
   listAllowedWidgetSites,
   listMessages,
   moveConversationState,
@@ -775,8 +775,14 @@ export async function emailFallbackIfClosed(
     if (!conversationRow || conversationRow.visitorToken !== input.visitorToken) {
       return { sent: false };
     }
-    const alreadySent = (await listActivity(tx, input.organizationId, input.conversationId)).some(
-      (entry) => entry.detail === FALLBACK_SENT_DETAIL,
+    // The idempotency check reads an existence query, not the log's rows:
+    // the log reads are paged now (todo_FcBLXcfK), and a check that only
+    // saw the newest page could send the fallback email twice.
+    const alreadySent = await hasLoggedDetail(
+      tx,
+      input.organizationId,
+      input.conversationId,
+      FALLBACK_SENT_DETAIL,
     );
     if (alreadySent) {
       return { sent: false };

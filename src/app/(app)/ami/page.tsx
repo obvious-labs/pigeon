@@ -8,21 +8,15 @@ import {
   listHouseRules,
   listPigeonholesWithOwners,
   listWorkspaceActivity,
+  nextActivityCursor,
 } from '@/core/ami/data';
 import { listConnectors } from '@/core/setup/data';
 import { AmiScreen } from '@/features/ami/AmiScreen';
-import {
-  activityChip,
-  activityContext,
-  activityEvidence,
-  activityHeadline,
-  activityTime,
-  firstReplyWords,
-  splitActivityRows,
-} from '@/features/ami/view';
+import { firstReplyWords, toActivityView } from '@/features/ami/view';
 import { capabilityRows } from '@/core/ami/copy';
 import {
   addHouseRuleAction,
+  loadOlderActivityAction,
   pauseAmiAction,
   removeHouseRuleAction,
   resumeAmiAction,
@@ -50,9 +44,9 @@ export default async function AmiPage() {
     getOrganizationRow(db, organizationId),
     getLatestPauseEntry(db, organizationId),
   ]);
-  // CK-4: the log splits by who acted, so a person's own steps never read
-  // as Ami's work under "What Ami did".
-  const split = splitActivityRows(activity);
+  // CK-4: the log splits by who acted (in the feed, so older pages split
+  // too) — a person's own steps never read as Ami's work under "What Ami
+  // did".
 
   const paused = orgRow?.amiPausedAt != null;
   const pauseActor = pauseEntry?.actorName ?? 'Someone';
@@ -70,22 +64,11 @@ export default async function AmiPage() {
         firstReply: firstReplyWords(stats.firstReplyMinutes),
         firstDay: stats.firstDay,
       }}
-      activity={split.ami.map((row) => ({
-        id: row.entry.id,
-        time: activityTime(new Date(row.entry.createdAt)),
-        headline: activityHeadline(row),
-        context: activityContext(row),
-        evidence: activityEvidence(row),
-        chip: activityChip(row.entry.action, row.entry.actorType, row.holeOwnerName),
-      }))}
-      teamActivity={split.team.map((row) => ({
-        id: row.entry.id,
-        time: activityTime(new Date(row.entry.createdAt)),
-        headline: activityHeadline(row),
-        context: activityContext(row),
-        evidence: activityEvidence(row),
-        chip: activityChip(row.entry.action, row.entry.actorType, row.holeOwnerName),
-      }))}
+      activity={activity.map(toActivityView)}
+      // The Show older control's cursor (todo_FcBLXcfK): null when the
+      // first page already holds the whole log.
+      activityCursor={nextActivityCursor(activity.map((row) => row.entry))}
+      loadOlderActivity={loadOlderActivityAction}
       autonomy={holes
         // The reserved behaviors (Shooed's No reply, Needs a human's Never
         // Ami) are not levels the pills offer (W-45); the settings page

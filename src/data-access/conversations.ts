@@ -11,6 +11,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 
 import { inQueue } from './scoping';
+import { ACTIVITY_PAGE_SIZE, olderThanCursor, type ActivityCursor } from './activity-paging';
 
 import {
   activityLog,
@@ -531,11 +532,21 @@ export async function recordActivity(
   return inserted;
 }
 
-/** The conversation's log, newest first (W-41). */
+/**
+ * The conversation's log, newest first (W-41). Paged with the workspace
+ * feed's one pattern (todo_FcBLXcfK): a read returns at most
+ * `ACTIVITY_PAGE_SIZE` rows, the `cursor` marking where the next older
+ * page starts — a long conversation's page can never render an unbounded
+ * list. The workspace scope stays first: a foreign conversationId has no
+ * rows of its own in this workspace's log, so the compound returns
+ * nothing rather than another workspace's rows.
+ */
 export async function listActivity(
   db: AnyDb,
   organizationId: string,
   conversationId: string,
+  cursor: ActivityCursor | null = null,
+  limit = ACTIVITY_PAGE_SIZE,
 ): Promise<ActivityLogEntry[]> {
   return db
     .select()
@@ -544,9 +555,38 @@ export async function listActivity(
       and(
         eq(activityLog.organizationId, organizationId),
         eq(activityLog.conversationId, conversationId),
+        cursor ? olderThanCursor(cursor) : undefined,
       ),
     )
-    .orderBy(desc(activityLog.createdAt));
+    .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
+    .limit(limit);
+}
+
+/**
+ * Whether a conversation's log holds one exact detail line, asked as an
+ * existence query rather than a scan of the log's rows. The visitor
+ * fallback's idempotency check needs the answer, not the rows — paging
+ * capped the list reads, and an idempotency check that only saw the
+ * newest page could send a second email.
+ */
+export async function hasLoggedDetail(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+  detail: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ one: sql`1` })
+    .from(activityLog)
+    .where(
+      and(
+        eq(activityLog.organizationId, organizationId),
+        eq(activityLog.conversationId, conversationId),
+        eq(activityLog.detail, detail),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 /**
