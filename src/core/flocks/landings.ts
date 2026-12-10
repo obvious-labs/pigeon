@@ -14,6 +14,7 @@ import {
   getFlockIssue,
   getReturnFlight,
   listFlockMembers,
+  listReturnFlightEvents,
   listUndeliveredReturnFlightNotes,
   markFlockLanded,
   recordReturnFlightEvent,
@@ -28,8 +29,18 @@ import type { AnyDb } from '@/data-access/types';
 import { githubConnectorForWorkspace } from './connectors';
 import { getEnv } from '@/env';
 import { AdapterFaultError } from '@/integrations/faults';
-import { returnFlightEmailSubject } from './copy';
-import type { GithubConnector } from '@/integrations/github/types';
+import {
+  returnFlightEmailSubject,
+  landingCommentBody,
+  landingCommentMissedLine,
+  landingCommentPendingLine,
+  landingCommentSentLine,
+} from './copy';
+import type {
+  GithubConnector,
+  GithubPullRequest,
+  IssueCommentResult,
+} from '@/integrations/github/types';
 import type { SlackConnector } from '@/integrations/slack/types';
 import type { GmailConnector } from '@/integrations/gmail/types';
 
@@ -172,17 +183,96 @@ export async function deliverNote(
 }
 
 /**
+ * The landing comment on the linked GitHub issue (W-56a, decision D-3):
+ * the issue hears the news exactly once. The return-flight ledger is the
+ * exactly-once record — the pending line is written before the send and
+ * the sent line after it, so a retried run skips an issue already told.
+ * A crash between send and mark-sent can still double-comment on a cold
+ * retry — the caveat the decision log accepts; the db test covers it. A
+ * refused or faulted comment is a named partial case in the ledger (K-11
+ * convention); the landing itself still succeeds. Unknown errors are
+ * rethrown — they are bugs, not faults.
+ */
+export const LANDING_COMMENT_EVENT = 'landing_comment';
+export const LANDING_COMMENT_SENT_EVENT = 'landing_comment_sent';
+
+export async function commentOnLandedIssue(
+  db: AnyDb,
+  github: GithubConnector,
+  input: { organizationId: string; flockId: string; people: number },
+): Promise<{ commented: boolean }> {
+  const issue = await getFlockIssue(db, input.organizationId, input.flockId);
+  if (!issue) {
+    return { commented: false }; // No linked issue: nothing on GitHub to tell.
+  }
+  const flight = await getReturnFlight(db, input.organizationId, input.flockId);
+  if (!flight) {
+    return { commented: false }; // No Return flight: nowhere to keep the ledger.
+  }
+  const events = await listReturnFlightEvents(db, input.organizationId, flight.id);
+  if (events.some((event) => event.event === LANDING_COMMENT_SENT_EVENT)) {
+    return { commented: false }; // Already told, exactly once.
+  }
+  await recordReturnFlightEvent(db, {
+    organizationId: input.organizationId,
+    returnFlightId: flight.id,
+    event: LANDING_COMMENT_EVENT,
+    detail: landingCommentPendingLine(issue.issueNumber),
+  });
+  let comment: IssueCommentResult;
+  try {
+    comment = await github.commentOnIssue(
+      issue.repo,
+      issue.issueNumber,
+      landingCommentBody(input.people),
+    );
+  } catch (error) {
+    if (!(error instanceof AdapterFaultError)) throw error;
+    await recordReturnFlightEvent(db, {
+      organizationId: input.organizationId,
+      returnFlightId: flight.id,
+      event: LANDING_COMMENT_EVENT,
+      detail: landingCommentMissedLine(issue.issueNumber, error.message),
+    });
+    return { commented: false };
+  }
+  if (!comment.ok) {
+    await recordReturnFlightEvent(db, {
+      organizationId: input.organizationId,
+      returnFlightId: flight.id,
+      event: LANDING_COMMENT_EVENT,
+      detail: landingCommentMissedLine(issue.issueNumber, comment.reason),
+    });
+    return { commented: false };
+  }
+  await recordReturnFlightEvent(db, {
+    organizationId: input.organizationId,
+    returnFlightId: flight.id,
+    event: LANDING_COMMENT_SENT_EVENT,
+    detail: landingCommentSentLine(issue.issueNumber),
+  });
+  return { commented: true };
+}
+
+/**
  * Land a flock and send its Return flight notes (K-9, K-10, K-11).
  * Idempotent: the second call finds the flock already landed and changes
  * nothing, so at-least-once cron delivery never sends anybody two notes.
  * With Return flight switched off the flock lands and nothing is sent
  * (K-10). The per-person dedupe is the unique index on
  * (return_flight_id, conversation_id), so a retried run cannot double-send.
+ * When the caller threads the workspace's GitHub connector in, the linked
+ * issue receives the landing comment exactly once (W-56a, D-3).
  */
 export async function landFlock(
   db: AnyDb,
   connectors: FlockDeliveryProvider,
-  input: { organizationId: string; flockId: string; landedAt?: Date },
+  input: {
+    organizationId: string;
+    flockId: string;
+    landedAt?: Date;
+    github?: GithubConnector | null;
+  },
 ): Promise<LandingResult> {
   const current = await getFlock(db, input.organizationId, input.flockId);
   if (!current) {
@@ -203,6 +293,19 @@ export async function landFlock(
   }
 
   const members = await listFlockMembers(db, input.organizationId, input.flockId);
+
+  // W-56a (D-3): the linked issue hears the news immediately after the
+  // landing is recorded, before anything else is sent — once per landing,
+  // whether or not Return flight is armed (K-10 gates the notes, not the
+  // issue), and never twice.
+  if (input.github) {
+    await commentOnLandedIssue(db, input.github, {
+      organizationId: input.organizationId,
+      flockId: input.flockId,
+      people: members.length,
+    });
+  }
+
   if (!flight || !flight.armed) {
     // K-10: the flock lands and nothing is sent. The landing is logged.
     if (flight) {
@@ -393,11 +496,35 @@ export async function checkFlockLandings(
     // progress; "shipped" is what a merged PR writes. The checker's
     // simulation route sets it, then runs this job.
     if (issue.issueStatus !== 'shipped') {
-      continue;
+      // D-2, the PR-driven trigger: ask GitHub whether the pull request
+      // that fixes the linked issue has merged. A missing read (no
+      // connector, GitHub knows no PR, or a faulted call) skips the
+      // flock this sweep — the next run asks again. A merged PR writes
+      // the same shipped status the checker's simulation writes, and
+      // the flock lands through the one path below.
+      if (!github) {
+        continue;
+      }
+      let fixPullRequest: GithubPullRequest | null;
+      try {
+        fixPullRequest = await github.findPullRequestForIssue(issue.repo, issue.issueNumber);
+      } catch (error) {
+        if (!(error instanceof AdapterFaultError)) throw error;
+        continue; // A faulted read waits for the next sweep, like any fault.
+      }
+      if (!fixPullRequest || fixPullRequest.state !== 'merged') {
+        continue;
+      }
+      await updateFlockIssueStatus(db, {
+        organizationId: input.organizationId,
+        flockId: candidate.id,
+        issueStatus: 'shipped',
+      });
     }
     const result = await landFlock(db, connectors, {
       organizationId: input.organizationId,
       flockId: candidate.id,
+      github,
     });
     if (result.ok) {
       landed.push(candidate.id);

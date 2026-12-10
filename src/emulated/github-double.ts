@@ -20,10 +20,15 @@ export interface IssueComment {
   commentedAt: string;
 }
 
+export type PullRequestFixture = GithubPullRequest & {
+  /** The linked issue the PR fixes, when the fixture models one. */
+  forIssueNumber?: number;
+};
+
 export interface GithubRepoFixture {
   repo: string;
   issues?: GithubIssue[];
-  pullRequests?: GithubPullRequest[];
+  pullRequests?: PullRequestFixture[];
 }
 
 export interface GithubDoubleConfig {
@@ -58,6 +63,7 @@ function defaultRepos(): GithubRepoFixture[] {
           title: 'Add the dark theme toggle',
           state: 'open',
           url: 'https://github.com/birdseed/app/pull/219',
+          forIssueNumber: 212,
         },
       ],
     },
@@ -106,6 +112,18 @@ export function createGithubDouble(config: GithubDoubleConfig = {}): GithubDoubl
         .filter((r) => r.repo === repo)
         .flatMap((r) => r.pullRequests ?? [])
         .find((pr) => pr.number === prNumber);
+      return pullRequest ? { ...pullRequest } : null;
+    },
+
+    async findPullRequestForIssue(
+      repo: string,
+      issueNumber: number,
+    ): Promise<GithubPullRequest | null> {
+      await gate();
+      const pullRequest = repos
+        .filter((r) => r.repo === repo)
+        .flatMap((r) => r.pullRequests ?? [])
+        .find((pr) => pr.forIssueNumber === issueNumber);
       return pullRequest ? { ...pullRequest } : null;
     },
   };

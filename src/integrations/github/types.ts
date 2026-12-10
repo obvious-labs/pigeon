@@ -27,4 +27,11 @@ export interface GithubConnector {
   getIssue(repo: string, issueNumber: number): Promise<IssueLinkResult>;
   commentOnIssue(repo: string, issueNumber: number, body: string): Promise<IssueCommentResult>;
   getPullRequest(repo: string, prNumber: number): Promise<GithubPullRequest | null>;
+  /**
+   * The pull request GitHub associates with an issue — the fix PR, the
+   * same one GitHub's own "Developed in" panel names — or null when
+   * GitHub knows of none or the read fails (the same silent-null as
+   * `getPullRequest`: a missing read degrades, it never fabricates).
+   */
+  findPullRequestForIssue(repo: string, issueNumber: number): Promise<GithubPullRequest | null>;
 }

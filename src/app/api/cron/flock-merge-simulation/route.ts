@@ -22,12 +22,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!body.flockId) {
     return Response.json({ error: 'Send JSON with a flockId.' }, { status: 400 });
   }
-  const { delivery } = flockLiveConnectors();
   const result = await simulateFlockMerge(
     getDb(),
-    async (_db, organizationId) => ({
+    async (db, organizationId) => ({
+      // D-1: the workspace's own Slack row is read inside the builder —
+      // the organization is only known here, and a workspace without
+      // Slack connected sends no Slack connector at all.
+      ...(await flockLiveConnectors(db, organizationId)).delivery,
       gmail: await gmailConnectorForWorkspace(getDb(), organizationId),
-      ...(delivery.slack ? { slack: delivery.slack } : {}),
     }),
     { flockId: body.flockId },
   );

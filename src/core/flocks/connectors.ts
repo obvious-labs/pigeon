@@ -10,10 +10,11 @@ import { createGithubConnector } from '@/integrations/github';
 import { createGmailConnector } from '@/integrations/gmail';
 import { createSlackConnector } from '@/integrations/slack';
 import { resolveAdapterMode } from '@/integrations/modes';
-import type { GithubConnector } from '@/integrations/github/types';
+import type { GithubConnector, GithubPullRequest } from '@/integrations/github/types';
 import type { SlackConnector } from '@/integrations/slack/types';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import { AdapterNotImplementedError } from '@/integrations/errors';
+import { AdapterFaultError } from '@/integrations/faults';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 
 export interface FlockLiveConnectors {
@@ -27,15 +28,27 @@ export interface FlockLiveConnectors {
  * `githubConnectorForWorkspace` — a missing connection is a refusal on the
  * action, not a crash. Gmail is the same (E-1): its consent token is a
  * per-workspace credential, built on demand with
- * `gmailConnectorForWorkspace`; only Slack's bot token is global.
+ * `gmailConnectorForWorkspace`. Slack's bot token is a per-workspace row
+ * too (D-1): read here per call, so a workspace without Slack connected
+ * gets no Slack connector instead of a thrown factory — the missing
+ * connection becomes the named partial case on the send path, never a 500.
  */
-export function flockLiveConnectors(): FlockLiveConnectors {
+export async function flockLiveConnectors(
+  db: AnyDb,
+  organizationId: string,
+): Promise<FlockLiveConnectors> {
   const mode = resolveAdapterMode(getEnv());
-  return {
-    delivery: {
-      slack: createSlackConnector(mode),
-    },
-  };
+  if (mode === 'emulated') {
+    // The scripted double needs no token, and a test workspace may have
+    // no Slack row at all — the double is the connector either way.
+    return { delivery: { slack: createSlackConnector(mode) } };
+  }
+  const row = await getConnector(db, { organizationId, kind: 'slack' });
+  const botToken = row && row.state === 'connected' ? (row.accessToken ?? undefined) : undefined;
+  if (!botToken) {
+    return { delivery: { slack: undefined } };
+  }
+  return { delivery: { slack: createSlackConnector(mode, undefined, { botToken }) } };
 }
 
 /**
@@ -115,4 +128,30 @@ export function flockLandingsConnectors(db: AnyDb): FlockLandingsWiring {
     gmailConnectorForWorkspace: (organizationId) => gmailConnectorForWorkspace(db, organizationId),
     delivery: { slack },
   };
+}
+
+/**
+ * The live pull request on the linked issue (W-56b): read through the
+ * workspace's GitHub connector at request time. A workspace with no
+ * connector, a failed read, or no pull request on the issue reads null —
+ * the card renders no PR line rather than a fabricated state. This is a
+ * page read, not a landing signal; the landing trigger asks the same
+ * question inside `checkFlockLandings` (D-2).
+ */
+export async function flockPullRequest(
+  db: AnyDb,
+  env: Pick<Env, 'appEnv' | 'githubAppId' | 'githubPrivateKey'>,
+  organizationId: string,
+  issue: { repo: string; issueNumber: number },
+): Promise<GithubPullRequest | null> {
+  const github = await githubConnectorForWorkspace(db, env, organizationId);
+  if (!github) return null;
+  try {
+    return await github.findPullRequestForIssue(issue.repo, issue.issueNumber);
+  } catch (error) {
+    // A faulted read degrades the card to no PR line; it never fails the
+    // page. Unknown errors are still bugs.
+    if (!(error instanceof AdapterFaultError)) throw error;
+    return null;
+  }
 }

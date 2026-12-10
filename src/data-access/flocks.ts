@@ -281,7 +281,13 @@ export async function recordReturnFlightEvent(
   input: {
     organizationId: string;
     returnFlightId: string;
-    event: 'armed' | 'disarmed' | 'landed' | 'update_sent';
+    event:
+      | 'armed'
+      | 'disarmed'
+      | 'landed'
+      | 'update_sent'
+      | 'landing_comment'
+      | 'landing_comment_sent';
     detail?: string;
     actorUserId?: string | null;
   },

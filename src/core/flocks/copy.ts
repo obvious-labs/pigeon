@@ -180,3 +180,42 @@ export const NEWEST_FIRST_LABEL = 'Newest first';
 export function returnFlightEmailSubject(flockTitle: string): string {
   return `The ${flockTitle.toLowerCase()} bug you reported is fixed`;
 }
+
+/**
+ * The landing comment Pigeon posts on the linked GitHub issue when the
+ * flock lands (W-56a, decision D-3). Drafted for the build owner's
+ * approval (D-4) — nothing on GitHub or on screen shows different words.
+ */
+export function landingCommentBody(people: number): string {
+  return `The fix for this shipped a few minutes ago. ${people} ${
+    people === 1 ? 'person' : 'people'
+  } had written in about it, and each one has been told personally.`;
+}
+
+/** The Return flight log's lines for the landing comment (W-56a, K-11). */
+export function landingCommentPendingLine(issueNumber: number): string {
+  return `Pigeon is commenting on #${issueNumber} to say the fix shipped.`;
+}
+export function landingCommentSentLine(issueNumber: number): string {
+  return `Pigeon commented on #${issueNumber} to say the fix shipped.`;
+}
+export function landingCommentMissedLine(issueNumber: number, reason: string): string {
+  return `Pigeon could not comment on #${issueNumber}: ${reason} The flock is landed, but the issue does not say so yet.`;
+}
+
+/**
+ * The linked-issue card's pull-request meta line and chip (W-56b,
+ * decision D-4): composed from the existing chip and link patterns, no
+ * new components. Drafted for the build owner's approval.
+ */
+export const MERGED_CHIP_LABEL = 'Merged';
+export function pullRequestOpenLine(prNumber: number): string {
+  return `Pull request #${prNumber} is open on the fix.`;
+}
+export function pullRequestMergedLine(prNumber: number): string {
+  return `Pull request #${prNumber} merged.`;
+}
+export function pullRequestClosedLine(prNumber: number): string {
+  return `Pull request #${prNumber} was closed without merging.`;
+}
+export const PULL_REQUEST_LINK_LABEL = 'View it on GitHub.';

@@ -19,12 +19,13 @@ import {
   SAID_SO_FAR_EXPLAINER,
   SAID_SO_FAR_HEADING,
   WHO_IS_IN_LABEL,
-  issueStatusLabel,
   partialRetryLine,
   showOtherLabel,
 } from '@/core/flocks/copy';
 import { displayCustomerName } from '@/core/conversations/format';
 import { runtimeTimeZone } from '@/core/shared/dates';
+import { getEnv } from '@/env';
+import { flockPullRequest } from '@/core/flocks/connectors';
 import {
   getFlock,
   getFlockIssue,
@@ -44,10 +45,11 @@ import {
   arrivalCounts,
   arrivalDayLabels,
   flockUpdateLine,
-  issueChipTone,
+  issueChipForPullRequest,
   issueProgressStepsFromDates,
   memberVia,
   miniBarHeights,
+  pullRequestMeta,
   returnFlightView,
   sinceChipWord,
   teamsChipLabel,
@@ -96,6 +98,20 @@ export default async function FlockDetailPage({
   ]);
 
   const told = notes.filter((note) => note.delivered).length;
+
+  // W-56b: the live pull request on the linked issue, read through the
+  // workspace's GitHub connector. A missing or failed read is null and the
+  // card renders no PR line — the honest degradation, never a fabricated
+  // state (D-4).
+  const pullRequest = issue
+    ? await flockPullRequest(db, getEnv(), organizationId, {
+        repo: issue.repo,
+        issueNumber: issue.issueNumber,
+      })
+    : null;
+  const prChip = issue ? issueChipForPullRequest(pullRequest, issue.issueStatus) : null;
+  const prMeta = pullRequest ? pullRequestMeta(pullRequest) : null;
+
   const missed = notes
     .filter((note) => !note.delivered)
     .map((note) => ({
@@ -169,9 +185,9 @@ export default async function FlockDetailPage({
                 {teamsLabel}
               </Chip>
             ) : null}
-            {issue ? (
-              <Chip tone={issueChipTone(issue.issueStatus)} size="lg">
-                {issueStatusLabel(issue.issueStatus)}
+            {prChip ? (
+              <Chip tone={prChip.tone} size="lg">
+                {prChip.label}
               </Chip>
             ) : null}
           </div>
@@ -258,11 +274,25 @@ export default async function FlockDetailPage({
                   issue.issueStatus,
                   { reported: flock.createdAt, linked: issue.createdAt },
                   now,
+                  pullRequest,
                 )}
               />
             ) : (
               <p className="fl-body">{NO_ISSUE_LINKED}</p>
             )}
+            {prMeta ? (
+              <p className="pg-t-data fl-pr-meta">
+                {prMeta.words}{' '}
+                <a
+                  href={prMeta.url}
+                  className="pg-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {prMeta.linkLabel}
+                </a>
+              </p>
+            ) : null}
             <LinkIssueForm
               flockId={flockId}
               defaultRepo={issue?.repo ?? 'birdseed/app'}
