@@ -101,11 +101,13 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   // flock.html draws them below the title; answer.html's inbox draws
   // none) — the inbox list renders the queue rows alone.
 
+  // CK-13: the pill and Show-more addresses carry the hyphenated filter
+  // spelling, matching the pigeonholes' address style.
   const filters = FILTERS.map((choice) => ({
     key: choice.key,
     label: choice.label,
     pressed: choice.key === filter,
-    href: `/inbox/${hole}?filter=${choice.key}`,
+    href: `/inbox/${hole}?filter=${choice.urlKey}`,
   }));
 
   // The prototype's #inbox-empty-queue draws a pigeonhole's queue empty on
@@ -121,7 +123,9 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
 
   const nextLimit = limit + DEFAULT_LIMIT;
   const showMoreHref =
-    rows.length >= limit ? `/inbox/${hole}?filter=${filter}&limit=${nextLimit}` : undefined;
+    rows.length >= limit
+      ? `/inbox/${hole}?filter=${FILTERS.find((choice) => choice.key === filter)!.urlKey}&limit=${nextLimit}`
+      : undefined;
 
   return (
     <div className="pg-inbox" data-open="list">
