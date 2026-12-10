@@ -7,6 +7,21 @@ import type { ConnectorKind, ConnectorCardState, NestConnectorKey } from './copy
 import { CONNECTOR_NAMES, NEST_ITEMS } from './copy';
 import { honestConnectorState } from '@/core/shared/connector-state';
 
+/**
+ * DB-5 (OD-11): self-hosted mode is expressed through the existing
+ * SITE_WIDGET_KEY lever, set only on the hosted deployment. Google shows its
+ * "unverified app" warning only for Pigeon's own hosted OAuth client, so the
+ * Gmail card's preparation alert (todo_CeWSYDVo) renders on the hosted
+ * deployment only, and only while Google's verification is pending: flipping
+ * GOOGLE_OAUTH_VERIFIED to 1 hides it, an env change, not a code change.
+ */
+export function showGoogleUnverifiedAlert(env: {
+  googleOauthVerified: boolean;
+  siteWidgetKey?: string | undefined;
+}): boolean {
+  return !env.googleOauthVerified && env.siteWidgetKey !== undefined;
+}
+
 export interface ConnectorCardVm {
   kind: ConnectorKind;
   name: string;

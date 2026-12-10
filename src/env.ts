@@ -38,6 +38,14 @@ const envSchema = z.object({
   resendApiKey: z.string().min(1).optional(),
   googleClientId: z.string().min(1).optional(),
   googleClientSecret: z.string().min(1).optional(),
+  /**
+   * True once Google approves OAuth verification of Pigeon's own client
+   * (todo_CeWSYDVo). While false, the hosted Connectors page prepares people
+   * for Google's "unverified app" warning on the Connect Gmail card; flipping
+   * GOOGLE_OAUTH_VERIFIED to 1 hides that alert — an env change, never a
+   * code change.
+   */
+  googleOauthVerified: z.boolean(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
   /**
@@ -318,6 +326,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     stripeWebhookSecret: raw.STRIPE_WEBHOOK_SECRET ?? raw.SECRET_STRIPE_WEBHOOK_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
     allowFaultSwitches: raw.ALLOW_FAULT_SWITCHES === '1',
+    googleOauthVerified: raw.GOOGLE_OAUTH_VERIFIED === '1',
   });
   if (!parsed.success) {
     throw new EnvError(`Invalid environment: ${parsed.error.message}`);

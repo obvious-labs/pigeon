@@ -5,6 +5,7 @@ import { castConnectorVoteAction } from './cast-vote-action';
 import './connectors.css';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
+import { Notice } from '@design/components/Notice';
 import { PigeonMark } from '@design/components/Brand';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import type { ConnectorKind } from '@/core/connectors/copy';
@@ -21,12 +22,18 @@ import {
   NEST_VOTE_LABEL,
   NEST_VOTED_LABEL,
   NOT_CONNECTED_ASK,
+  GOOGLE_UNVERIFIED_WARNING,
+  GOOGLE_UNVERIFIED_EXPECTED,
+  GOOGLE_UNVERIFIED_CLICK,
+  GOOGLE_UNVERIFIED_SAFE,
+  GOOGLE_UNVERIFIED_PRIVACY_LABEL,
+  GOOGLE_UNVERIFIED_PRIVACY_HREF,
   SLACK_DECLINED_COPY,
   needsAttentionLine,
   slackConnectFlagWords,
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
-import { buildConnectorsView, stateChip } from '@/core/connectors/view';
+import { buildConnectorsView, showGoogleUnverifiedAlert, stateChip } from '@/core/connectors/view';
 import { connectIncompleteWords } from '@/core/shared/error-words';
 import type { ConnectorCardState } from '@/core/connectors/copy';
 import { getEnv } from '@/env';
@@ -93,6 +100,11 @@ export default async function ConnectorsPage({
   // a stale tab or proxy port could otherwise write a wrong src into the
   // copied snippet.
   const appUrl = getEnv().appUrl;
+  // The Gmail card's unverified-app preparation (todo_CeWSYDVo): rendered
+  // while Google's verification is pending on the hosted deployment only
+  // (DB-5's SITE_WIDGET_KEY lever; a fork's own client never sees the
+  // warning). Flipping GOOGLE_OAUTH_VERIFIED to 1 hides it.
+  const unverifiedGoogleAlert = showGoogleUnverifiedAlert(getEnv());
 
   return (
     <div className="connectors-page">
@@ -156,6 +168,13 @@ export default async function ConnectorsPage({
                         ? SLACK_DECLINED_COPY
                         : NOT_CONNECTED_ASK[card.kind]}
                     </p>
+                  ) : null}
+                  {card.kind === 'gmail' && card.state !== 'connected' && unverifiedGoogleAlert ? (
+                    <Notice>
+                      {GOOGLE_UNVERIFIED_WARNING} {GOOGLE_UNVERIFIED_EXPECTED}{' '}
+                      {GOOGLE_UNVERIFIED_CLICK} {GOOGLE_UNVERIFIED_SAFE}{' '}
+                      <a href={GOOGLE_UNVERIFIED_PRIVACY_HREF}>{GOOGLE_UNVERIFIED_PRIVACY_LABEL}</a>
+                    </Notice>
                   ) : null}
                   <ConnectorActions card={card} appUrl={appUrl} />
                 </Card>

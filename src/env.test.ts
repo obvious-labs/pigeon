@@ -55,6 +55,12 @@ describe('parseEnv', () => {
     expect(env.siteWidgetKey).toBe('k');
   });
 
+  it('defaults GOOGLE_OAUTH_VERIFIED to false and accepts a 1 while verification is pending (todo_CeWSYDVo)', () => {
+    expect(parseEnv({}).googleOauthVerified).toBe(false);
+    expect(parseEnv({ GOOGLE_OAUTH_VERIFIED: '1' }).googleOauthVerified).toBe(true);
+    expect(parseEnv({ GOOGLE_OAUTH_VERIFIED: 'true' }).googleOauthVerified).toBe(false);
+  });
+
   it('refuses a FEEDBACK_ISSUE_REPO that is not owner/repo', () => {
     expect(() => parseEnv({ FEEDBACK_ISSUE_REPO: 'https://github.com/acme/pigeon' })).toThrow(
       /owner\/repo/,

@@ -7,6 +7,12 @@ import {
   CONNECT_AGAIN_LABEL,
   CONNECTOR_KINDS,
   CONNECTOR_NAMES,
+  GOOGLE_UNVERIFIED_CLICK,
+  GOOGLE_UNVERIFIED_EXPECTED,
+  GOOGLE_UNVERIFIED_PRIVACY_HREF,
+  GOOGLE_UNVERIFIED_PRIVACY_LABEL,
+  GOOGLE_UNVERIFIED_SAFE,
+  GOOGLE_UNVERIFIED_WARNING,
   needsAttentionLine,
   normalizeSiteOrigin,
   NEST_ITEMS,
@@ -201,5 +207,40 @@ describe('slackConnectFlagWords (the slack-failed landing, Dec 10)', () => {
       'Slack could not be connected just now. Nothing was connected. Try again from its card.';
     expect(slackConnectFlagWords(undefined)).toBe(generic);
     expect(slackConnectFlagWords('unexpected')).toBe(generic);
+  });
+});
+
+/** The Gmail card's unverified-app preparation (todo_CeWSYDVo): the alert's
+ * key sentences and the Q-5/Q-10 copy rules, pinned so a wording drift is a
+ * failing test, not a silent change to what people read before a scary
+ * redirect. */
+describe('the Google unverified-app alert copy (todo_CeWSYDVo)', () => {
+  const sentences = [
+    GOOGLE_UNVERIFIED_WARNING,
+    GOOGLE_UNVERIFIED_EXPECTED,
+    GOOGLE_UNVERIFIED_CLICK,
+    GOOGLE_UNVERIFIED_SAFE,
+    GOOGLE_UNVERIFIED_PRIVACY_LABEL,
+  ];
+
+  it('names the warning, the pending verification, the click path, and why it is safe', () => {
+    expect(GOOGLE_UNVERIFIED_WARNING).toContain('Pigeon is not verified');
+    expect(GOOGLE_UNVERIFIED_EXPECTED).toContain(
+      'expected while Google’s verification of Pigeon is still pending',
+    );
+    expect(GOOGLE_UNVERIFIED_CLICK).toContain('Advanced');
+    expect(GOOGLE_UNVERIFIED_CLICK).toContain('Go to trypigeon.app (unsafe)');
+    expect(GOOGLE_UNVERIFIED_SAFE).toContain('never used to train models or sold');
+    expect(GOOGLE_UNVERIFIED_PRIVACY_LABEL).toBe('The privacy page has the details.');
+    expect(GOOGLE_UNVERIFIED_PRIVACY_HREF).toBe('/privacy');
+  });
+
+  it('keeps the copy rules: American English, no em dashes, curly apostrophes', () => {
+    for (const sentence of sentences) {
+      expect(sentence.includes('—')).toBe(false);
+      expect(sentence.includes("'")).toBe(false);
+    }
+    expect(GOOGLE_UNVERIFIED_WARNING.includes('Google’s')).toBe(true);
+    expect(GOOGLE_UNVERIFIED_EXPECTED.includes('Google’s')).toBe(true);
   });
 });
