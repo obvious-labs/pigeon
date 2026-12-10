@@ -25,6 +25,15 @@ export function hunchDismissedNotice(sampleSize: number): string {
 export const HUNCH_DISMISSED_FOREVER = 'Ami will not raise this hunch again.';
 
 /**
+ * The refusal when a hunch stands on starter taps alone (the Dec 10
+ * retest's third rule): a tapped starter is the chat widget's own words,
+ * not a written problem, so there is no flock to make. Q-5: the sentence
+ * names the reason, in the banner's own voice, no banned words.
+ */
+export const HUNCH_STARTERS_ONLY_REFUSAL =
+  'Not made. The messages in this hunch are all tapped starters, the chat widget\'s own words, not written problems. Starters are not evidence of a problem, so there is no flock to make.';
+
+/**
  * The hunch banner's second line (K-2). "Teams" names the senders only
  * when every counted message came from a known, connected identity —
  * email, Slack, a signed-in customer. Anonymous chat visitors are never
