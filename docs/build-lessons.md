@@ -107,3 +107,20 @@ What follows are the lessons that keep applying to this repo.
   then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the
   item still focused. When a library component's convenience prop disables behavior the call site relies
   on, the call site owns that behavior — and re-checks it against the record, not the assumption.
+- **A base64url segment cannot carry a literal `|` (AL-10 · todo_Ub1s2Vnm).** Appending a replay
+  marker outside the encoded claim (`claim + '|replay'`) failed the signed-state verifier's
+  alphabet check, so every replay-trip state died at verify time with nothing said. Encode the
+  marker inside the base64url payload and strip it after decoding; legacy address-only states
+  still decode unchanged.
+- **The page's "Connected" and the sync's workspace selection must read one predicate
+  (item 4 · todo_Ub1s2Vnm).** Both read the connector table, but the sync selects connected
+  Gmail rows WITH an access token while the card rendered any `state='connected'` row — one
+  tokenless-but-stamped row is the "disconnected while working" lie. `honestConnectorState`
+  (`core/shared/connector-state.ts`) now drives the cards and both counts: deployed mode
+  demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing —
+  emulated CI rows and the demo reseed's display row are legitimately tokenless.
+- **The OD10-10 contract test walks every `'use server'` export with the TS compiler API
+  (OD10-10 · todo_Ub1s2Vnm).** A new form-action taking FormData must reference a Zod schema
+  (`z.`/`.safeParse(`/`*Input.`) in its body or the whole suite fails. Reuse the edge's
+  existing schema — the address dialog parses with the same `SupportAddressInput` setup
+  step 1 uses — rather than a hand-rolled predicate.
