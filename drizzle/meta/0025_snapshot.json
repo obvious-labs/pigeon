@@ -1,6 +1,6 @@
 {
-  "id": "14e61ac0-a4e1-4053-9717-783f349cc316",
-  "prevId": "cc3a8fe9-0ec8-4213-813e-05800d1278e6",
+  "id": "181d663e-ec2c-44b8-a8cc-a14b7e2338e1",
+  "prevId": "bbe2ee5c-8e49-4dde-8434-3973adf9e4ef",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4119,6 +4119,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'draft_only'"
+        },
+        "tuned": {
+          "name": "tuned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "confidence_threshold": {
           "name": "confidence_threshold",

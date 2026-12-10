@@ -171,11 +171,11 @@
       "breakpoints": true
     },
     {
-      "idx": 24,
+      "idx": 25,
       "version": "7",
-      "when": 1796862000000,
-      "tag": "0024_rearm_gmail_backfill_claims",
-      "breakpoints": false
+      "when": 1796865000000,
+      "tag": "0025_rearm_gmail_backfill_claims",
+      "breakpoints": true
     }
   ]
 }
