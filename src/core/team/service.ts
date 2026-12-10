@@ -23,7 +23,7 @@ import {
 } from '@/data-access/team';
 import { getSubscription } from '@/data-access/billing';
 import type { AnyDb } from '@/data-access/types';
-import { InviteEmail } from '@/emails/pigeon';
+import { InviteEmail, pigeonSender } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { checkInviteSeats, FLEDGLING_SEAT_REFUSAL, recordJoinedSeat } from '@/core/billing/seats';
 import { createEmailConnector } from '@/integrations/email';
@@ -169,7 +169,7 @@ export async function sendInvitation(
   );
   try {
     await email.send({
-      from: 'Pigeon <hello@trypigeon.app>',
+      from: pigeonSender(),
       to: address,
       subject: `${input.inviterName} invited you to ${input.workspaceName} on Pigeon`,
       html: rendered.html,

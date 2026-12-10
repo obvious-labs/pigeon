@@ -13,7 +13,7 @@ import { magicLink } from 'better-auth/plugins/magic-link';
 import { nextCookies } from 'better-auth/next-js';
 import { eq } from 'drizzle-orm';
 
-import { PIGEON_SENDER, SignInEmail } from '@/emails/pigeon';
+import { SignInEmail, pigeonSender } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { getEnv, type Env } from '@/env';
 import { getDb } from '@/db';
@@ -148,7 +148,7 @@ export function createAuth(wiring: AuthWiring): Auth {
             SignInEmail({ address: email, signInUrl: url, workspaceName }),
           );
           const result = await wiring.email.send({
-            from: PIGEON_SENDER,
+            from: pigeonSender(),
             to: email,
             subject: 'Your sign-in link for Pigeon',
             html: rendered.html,

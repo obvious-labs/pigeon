@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { renderEmail } from './render';
 import {
-  PIGEON_SENDER,
+  pigeonSender,
   PaymentFailedEmail,
   ReceiptEmail,
   SignInEmail,
@@ -240,8 +240,8 @@ describe('the receipt email (W-73)', () => {
   });
 });
 
-describe('sender identity (Q-10)', () => {
-  it('sends Pigeon mail from Pigeon <hello@trypigeon.app>', () => {
-    expect(PIGEON_SENDER).toBe('Pigeon <hello@trypigeon.app>');
+describe('sender identity (Q-10, DB-1)', () => {
+  it('sends Pigeon mail from the env-sourced sender, hosted address by default', () => {
+    expect(pigeonSender()).toBe('Pigeon <hello@trypigeon.app>');
   });
 });
