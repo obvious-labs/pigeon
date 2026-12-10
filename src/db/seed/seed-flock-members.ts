@@ -21,7 +21,7 @@ export function seedFlockMembers(ctx: SeedContext): void {
     'flock-safari-export': [
       'Export button does nothing??',
       'CSV download broken on my Mac',
-      "Can't export since yesterday",
+      'Can’t export since yesterday',
       'Export to CSV fails on Safari',
       'No CSV file when I press Export',
       'The export button does nothing in Safari',
