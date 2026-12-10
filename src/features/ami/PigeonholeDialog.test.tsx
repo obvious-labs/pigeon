@@ -25,10 +25,7 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AutonomyLevel } from '@/core/ami/settings';
 import type { ActionResult } from '@/core/shared/action-result';
-import type {
-  PigeonholeRowView,
-  PigeonholeSettingsScreenProps,
-} from './PigeonholeSettingsScreen';
+import type { PigeonholeRowView, PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 
 // React 19 only treats act() as a test environment when this flag is set;
 // without it every act call warns (the render still works).
