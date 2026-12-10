@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSlackFeedbackPoster } from './slack';
 
 /**
- * The timeout fix (OD4-05): the real transport races a deadline like the
+ * The timeout fix: the real transport races a deadline like the
  * signup-alert's (T7) — a webhook that never settles must reject within
  * the budget instead of holding the delivery (and its caller) open. The
  * budget is injectable so these tests prove the deadline in milliseconds

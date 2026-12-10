@@ -188,7 +188,7 @@ export async function answerConversation(
   const text = transcriptFromRows(conversationRow.subject, messageRows);
   const openQuestion = latestOpenCustomerMessage(messageRows);
   if (mode === 'ask') {
-    // AL-6: asking for a draft must not re-sort the conversation. The
+    // Asking for a draft must not re-sort the conversation. The
     // person was looking at it where arrival put it (95% in its hole); a
     // fresh sort here moved it under them (78% elsewhere) as a side
     // effect of their own button press. The stored sort governs: the

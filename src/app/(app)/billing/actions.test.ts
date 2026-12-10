@@ -1,5 +1,5 @@
 /**
- * The billing actions' role gate (OD10-01, W-76): the four billing actions
+ * The billing actions' role gate (W-76): the four billing actions
  * run behind requireOwnerBilling, whose owner check is the shared
  * requireRole helper — billing keeps no member.role comparison of its own.
  * When requireRole refuses, the edge sends the person back to /billing,
@@ -45,7 +45,7 @@ const context = {
   member: { role: 'member' },
 } as unknown as Parameters<typeof requireRole>[0];
 
-describe('every billing action refuses a non-owner (OD10-01)', () => {
+describe('every billing action refuses a non-owner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireWorkspaceContext).mockResolvedValue(context);

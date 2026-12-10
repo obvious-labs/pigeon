@@ -194,7 +194,7 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
   });
 
   it('names a missing installation_id before anything else runs', async () => {
-    // GH-2: state + code with no installation_id is now the existing-
+    // State + code with no installation_id is now the existing-
     // installation trip's shape, so a bare hit carries only a code — no
     // installation_id and no state of ours — and is refused by name.
     const response = await GET(callbackRequest({ code: 'the-code' }));
@@ -222,7 +222,7 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
     expect(await connectorRow(organizationId)).toBeNull();
   });
 
-  // GH-2 (todo_ziCJWgKI, Dec 10): the org that already has the app installed
+  // The org that already has the app installed
   // never comes back through installations/new — the "Use an existing
   // installation" trip returns code + state with NO installation_id, and the
   // callback picks the installation from GET /user/installations.
@@ -255,7 +255,7 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
     expect(await connectorRow(organizationId)).toBeNull();
   });
 
-  // The update-shaped authorization return (GH-2): GitHub re-prompts the
+  // The update-shaped authorization return: GitHub re-prompts the
   // authorization when someone with an existing installation changes its
   // access, and the callback comes back with installation_id + code but no
   // state of ours. The user-authorization code plus the /user/installations

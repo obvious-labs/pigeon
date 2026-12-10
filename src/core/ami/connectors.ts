@@ -118,7 +118,7 @@ export async function amiLiveConnectorsForOrganization(
 }
 
 /**
- * The workspace's real connector lookup (W-22, todo_JIh9oJ6x): the
+ * The workspace's real connector lookup (W-22): the
  * credentials the connect flows stored, gathered into the lookup adapter
  * the answer pipeline asks per provider. Emulated mode needs none — the
  * double answers its own scripted facts — and a not-connected connector

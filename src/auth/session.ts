@@ -15,7 +15,7 @@ import { getAuth } from './index';
 
 /**
  * The full session with its user, or null when nobody is signed in.
- * Wrapped in cache() (OD10-08): the layout and the page on one request
+ * Wrapped in cache(): the layout and the page on one request
  * share the single read instead of paying Better Auth's session lookup
  * twice per navigation.
  */

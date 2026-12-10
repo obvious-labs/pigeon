@@ -91,7 +91,7 @@ type Emphasis = { bold?: boolean; italic?: boolean };
 /**
  * Inline markers, tried in this order at each position: images before links
  * (a linked badge `[![alt](src)](href)` would otherwise mis-parse as a link
- * with a literal `![alt` label — OD-11), then links (a label may hold code
+ * with a literal `![alt` label), then links (a label may hold code
  * ticks), then code, then bold before italic (so `**` never parses as two
  * italics). A bold body may hold lone asterisks — a nested `*italic*` run —
  * but never another `**`, so two separate bold runs in one line never pair

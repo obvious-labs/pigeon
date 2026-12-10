@@ -1,5 +1,5 @@
 /**
- * Pins the gateway draft prompt's grounding (AL-4, Q-5): the draft the
+ * Pins the gateway draft prompt's grounding (Q-5): the draft the
  * model returns must know the product (how-to questions get the actual
  * steps, not a stalling question) and never carry an em or en dash, even
  * when the model writes one anyway — the deterministic strip guarantees
@@ -97,10 +97,10 @@ async function draftWithModelReply(
   return { body: outcome.text, prompt: systemPrompt, userContent, outcome };
 }
 
-describe('the gateway draft prompt (AL-4, Q-5)', () => {
+describe('the gateway draft prompt (Q-5)', () => {
   it('the draft prompt carries the product help and the no-em-dash rule', async () => {
     const { prompt } = await draftWithModelReply('Open Settings > Team and add them.');
-    // AL-4: the how-to grounding rides the prompt.
+    // The how-to grounding rides the prompt.
     expect(prompt).toContain('Add a teammate');
     expect(prompt).toContain('Rename a pigeonhole');
     // AMI-2 (PR #285 retest): the three autonomy levels' definitions ride
@@ -182,13 +182,13 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
 });
 
 /**
- * The Dec 10 owner retest (todo_SC8xJem0): the W-29 rule sentence rendered
+ * The Dec 10 owner retest: the W-29 rule sentence rendered
  * with an em dash (Q-5), and a Draft-only draft once said "let me check with
  * the team and get back to you" — a follow-up no chip, reminder or
  * assignment tracks, sent under the approving person's name. Both pins hold
  * the words exactly: changing either is a deliberate, reviewed diff.
  */
-describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
+describe('the handoff rule and drafting honesty words', () => {
   it('the handoff rule sentence is the owner-directed copy, word for word (snapshot)', () => {
     expect(HANDOFF_RULE_WORDS).toBe(
       'Never draft or answer questions about prices, contracts, or legal matters. ' +
@@ -246,7 +246,7 @@ describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
 });
 
 /**
- * Bug D-1 (todo_Mtujo9tE, the Dec 10 owner report): the honesty rule once
+ * The Dec 10 owner report: the honesty rule once
  * offered the model a second branch, "or hand the question to a person",
  * and the model took it, writing "I am handing that question to a person"
  * into a Draft-only draft that triggers no handoff (the thread stays in
@@ -256,7 +256,7 @@ describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
  * prompt, and the deterministic pass strips the opener even when the model
  * writes it anyway.
  */
-describe('the drafting honesty rule and the honesty opener (todo_Mtujo9tE)', () => {
+describe('the drafting honesty rule and the honesty opener', () => {
   it('the honesty rule is the fix copy, word for word (snapshot)', () => {
     expect(DRAFT_HONESTY_WORDS).toBe(
       // todo_veA3nV4z (the Dec 10 owner walk, MINOR): the example copy
@@ -355,14 +355,14 @@ describe('the site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk)', () => 
 });
 
 /**
- * The typographic pass (Q-10, todo_zEkbFRpT): the owner's Dec 10 retest
+ * The typographic pass (Q-10): the owner's Dec 10 retest
  * found Ami's model-generated prose still setting straight apostrophes
  * ("I don't have specific details...") while the template copy already
  * curls (PR #279). The pass next to stripDashes guarantees the match;
  * code, addresses and URLs pass through byte-identical, and a second run
  * changes nothing.
  */
-describe('typographicPass (Q-10, todo_zEkbFRpT)', () => {
+describe('typographicPass (Q-10)', () => {
   it('a draft body a model wrote with straight apostrophes comes out curly', async () => {
     const { body } = await draftWithModelReply(
       "I don't have specific details about your account, but I'm happy to help.",
@@ -499,11 +499,11 @@ describe('the product-help audit (AF-1)', () => {
 });
 
 /**
- * The Dec 10 production test (todo_G7zCw97E): the sort prompt must scope
+ * The Dec 10 production test: the sort prompt must scope
  * the reserved hole, so the handoff rule cannot read as "sort every
  * question to the human queue" on a model that takes it literally.
  */
-describe('gateway auth (DB-6, D-07)', () => {
+describe('gateway auth (D-07)', () => {
   it('sends the explicit AI_GATEWAY_API_KEY when one is given, and never calls OIDC', async () => {
     const { fetchImpl, requests } = recordingFetch({
       choices: [{ message: { content: JSON.stringify({ text: 'plain reply' }) } }],
@@ -518,7 +518,7 @@ describe('gateway auth (DB-6, D-07)', () => {
     expect(oidcState.calls).toBe(0);
   });
 
-  it('falls back to a Vercel OIDC token per request when no API key is given (DB-6, D-07)', async () => {
+  it('falls back to a Vercel OIDC token per request when no API key is given (D-07)', async () => {
     const { fetchImpl, requests } = recordingFetch({
       choices: [{ message: { content: JSON.stringify({ text: 'plain reply' }) } }],
     });
@@ -573,7 +573,7 @@ describe('gateway auth (DB-6, D-07)', () => {
   });
 });
 
-describe('the gateway sort prompt (todo_G7zCw97E, W-29)', () => {
+describe('the gateway sort prompt (W-29)', () => {
   /** One sort call against a model that answers with the given outcome. */
   async function sortWithModelReply(reply: Record<string, unknown>): Promise<{
     outcome: { pigeonholeId: string; confidence: number; reason?: string };

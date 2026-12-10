@@ -30,7 +30,7 @@ import { defaultAmiModel } from '@/core/conversations/visitor';
 import { featureRequestOwnerId, listPigeonholes } from '@/core/setup/data';
 
 /**
- * The seat lockout's edge (W-71, OD10-01): every settings action that
+ * The seat lockout's edge (W-71): every settings action that
  * changes the workspace checks the gate first — after a downgrade to
  * Fledgling only the owner and the person who joined first may change
  * settings. trySortingAction is deliberately ungated: it is the sorting
@@ -42,7 +42,7 @@ async function writableContext() {
   return context;
 }
 
-/** The settings forms' value domains, parsed at the edge (OD10-10). */
+/** The settings forms' value domains, parsed at the edge. */
 const HoleNameInput = z.string().min(1).max(80);
 const HoleDescriptionInput = z.string().max(2_000);
 const HoleGoesToInput = z.string().min(1).nullable();
@@ -62,7 +62,7 @@ export async function addPigeonholeAction(input: {
       name: HoleNameInput,
       description: HoleDescriptionInput,
       goesTo: HoleGoesToInput,
-      // The picker's level, validated against the domain's own enum (OD10-10).
+      // The picker's level, validated against the domain's own enum.
       autonomy: z.enum(AUTONOMY_LEVELS).optional(),
     })
     .safeParse(input);
@@ -183,7 +183,7 @@ export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>
 
 /** The sorting sandbox's live sort (W-48): the workspace's own Ami model. */
 /**
- * ActionResult exemption (OD10-10, written down): the sandbox panel draws
+ * ActionResult exemption (written down): the sandbox panel draws
  * every failure — thrown or not — as its own retry sentence, and the
  * verdict is a three-field read, not a mutation outcome. The Zod gate
  * below still runs.
@@ -191,7 +191,7 @@ export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>
 export async function trySortingAction(
   text: string,
 ): Promise<{ holeName: string; why: string; next: string }> {
-  // Zod first (OD10-10): the sandbox writes nothing, but the model call
+  // Zod first: the sandbox writes nothing, but the model call
   // still costs a round trip — an empty or oversized text is refused here.
   if (!SandboxTextInput.safeParse(text).success) {
     throw new Error('Type a message for Ami to sort, then try again.');

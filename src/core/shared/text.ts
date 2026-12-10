@@ -8,7 +8,7 @@
 export const SUPPORT_ADDRESS_ERROR = 'Enter an email address, like name@example.com';
 
 /**
- * The setup flow's fixed failure sentences (OD-9, S-7): what a person reads
+ * The setup flow's fixed failure sentences: what a person reads
  * when the thing behind the card fails. The raw error — a provider status
  * line, a driver message — goes to the server log, never into `?error=` or
  * an ActionResult.

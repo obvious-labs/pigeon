@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get('state') ?? undefined;
   const code = request.nextUrl.searchParams.get('code') ?? undefined;
 
-  // GH-2 (todo_ziCJWgKI, Dec 10): the return shapes the already-installed
+  // The return shapes the already-installed
   // case can produce, each with its own proof:
   // - installation_id + state + code: the install trip (W-56, unchanged).
   // - installation_id + code, no state: the update-shaped authorization

@@ -10,7 +10,7 @@ const DOWN_TEXT = 'Status check failing';
 
 /**
  * The footer's status line, driven by the database check behind /api/health
- * (OD-1). The check runs at request time, so the dot and words never come
+ * The check runs at request time, so the dot and words never come
  * from static markup: connection() opts every page with a footer out of
  * static prerender, and it sits outside the try/catch on purpose so Next's
  * dynamic signal is never swallowed. pingDatabase rejects when the database

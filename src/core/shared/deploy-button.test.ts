@@ -12,7 +12,7 @@ import {
 import { parseInlineSpans } from '../../../scripts/docs-parser';
 
 /**
- * The env-contract guarantee (OD-11 btn-url): every key the deploy button
+ * The env-contract guarantee: every key the deploy button
  * pre-creates must exist in src/env.ts, so the button cannot drift from the
  * contract the app actually validates. src/env.ts is read as source, not
  * imported, because the test pins the contract's text — the one file lint
@@ -20,7 +20,7 @@ import { parseInlineSpans } from '../../../scripts/docs-parser';
  */
 const envSource = readFileSync(new URL('../../env.ts', import.meta.url), 'utf8');
 
-describe('deployButtonUrl (OD-11)', () => {
+describe('deployButtonUrl', () => {
   it('builds the Vercel clone URL for the public repository', () => {
     const url = new URL(deployButtonUrl());
     expect(url.origin + url.pathname).toBe('https://vercel.com/new/clone');
@@ -88,8 +88,8 @@ describe('deployButtonUrl (OD-11)', () => {
   });
 
   it('never pre-creates the hosted-only, flag, or dev-only levers', () => {
-    // SITE_WIDGET_KEY is the hosted-mode lever (DB-5): a fork must not set
-    // it. NEXT_PUBLIC_REPO_IS_PUBLIC is the DB-7 gate the button itself
+    // SITE_WIDGET_KEY is the hosted-mode lever: a fork must not set
+    // it. NEXT_PUBLIC_REPO_IS_PUBLIC is the gate the button itself
     // renders behind. DATABASE_URL comes from Neon's storage integration
     // (D-01). ALLOW_TEST_SIGNIN / ALLOW_FAULT_SWITCHES are dev-only checker
     // mechanisms; ENV_ID is derived.

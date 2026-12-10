@@ -99,7 +99,7 @@ export async function linkIssue(
   }
   const found = await github.getIssue(input.repo, input.issueNumber);
   if (!found.ok) {
-    // GH-1 (todo_OYwI6hF9): the two refusals are different sentences. When
+    // the two refusals are different sentences. When
     // the REAL adapter's repo probe 404'd, the repository is the problem —
     // say so and point at the Connectors page. A reachable repo with a
     // wrong number keeps the K-6 copy. The emulated double never sets the

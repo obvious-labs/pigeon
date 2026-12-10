@@ -55,7 +55,7 @@ const CONNECT_FLAGS: Record<string, string> = {
   'github-failed': connectIncompleteWords('GitHub'),
   'github-connected': 'GitHub is connected.',
   'notion-failed': connectIncompleteWords('Notion'),
-  // todo_Z9fgFlHU: the Gmail callback returns Connectors-page trips here —
+  // The Gmail callback returns Connectors-page trips here —
   // the success flag completes the same pattern the Slack callback uses.
   'gmail-connected': 'Gmail is connected.',
 };
@@ -63,7 +63,7 @@ const CONNECT_FLAGS: Record<string, string> = {
 /** The failure sentence a Gmail consent refusal returns with. The callback
  * only ever writes its own designed sentences into this param, but the query
  * is still untrusted input: capped and rendered as text, never markup
- * (todo_Z9fgFlHU — a refusal must be readable on the page it belongs to). */
+ * (A refusal must be readable on the page it belongs to). */
 const CONSENT_ERROR_MAX_LENGTH = 300;
 
 function consentErrorWords(raw: string | string[] | undefined): string | undefined {
@@ -104,9 +104,9 @@ export default async function ConnectorsPage({
   // a stale tab or proxy port could otherwise write a wrong src into the
   // copied snippet.
   const appUrl = getEnv().appUrl;
-  // The Gmail card's unverified-app preparation (todo_CeWSYDVo): rendered
+  // The Gmail card's unverified-app preparation: rendered
   // while Google's verification is pending on the hosted deployment only
-  // (DB-5's SITE_WIDGET_KEY lever; a fork's own client never sees the
+  // (the SITE_WIDGET_KEY lever; a fork's own client never sees the
   // warning). Flipping GOOGLE_OAUTH_VERIFIED to 1 hides it.
   const unverifiedGoogleAlert = showGoogleUnverifiedAlert(getEnv());
 

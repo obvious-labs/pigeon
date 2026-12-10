@@ -27,7 +27,7 @@ export interface StatusInputs {
   lastOutgoingSenderName?: string | null;
   /**
    * True when that reply is Ami's holding line — Ami's voice, but a step
-   * back, not an answer (AL-7). Checked only when the sender is Ami.
+   * back, not an answer. Checked only when the sender is Ami.
    */
   lastOutgoingIsHolding?: boolean | null;
 }
@@ -42,7 +42,7 @@ export function deriveStatusChip(input: StatusInputs): StatusChip {
     return 'Ami drafted';
   }
   if (input.lastOutgoingSender === 'ami') {
-    // AL-7: the holding line is Ami's voice but not an answer — the list
+    // The holding line is Ami's voice but not an answer — the list
     // must not mistake a handoff for a send while scanning.
     return input.lastOutgoingIsHolding ? 'Ami stepped back' : 'Sent by Ami';
   }
@@ -121,7 +121,7 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
     subject: raw.conversation.subject,
     messageStart: raw.messageStart ?? '',
     chip,
-    // AL-7: on a holding-line row the status chip already says "Ami
+    // On a holding-line row the status chip already says "Ami
     // stepped back" — the ami_stepped_back reason chip would repeat the
     // row's own words as a second chip beside it. One chip per story:
     // the reason chip renders only when it adds words the status chip

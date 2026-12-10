@@ -1,5 +1,5 @@
 /**
- * The Ami data the edges may see, re-exported through core (OD4-11):
+ * The Ami data the edges may see, re-exported through core:
  * app and features reach the data layer only through core — never by
  * importing src/data-access directly.
  */
@@ -14,7 +14,7 @@ export {
   listPigeonholesWithOwners,
   listWorkspaceActivity,
 } from '@/data-access/ami';
-// The activity log's paging (todo_FcBLXcfK): the cursor schema and the
+// The activity log's paging: the cursor schema and the
 // next-page cursor the Ami page and its Show older action share with the
 // queries.
 export { ActivityCursorInput, nextActivityCursor } from '@/data-access/activity-paging';

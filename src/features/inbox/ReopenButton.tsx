@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Reopen act (OD10-09): the done notice's only interactive leaf,
+ * The Reopen act: the done notice's only interactive leaf,
  * split out so ConversationScreen itself renders on the server. A done
  * conversation reopens through the server action; the refresh is the
  * action's own revalidate.

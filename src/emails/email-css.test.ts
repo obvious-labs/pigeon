@@ -235,7 +235,7 @@ describe('every rendered email avoids CSS email clients strip', () => {
     expect(html).toContain('display:inline-block');
   });
 
-  it('sends Pigeon mail from the env-sourced sender, hosted address by default (Q-10, DB-1)', () => {
+  it('sends Pigeon mail from the env-sourced sender, hosted address by default (Q-10)', () => {
     expect(pigeonSender()).toBe('Pigeon <hello@trypigeon.app>');
   });
 });

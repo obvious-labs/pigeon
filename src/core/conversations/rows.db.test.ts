@@ -26,7 +26,7 @@ import { conversation, customer, message, organization, pigeonhole } from '@/db/
 const HOLDING_LINE_COPY =
   'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
 
-describe('the queue row chip for holding-line rows (AL-7, seeded PGlite)', () => {
+describe('the queue row chip for holding-line rows (seeded PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;
@@ -101,7 +101,7 @@ describe('the queue row chip for holding-line rows (AL-7, seeded PGlite)', () =>
     return toConversationRow(raw!);
   }
 
-  it('a fresh holding-line row carries exactly one chip — the stepped-back words (AL-7)', async () => {
+  it('a fresh holding-line row carries exactly one chip — the stepped-back words', async () => {
     // The visitor-4a3a0250 shape: a chat question sorted to Needs a human,
     // Ami's holding line the last reply, the flag written at insert time.
     // The ami_stepped_back handoff reason stands beside it — the reason
@@ -117,7 +117,7 @@ describe('the queue row chip for holding-line rows (AL-7, seeded PGlite)', () =>
     expect(row.reasonChip).toBeNull();
   });
 
-  it('a backfilled legacy row reads the same — one chip, however old the message (AL-7)', async () => {
+  it('a backfilled legacy row reads the same — one chip, however old the message', async () => {
     // 0030 leaves a legacy holding line with the same stored shape the
     // fresh row has (flag true, reason ami_stepped_back), so the chip
     // cannot tell the row's age — and must not try to.
@@ -144,7 +144,7 @@ describe('the queue row chip for holding-line rows (AL-7, seeded PGlite)', () =>
     expect(row.reasonChip).toBe('Contract question');
   });
 
-  it('a real Ami send keeps its green words and no stepped-back chip (AL-7)', async () => {
+  it('a real Ami send keeps its green words and no stepped-back chip', async () => {
     const id = await seedReplyingConversation(null, {
       body: 'Here is the path: Settings > Plan > Pause.',
       sentByType: 'ami',

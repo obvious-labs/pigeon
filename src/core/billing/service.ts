@@ -367,7 +367,7 @@ export type PaymentFailureContext = Pick<
  * The two legs are separate exports because the webhook applies events in
  * a db.transaction: the state changes (this window and the open invoice
  * row) belong inside the transaction, but the email is a provider call —
- * it fires only after the commit (OD10-02's rule for the receipt applies
+ * it fires only after the commit (the rule for the receipt applies
  * to every provider call). The composed form below serves the service's
  * own paths, which run outside any transaction.
  */

@@ -8,7 +8,7 @@ import type { ShellSidebarCounts } from './navigation';
 export type ShellCountsValue = ShellSidebarCounts | Promise<ShellSidebarCounts> | undefined;
 
 /**
- * Unwraps the shell's streamed counts (OD10-08) inside its Suspense
+ * Unwraps the shell's streamed counts inside its Suspense
  * boundary. The promise the layout created resolves HERE, not in the
  * layout's render, so the page's own content streams while the sidebar
  * finishes its reads. A plain value — the shell previews — resolves

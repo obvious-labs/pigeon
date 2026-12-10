@@ -27,7 +27,7 @@ import type { PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
  * prototype's exact fields: Name with its hint, Description with its live
  * count and sorting note, Goes to with the member and special destinations,
  * and the autonomy segmented control with its guide lines. A client leaf
- * (OD10-09): the settings screen composes it from the server.
+ *: the settings screen composes it from the server.
  */
 export function PigeonholeDialog({
   hole,
@@ -53,8 +53,7 @@ export function PigeonholeDialog({
   const [description, setDescription] = useState(hole?.description ?? '');
   // A hole keeps its own destination; an unassigned hole starts on the
   // special Unassigned destination (CK-9: one word for the empty assignee,
-  // here and in the row). A new hole starts Unassigned too (todo_wpWBWhoh,
-  // Dec 10 retest after #253): the creator does not silently become the
+  // here and in the row). A new hole starts Unassigned too (the Dec 10 retest after #253): the creator does not silently become the
   // owner of every new queue, and the saved row reads Unassigned like the
   // existing ones. (An earlier comment claimed the prototype preselects the
   // first member; no prototype holds a new-hole dialog — only edit screens

@@ -151,7 +151,7 @@
   color: var(--text-secondary);
 }
 
-/* The log's end line (todo_FcBLXcfK): the honest end under the last row. */
+/* The log's end line: the honest end under the last row. */
 .ami-log-end {
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--line-soft);

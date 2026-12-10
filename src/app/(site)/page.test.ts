@@ -254,7 +254,7 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
   });
 });
 
-describe('the self-hosted landing gate (DB-5, D-06)', () => {
+describe('the self-hosted landing gate (D-06)', () => {
   it('redirects / to /sign-in when the deployment is a fork', async () => {
     setSelfHostedLandingForTests(true);
     try {

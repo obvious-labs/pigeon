@@ -96,7 +96,7 @@ export const invoice = pgTable(
 );
 
 /**
- * One row per Stripe delivery Pigeon has processed (OD10-02, decision 0006's
+ * One row per Stripe delivery Pigeon has processed (decision 0006's
  * "apply in one transaction with the event record"): the primary key is
  * Stripe's event id — replays carry the same id — so the record and the
  * state it reports land or roll back together, and an existing row proves

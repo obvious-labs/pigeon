@@ -5,7 +5,7 @@
  * setup domain owns the exchange, and the browser lands back on the page the
  * trip began on (/connectors for a Connectors-page trip, setup otherwise).
  *
- * The session edge is read, not required (todo_Z9fgFlHU, the Dec 10
+ * The session edge is read, not required (the Dec 10
  * session-takeover repro): a consent trip that arrives without a session
  * must not silently become a sign-in. The old shape redirected to /sign-in
  * bare — dropping the trip's code and state — and the Google sign-in that
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   // A refusal sentence rides the ?error= param — dropping it (the original
   // behavior) turned every consent failure, including the wrong-account
   // refusal, into a silent trip back to step 1 (2026-12-09). The typed
-  // address (AL-10) rides ?address= the same way: step 1 re-fills the field
+  // address rides ?address= the same way: step 1 re-fills the field
   // with what the person already said instead of making them retype it.
   const target = new URL(result.redirectTo, request.nextUrl.origin);
   if (result.error) {

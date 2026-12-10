@@ -132,7 +132,7 @@ describe('connect actions carry their redirect URL at the envelope top level (W-
   });
 });
 
-describe('the Gmail connect refusals are logged and the missing address is survivable in place (AL-9, AL-11)', () => {
+describe('the Gmail connect refusals are logged and the missing address is survivable in place', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
@@ -146,7 +146,7 @@ describe('the Gmail connect refusals are logged and the missing address is survi
     } as never);
   });
 
-  it('connectGmailAction without a support address refuses with the replay pointer and logs one warning with the workspace id (AL-9, AL-11)', async () => {
+  it('connectGmailAction without a support address refuses with the replay pointer and logs one warning with the workspace id', async () => {
     const { loadSupportAddress } = await import('@/core/connectors/page');
     vi.mocked(loadSupportAddress).mockResolvedValue('');
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -154,11 +154,11 @@ describe('the Gmail connect refusals are logged and the missing address is survi
       const result = await connectGmailAction();
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        // AL-9: the refusal names the path (account menu, then Replay setup),
+        // The refusal names the path (account menu, then Replay setup),
         // never a dead end without a destination.
         expect(result.error).toContain('Replay setup');
       }
-      // AL-11: the handled refusal leaves one warning with the workspace id.
+      // The handled refusal leaves one warning with the workspace id.
       expect(warned).toHaveBeenCalledTimes(1);
       expect(warned.mock.calls[0]?.[0]).toContain('event=gmail_connect');
       expect(warned.mock.calls[0]?.[0]).toContain('reason=missing_support_address');
@@ -168,7 +168,7 @@ describe('the Gmail connect refusals are logged and the missing address is survi
     }
   });
 
-  it('connectGmailWithAddressAction starts the consent with the typed address (AL-9)', async () => {
+  it('connectGmailWithAddressAction starts the consent with the typed address', async () => {
     const formData = new FormData();
     formData.set('address', 'support@birdseed.example');
     const result = await connectGmailWithAddressAction(null, formData);
@@ -183,7 +183,7 @@ describe('the Gmail connect refusals are logged and the missing address is survi
     );
   });
 
-  it('connectGmailWithAddressAction refuses a malformed address with the step-1 sentence and logs it, never the address (AL-11)', async () => {
+  it('connectGmailWithAddressAction refuses a malformed address with the step-1 sentence and logs it, never the address', async () => {
     const formData = new FormData();
     formData.set('address', 'not-an-email');
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -195,14 +195,14 @@ describe('the Gmail connect refusals are logged and the missing address is survi
       }
       expect(warned).toHaveBeenCalledTimes(1);
       expect(warned.mock.calls[0]?.[0]).toContain('reason=invalid_address');
-      // Privacy (AL-11): the malformed input must not ride the log line.
+      // Privacy: the malformed input must not ride the log line.
       expect(warned.mock.calls[0]?.[0]).not.toContain('not-an-email');
     } finally {
       warned.mockRestore();
     }
   });
 
-  it('connectGmailWithAddressAction surfaces a consent-start refusal through the field error and logs it (AL-11)', async () => {
+  it('connectGmailWithAddressAction surfaces a consent-start refusal through the field error and logs it', async () => {
     vi.mocked(startGmailConsent).mockResolvedValueOnce({
       ok: false,
       error: 'Google sign-in is not configured in this environment.',
@@ -222,7 +222,7 @@ describe('the Gmail connect refusals are logged and the missing address is survi
   });
 });
 
-describe('every connector action refuses a locked-out seat (OD10-01)', () => {
+describe('every connector action refuses a locked-out seat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
@@ -303,7 +303,7 @@ describe('the Connect Stripe empty-field refusal names the restricted key (Q-5)'
   });
 });
 
-describe('syncGmailNowAction (DB-3)', () => {
+describe('syncGmailNowAction', () => {
   beforeEach(() => {
     vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
   });
@@ -320,7 +320,7 @@ describe('syncGmailNowAction (DB-3)', () => {
     expect(syncGmailWorkspace).toHaveBeenCalledWith(ownerContext.db, 'org-1');
   });
 
-  it('kicks the send sweep off the request (DB-3)', async () => {
+  it('kicks the send sweep off the request', async () => {
     vi.mocked(syncGmailWorkspace).mockResolvedValue({
       listed: 0,
       stored: 0,

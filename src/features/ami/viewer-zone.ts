@@ -1,5 +1,5 @@
 /**
- * The Ami screen's client-side zone resolution (todo_A5kNVApy). The
+ * The Ami screen's client-side zone resolution. The
  * request's `x-vercel-ip-timezone` is what the server renders with, but
  * Vercel derives it from the client IP's geo lookup — an Eastern browser
  * behind a datacenter or VPN egress gets the egress's zone, which is how

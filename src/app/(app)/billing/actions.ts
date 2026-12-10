@@ -51,7 +51,7 @@ const EMULATED_CHECKOUT_CARD = {
 async function requireOwnerBilling() {
   const context = await requireWorkspaceContext();
   // The one role gate (W-76), the shared helper — billing keeps no owner
-  // check of its own (OD10-01): the local member.role comparison is gone.
+  // check of its own: the local member.role comparison is gone.
   // The edge decides where a refusal sends the person: back to /billing,
   // which draws the non-owner's view.
   try {
@@ -76,7 +76,7 @@ async function requireOwnerBilling() {
 
 /** "Try Flock free for 14 days" (W-69). */
 /**
- * ActionResult exemption (OD10-10, written down): every billing outcome is
+ * ActionResult exemption (written down): every billing outcome is
  * a whole-page redirect — the page re-derives its state from the row — so
  * there is no envelope for a client to draw.
  */
@@ -103,7 +103,7 @@ function targetOf(outcome: StartCheckoutOutcome): string {
  * only maps the outcome to where the owner lands. A provider failure
  * redirects to a plain-language error banner — never a silent 500.
  *
- * ActionResult exemption (OD10-10, the audit's own "write down the
+ * ActionResult exemption (the audit's own "write down the
  * exemptions"): every outcome is a whole-page redirect — the hosted
  * checkout, the error banner — so there is no envelope for a client to
  * draw. The variant still parses with Zod: an unknown one is refused
@@ -147,7 +147,7 @@ export async function startCheckoutAction(variant: string): Promise<void> {
 
 /** "Cancel Flock" (W-75): Flock runs to the day already paid for. */
 /**
- * ActionResult exemption (OD10-10, written down): a failure redirects to
+ * ActionResult exemption (written down): a failure redirects to
  * the error banner, a success re-renders the page — no envelope to draw.
  */
 export async function cancelFlockAction(): Promise<void> {
@@ -164,7 +164,7 @@ export async function cancelFlockAction(): Promise<void> {
 
 /** "Keep Flock" (W-75): lift the cancellation before the period ends. */
 /**
- * ActionResult exemption (OD10-10, written down): a failure redirects to
+ * ActionResult exemption (written down): a failure redirects to
  * the error banner, a success re-renders the page — no envelope to draw.
  */
 export async function resumeFlockAction(): Promise<void> {

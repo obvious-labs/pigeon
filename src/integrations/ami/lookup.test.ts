@@ -9,7 +9,7 @@ import {
 } from './lookup';
 
 /**
- * The real connector-lookup adapter (W-22, todo_JIh9oJ6x). Offline by the
+ * The real connector-lookup adapter (W-22). Offline by the
  * repo's integration rule: a recording fetch double answers each provider's
  * endpoint, and every test asserts on the requests the adapter actually
  * sent. Read-only is pinned too — only GET requests leave, and no test

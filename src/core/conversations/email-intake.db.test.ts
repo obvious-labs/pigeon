@@ -86,7 +86,7 @@ describe('email intake (PGlite)', () => {
           nameKey: 'how-to',
           sortOrder: 0,
           // The undo-window and approval tests approve an Ami draft for
-          // send; the Draft only refusal (AL-1) would rightly refuse it,
+          // send; the Draft only refusal would rightly refuse it,
           // so this hole runs at Ask first.
           autonomy: 'ask_first',
         }),
@@ -291,7 +291,7 @@ describe('email intake (PGlite)', () => {
   });
 
   it('answers a replay by message id even when the delivered body differs', async () => {
-    // The C-1 re-walk defect (todo_9oneqsxj): the idempotency key is the
+    // The C-1 re-walk defect: the idempotency key is the
     // provider message id, not the delivered content. A re-delivery whose
     // body differs by a byte — a re-fetched body, a different quoting of
     // the same mail — is still the same email, and must answer created:

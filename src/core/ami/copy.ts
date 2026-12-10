@@ -13,7 +13,7 @@ export const AMI_COPY = {
   takeOverAction: 'Take it from here',
   retryAction: 'Try again',
   refreshAction: 'Refresh',
-  /** The person's send of Ami's draft under Draft only (AL-1): the primary
+  /** The person's send of Ami's draft under Draft only: the primary
    * action where Approve and send cannot stand — the send is theirs (W-28). */
   sendAction: 'Send',
 
@@ -63,7 +63,7 @@ export const AMI_COPY = {
   refundOverCapWords:
     'Ami can refund up to $200. Approve the send without the refund, or handle the refund yourself in Stripe.',
 
-  // AL-1: Draft only promises the person makes the send — Ami's draft
+  // Draft only promises the person makes the send — Ami's draft
   // never goes out on a tap. The words name the promise and the two acts
   // that remain.
   draftOnlySendTitle: 'Draft only means you send it',

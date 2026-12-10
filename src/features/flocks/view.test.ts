@@ -225,13 +225,13 @@ describe('the linked-issue card with a pull request (W-56b, D-4)', () => {
 });
 
 /**
- * GH-1 (todo_OYwI6hF9): the link form must not default to a repository
+ * the link form must not default to a repository
  * that is not actually connected and readable. An existing linked repo
  * stays selected; only where the emulated double serves reads does the
  * field open on birdseed/app; a deployed workspace opens empty and the
  * form's hint carries the honest guidance.
  */
-describe('linkFormDefaultRepo (GH-1)', () => {
+describe('linkFormDefaultRepo', () => {
   it('keeps an existing linked repository selected everywhere', () => {
     expect(linkFormDefaultRepo('imanipigeon/pigeon-empty-test', false)).toBe(
       'imanipigeon/pigeon-empty-test',

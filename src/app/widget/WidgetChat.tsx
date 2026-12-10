@@ -336,7 +336,7 @@ export function WidgetChat({
           refused visitor can dismiss the panel: the host launcher hides
           itself while the panel is open (public/widget.js contract), and
           customer.html's C-10 states draw no close affordance — a
-          build-owner-directed divergence (todo_zapZGUtF follow-up). */}
+          build-owner-directed divergence (follow-up). */}
           <button
             type="button"
             className="pg-widget-close"

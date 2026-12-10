@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The Gmail callback's session edge (todo_Z9fgFlHU, the Dec 10 checker
+ * The Gmail callback's session edge (the Dec 10 checker
  * repro): a consent trip that arrives without a session must not silently
  * become a sign-in — the old shape dropped the trip's code and state with a
  * bare /sign-in redirect, and the Google sign-in that followed signed the
@@ -124,7 +124,7 @@ describe('GET /api/connectors/gmail/callback', () => {
         expect.objectContaining({
           organizationId: 'org-1',
           // The identity guard's owner-supplied dependency: the signed-in
-          // person completing the consent (todo_Z9fgFlHU).
+          // person completing the consent.
           sessionUserId: 'user-1',
           code: 'real-code',
           state: connectorsState(),

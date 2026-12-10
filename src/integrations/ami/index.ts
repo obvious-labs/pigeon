@@ -10,13 +10,13 @@ import type { AmiModel } from './types';
  * src/emulated; the real model calls the Vercel AI Gateway (decision
  * 0005), with the gateway key and model id passed in from validated env.
  *
- * DB-6 (OD-11 D-07): a real mode no longer demands credentials here. The
+ * (D-07): a real mode no longer demands credentials here. The
  * gateway request itself falls back to Vercel OIDC when no key is given,
  * and the model id defaults (DEFAULT_GATEWAY_MODEL) — AI_GATEWAY_MODEL is
  * the only AI setting, and even it is optional. Failures surface at request
  * time (gatewayBearer), loudly, never as a silent fallback to the double.
  *
- * `lookup` is the real connector-lookup adapter (W-22, todo_JIh9oJ6x):
+ * `lookup` is the real connector-lookup adapter (W-22):
  * the workspace's connected credentials gathered by the caller, replacing
  * the gateway model's refusal. The gateway model only classifies and
  * drafts; fact-gathering rides the caller, which knows the workspace's

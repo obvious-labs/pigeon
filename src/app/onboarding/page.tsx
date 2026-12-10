@@ -44,7 +44,7 @@ export default async function OnboardingPage({
   const resumed = params.resumed === '1';
   const connectedNotice = params.connected === '1';
   const consentError = typeof params.error === 'string' ? params.error : undefined;
-  // AL-10: a failed consent trip hands the typed address back so the field
+  // A failed consent trip hands the typed address back so the field
   // comes back filled — the person said it once; the refusal does not make
   // them say it again.
   const typedAddress = typeof params.address === 'string' ? params.address : undefined;

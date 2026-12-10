@@ -296,7 +296,7 @@ export default async function FlockDetailPage({
                 issue?.repo ?? null,
                 // The demo draw's repo is only honest where the emulated
                 // double serves reads; a deployed workspace gets an empty
-                // field with guidance (GH-1, todo_OYwI6hF9).
+                // field with guidance.
                 !isDeployedAppEnv(getEnv().appEnv),
               )}
               link={linkIssueAction}

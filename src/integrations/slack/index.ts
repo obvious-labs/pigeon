@@ -49,7 +49,7 @@ export async function connectSlackAccount(
     { code: input.code, redirectUri: input.redirectUri },
   );
   if (!exchanged.ok) return { ok: false, reason: exchanged.reason };
-  // Sa6qoabJ: the real connect discovers the bot's channels with the fresh
+  // The real connect discovers the bot's channels with the fresh
   // token, so the routing map and the card's shared-channel count are true
   // from the first message. A list Slack refuses refuses the connect —
   // storing a connection whose map is silently empty would reintroduce

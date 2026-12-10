@@ -4,7 +4,7 @@ import { getEnv } from '@/env';
 import './site.css';
 
 export const metadata: Metadata = {
-  // AL-8: absolute, not plain — a plain title here composes through the
+  // Absolute, not plain — a plain title here composes through the
   // root template and the home tab reads "Pigeon · Pigeon". Same shape as
   // the #210 404 fix: the pinned words bypass the template.
   title: { absolute: 'Pigeon' },
@@ -22,10 +22,10 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     <div className="cl-page site-page">
       {children}
-      {/* Dogfooding (todo_zapZGUtF): the build owner's own widget launcher,
+      {/* Dogfooding: the build owner's own widget launcher,
       the line buildWidgetSnippet hands customers — same src, same
       attributes, async and non-blocking. Rendered only when SITE_WIDGET_KEY
-      is set (todo_UrUPmVH0): the hosted project sets it to the Trypigeon
+      is set: the hosted project sets it to the Trypigeon
       workspace's chat_widget connector key, and every other deployment —
       forks, localhost, previews — loads no widget. Site group only; the
       app, auth and /widget pages never load it. */}

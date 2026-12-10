@@ -1,6 +1,6 @@
 /**
  * The activity logs' paging, against a real (in-process) database
- * (todo_FcBLXcfK): the keyset cursor must walk both logs without
+ *: The keyset cursor must walk both logs without
  * duplicating or skipping a row, must return exactly the page size at a
  * boundary, must end honestly, and must never page across workspaces.
  */
@@ -40,7 +40,7 @@ function cursorBeforeEveryRow(): NonNullable<ReturnType<typeof decodeActivityCur
   return { createdAt: new Date(SEED_BASE.getTime() + 60_000), id: 'zzz' };
 }
 
-describe('activity log paging (seeded PGlite, todo_FcBLXcfK)', () => {
+describe('activity log paging (seeded PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;

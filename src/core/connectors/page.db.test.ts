@@ -414,7 +414,7 @@ describe('connectors page (W-50..W-59)', () => {
     expect(channels).toHaveLength(0);
   });
 
-  it('the Slack card reads the connector record: disconnect drops the count and keeps past conversations, reconnect restores (OD12-5)', async () => {
+  it('the Slack card reads the connector record: disconnect drops the count and keeps past conversations, reconnect restores', async () => {
     // The record-driven-state walk: the card's words come from the connector
     // row, never from seed data. Disconnect → Not connected, count drops,
     // past conversations stay; reconnect restores the Connected state.
@@ -647,7 +647,7 @@ describe('connectors page (W-50..W-59)', () => {
   });
 
   /**
-   * The owner's live report (AL-12/task item 4, Dec 10): a workspace whose
+   * The owner's live report(Dec 10): a workspace whose
    * Gmail genuinely works — the sync sweep reads its mailbox every minute —
    * showed Gmail as NOT connected on the Connectors page. The page and the
    * sync read the same connector table, so a card that says Connected must

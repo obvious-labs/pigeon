@@ -17,7 +17,7 @@ import { browserViewerZone } from './viewer-zone';
 /**
  * One log row, exactly as the server component drew it before paging
  * (the prototype's row: time, headline, evidence-or-context, chip). The
- * clock re-renders in the browser's own zone after mount (todo_A5kNVApy):
+ * clock re-renders in the browser's own zone after mount:
  * `zone` starts on the request header's zone — the zone the server drew
  * `row.time` in, so hydration matches — and adopts the browser's Intl
  * zone once the mount effect reports it.
@@ -40,7 +40,7 @@ function FeedRow({ row, zone }: { row: AmiActivityView; zone: string }) {
 }
 
 /**
- * The activity feed's rows with the Show older control (todo_FcBLXcfK):
+ * The activity feed's rows with the Show older control:
  * the log pages `ACTIVITY_PAGE_SIZE` rows at a time, and "Show older"
  * appends the next page through the server action — the log's history is
  * reachable without ever loading more than one page at a time. When no
@@ -71,7 +71,7 @@ export function AmiActivityFeed({
   const [rows, setRows] = useState(initialRows);
   const [nextCursor, setNextCursor] = useState(initialCursor);
   const [pending, startTransition] = useTransition();
-  // The row clocks' zone (todo_A5kNVApy): the request header's zone on
+  // The row clocks' zone: the request header's zone on
   // the hydration render, the browser's own Intl zone after mount —
   // Vercel's header is the egress IP's geo zone, which a datacenter or
   // VPN egress renders for the wrong region.

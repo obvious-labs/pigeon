@@ -289,7 +289,7 @@ export async function connectNotion(
  * workspace-bound state (the Gmail flow's anti-forgery pattern) so the
  * callback can refuse a forged or cross-workspace install; without the
  * credentials, the local flow connects in place through the double. A
- * deployed environment refuses instead (OD-8, decision 0016): the double
+ * deployed environment refuses instead (decision 0016): the double
  * must never stand in for a real connection on preview or production.
  */
 export function startSlackConnect(
@@ -343,7 +343,7 @@ export async function completeSlackConnect(
     now?: number;
   },
 ): Promise<{ ok: true; notice: string | null } | ConnectFailure> {
-  // OD-8's second gate (decision 0016): a deployed environment without
+  // The second gate (decision 0016): a deployed environment without
   // the app's credentials refuses before anything is exchanged, so a
   // forged direct hit on the callback (state and code hand-picked) can
   // no more reach the emulated exchange than the Connect button can.
@@ -417,7 +417,7 @@ export async function completeSlackConnect(
   // The shared-channel map is routing configuration, not evidence of the
   // connection: disconnect keeps it, so a reconnect only re-points the
   // surviving rows at the fresh connector row. Channels the exchange
-  // reports now (Sa6qoabJ: the real install lists the bot's channels with
+  // reports now (the real install lists the bot's channels with
   // the fresh token; the double's arrive through the workspace seed) are
   // seeded for a first-ever connect. The re-point and the seed inserts
   // commit together (W-53): a crash between them would leave intake
@@ -434,8 +434,8 @@ export async function completeSlackConnect(
 }
 
 /**
- * A bot joined a Slack channel after the connect (member_joined_channel,
- * Sa6qoabJ): map the channel for the workspace whose bot token can see it,
+ * A bot joined a Slack channel after the connect (member_joined_channel):
+ * map the channel for the workspace whose bot token can see it,
  * so channels joined later route like the ones the connect listed. The
  * channel map is the one unscoped table — the channel names no workspace —
  * so each connected workspace's token arbitrates: the conversations.info
@@ -514,7 +514,7 @@ export function startGithubConnect(
 
 /**
  * The user-authorization exchange, the proof step every callback return
- * shape shares (GH-2, todo_ziCJWgKI): a user code the signed-in person just
+ * shape shares: a user code the signed-in person just
  * consented with. Its absence is the one thing a forged or stateless return
  * can never supply.
  */
@@ -552,8 +552,7 @@ async function exchangeGithubProof(
  * The tail every return shape shares once the user token exists: prove the
  * person can access the installation (GET /user/installations — the real
  * gate; minting a token succeeds for every installation of Pigeon's app),
- * mint, and record the connection with the account GitHub actually named
- * (GH-1, todo_OYwI6hF9).
+ * mint, and record the connection with the account GitHub actually named.
  */
 async function recordGithubConnection(
   db: AnyDb,
@@ -717,7 +716,7 @@ export async function completeGithubConnect(
 }
 
 /**
- * GH-2 (todo_ziCJWgKI, Dec 10): the "Use an existing installation" start.
+ * The "Use an existing installation" start.
  * When the organization already has the app installed, GitHub's install
  * page offers only a stateless Configure link — the installations/new trip
  * can never return, and the connect dead-ends at Not connected (the build
@@ -746,7 +745,7 @@ export function startGithubExistingConnect(
 }
 
 /**
- * The existing-installation trip's finish (GH-2): verify the signed state
+ * The existing-installation trip's finish: verify the signed state
  * exactly like the install trip, exchange the user code, and pick the
  * installation from GET /user/installations. One installation is the one;
  * none or several are refused honestly — the flow never guesses which
@@ -848,7 +847,7 @@ export async function completeGithubExistingConnect(
 }
 
 /**
- * GH-2: the update-shaped authorization return. When someone with an
+ * The update-shaped authorization return. When someone with an
  * existing installation changes its access, GitHub re-prompts the
  * authorization and returns installation_id + code — but no state of ours
  * (there is no state to echo on a trip the person did not start from

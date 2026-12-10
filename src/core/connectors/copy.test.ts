@@ -212,7 +212,7 @@ describe('slackConnectFlagWords (the slack-failed landing, Dec 10)', () => {
   });
 });
 
-describe('githubConnectFlagWords (the github-failed landing, GH-2)', () => {
+describe('githubConnectFlagWords (the github-failed landing)', () => {
   it('says the designed words for every reason code the callback redirects with', () => {
     for (const code of [
       'no_usable_installation',
@@ -246,11 +246,11 @@ describe('githubConnectFlagWords (the github-failed landing, GH-2)', () => {
   });
 });
 
-/** The Gmail card's unverified-app preparation (todo_CeWSYDVo): the alert's
+/** The Gmail card's unverified-app preparation: the alert's
  * key sentences and the Q-5/Q-10 copy rules, pinned so a wording drift is a
  * failing test, not a silent change to what people read before a scary
  * redirect. */
-describe('the Google unverified-app alert copy (todo_CeWSYDVo)', () => {
+describe('the Google unverified-app alert copy', () => {
   const sentences = [
     GOOGLE_UNVERIFIED_WARNING,
     GOOGLE_UNVERIFIED_EXPECTED,

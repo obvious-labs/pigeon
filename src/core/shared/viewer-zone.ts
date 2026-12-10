@@ -8,7 +8,7 @@
  * fake-clock behavior the seed and tests rely on is the floor, never a
  * surprise.
  *
- * Deployed-runtime caveat (todo_A5kNVApy): Vercel derives the header from
+ * Deployed-runtime caveat: Vercel derives the header from
  * the client IP's geo lookup, not the browser's Intl zone — a datacenter
  * or VPN egress geolocates to the wrong region or gets no header at all.
  * The Ami screen's client leaves therefore adopt the browser's own zone

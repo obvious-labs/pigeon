@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The link slot (OD10-07): design-system links render a raw `<a>` — the
+ * The link slot: design-system links render a raw `<a>` — the
  * design system imports no app code, so it cannot import next/link itself.
  * The app provides its link component (next/link) through this context from
  * `src/ui`, and every design-system link — Link, SideItem, the conversation

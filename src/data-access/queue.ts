@@ -54,7 +54,7 @@ const lastOutgoingSenderName = sql<string | null>`(
 )`;
 
 /**
- * Whether the last outgoing message is a holding line (AL-7): true only
+ * Whether the last outgoing message is a holding line: true only
  * when the newest reply is Ami's step-back note, so the chip can say so
  * instead of claiming a send. Null when nothing outgoing exists at all.
  */
@@ -81,7 +81,7 @@ export interface QueueRowRaw {
   lastOutgoingSender: string | null;
   /** The sender's name, when that reply was a person's (U-21). */
   lastOutgoingSenderName: string | null;
-  /** True when that reply is Ami's holding line, not an answer (AL-7). */
+  /** True when that reply is Ami's holding line, not an answer. */
   lastOutgoingIsHolding: boolean | null;
 }
 
@@ -98,7 +98,7 @@ export interface QueueOptions {
   handoffPigeonholeId?: string;
   filter?: QueueFilter;
   /**
-   * The page size, pushed into SQL as LIMIT (OD10-05): "Show more" re-requests
+   * The page size, pushed into SQL as LIMIT: "Show more" re-requests
    * with a larger `?limit` instead of the server serializing every row.
    * Omit for callers that need the full list.
    */
@@ -168,7 +168,7 @@ function queueOrder() {
 }
 
 export async function listQueueRows(db: AnyDb, options: QueueOptions): Promise<QueueRowRaw[]> {
-  // LIMIT rides in the same SQL as the joins and predicate (OD10-05) —
+  // LIMIT rides in the same SQL as the joins and predicate —
   // the page size is the database's job, never a client-side slice.
   const query = db
     .select(queueSelection())
@@ -180,7 +180,7 @@ export async function listQueueRows(db: AnyDb, options: QueueOptions): Promise<Q
 }
 
 export async function countQueueRows(db: AnyDb, options: QueueOptions): Promise<number> {
-  // count(*) in SQL (OD10-05): the row count is one scalar, never a
+  // count(*) in SQL: the row count is one scalar, never a
   // full id column read into the process to take its length.
   const [row] = await db
     .select({ total: sql<number>`count(*)::int` })

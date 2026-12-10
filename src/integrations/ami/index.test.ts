@@ -5,7 +5,7 @@ import type { CustomerFact, LookupRequest, LookupProvider } from './types';
 import { AdapterNotImplementedError } from '../errors';
 
 /**
- * The mode-dispatch seam's lookup wiring (W-22, todo_JIh9oJ6x): a real
+ * The mode-dispatch seam's lookup wiring (W-22): a real
  * mode builds the gateway model — whose own lookup refuses, because a
  * gateway model classifies and drafts but gathers no facts — and swaps in
  * the caller-provided connector lookup when one is given. Emulated mode

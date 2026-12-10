@@ -346,7 +346,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
   });
 
   /**
-   * GH-1 (todo_OYwI6hF9): the two refusals are different sentences. The
+   * the two refusals are different sentences. The
    * real adapter sets repoUnreachable only when its repo probe 404'd, so
    * a connector stub carrying the flag gets the unreachable copy and one
    * without it keeps the K-6 copy — never guessed from the reason text.
@@ -357,7 +357,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     return { getIssue: () => getIssue } as unknown as GithubConnector;
   }
 
-  it('names the unreachable repository when the repo probe 404s (GH-1)', async () => {
+  it('names the unreachable repository when the repo probe 404s', async () => {
     const github = githubStub(
       Promise.resolve({
         ok: false,
@@ -383,7 +383,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     });
   });
 
-  it('keeps the number copy when the repository is reachable and only the number is wrong (GH-1)', async () => {
+  it('keeps the number copy when the repository is reachable and only the number is wrong', async () => {
     const github = githubStub(Promise.resolve({ ok: false, reason: 'Not Found', status: 404 }));
     const flock = await createFlock(t.db, {
       organizationId: orgId,
@@ -1347,7 +1347,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     ).toHaveLength(2);
   });
 
-  describe('starter taps and anonymous visitors (todo_9ZUL3BxR)', () => {
+  describe('starter taps and anonymous visitors', () => {
     // A dedicated organization: the tap and evidence counts below assume
     // a workspace whose only traffic is what this test seeds.
     let tapOrgId: string;
@@ -1409,7 +1409,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(members).toHaveLength(0);
     });
 
-    it('refuses to make a flock from a hunch that sampled only starter taps (todo_raGWGBlU)', async () => {
+    it('refuses to make a flock from a hunch that sampled only starter taps', async () => {
       // The live defect's shape: a hunch raised before the clustering
       // excluded taps, whose sample is five chat visitors who each tapped
       // the starter and wrote nothing. raiseHunch is the direct seam,
@@ -1442,7 +1442,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(hunchAfter!.flockId).toBeNull();
     });
 
-    it("builds a mixed hunch's flock from the written evidence alone (todo_raGWGBlU)", async () => {
+    it("builds a mixed hunch's flock from the written evidence alone", async () => {
       // What the code can distinguish is per conversation: a
       // conversation holds the flock only if something written (not a
       // tapped starter) was said in it. Two written reports and two
@@ -1579,7 +1579,7 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(line).toContain('from 4 different visitors.');
     });
 
-    it('says teams only when every sample identity is known (todo_9ZUL3BxR)', async () => {
+    it('says teams only when every sample identity is known', async () => {
       const knownOrg = await t.db.insert(organization).values(buildOrganization()).returning();
       const knownOrgId = knownOrg[0]!.id;
       const knownHole = await t.db

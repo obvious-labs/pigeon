@@ -9,13 +9,13 @@ export const metadata: Metadata = {
   // Open Graph images must resolve absolutely for social scrapers, so the
   // base is the validated app URL (src/env.ts, the one process.env reader).
   metadataBase: new URL(getEnv().appUrl),
-  // OD10-11: every page's title composes through this template; pages set
+  //: every page's title composes through this template; pages set
   // their own plain titles, the default covers pages that set none.
   title: {
     template: '%s · Pigeon',
     default: 'Pigeon',
   },
-  // The OD-11 demo/social card: public/og.png, 1200x630, from the design
+  // The demo/social card: public/og.png, 1200x630, from the design
   // system's tokens and fonts (source: scripts/og-card.html).
   openGraph: {
     images: [{ url: '/og.png', width: 1200, height: 630 }],

@@ -1,5 +1,5 @@
 /**
- * The one-time past-mail backfill (OD-5 P2): the onboarding past-mail
+ * The one-time past-mail backfill: the onboarding past-mail
  * choice's window becomes sorted conversations through the same intake
  * path the continuous sync (P1) and the Resend webhook use — one writer,
  * one dedup rule. Ami is deliberately not passed to the intake: backfilled

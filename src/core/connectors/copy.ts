@@ -40,7 +40,7 @@ export const NOT_CONNECTED_ASK: Record<ConnectorKind, string> = {
   github: 'Asks for: issues, pull requests',
 };
 
-/** The Gmail card's in-place address ask (AL-9): when the workspace skipped
+/** The Gmail card's in-place address ask: when the workspace skipped
  * setup, the Connectors page asks for the support address itself, with
  * setup step 1's exact words — the same field, the same button name — so
  * connecting Gmail never dead-ends in a sentence pointing elsewhere. */
@@ -60,7 +60,7 @@ export const CARD_DESCRIPTION: Record<ConnectorKind, string> = {
 };
 
 /**
- * The Gmail card's Sync now controls (DB-3, OD-11 decision D-04): on
+ * The Gmail card's Sync now controls (decision D-04): on
  * Vercel Hobby the poll runs once a day, so the person holds the
  * freshness lever. The hint states the trade-off plainly — mail
  * imports on demand and once a day, nothing newer waits in line.
@@ -90,7 +90,7 @@ export const MANAGE_LABEL = 'Manage';
 export const SLACK_DECLINED_COPY = 'Slack was not connected. Nothing was read.';
 
 /**
- * The Gmail card's unverified-app preparation (todo_CeWSYDVo). Until Google
+ * The Gmail card's unverified-app preparation. Until Google
  * approves OAuth verification of Pigeon's own client, Google's consent screen
  * shows an "unverified app" warning with a red continue-anyway path, and
  * people freeze there. These words render in a Notice above the card's
@@ -111,7 +111,7 @@ export const GOOGLE_UNVERIFIED_PRIVACY_LABEL = 'The privacy page has the details
 export const GOOGLE_UNVERIFIED_PRIVACY_HREF = '/privacy';
 
 /**
- * OD-8's deployed-environment refusals (owner-accepted words, decision
+ * The deployed-environment refusals (owner-accepted words, decision
  * 0017): the connect cards' honest answer when the live path does not
  * exist where the app is running. Not prototype copy — the prototype
  * draws no not-configured state; the build owner accepted these lines
@@ -151,7 +151,7 @@ export function slackConnectFlagWords(reason: string | undefined): string {
   return (reason && words[reason]) || connectIncompleteWords('Slack');
 }
 
-/** The GitHub dialog's second path (GH-2, todo_ziCJWgKI): the way in when the
+/** The GitHub dialog's second path: the way in when the
  * organization already has the app installed and the install page only
  * offers a stateless Configure link. */
 export const GITHUB_EXISTING_LABEL = 'Use an existing installation';
@@ -159,7 +159,7 @@ export const GITHUB_EXISTING_NOTE =
   'The app is already installed on your organization? Authorize with GitHub and Pigeon will find the installation.';
 
 /**
- * The github-failed landing's words (GH-2, todo_ziCJWgKI, Dec 10): the
+ * The github-failed landing's words: the
  * already-installed dead end kept the page silently Not connected, so every
  * return shape the callback now refuses gets its own designed sentence —
  * what happened, what was kept honestly, the one thing to do (Q-5). The

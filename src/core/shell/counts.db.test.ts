@@ -132,7 +132,7 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
     ];
     await db.insert(message).values(amiMessages);
 
-    // A-13/AL-5: a handoff's holding line is a promise of a person, not an
+    // A-13: a handoff's holding line is a promise of a person, not an
     // answer — it must not raise "answered alone today". The writer stamps
     // the message and the handoff with two separate new Date() calls
     // (visitor.ts fileHoldingReply), so the pairing is by the stored copy,

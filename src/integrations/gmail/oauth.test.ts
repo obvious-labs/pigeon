@@ -63,7 +63,7 @@ describe('signed OAuth state', () => {
     expect(() => verifyGmailState('garbage', SECRET)).toThrow('Malformed OAuth state.');
   });
 
-  it('round-trips the replay marker (AL-10) with the address, signed together', () => {
+  it('round-trips the replay marker with the address, signed together', () => {
     const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-2', {
       replay: true,
     });
@@ -93,7 +93,7 @@ describe('signed OAuth state', () => {
     );
   });
 
-  it('round-trips the connectors marker (todo_Z9fgFlHU) with the address, signed together', () => {
+  it('round-trips the connectors marker with the address, signed together', () => {
     const state = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-2', {
       connectors: true,
     });
@@ -134,7 +134,7 @@ describe('signed OAuth state', () => {
   });
 
   it('decodes a legacy address-only state unchanged (an in-flight consent survives a deploy)', () => {
-    // A state minted before AL-10 carried the address alone. verifyGmailState
+    // A state minted before the fix carried the address alone. verifyGmailState
     // must still read it — the consent trip that started before the deploy
     // completes on the new code.
     const legacy = buildGmailState(ORG, 'support@acme.example', SECRET, 'nonce-5');

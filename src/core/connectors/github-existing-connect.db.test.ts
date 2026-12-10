@@ -13,7 +13,7 @@ import type { TestDb } from '@/testing/testDb';
 import type { Env } from '@/env';
 
 /**
- * The already-installed dead end (GH-2, todo_ziCJWgKI, Dec 10): the build
+ * The already-installed dead end (Dec 10): the build
  * owner's organization already has the Pigeon GitHub app installed, so
  * GitHub's install page offers only a stateless Configure link and the
  * connect can never complete through installations/new. The way out is a
@@ -94,7 +94,7 @@ async function connectorRow(db: TestDb, organizationId: string) {
   return rows[0] ?? null;
 }
 
-describe('the GitHub already-installed connect flow (GH-2)', () => {
+describe('the GitHub already-installed connect flow', () => {
   let db: TestDb;
   let organizationId: string;
   let userId: string;
@@ -157,7 +157,7 @@ describe('the GitHub already-installed connect flow (GH-2)', () => {
     expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'github' })).toBe(
       INSTALLATION_ID,
     );
-    // GH-1: the row records the account GitHub actually named, not a guess.
+    // The row records the account GitHub actually named, not a guess.
     expect(row?.externalAccount).toBe('obvious-labs');
   });
 

@@ -23,11 +23,11 @@ import { testDb } from '@/testing/testDb';
 import { member, user } from '@/db/schema';
 
 /**
- * The onboarding actions over PGlite (OD-9 S-2): the release is the one
+ * The onboarding actions over PGlite: the release is the one
  * privileged action — refused for a member, replay-safe for the owner —
  * while the gate itself is the shared requireRole (W-76).
  */
-describe('onboarding release action (OD-9 S-2)', () => {
+describe('onboarding release action', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let userId: string;

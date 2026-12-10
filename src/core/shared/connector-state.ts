@@ -49,7 +49,7 @@ export function honestConnectorState(
     ) {
       return 'needs_attention';
     }
-    // GH-1 (todo_OYwI6hF9): a connected GitHub row without the stored
+    // a connected GitHub row without the stored
     // installation id cannot serve a read in a deployed environment —
     // githubConnectorForWorkspace returns null for exactly this row shape,
     // so the card and the gateway read one condition, never two. The

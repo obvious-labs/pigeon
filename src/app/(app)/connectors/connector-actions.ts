@@ -40,7 +40,7 @@ import { loadSupportAddress } from '@/core/connectors/page';
 import { startGmailConsent } from '@/core/setup/service';
 import { getEnv } from '@/env';
 
-/** The address schema setup step 1 parses with (OD10-10) — one rule, both edges. */
+/** The address schema setup step 1 parses with — one rule, both edges. */
 const SupportAddressInput = z.string().email();
 
 /**
@@ -57,7 +57,7 @@ export interface ConnectPayload {
 }
 
 /**
- * The seat lockout's edge (W-71, OD10-01): every connector action checks
+ * The seat lockout's edge (W-71): every connector action checks
  * the gate first — connecting, disconnecting and saving widget settings are
  * workspace settings, and after a downgrade to Fledgling only the owner and
  * the person who joined first may change them.
@@ -71,11 +71,11 @@ async function writableContext() {
 /**
  * W-52: Connect Gmail from the Connectors page. When the workspace already
  * holds a support address, the consent starts straight away. When it does
- * not (AL-9's dead end: setup was skipped, and the page had no field to
+ * not (the dead end: setup was skipped, and the page had no field to
  * type one into), the client opens the Gmail dialog instead — the card
  * asks for the address in place, the same words setup step 1 uses. The
  * refusal here is the safety net for the address vanishing between the
- * page render and the click, and it is logged (AL-11) like every other
+ * page render and the click, and it is logged like every other
  * handled failure.
  */
 export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>> {
@@ -92,7 +92,7 @@ export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>
     env,
     organizationId,
     supportAddress,
-    // todo_Z9fgFlHU: the callback must return to this page — with the
+    // The callback must return to this page — with the
     // honest failure on a refusal — never into the setup wizard.
     origin: 'connectors',
   });
@@ -107,11 +107,11 @@ export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>
 }
 
 /**
- * W-52's in-place path (AL-9): the Gmail dialog's submit. The card asks
+ * W-52's in-place path: the Gmail dialog's submit. The card asks
  * for the support address with setup step 1's words — "Support address",
  * then "Connect Gmail" — and the consent starts with the typed address.
  * A malformed address is refused before any provider call and logged
- * (AL-11); the sentence goes back to the field, never into a log.
+ *; the sentence goes back to the field, never into a log.
  */
 export async function connectGmailWithAddressAction(
   _state: unknown,
@@ -120,7 +120,7 @@ export async function connectGmailWithAddressAction(
   const { db, organizationId } = await writableContext();
   const env = getEnv();
   const address = String(formData.get('address') ?? '');
-  // Zod first (OD10-10): the same address schema setup step 1 parses with —
+  // Zod first: the same address schema setup step 1 parses with —
   // a malformed address is refused before anything opens, the sentence
   // goes back to the field, and the refusal is logged without the address.
   if (!SupportAddressInput.safeParse(address).success) {
@@ -134,7 +134,7 @@ export async function connectGmailWithAddressAction(
     env,
     organizationId,
     supportAddress: address,
-    // todo_Z9fgFlHU: same return-path rule as the direct action above —
+    // Same return-path rule as the direct action above —
     // this trip began on the Connectors page and comes back to it.
     origin: 'connectors',
   });
@@ -174,7 +174,7 @@ export async function connectStripeAction(
 ): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await writableContext();
   const key = String(formData.get('key') ?? '');
-  // Zod first (OD10-10): a pasted key is a non-empty string before the
+  // Zod first: a pasted key is a non-empty string before the
   // service's own verification runs.
   if (!z.string().min(1).max(200).safeParse(key).success) {
     // Q-5: the field asks for a restricted key (label "Restricted key", hint
@@ -221,7 +221,7 @@ export async function connectGithubAction(): Promise<ActionResult<ConnectPayload
 }
 
 /**
- * GH-2 (todo_ziCJWgKI, Dec 10): Connect GitHub when the organization
+ * Connect GitHub when the organization
  * already has the app installed — GitHub's install page never returns for
  * that org, so the Connect dialog also offers the plain user-authorization
  * trip, whose callback picks the installation from GET /user/installations.
@@ -245,7 +245,7 @@ export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPay
 export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
   const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
-  // Zod, not a bare predicate (OD10-10): the same closed set, parsed —
+  // Zod, not a bare predicate: the same closed set, parsed —
   // and the narrowed kind is what reaches the service.
   const parsedKind = z.enum(CONNECTOR_KINDS).safeParse(kind);
   if (!parsedKind.success) return actionFail('Unknown connector.');
@@ -302,7 +302,7 @@ export async function revokeConnectorAction(
 ): Promise<ActionResult<ConnectPayload>> {
   const { db, organizationId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
-  // Zod, not a bare predicate (OD10-10): the same closed set, parsed —
+  // Zod, not a bare predicate: the same closed set, parsed —
   // and the narrowed kind is what reaches the service.
   const parsedKind = z.enum(CONNECTOR_KINDS).safeParse(kind);
   if (!parsedKind.success) return actionFail('Unknown connector.');
@@ -312,7 +312,7 @@ export async function revokeConnectorAction(
 }
 
 /**
- * Sync now (DB-3, OD-11 decision D-04): pull the connected Gmail support
+ * Sync now (decision D-04): pull the connected Gmail support
  * address's new mail on demand. On Vercel Hobby the poll runs once a
  * day, so this is the freshness lever a person holds — the card's copy
  * says mail imports on demand and once a day. The send sweep rides the

@@ -321,7 +321,7 @@ describe('activityChip', () => {
     expect(activityChip('handed_off', 'ami', null)).toEqual({ words: 'Handed off', tone: 'solid' });
   });
 
-  it('names the approval instead of claiming a send-alone (AL-5)', () => {
+  it('names the approval instead of claiming a send-alone', () => {
     expect(activityChip('sent', 'ami', null, 'Imani Okoro')).toEqual({
       words: 'Sent after Imani approved',
       tone: 'green',

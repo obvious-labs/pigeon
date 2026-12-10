@@ -93,7 +93,7 @@ describe('toQueueRowView with a snoozed row (#inbox-snoozed)', () => {
   });
 });
 
-describe('toQueueRowView with a holding-line row (AL-7, one orange chip)', () => {
+describe('toQueueRowView with a holding-line row (one orange chip)', () => {
   it('renders the stepped-back chip orange, with no reason chip repeating it', () => {
     // The row core hands over already carries one chip: the status chip
     // owns the words and the reason chip was suppressed at the source.
@@ -301,7 +301,7 @@ describe('toDraftCardView across the answer states', () => {
     });
   });
 
-  it('marks an Ami draft in a Draft only hole so the card drops the approve act (AL-1)', () => {
+  it('marks an Ami draft in a Draft only hole so the card drops the approve act', () => {
     const view = toDraftCardView(
       answerDetail({
         pigeonhole: {
@@ -330,7 +330,7 @@ describe('toDraftCardView across the answer states', () => {
     expect(view).toMatchObject({ draftOnly: true });
   });
 
-  it('does not mark a person-authored draft in a Draft only hole as draft-only (AL-1)', () => {
+  it('does not mark a person-authored draft in a Draft only hole as draft-only', () => {
     // The person's own reply may send from a Draft only hole — the lock is
     // on Ami-authored sends, not on the person's.
     const view = toDraftCardView(
@@ -513,7 +513,7 @@ describe('toDraftCardView across the answer states', () => {
     });
   });
 
-  it('marks a failed Ami draft in a Draft only hole so the card offers Send, not Try again (AL-1)', () => {
+  it('marks a failed Ami draft in a Draft only hole so the card offers Send, not Try again', () => {
     // Try again re-enters the send path as Ami — a Draft only hole refuses
     // that at the server (retryFailedDraft), so the card must not offer it.
     const view = toDraftCardView(
@@ -683,7 +683,7 @@ describe('assigneeChipOf (W-16)', () => {
   });
 });
 
-describe('loopInLogTime (W-38, OD4-05)', () => {
+describe('loopInLogTime (W-38)', () => {
   it('reads the clock in UTC, so the log line never shifts with the server zone', () => {
     // 02:00Z is 21:00 the previous day in New York: the local-time read
     // drew "9:00 PM", the UTC rule draws "2:00 AM".
@@ -774,7 +774,7 @@ describe('chatRowLines (D-11, the Dec 9 sweep)', () => {
   });
 });
 
-describe('customerSpokeLast (todo_bWWWRJr7, the Dec 10 retest)', () => {
+describe('customerSpokeLast (the Dec 10 retest)', () => {
   // The retest's thread shape: the visitor asked, Imani replied as a
   // person, the visitor wrote a follow-up — and the footer still read
   // "Sent by Imani …" with no way to answer. The state must follow who

@@ -277,12 +277,12 @@ describe('Bird Seed workspace (Q-6)', () => {
 });
 
 /**
- * GH-1 (todo_OYwI6hF9): the connector draw is mode-aware. A deployed
+ * the connector draw is mode-aware. A deployed
  * seed must not write a Connected birdseed/app GitHub row — the gateway
  * there calls real GitHub, which 404s that repository. Emulated contexts
  * keep the demo draw (W-12: Connectors 6 of 6).
  */
-describe('the mode-aware connector draw (GH-1, todo_OYwI6hF9)', () => {
+describe('the mode-aware connector draw', () => {
   const githubRow = async (db: TestDb['db']) => {
     const rows = await db.select().from(connector).where(eq(connector.kind, 'github'));
     return rows[0] ?? null;

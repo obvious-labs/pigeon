@@ -30,7 +30,7 @@ const envSchema = z.object({
   envId: z.string().min(1),
   databaseUrl: z.string().min(1),
   /**
-   * The one sender identity every outbound email carries (Q-10, DB-1),
+   * The one sender identity every outbound email carries (Q-10),
    * parsed from EMAIL_FROM. Unset, it is the hosted product's address —
    * so a fork that sets only the two required vars behaves like the hosted
    * deployment, and a self-hoster re-sends from their own address instead.
@@ -56,13 +56,13 @@ const envSchema = z.object({
   googleClientSecret: z.string().min(1).optional(),
   /**
    * True once Google approves OAuth verification of Pigeon's own client
-   * (todo_CeWSYDVo). While false, the hosted Connectors page prepares people
+   *. While false, the hosted Connectors page prepares people
    * for Google's "unverified app" warning on the Connect Gmail card; flipping
    * GOOGLE_OAUTH_VERIFIED to 1 hides that alert — an env change, never a
    * code change.
    */
   googleOauthVerified: z.boolean(),
-  /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
+  /** Optional team-channel Slack incoming webhook for the sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
   /**
    * Optional signing secret for the Slack events route (C-11). When set,
@@ -109,7 +109,7 @@ const envSchema = z.object({
   slackFeedbackWebhookUrl: z.string().url().optional(),
   /**
    * Optional `owner/repo` the feedback delivery files issues on
-   * (todo_UrUPmVH0). Unset, the GitHub half of the delivery is skipped —
+   *. Unset, the GitHub half of the delivery is skipped —
    * the destination is never guessed, so a public deployment cannot turn
    * user feedback into public issues. Hosted sets it to a private repo.
    */
@@ -119,7 +119,7 @@ const envSchema = z.object({
     .optional(),
   /**
    * Optional key for the dogfooding widget launcher on the public site
-   * (todo_UrUPmVH0). Set only on the hosted deployment; unset anywhere else
+   *. Set only on the hosted deployment; unset anywhere else
    * (forks, localhost, previews) means the site loads no widget.
    */
   siteWidgetKey: z.string().min(1).optional(),
@@ -186,7 +186,7 @@ function deriveAppEnv(raw: Record<string, string | undefined>): AppEnv {
 
 /**
  * Derives the app's public URL — the base sign-in links and OAuth
- * redirects are built on (DB-4, OD-11 decision D-05). An explicit APP_URL
+ * redirects are built on (decision D-05). An explicit APP_URL
  * wins, so a self-hosted fork pins its own domain. On Vercel, production
  * prefers VERCEL_PROJECT_PRODUCTION_URL — the project's stable domain,
  * e.g. trypigeon.app — before the branch and per-deployment URLs, so a
@@ -240,7 +240,7 @@ export function parseTrustedOrigins(raw: string | undefined): string[] {
   });
 }
 
-/** The hosted product's sender, used whenever EMAIL_FROM is unset (Q-10, DB-1). */
+/** The hosted product's sender, used whenever EMAIL_FROM is unset (Q-10). */
 export const EMAIL_FROM_DEFAULT = 'Pigeon <hello@trypigeon.app>';
 
 const EMAIL_FROM_BARE = /^[^\s<>@]+@[^\s<>@]+$/;
@@ -249,7 +249,7 @@ const EMAIL_FROM_NAMED = /^(?<name>[^<>]*?)<\s*(?<address>[^\s<>@]+@[^\s<>@]+)\s
 /**
  * Pure parse of EMAIL_FROM — a bare address or a named sender like
  * "Pigeon <hello@trypigeon.app>". Unset or blank falls back to the hosted
- * default so a fork boots with the two required vars alone (DB-1); anything
+ * default so a fork boots with the two required vars alone; anything
  * else that is not one of those two shapes throws EnvError at boot, naming
  * the variable, per the env.ts contract.
  */
@@ -386,7 +386,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
         throw new EnvError(`${name} is required when APP_ENV is ${appEnv}`);
       }
     }
-    // Google OAuth is optional (DB-2): the sign-in screen hides its button
+    // Google OAuth is optional: the sign-in screen hides its button
     // when either credential is unset, and the omission is logged once at
     // boot (providerOmissionWarnings, via getEnv) — never per request.
   }
@@ -447,7 +447,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
 let cached: Env | undefined;
 
 /**
- * The optional-provider omissions a deployed boot should announce (DB-2),
+ * The optional-provider omissions a deployed boot should announce,
  * as one line each — pure so tests read the decision, not console output.
  * Sandbox and CI emulate instead, so only preview and production warn.
  */
@@ -500,7 +500,7 @@ export function setRepoIsPublicForTests(value: '1' | undefined): void {
 }
 
 /**
- * The self-hosted landing lever (DB-5, OD-11 decision D-06): there is no
+ * The self-hosted landing lever (decision D-06): there is no
  * SITE_MODE env. A deployment is self-hosted when it serves production
  * without the hosted product's SITE_WIDGET_KEY — the same var whose
  * presence is the widget launcher's only gate. Hosted (trypigeon.app) sets

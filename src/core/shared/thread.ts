@@ -27,7 +27,7 @@ export interface ThreadMessageLike {
  * person's send (the retest's case), an Ami reply a person approved (W-24),
  * or an Ami send-alone at Send autonomy — any of them answered the
  * customer's question, so the draft must not re-answer it. The holding
- * line is Ami's voice but not an answer (W-3, AL-7), so it never counts.
+ * line is Ami's voice but not an answer ($1), so it never counts.
  */
 function isReplyToCustomer(row: ThreadMessageLike): boolean {
   return row.direction === 'outgoing' && !row.isHoldingReply;

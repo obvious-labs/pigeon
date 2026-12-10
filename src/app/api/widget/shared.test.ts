@@ -1,5 +1,5 @@
 /**
- * The widget routes' shared body parser (OD4-09): one schema per route, a
+ * The widget routes' shared body parser: one schema per route, a
  * malformed body rejected before any domain call runs. Unit-level — the
  * routes themselves are covered by the preview walk.
  */
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseWidgetBody } from './shared';
 
-describe('parseWidgetBody (OD4-09)', () => {
+describe('parseWidgetBody', () => {
   it('parses a messages body, trimming the text', () => {
     expect(parseWidgetBody('messages', { visitorToken: 'v1', text: '  hi  ' })).toEqual({
       kind: 'messages',

@@ -4,7 +4,7 @@
  * framework's unstyled crash, inside the signed-in shell (the layout keeps
  * rendering around this boundary). The retry re-runs the segment's data —
  * Next 16's `retry()` refetches where `reset()` only re-rendered, so the
- * button actually clears the failure (OD10-06). The prototype's words and
+ * button actually clears the failure. The prototype's words and
  * the one thing to do, never the digest or cause.
  */
 'use client';

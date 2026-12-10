@@ -230,7 +230,7 @@ describe('parseBlocks code spans containing asterisks (DOC-3)', () => {
   });
 });
 
-describe('parseBlocks images (OD-11 deploy badge)', () => {
+describe('parseBlocks images (deploy badge)', () => {
   it('parses an image into an image span, not literal markdown', () => {
     const blocks = parseBlocks('![Deploy with Vercel](https://vercel.com/button)\n', docsDir);
     const para = blocks.find((b) => b.kind === 'paragraph');

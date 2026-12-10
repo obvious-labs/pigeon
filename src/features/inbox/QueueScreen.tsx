@@ -1,7 +1,7 @@
 /**
  * The queue column: title and count, the five show filters (URL-backed,
  * so a filter survives a reload), the rows, Show more. A server component
- * (OD10-09): the filters are links to the filter's URL — aria-current
+ *: the filters are links to the filter's URL — aria-current
  * marks the pressed one, no client state — and so is Show more. Composes
  * the design-system Marker, Chip, ConversationRow and EmptyState with the
  * same .pg-queue markup the ConversationList pattern draws (the pattern's
@@ -132,7 +132,7 @@ export function QueueScreen({
                 <>
                   <Chip tone={row.chipTone}>{row.chipLabel}</Chip>
                   {/* W-34: the handoff rows say why Ami stepped back;
-                      AL-7: the step-back words wear the holding orange. */}
+ the step-back words wear the holding orange. */}
                   {row.reasonChip ? <Chip tone={row.reasonChipTone}>{row.reasonChip}</Chip> : null}
                 </>
               }

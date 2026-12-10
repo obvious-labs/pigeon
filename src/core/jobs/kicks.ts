@@ -1,5 +1,5 @@
 /**
- * The background kicks (DB-3, OD-11 decision D-04): Vercel Hobby runs a
+ * The background kicks (decision D-04): Vercel Hobby runs a
  * cron at most once a day, so the freshness-sensitive sweeps ride the
  * requests that already exist instead of the clock — every intake request
  * (a customer message) and every send approval gives the pipeline its
@@ -30,7 +30,7 @@ function wait(ms: number): Promise<void> {
 }
 
 /**
- * The send kick (DB-3): flush the already-due sends, wait out the undo
+ * The send kick: flush the already-due sends, wait out the undo
  * window, flush again so a send this very request approved (a person's
  * approve click, the composer, a Send-autonomy draft from intake) goes
  * out within that window instead of waiting for the next beat.
@@ -49,7 +49,7 @@ export async function runSendKick(db: AnyDb, options: KickOptions = {}): Promise
 }
 
 /**
- * The intake kicks (DB-3): the send kick, then the flock landing check —
+ * The intake kicks: the send kick, then the flock landing check —
  * K-9's within-minutes landing rides the same beat, and the daily cron
  * covers a workspace that goes quiet. Called through `after()` from every
  * intake edge; each sweep is its own guard, so one failure never takes

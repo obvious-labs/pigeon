@@ -1,5 +1,5 @@
 /**
- * The real Slack connect plumbing's discovery calls, offline (Sa6qoabJ):
+ * The real Slack connect plumbing's discovery calls, offline:
  * the transport is injected, so pagination, the member-and-not-archived
  * filter and the error mapping run against scripted Slack responses.
  */

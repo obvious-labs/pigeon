@@ -1,5 +1,5 @@
 /**
- * The real connector-lookup adapter (W-22, todo_JIh9oJ6x): the fact-gathering
+ * The real connector-lookup adapter (W-22): the fact-gathering
  * half of the Ami answer pipeline in real modes. Same shape as the emulated
  * double's lookup — one provider query in, facts out — but the facts come
  * from the workspace's connected tools through the providers' read-only

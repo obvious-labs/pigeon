@@ -542,8 +542,8 @@ describe('Ami obeys its controls from the next message (T6 regressions)', () => 
     expect(stats.firstReplyMinutes).toBe(2);
   });
 
-  it('AL-5: an approved send counts under drafted, not answered-alone', async () => {
-    // The counting half of AL-5: an approved send is a person's answer
+  it(': an approved send counts under drafted, not answered-alone', async () => {
+    // The counting half of: an approved send is a person's answer
     // Ami wrote — its message row carries approvedByUserId, so the
     // answered-alone count skips it and the drafted count holds it.
     const nellId = must(

@@ -26,7 +26,7 @@ export type CardRow = typeof paymentCard.$inferSelect;
 export type WebhookEventRow = typeof webhookEvent.$inferSelect;
 
 /**
- * The event receipt (OD10-02): insert the delivery's record and report
+ * The event receipt: insert the delivery's record and report
  * whether it is new. A replay lands on the event id's primary key and
  * inserts nothing, so "no row returned" means this exact event was
  * already applied — the caller confirms receipt without applying twice.
@@ -207,7 +207,7 @@ export async function settleInvoice(
 /**
  * The monthly conversation-count reset (W-67): every workspace's meter
  * starts again at once, on the first of the month, UTC. The guard is the
- * billing month itself (OD10-03): only rows whose `conversationsResetAt`
+ * billing month itself: only rows whose `conversationsResetAt`
  * predates the current UTC month's start are touched, so a redelivered or
  * manually re-run cron mid-month is a no-op instead of wiping real usage —
  * the idempotency the docstring promised and the query now keeps. Returns

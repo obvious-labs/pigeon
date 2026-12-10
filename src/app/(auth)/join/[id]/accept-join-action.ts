@@ -20,14 +20,14 @@ import { getInvitationDetail } from '@/core/team/data';
  * outcome lands on a page: success to the inbox, anything else back to the
  * link, which renders the prototype's used-or-expired words.
  *
- * ActionResult exemption (OD10-10, written down): every outcome is a
+ * ActionResult exemption (written down): every outcome is a
  * whole-page redirect — no envelope for a client to draw.
  */
 export async function acceptInvitationAction(invitationId: string): Promise<void> {
-  // Zod first (OD10-10): a hand-forged id never reaches the service. The
+  // Zod first: a hand-forged id never reaches the service. The
   // refusal is the link page's own used-or-expired words — this edge's
   // every outcome is a redirect, so there is no envelope to draw
-  // (the OD10-10 exemption, written down).
+  // (the exemption, written down).
   if (!z.string().min(1).max(200).safeParse(invitationId).success) {
     redirect('/join/');
   }
@@ -66,11 +66,11 @@ export async function acceptInvitationAction(invitationId: string): Promise<void
  * only proof of the address; its click signs the recipient in (single use,
  * 15 minutes) and the acceptance runs against that session.
  *
- * ActionResult exemption (OD10-10, written down): every outcome is a
+ * ActionResult exemption (written down): every outcome is a
  * whole-page redirect — no envelope for a client to draw.
  */
 export async function joinInvitationAction(invitationId: string): Promise<void> {
-  // Same Zod gate as the accept path (OD10-10): the id may spend an
+  // Same Zod gate as the accept path: the id may spend an
   // email, never more.
   if (!z.string().min(1).max(200).safeParse(invitationId).success) {
     redirect('/join/');

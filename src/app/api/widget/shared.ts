@@ -15,7 +15,7 @@ export interface WidgetAuth {
 }
 
 /**
- * The shared body parser (OD4-09): the four widget routes read their POST
+ * The shared body parser: the four widget routes read their POST
  * bodies through one Zod schema each, defined beside the gate they share.
  * A malformed body — wrong JSON, a missing or non-string field — is
  * rejected with the routes' own 400 before any domain call runs.

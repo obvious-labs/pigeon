@@ -1,5 +1,5 @@
 /**
- * The header's status line under the browser-zone fix (todo_A5kNVApy):
+ * The header's status line under the browser-zone fix:
  * the deployed-runtime finding is that Vercel's `x-vercel-ip-timezone` is
  * the egress IP's geo zone — the independent walk's Eastern browser read
  * exactly UTC-8 behind an Oregon egress. The line starts on the request
@@ -53,7 +53,7 @@ function renderLine(props: {
   };
 }
 
-describe('the header status line follows the browser zone (todo_A5kNVApy)', () => {
+describe('the header status line follows the browser zone', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

@@ -9,7 +9,7 @@ import {
 
 const at = new Date('2026-12-10T10:00:00.000Z');
 
-describe('activity log paging (todo_FcBLXcfK)', () => {
+describe('activity log paging', () => {
   it('round-trips a cursor through its opaque string', () => {
     const cursor = { createdAt: at, id: 'abc-123' };
     expect(decodeActivityCursor(encodeActivityCursor(cursor))).toEqual(cursor);

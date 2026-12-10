@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const cookieValue = vi.hoisted(() => ({ value: undefined as string | undefined }));
 const startTrial = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
-// The layout defers the trial write with after() (OD10-08). Next runs the
+// The layout defers the trial write with after(). Next runs the
 // callback after the response; the test runs it inline so the gate — who
 // startTrial sees — stays synchronous to assert.
 const after = vi.hoisted(() =>

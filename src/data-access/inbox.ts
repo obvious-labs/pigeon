@@ -69,7 +69,7 @@ export async function listAllowedWidgetSites(db: AnyDb, connectorId: string): Pr
 }
 
 // Re-exports: the split modules' one public face. Nothing outside
-// src/data-access imports the split files directly (OD4-11: data-access is
+// src/data-access imports the split files directly (: data-access is
 // the persistence boundary; core reaches it through these names).
 export * from './conversations';
 export * from './drafts';

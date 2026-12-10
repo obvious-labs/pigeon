@@ -240,7 +240,7 @@ describe('the receipt email (W-73)', () => {
   });
 });
 
-describe('sender identity (Q-10, DB-1)', () => {
+describe('sender identity (Q-10)', () => {
   it('sends Pigeon mail from the env-sourced sender, hosted address by default', () => {
     expect(pigeonSender()).toBe('Pigeon <hello@trypigeon.app>');
   });

@@ -33,7 +33,7 @@ export default async function JoinPage({
     return <JoinScreen state="unusable" invitationId={id} />;
   }
 
-  // DB-2, same rule as the sign-in page: without Google OAuth credentials
+  //, same rule as the sign-in page: without Google OAuth credentials
   // the Join with Google option never renders. getEnv is cached, so this
   // reads the parsed environment once, not per request.
   const env = getEnv();

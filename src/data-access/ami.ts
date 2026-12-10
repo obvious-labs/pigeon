@@ -51,13 +51,13 @@ export interface ActivityRow {
   draftRefundCents: number | null;
   /** The assignee's name, for the assigned headline (the T6 re-walk). */
   assigneeName: string | null;
-  /** The person who approved the send, for the approved-send chip (AL-5). */
+  /** The person who approved the send, for the approved-send chip. */
   draftApprovedByName: string | null;
 }
 
 /**
  * The workspace's log, newest first (W-41), with the names a row names.
- * Paged (todo_FcBLXcfK): one `ACTIVITY_PAGE_SIZE` page per read, the
+ * Paged: one `ACTIVITY_PAGE_SIZE` page per read, the
  * `cursor` marking where the next older page starts, so a busy workspace
  * can still reach its history.
  */
@@ -74,7 +74,7 @@ export async function listWorkspaceActivity(
   const assignee = alias(user, 'assignee');
   // A fourth user join: the person who approved the conversation's draft
   // for send, so an approved send can log as "Sent after Wren approved"
-  // instead of claiming Ami sent alone (AL-5).
+  // instead of claiming Ami sent alone.
   const approver = alias(user, 'draft_approver');
   const rows = await db
     .select({
@@ -89,7 +89,7 @@ export async function listWorkspaceActivity(
       // The assignee's name, so the assigned headline names the person
       // the conversation went to (the T6 re-walk's 'Slack user' defect).
       assigneeName: assignee.name,
-      // The approver's name for the approved-send chip (AL-5): it joins
+      // The approver's name for the approved-send chip: it joins
       // through the conversation's latest draft, so a send Ami made alone
       // reads null and keeps its own words.
       draftApprovedByName: approver.name,
@@ -135,7 +135,7 @@ export async function listWorkspaceActivity(
     // same workspace-scoped conversation join the subject comes from.
     .leftJoin(assignee, eq(conversation.assignedToId, assignee.id))
     // The draft approver joins through the latest draft's approvedById,
-    // aliased so the other user joins stay separate (AL-5).
+    // aliased so the other user joins stay separate.
     .leftJoin(approver, eq(amiDraft.approvedById, approver.id))
     .where(
       and(

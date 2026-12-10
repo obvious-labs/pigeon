@@ -8,10 +8,10 @@ import { CONNECTOR_NAMES, NEST_ITEMS } from './copy';
 import { honestConnectorState } from '@/core/shared/connector-state';
 
 /**
- * DB-5 (OD-11): self-hosted mode is expressed through the existing
+ * Self-hosted mode is expressed through the existing
  * SITE_WIDGET_KEY lever, set only on the hosted deployment. Google shows its
  * "unverified app" warning only for Pigeon's own hosted OAuth client, so the
- * Gmail card's preparation alert (todo_CeWSYDVo) renders on the hosted
+ * Gmail card's preparation alert renders on the hosted
  * deployment only, and only while Google's verification is pending: flipping
  * GOOGLE_OAUTH_VERIFIED to 1 hides it, an env change, not a code change.
  */
@@ -176,7 +176,7 @@ function connectedScopeLine(
     return head;
   }
   if (row.kind === 'stripe') {
-    // D-1 (OD-15): the real account's name (the adapter proved it off
+    // the real account's name (the adapter proved it off
     // GET /v1/account) leads the line, and test mode is always named
     // (W-54: test mode only, ever).
     if (account && scopes) return `${account} / test mode / ${scopes}`;
@@ -231,7 +231,7 @@ function cardFor(
 ): ConnectorCardVm {
   const kind = row.kind as ConnectorKind;
   const isWidget = kind === 'chat_widget';
-  // GH-1 (todo_OYwI6hF9): every slot on the card reads the HONEST state, not
+  // every slot on the card reads the HONEST state, not
   // the raw row — a row the honest rule demotes must not keep its Connected
   // scope line, its "Connected … by …" meta, or the account it never really
   // served reads for. Demoted is the same shape as a never-connected card.

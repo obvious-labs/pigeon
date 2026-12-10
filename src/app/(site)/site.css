@@ -1180,7 +1180,7 @@ img {
   font-size: var(--text-md);
   line-height: 1.55;
 }
-/* The OD-11 deploy button's copy in the open-source section: the two
+/* The deploy button's copy in the open-source section: the two
    under-button paragraphs, at the docs' copy width. */
 .site-open-deploy {
   gap: var(--space-2);

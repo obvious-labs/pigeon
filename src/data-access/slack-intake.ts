@@ -52,7 +52,7 @@ export async function findConversationIdBySlackThread(
  * At-least-once delivery: Slack may deliver the same event twice. A
  * delivery that carries its envelope event_id dedupes on it — the unique
  * message_intake_identity_idx index makes the storage itself refuse a
- * second row for one event (OD10-04), so a replay or a racing re-delivery
+ * second row for one event, so a replay or a racing re-delivery
  * is the same message, not a heuristic match.
  */
 export async function findIncomingSlackEvent(
@@ -256,7 +256,7 @@ export async function createIntakeMessage(
     body: string;
     externalThreadId: string;
     externalChannelId?: string | null;
-    /** The envelope event_id (OD10-04): the intake-identity unique index's key. */
+    /** The envelope event_id: the intake-identity unique index's key. */
     externalMessageId?: string | null;
     sentByType?: 'ami' | 'user' | null;
     sentAt: Date;

@@ -1,5 +1,5 @@
 /**
- * OD4-03: workspace creation commits all-or-nothing. A test-only deferred
+ *: workspace creation commits all-or-nothing. A test-only deferred
  * constraint trigger aborts the transaction at commit time (after every
  * insert has succeeded), which is the honest way to prove the boundary:
  * if any write were outside the transaction, its row would survive the
@@ -32,7 +32,7 @@ const PROBE_DDL = `
     FOR EACH ROW EXECUTE FUNCTION probe_abort();
 `;
 
-describe('workspace creation is transactional (OD4-03, W-5)', () => {
+describe('workspace creation is transactional (W-5)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let userId: string;

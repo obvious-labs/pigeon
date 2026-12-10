@@ -1,5 +1,5 @@
 /**
- * Gmail history-sync data access (OD-5): the historyId cursor's reads and
+ * Gmail history-sync data access: the historyId cursor's reads and
  * writes, and the workspace enumeration the per-minute sweep needs. Same
  * shape as the other data-access modules — every workspace-scoped function
  * takes `organizationId` and filters on it. The cursor lives on the

@@ -26,7 +26,7 @@ vi.mock('./actions', () => ({
 }));
 
 // An open thread mounts AnswerArea, whose undo countdown reads the app
-// router (OD10-09); the test renders outside one, so it stubs the router.
+// router; the test renders outside one, so it stubs the router.
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {} }),
 }));
@@ -182,7 +182,7 @@ describe('the customer panel words (D-16, D-17)', () => {
     expect(html).not.toContain('None yet');
   });
 
-  it('renders no answer surface on a done thread even when the customer spoke last (todo_bWWWRJr7 iv)', () => {
+  it('renders no answer surface on a done thread even when the customer spoke last (iv)', () => {
     // The retest bug must not reappear in reverse: Done closes the thread,
     // and a closed thread draws no reply bar, no composer — the answer
     // area is not rendered at all (ConversationScreen gates on isDone).

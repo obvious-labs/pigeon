@@ -3,7 +3,7 @@ import type { SignupAlertSender, WorkspaceSignup } from './types';
 export type { SignupAlertSender, WorkspaceSignup } from './types';
 
 /**
- * The sign-up alert sender (OD-3): posts a short notification to the team
+ * The sign-up alert sender: posts a short notification to the team
  * Slack channel over a plain incoming webhook when a new workspace signs up.
  *
  * This is an internal alert, not the customer-facing Slack connector
@@ -63,12 +63,12 @@ export function createSignupAlertSender(options: SignupAlertSenderOptions = {}):
   const { webhookUrl, post = postJson } = options;
 
   if (webhookUrl === undefined || webhookUrl === '') {
-    // Inert (OD-3): no secret, no alert, no error.
+    // Inert: no secret, no alert, no error.
     return { async notifyWorkspaceSignup() {} };
   }
 
   return {
-    // Fail-safe (OD-3): a Slack failure is logged and swallowed so the
+    // Fail-safe: a Slack failure is logged and swallowed so the
     // sign-up flow can never block or fail on this notification.
     async notifyWorkspaceSignup(signup) {
       try {

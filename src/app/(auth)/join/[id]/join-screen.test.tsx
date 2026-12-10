@@ -1,5 +1,5 @@
 /**
- * DB-2 on the join screen, the adjacent gap PR #305's sign-in work left
+ * On the join screen, the adjacent gap PR #305's sign-in work left
  * behind: without Google OAuth credentials the "Join with Google" anchor
  * and its or divider hide, exactly as the sign-in screen hides "Continue
  * with Google". Rendered server-side (react-dom/server) like the other UI
@@ -25,7 +25,7 @@ const props = {
   workspaceName: 'Bird Seed',
 };
 
-describe('Google optionality on the join screen (DB-2)', () => {
+describe('Google optionality on the join screen', () => {
   it('hides Join with Google and the or divider when credentials are unset', () => {
     const html = renderToStaticMarkup(<JoinScreen {...props} googleEnabled={false} />);
     expect(html).not.toContain('Join with Google');

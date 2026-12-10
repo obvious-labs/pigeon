@@ -38,7 +38,7 @@ interface GmailMessageResponse {
 }
 
 /**
- * The sync read's shapes (OD-5): a history listing and a full-format
+ * The sync read's shapes: a history listing and a full-format
  * message. Only the fields the sync consumes are typed; Gmail returns
  * more.
  */
@@ -186,7 +186,7 @@ export function createGmailApiConnector(options: GmailApiOptions): GmailConnecto
 }
 
 /**
- * The sync read (OD-5, D1/D5): every mailbox change after a stored history
+ * The sync read: every mailbox change after a stored history
  * cursor, as Gmail message ids, plus the newest history id to store as the
  * next cursor. `users.history.list` with a `startHistoryId` replays every
  * change after that cursor; only messages added to the mailbox
@@ -227,7 +227,7 @@ export async function listGmailHistory(
 }
 
 /**
- * The backfill's window listing (OD-5 P2): message ids added to the mailbox
+ * The backfill's window listing: message ids added to the mailbox
  * within the last `days` days, via `users.messages.list` with Gmail's
  * `newer_than` query — the history API cannot express a time window, and
  * the backfill runs before any cursor exists to resume from. Oldest-first
@@ -306,7 +306,7 @@ export class GmailHistoryExpiredError extends Error {
 }
 
 /**
- * One message at `format=full` (OD-5, D5): the body the snippet-only
+ * One message at `format=full`: the body the snippet-only
  * onboarding read does not carry. Still `gmail.readonly` — no scope
  * change. Returns null for a message with no sender (a draft), matching
  * the onboarding read's rule.
@@ -346,7 +346,7 @@ export async function fetchGmailMessageFull(
 
 /** A synced message: the provider ids intake needs, plus the full read. */
 export interface SyncedGmailMessage {
-  /** Gmail's message id — the intake-identity dedup key (OD-5, C3). */
+  /** Gmail's message id — the intake-identity dedup key. */
   id: string;
   threadId: string;
   from: string;

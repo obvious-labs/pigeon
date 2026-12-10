@@ -463,7 +463,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(thread.some((row) => row.sentByType === 'ami')).toBe(false);
   });
 
-  it('Ask Ami never re-sorts the conversation (AL-6)', async () => {
+  it('Ask Ami never re-sorts the conversation', async () => {
     // Arrival put the conversation in How-to at 95%. The double's sort
     // would answer Billing at 95 if the ask ran one — so a pigeonholeId
     // that moved, or a sort call at all, is the defect. (The production
@@ -483,7 +483,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     });
     expect(result).toEqual({ ok: true, outcome: 'drafted' });
 
-    // No sort call ran at all (AL-6), so the stored verdict stands.
+    // No sort call ran at all, so the stored verdict stands.
     expect(ami.sortCallCount()).toBe(0);
     const reread = await getConversation(db, orgId, conv.id);
     expect(must(reread, 'conversation').pigeonholeId).toBe(howTo.id);
@@ -653,7 +653,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
           buildPigeonhole({
             organizationId: brokenOrgId,
             sortOrder: 0,
-            // AL-1: the schema default is draft_only, which now refuses the
+            // The schema default is draft_only, which now refuses the
             // approve below — this test exercises dispatch isolation, so
             // the hole asks first like the healthy workspace's.
             autonomy: 'ask_first',
@@ -743,7 +743,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(must(brokenRead, 'broken draft').status).toBe('pending_send');
     });
 
-    it('refuses an Ami send under Draft only; a person draft still approves (AL-1)', async () => {
+    it('refuses an Ami send under Draft only; a person draft still approves', async () => {
       // Draft only promises the person makes the send: the approve tap on
       // Ami's draft is refused with draft_only, and nothing moves toward
       // pending_send. A person's own reply draft is their send — it
@@ -787,7 +787,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(approved).toBe('pending');
     });
 
-    it('sends an Ami draft as the person under Draft only, and sets the original aside (AL-1, Dec 10 live bug)', async () => {
+    it('sends an Ami draft as the person under Draft only, and sets the original aside (Dec 10 live bug)', async () => {
       // The live finding: Draft only dropped the Approve button and left no
       // send path at all. W-28 promises the person sends it AS THEMSELVES —
       // the draft is adopted as a person draft and goes out under their name.
@@ -836,8 +836,8 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(outgoing?.sentByUserId).toBe(userId);
     });
 
-    it('refuses Try again on a failed Ami draft under Draft only (AL-1, the same door)', async () => {
-      // Try again re-enters the send path as Ami — the same AL-1 promise
+    it('refuses Try again on a failed Ami draft under Draft only (the same door)', async () => {
+      // Try again re-enters the send path as Ami — the same promise
       // the approve tap carries. The refusal leaves the draft failed, so
       // the person's own send stays the way out.
       const conv = await seedConversation({ sortConfidence: null });
@@ -1317,7 +1317,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(must(liveRead, 'draft').status).toBe('sending');
     });
 
-    it('an approved send logs as approved, never as Sent alone (AL-5)', async () => {
+    it('an approved send logs as approved, never as Sent alone', async () => {
       // W-27's shape: the person edits the draft, the edit is what
       // sends, and the activity row my code writes must name the
       // approval, not claim Ami answered alone.

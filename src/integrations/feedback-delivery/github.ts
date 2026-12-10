@@ -24,7 +24,7 @@ export interface GithubIssueCreatorOptions {
   /** The App's PEM private key, possibly with escaped newlines. */
   privateKey?: string;
   /** The `owner/repo` the issues land on (FEEDBACK_ISSUE_REPO). Unset, the
-   * issue is skipped — the destination is never guessed (todo_UrUPmVH0). */
+   * issue is skipped — the destination is never guessed. */
   repo?: string;
   /** Injectable transport; defaults to the global fetch. */
   fetchImpl?: typeof fetch;

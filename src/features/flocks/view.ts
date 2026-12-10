@@ -34,7 +34,7 @@ const STATUS_TONES: Record<string, 'neutral' | 'violet' | 'green' | 'solid'> = {
 };
 
 /**
- * The link form's opening repo (GH-1, todo_OYwI6hF9): the flock's linked
+ * The link form's opening repo: the flock's linked
  * repo — validated when it was linked — or, only where the emulated double
  * actually serves reads, the demo draw's repo. A deployed workspace with no
  * linked issue gets an empty field with honest guidance, never a fabricated

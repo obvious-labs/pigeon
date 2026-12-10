@@ -44,7 +44,7 @@ describe('GET /api/cron/ami-catch-up', () => {
 
     expect(response.status).toBe(200);
     expect(mockedAnswer).toHaveBeenCalledWith(getDb(), expect.any(Function));
-    // The dispatch half (DB-3): the catch-up cron also sends drafts whose
+    // The dispatch half: the catch-up cron also sends drafts whose
     // undo window closed with no further request — the kicks' safety net.
     expect(dispatchDueDrafts).toHaveBeenCalledWith(getDb(), amiLiveConnectorsForOrganization);
     await expect(response.json()).resolves.toEqual({

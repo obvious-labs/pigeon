@@ -79,7 +79,7 @@ export default async function AmiPage() {
       // TZ-1 residue: the zone rides in explicitly, like the inbox pages
       // pass theirs — a call without it lands in the mapper's UTC default.
       activity={activity.map((row) => toActivityView(row, timeZone))}
-      // The Show older control's cursor (todo_FcBLXcfK): null when the
+      // The Show older control's cursor: null when the
       // first page already holds the whole log.
       activityCursor={nextActivityCursor(activity.map((row) => row.entry))}
       loadOlderActivity={loadOlderActivityAction}

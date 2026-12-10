@@ -248,7 +248,7 @@ describe('data-access scoping fragments (seeded PGlite)', () => {
   });
 
   describe('getWorkspaceIdForUser (W-76: one resolver rule)', () => {
-    it('lands a person whose oldest membership is elsewhere in the workspace they were invited to (OD-9 S-4)', async () => {
+    it('lands a person whose oldest membership is elsewhere in the workspace they were invited to', async () => {
       const orgs = await db
         .insert(organization)
         .values([

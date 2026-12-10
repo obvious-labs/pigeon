@@ -1,5 +1,5 @@
 /**
- * One paging pattern for the activity logs (todo_FcBLXcfK): the workspace
+ * One paging pattern for the activity logs: the workspace
  * feed and the per-conversation log both page `ACTIVITY_PAGE_SIZE` rows at
  * a time, newest first, keyed by (createdAt, id) so rows written in the
  * same second never duplicate or skip across a page boundary. The cursor

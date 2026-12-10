@@ -1,5 +1,5 @@
 /**
- * The signed Slack challenge probe (criterion OD12-3): a checker runs this
+ * The signed Slack challenge probe: a checker runs this
  * against a deployment's events route to verify Slack's url_verification
  * contract end to end. It computes Slack's own signing scheme —
  * `v0=<hmac-sha256>` over `v0:<timestamp>:<raw body>`, keyed with the app's

@@ -1,5 +1,5 @@
 /**
- * The real Slack reply adapter, offline (OD12-4): the transport is injected,
+ * The real Slack reply adapter, offline: the transport is injected,
  * so the chat.postMessage request shape (channel + thread_ts + text under
  * the stored bot token), the honest-failure mapping and the missing-channel
  * refusal all run against scripted Slack responses. The live round-trip
@@ -35,7 +35,7 @@ const REPLY = {
   text: 'Try version 2.3.',
 };
 
-describe('the real Slack reply adapter (OD12-4)', () => {
+describe('the real Slack reply adapter', () => {
   it('posts the reply through chat.postMessage with the stored bot token, channel and thread_ts', async () => {
     const { fetch, calls } = scriptedFetch([
       { status: 200, body: { ok: true, ts: '1779000100.000200' } },

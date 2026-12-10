@@ -10,7 +10,7 @@
  * render seam falls back through personDisplayName; this action is the one
  * seam that must never pass a blank, or the email draws " invited you to…".
  *
- * The seat lockout (OD10-01): sending an invitation changes the workspace's
+ * The seat lockout: sending an invitation changes the workspace's
  * seats, so the action checks requireWritableSeat before anything else — a
  * seat locked out by the Fledgling downgrade (W-71) is refused and never
  * reaches the domain.
@@ -164,7 +164,7 @@ describe('sendInviteAction inviter name (W-79)', () => {
   });
 });
 
-describe('sendInviteAction seat lockout (OD10-01)', () => {
+describe('sendInviteAction seat lockout', () => {
   beforeEach(() => {
     vi.mocked(requireWritableSeat).mockRejectedValue(new SeatLockedError());
   });

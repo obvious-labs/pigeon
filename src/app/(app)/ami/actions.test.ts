@@ -1,5 +1,5 @@
 /**
- * The Ami settings actions' seat lockout (OD10-01): every action that
+ * The Ami settings actions' seat lockout: every action that
  * changes how Ami works — rules, pause, resume, autonomy — checks
  * requireWritableSeat first, so a seat locked out by the Fledgling
  * downgrade (W-71) is refused and never reaches the domain. One refusal
@@ -37,7 +37,7 @@ const context = {
   member: { role: 'member' },
 } as unknown as Parameters<typeof requireWritableSeat>[0];
 
-describe('every Ami settings action refuses a locked-out seat (OD10-01)', () => {
+describe('every Ami settings action refuses a locked-out seat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireWorkspaceContext).mockResolvedValue(context);

@@ -44,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   // a third different customer with the same problem raises the hunch.
   // A failed or skipped step never fails the intake itself.
   if (outcome.action === 'received') {
-    // The intake kick (DB-3): this request is the pipeline's beat on
+    // The intake kick: this request is the pipeline's beat on
     // Vercel Hobby — the send sweeps and the flock landing check ride
     // it through after(), never blocking the response. A failed kick
     // logs its own error; the daily catch-up cron covers the rest.

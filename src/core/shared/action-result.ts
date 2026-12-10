@@ -1,5 +1,5 @@
 /**
- * The one server-action result (OD4-09): every action that hands an outcome
+ * The one server-action result: every action that hands an outcome
  * back to the client returns this envelope, so the edge contract has one
  * shape instead of one per screen. Success carries the action's data, plus
  * an optional navigation URL (the wizard's whole-page moves) or notice
@@ -23,12 +23,12 @@ export function actionFail(error: string): ActionResult<never> {
 }
 
 /**
- * The words a malformed action input comes back with (OD10-10): the edge's
+ * The words a malformed action input comes back with: the edge's
  * Zod schema refused the payload, so the client's dialog draws one honest
  * sentence instead of a thrown 500. Unreachable from the app's own client —
  * it is the contract a hand-forged request hits.
  */
-/** The one refusal sentence for input that fails its Zod parse (OD10-10). */
+/** The one refusal sentence for input that fails its Zod parse. */
 const ACTION_INPUT_ERROR = 'That request could not be read. Refresh the page and try again.';
 
 /** A refused action whose input failed its Zod schema. */
@@ -37,7 +37,7 @@ export function actionInputFail(): ActionResult<never> {
 }
 
 /**
- * The logged refusal (AL-11, Dec 10 audit): every handled failure leaves one
+ * The logged refusal(Dec 10 audit): every handled failure leaves one
  * warning line in the server log — the owner's failed Gmail connect left no
  * entry in Vercel, so the failure was invisible twice over (the person saw
  * nothing usable and the log said nothing either). New failures that go

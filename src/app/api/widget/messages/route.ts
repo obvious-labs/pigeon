@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
       visitorToken: body.visitorToken,
       text: body.text,
     });
-    // The intake kick (DB-3): the visitor's message is an intake request,
+    // The intake kick: the visitor's message is an intake request,
     // so the send sweeps and the flock landing check ride it through
     // after() — the widget's answer is never held up by them, and the
     // daily catch-up cron covers a day with no visitors.

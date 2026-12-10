@@ -492,7 +492,7 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
     });
   });
 
-  describe('the checkout orchestration (OD4-04)', () => {
+  describe('the checkout orchestration', () => {
     // The billing page's action is a thin edge over this function; the
     // same seeded-owner setup applies, since the flows email the owner.
     beforeEach(async () => {
