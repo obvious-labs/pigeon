@@ -64,6 +64,7 @@ export default async function AmiPage() {
         drafted: stats.drafted,
         handedOff: stats.handedOff,
         firstReply: firstReplyWords(stats.firstReplyMinutes),
+        firstDay: stats.firstDay,
       }}
       activity={activity.map((row) => ({
         id: row.entry.id,

@@ -37,6 +37,12 @@ interface AmiStatsView {
   drafted: number;
   handedOff: number;
   firstReply: string;
+  /**
+   * Day one (woc_empty2): no conversation has ever existed, so the stats
+   * row of zeros draws the ready card instead — the numbers would all be
+   * zero and read as broken.
+   */
+  firstDay: boolean;
 }
 
 interface AmiActivityView {
@@ -253,10 +259,19 @@ export function AmiScreen({
       </header>
 
       <div className="ami-stats">
-        <Stat tone="on-ink" value={stats.answeredAlone} label="answered alone today" />
-        <Stat value={stats.drafted} label="drafted for a person to approve" />
-        <Stat value={stats.handedOff} label="handed to a human, with notes" />
-        <Stat value={stats.firstReply} label="typical time to first reply" />
+        {stats.firstDay ? (
+          <p className="ami-ready" role="status">
+            <b>Ami is ready</b>
+            <span>When the first message lands, Ami sorts it and today's numbers begin.</span>
+          </p>
+        ) : (
+          <>
+            <Stat tone="on-ink" value={stats.answeredAlone} label="answered alone today" />
+            <Stat value={stats.drafted} label="drafted for a person to approve" />
+            <Stat value={stats.handedOff} label="handed to a human, with notes" />
+            <Stat value={stats.firstReply} label="typical time to first reply" />
+          </>
+        )}
       </div>
 
       <div className="ami-columns">

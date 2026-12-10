@@ -6,6 +6,8 @@
  */
 import {
   assignConversation,
+  getConversation,
+  getPigeonholeById,
   markConversationDone,
   moveConversation,
   reopenConversation,
@@ -21,6 +23,41 @@ import type { AnyDb } from '@/data-access/types';
  * edges wrap it in the one ActionResult envelope.
  */
 export type ConversationActionOutcome = 'done' | 'not_found';
+
+/**
+ * The canonical address of one conversation in its hole's queue (CK-1).
+ * Pure so the address rule is testable on its own: the hole segment comes
+ * from the server's row — hyphenated, since PR #184 made the keys so — and
+ * a legacy underscore key in a pre-canonicalization row can never leak
+ * into an address the client will keep.
+ */
+export function canonicalQueueAddress(holeNameKey: string, conversationId: string): string {
+  const hole = holeNameKey === 'all' ? 'all' : holeNameKey.replace(/_/g, '-');
+  return `/inbox/${hole}/${conversationId}`;
+}
+
+/**
+ * The address of one conversation's current queue (CK-1), read from the
+ * rows: the hole it lives in now. An action taken from a stale tab follows
+ * this address after the write, instead of re-rendering the route the tab
+ * happened to be on — whose old spelling or moved hole would 404. Null
+ * when the conversation does not exist in the workspace.
+ */
+export async function queueAddressForConversation(
+  db: AnyDb,
+  organizationId: string,
+  conversationId: string,
+): Promise<string | null> {
+  const row = await getConversation(db, organizationId, conversationId);
+  if (!row) {
+    return null;
+  }
+  const hole = await getPigeonholeById(db, organizationId, row.pigeonholeId);
+  if (!hole) {
+    return null;
+  }
+  return canonicalQueueAddress(hole.nameKey, row.id);
+}
 
 export async function snooze(
   db: AnyDb,

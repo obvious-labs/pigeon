@@ -37,6 +37,71 @@ export const NO_CONVERSATION_OPEN = {
 export const NEEDS_A_HUMAN_QUEUE_SUB = 'Ami stepped back from these, and says why.';
 
 /**
+ * Day one (woc_empty1): the words the queue shows before the workspace's
+ * first conversation exists. The checklist names the three ways first mail
+ * arrives, each a way to test it now; the Gmail line is the freshness the
+ * connector card already shows, restated where the person is looking.
+ */
+export const FIRST_DAY_TITLE = 'Your inbox is ready';
+
+/**
+ * The checklist's mailto test link (woc_empty1): a draft to the workspace's
+ * own support address, so the test message follows the same road the real
+ * mail will. Before Gmail is connected there is no address to send to, so
+ * the item stays honest and opens a draft to Pigeon's own hello line.
+ */
+export function firstDayMailto(supportAddress: string | null): string {
+  const to = supportAddress ?? 'hello@trypigeon.app';
+  return `mailto:${to}?subject=${encodeURIComponent('Hello Pigeon')}`;
+}
+
+/** The checklist's items: the words and where each action goes. */
+export const FIRST_DAY_CHECKLIST = [
+  {
+    words: 'Add the chat widget',
+    hint: 'Paste one snippet on your site and visitor messages arrive in the same inbox.',
+    href: '/connectors',
+    action: 'Open Connectors',
+  },
+  {
+    words: 'Invite a teammate',
+    hint: 'Support is a shared inbox. Bring the team in and answer together.',
+    href: '/team',
+    action: 'Open Team',
+  },
+] as const;
+
+/**
+ * The freshness line under the checklist while Gmail is connected
+ * (woc_empty1): the same honesty the connector card's synced segment
+ * keeps, restated where the person is looking while they wait for the
+ * first message.
+ */
+export function gmailFreshnessWords(lastSyncedAt: Date, now: Date): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - lastSyncedAt.getTime()) / 1000));
+  if (seconds < 60) {
+    return `Gmail checked ${seconds} second${seconds === 1 ? '' : 's'} ago.`;
+  }
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) {
+    return `Gmail checked ${minutes} minute${minutes === 1 ? '' : 's'} ago.`;
+  }
+  return 'Gmail checked in a while ago.';
+}
+
+/** The one-sentence empty line per filter (woc_empty1). */
+export const FILTER_EMPTY_WORDS: Record<
+  'all' | 'needs_you' | 'ami_handled' | 'snoozed' | 'done',
+  string
+> = {
+  all: 'When the first message lands, Ami sorts it and it shows up here.',
+  needs_you: 'Nothing is waiting on you. Ami asks only when a message needs a person.',
+  ami_handled: 'When Ami has handled something, it shows up here for you to see.',
+  snoozed: 'Snoozed conversations come back here when their quiet hours end.',
+  done: 'Conversations you mark done rest here, and reopen if the person writes back.',
+} as const;
+
+/**
  * The snoozed conversation's notice under the thread (#inbox-snoozed):
  * "Snoozed until tomorrow, 9:00 AM / It comes back to Billing then, or
  * sooner if Malin writes again." The note uses the customer's first name.

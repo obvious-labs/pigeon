@@ -2647,6 +2647,141 @@
       ]
     },
     {
+      "id": "screen-day-one-ami",
+      "kind": "screen",
+      "name": "day-one-ami",
+      "group": "day-one",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "day-one.html",
+          "state": "day-one-ami",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/ami, the ready card",
+          "story": "Desktop"
+        },
+        {
+          "file": "day-one.html",
+          "state": "day-one-ami-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/ami, the ready card (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-day-one-flocks",
+      "kind": "screen",
+      "name": "day-one-flocks",
+      "group": "day-one",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "day-one.html",
+          "state": "day-one-flocks",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks, nothing in the air",
+          "story": "Desktop"
+        },
+        {
+          "file": "day-one.html",
+          "state": "day-one-flocks-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/flocks, nothing in the air (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-day-one-inbox",
+      "kind": "screen",
+      "name": "day-one-inbox",
+      "group": "day-one",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "day-one.html",
+          "state": "day-one-inbox",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/all, the checklist and the Gmail freshness line",
+          "story": "Desktop"
+        },
+        {
+          "file": "day-one.html",
+          "state": "day-one-inbox-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/all, the checklist and the Gmail freshness line (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-day-one-inbox-snoozed",
+      "kind": "screen",
+      "name": "day-one-inbox-snoozed",
+      "group": "day-one",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "day-one.html",
+          "state": "day-one-inbox-snoozed",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/all?filter=snoozed, the one-sentence line",
+          "story": "Desktop"
+        },
+        {
+          "file": "day-one.html",
+          "state": "day-one-inbox-snoozed-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/inbox/all?filter=snoozed, the one-sentence line (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
+      "id": "screen-day-one-pigeonholes",
+      "kind": "screen",
+      "name": "day-one-pigeonholes",
+      "group": "day-one",
+      "parts": [
+        "app-shell"
+      ],
+      "samples": [
+        {
+          "file": "day-one.html",
+          "state": "day-one-pigeonholes",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/pigeonhole-settings, no suggestion banner",
+          "story": "Desktop"
+        },
+        {
+          "file": "day-one.html",
+          "state": "day-one-pigeonholes-phone",
+          "selector": ":scope",
+          "nth": 0,
+          "caption": "/pigeonhole-settings, no suggestion banner (390 px)",
+          "story": "Phone"
+        }
+      ]
+    },
+    {
       "id": "screen-email-ami-reply",
       "kind": "screen",
       "name": "email-ami-reply",

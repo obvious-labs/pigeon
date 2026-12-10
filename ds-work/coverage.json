@@ -1,5 +1,5 @@
 {
- "covered": 618,
+ "covered": 623,
  "gaps": [],
  "composition": {
   "button": {
@@ -793,6 +793,46 @@
   "screen-customer-help": {
    "declared": [
     "widget-page"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-day-one-ami": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-day-one-flocks": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-day-one-inbox": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-day-one-inbox-snoozed": {
+   "declared": [
+    "app-shell"
+   ],
+   "found": [],
+   "missing": [],
+   "unseen": []
+  },
+  "screen-day-one-pigeonholes": {
+   "declared": [
+    "app-shell"
    ],
    "found": [],
    "missing": [],
