@@ -247,7 +247,11 @@ export function pullRequestMeta(pr: { number: number; state: string; url: string
  * invented here; the current step says where the fix stands, plainly.
  * When the live PR read reports the fix merged, the trailing Shipped step
  * becomes the Merged step (D-4) and carries the pull request's number —
- * the one per-step fact the live read does supply.
+ * the one per-step fact the live read does supply. When the stored status
+ * says shipped but no merged read came back, the trailing step stays
+ * Shipped and drops the Not yet variant (drift D1, art_yMAg2b8E): the fix
+ * has shipped, so the step composes that honestly instead of claiming
+ * the opposite.
  */
 export function issueProgressStepsFromDates(
   status: string,
@@ -259,6 +263,7 @@ export function issueProgressStepsFromDates(
   const reported = dayName(dates.reported, now);
   const linked = dayName(dates.linked, now);
   const merged = pullRequest?.state === 'merged';
+  const shipped = status === 'shipped';
   return [
     {
       title: 'Reported',
@@ -273,7 +278,7 @@ export function issueProgressStepsFromDates(
     {
       title: label,
       detail: `Since ${linked}.`,
-      state: status === 'shipped' ? 'done' : 'current',
+      state: shipped ? 'done' : 'current',
     },
     merged
       ? {
@@ -281,11 +286,11 @@ export function issueProgressStepsFromDates(
           detail: `Pull request #${pullRequest?.number ?? ''} merged.`,
           state: 'done',
         }
-      : {
-          title: 'Shipped',
-          detail: 'Not yet.',
-          state: status === 'shipped' ? 'current' : 'next',
-        },
+      : shipped
+        ? // Drift D1: a shipped fix never reads Not yet. The schema stores
+          // no shipped date, so the step states the fact plainly.
+          { title: 'Shipped', detail: 'The fix has shipped.', state: 'done' }
+        : { title: 'Shipped', detail: 'Not yet.', state: 'next' },
   ];
 }
 
