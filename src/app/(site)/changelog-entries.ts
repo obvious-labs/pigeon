@@ -63,12 +63,12 @@ export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
   {
     date: '2026-12-10',
     label: 'New',
-    heading: 'Answers from your Notion pages',
-    text: 'Connect Notion and Ami uses your synced pages as facts when it drafts a how-to reply, and the draft shows which page each answer came from.',
+    heading: 'Pointers from your Notion pages',
+    text: 'Connect Notion and Ami works from the titles of your synced pages when it drafts a how-to reply, and the draft points you to the page to read next. Ami never reads page contents.',
     screen: {
       src: '/site/ui/connector-notion.html',
       label:
-        'The Notion connector: 142 pages synced, read only. Ami reads the pages you share with Pigeon, and Pigeon changes nothing in Notion.',
+        'The Notion connector: 142 pages synced, read only. Ami sees the titles of the pages you share with Pigeon, and Pigeon changes nothing in Notion.',
       view: { x: 381, y: 194, w: 518, h: 411 },
     },
   },
