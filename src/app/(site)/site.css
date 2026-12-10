@@ -484,50 +484,60 @@ img {
   }
 }
 
-/* The home page's one announcement bar: the sentence and its three
-destinations, in the flow between the header and the hero. It takes the violet
-wash so it reads as an aside rather than a section, the site's underline on the
-links, and the word band's slash between them. Nothing here is sticky: the phone
-menu is a fixed sheet above it (z-index 40), so the two never collide. */
+/* The home page's one announcement bar: one sentence and its call to action,
+   in normal flow at the very top of the page, above the header. It takes the
+   ink surface so it announces rather than blends into the page. Two words of
+   the sentence carry its links, so the bar stays one sentence; those take a
+   dotted underline and the on-dark accent to read as asides rather than the
+   site's standard solid-underlined links. It is deliberately not fixed or
+   sticky: it scrolls away, so the phone's menu button keeps the top of the
+   viewport once the reader has scrolled past it, and the fixed menu sheet
+   (z-index 40) still covers it cleanly while it is in view. */
 .site-announce {
-  background: var(--violet-wash);
-  border-bottom: var(--hairline) solid var(--violet-tint);
+  background: var(--ink);
+  border-bottom: var(--hairline) solid var(--dark-line);
 }
 .site-announce-inner {
+  flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: var(--space-1) var(--space-4);
-  flex-wrap: wrap;
+  gap: var(--space-1h) var(--space-4);
+  text-align: center;
   padding-top: var(--space-2h);
   padding-bottom: var(--space-2h);
   display: flex;
 }
 .site-announce-sentence {
-  color: var(--violet-text);
-  text-align: center;
+  color: var(--dark-text-secondary);
   font-size: var(--text-md-plus);
   font-weight: var(--weight-medium);
   line-height: var(--leading-meta);
 }
-.site-announce-links {
-  align-items: center;
-  justify-content: center;
-  gap: 0 var(--space-2);
-  flex-wrap: wrap;
-  font-size: var(--text-md);
+/* Inline, in-flow links: a dotted underline in the on-dark accent, so they
+   read as asides inside the sentence. The underline is not the only affordance
+   — the accent colour separates them from the sentence, and hover brightens
+   it — and it is drawn at underline-offset so the dots stay legible on ink. */
+.site-announce-inline {
+  color: var(--violet-on-dark);
+  text-decoration: underline dotted;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: 0.18em;
   font-weight: var(--weight-semibold);
-  display: flex;
 }
-.site-announce-links a {
-  color: var(--violet-text);
-  padding: var(--space-1h) 0;
+.site-announce-inline:hover {
+  color: var(--ground);
+  text-decoration-thickness: 0.125rem;
+}
+.site-announce-cta {
+  color: var(--violet-on-dark);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   text-decoration: underline;
+  text-underline-offset: 0.18em;
+  padding: var(--space-1h) 0;
 }
-.site-announce-links a:hover {
-  color: var(--violet);
-}
-.site-announce-slash {
-  color: var(--violet);
+.site-announce-cta:hover {
+  color: var(--ground);
 }
 .site-hero {
   padding: clamp(32px, 5vw, 72px) 0 clamp(56px, 7vw, 104px);
