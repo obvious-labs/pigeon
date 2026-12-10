@@ -185,7 +185,9 @@ export type DraftCardView =
     }
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
   | { kind: 'sent'; sentBy: 'ami' | 'user'; refundNotice: { title: string; words: string } | null }
-  /** W-31: Gmail refused the send; the draft stays with a Try again action. */
+  /** W-31: Gmail refused the send; the draft stays with a Try again action.
+   * `draftOnly` (AL-1) marks a Draft only hole: Try again would send as Ami,
+   * which the server refuses there, so the card offers the person's Send. */
   | {
       kind: 'failed';
       heading: string;
@@ -195,9 +197,12 @@ export type DraftCardView =
       refundOffer: string | null;
       approveChecked: boolean;
       notSentWords: string;
+      draftOnly?: boolean;
     }
-  /** W-27: the person took it — Ami's draft is set aside, the composer opens. */
-  | { kind: 'taken'; line: string; composer: { label: string; note: string } | null };
+  /** W-27: the person took it — Ami's draft is set aside, the composer opens
+   * with the draft's words in the field (the build owner's Dec 10 directive:
+   * a take-over never silently erases the text). */
+  | { kind: 'taken'; line: string; composer: { label: string; note: string; body: string } | null };
 
 /** The evidence card's rows: what Ami checked, with the source's label (W-22). */
 export interface EvidenceView {
@@ -260,17 +265,25 @@ export function toDraftCardView(
       refundOffer,
       approveChecked: draft.refundApproved,
     };
-    // W-39: a failed notice carries the connector's own reason.
+    // W-39: a failed notice carries the connector's own reason. AL-1: a
+    // Draft only hole refuses an Ami send on the retry too (the same gate
+    // approveDraftForSend applies), so the card marks it and the person's
+    // Send replaces Try again.
+    const draftOnly =
+      draft.senderType === 'ami' && parseAutonomyLevel(detail.pigeonhole.autonomy) === 'draft_only';
     return draft.status === 'failed'
-      ? { kind: 'failed', ...common, notSentWords: AMI_COPY.notSentWords(draft.failureMessage) }
+      ? {
+          kind: 'failed',
+          ...common,
+          notSentWords: AMI_COPY.notSentWords(draft.failureMessage),
+          draftOnly,
+        }
       : {
           kind: 'ready',
           ...common,
           // AL-1: a Draft only hole never sends Ami's words — the card
           // says so by dropping the approve act (AnswerArea reads this).
-          draftOnly:
-            draft.senderType === 'ami' &&
-            parseAutonomyLevel(detail.pigeonhole.autonomy) === 'draft_only',
+          draftOnly,
         };
   }
   if (draft.status === 'pending_send' || draft.status === 'sending') {
@@ -303,6 +316,9 @@ export function toDraftCardView(
         // visitor's whole name.
         label: AMI_COPY.composerLabel(replyAddresseeOf(detail.customer.name)),
         note: AMI_COPY.composerNote(firstNameOf(personName)),
+        // The take-over hands Ami's words INTO the composer (the build
+        // owner's Dec 10 directive): the text is never silently erased.
+        body: draft.body,
       },
     };
   }

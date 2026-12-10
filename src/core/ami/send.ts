@@ -27,7 +27,7 @@ import {
   undoDraftSend,
 } from '@/data-access/inbox';
 import { getPigeonholeById } from '@/data-access/conversations';
-import { parseAutonomyLevel } from './autonomy';
+import { effectiveAutonomy } from './autonomy';
 import { getOrganizationRow } from '@/data-access/ami';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
 import { DeadlineError, raceDeadline } from '@/integrations/deadline';
@@ -98,14 +98,16 @@ export async function approveDraftForSend(
   }
   // AL-1: Draft only promises the person makes the send. An Ami-authored
   // draft in such a hole never goes out on an approve tap — the person
-  // edits and sends it themselves (the composer's send), or takes over.
+  // sends it themselves (sendDraftAsPerson), or takes over. The gate reads
+  // the hole through effectiveAutonomy (the #247 class): a legacy stored
+  // level on a reserved hole must not open the send gate either.
   // A person's own reply draft is untouched: it is already their send.
   if (draft.senderType === 'ami') {
     const conversationRow = await getConversation(db, input.organizationId, draft.conversationId);
     const hole = conversationRow
       ? await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId)
       : undefined;
-    if (hole && parseAutonomyLevel(hole.autonomy) === 'draft_only') {
+    if (hole && effectiveAutonomy(hole.nameKey, hole.autonomy) === 'draft_only') {
       return 'draft_only';
     }
   }
@@ -507,6 +509,79 @@ export async function takeOverDraft(
 
 export type EditOutcome = 'edited' | 'not_found';
 
+/**
+ * The person's send of Ami's draft under Draft only (AL-1, W-28): the draft
+ * is adopted as a person draft — senderType 'user' — and enters the same
+ * pending-send undo window as any composer reply, so it goes out under the
+ * person's name, never Ami's. The adoption is one transaction: Ami's row is
+ * set aside (exactly one active draft, W-27) and the person's copy carries
+ * the same body, so a crash between the two writes strands neither.
+ * The refund-cap guard rides the approve that follows, as for any send.
+ */
+export async function sendDraftAsPerson(
+  db: AnyDb,
+  input: {
+    organizationId: string;
+    draftId: string;
+    senderId: string;
+    refundApproved: boolean;
+    now?: Date;
+  },
+): Promise<ApproveOutcome> {
+  const now = input.now ?? new Date();
+  const draft = await getDraftById(db, input.organizationId, input.draftId);
+  if (!draft) {
+    return 'not_found';
+  }
+  // Only an Ami-authored draft needs adopting; a person draft is already
+  // their send and approves directly.
+  if (draft.senderType === 'user') {
+    return approveDraftForSend(db, { ...input, approvedById: input.senderId });
+  }
+  const conversationRow = await getConversation(db, input.organizationId, draft.conversationId);
+  const hole = conversationRow
+    ? await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId)
+    : undefined;
+  // The gate the card renders: Draft only adopts and sends as the person;
+  // Never Ami and No reply never reach a draft at all (the arrival gates),
+  // so the only level left here approves as any other hole does.
+  if (hole && effectiveAutonomy(hole.nameKey, hole.autonomy) !== 'draft_only') {
+    return 'cant_be_done';
+  }
+  // The same refund-cap guard every send passes (W-29), before any write.
+  if (input.refundApproved && (draft.refundAmountCents ?? 0) / 100 > STRIPE_REFUND_CAP_USD) {
+    return 'refund_over_cap';
+  }
+  // The adoption and its approval commit together or not at all — the
+  // composer reply's shape (W-27): Ami's row set aside, the person's copy
+  // carrying the same body into the pending-send undo window.
+  return db.transaction(async (tx) => {
+    const setAside = await setDraftAside(tx, {
+      organizationId: input.organizationId,
+      draftId: draft.id,
+    });
+    if (!setAside) {
+      return 'cant_be_done' as const;
+    }
+    const adopted = await createAmiDraft(tx, {
+      organizationId: input.organizationId,
+      conversationId: draft.conversationId,
+      body: draft.body,
+      senderType: 'user',
+      refundAmountCents: draft.refundAmountCents ?? undefined,
+      refundChargeId: draft.refundChargeId ?? undefined,
+    });
+    const approved = await approveDraft(tx, {
+      organizationId: input.organizationId,
+      draftId: adopted.id,
+      approvedById: input.senderId,
+      refundApproved: input.refundApproved,
+      undoDeadline: new Date(now.getTime() + AMI_COPY.undoWindowSeconds * 1000),
+    });
+    return approved ? ('pending' as const) : ('cant_be_done' as const);
+  });
+}
+
 /** Edit the draft (W-26): what is sent is the edited text, and the log says who. */
 export async function editDraftBody(
   db: AnyDb,
@@ -592,7 +667,7 @@ export async function sendComposerReply(
   });
 }
 
-export type RetryOutcome = 'pending' | 'not_found' | 'cant_be_done';
+export type RetryOutcome = 'pending' | 'not_found' | 'cant_be_done' | 'draft_only';
 
 /** Try again (W-31): a refused send re-enters the undo window and dispatches. */
 export async function retryFailedDraft(
@@ -603,6 +678,18 @@ export async function retryFailedDraft(
   const draft = await getDraftById(db, input.organizationId, input.draftId);
   if (!draft) {
     return 'not_found';
+  }
+  // AL-1: the same promise the approve tap carries — a Draft only hole
+  // never sends Ami's words, and a retry is an Ami send. The person's own
+  // Send (sendDraftAsPerson) stays the way out; the draft stays failed.
+  if (draft.senderType === 'ami') {
+    const conversationRow = await getConversation(db, input.organizationId, draft.conversationId);
+    const hole = conversationRow
+      ? await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId)
+      : undefined;
+    if (hole && effectiveAutonomy(hole.nameKey, hole.autonomy) === 'draft_only') {
+      return 'draft_only';
+    }
   }
   const retried = await retryDraftForSend(db, {
     organizationId: input.organizationId,

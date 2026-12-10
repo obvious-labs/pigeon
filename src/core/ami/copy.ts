@@ -13,6 +13,9 @@ export const AMI_COPY = {
   takeOverAction: 'Take it from here',
   retryAction: 'Try again',
   refreshAction: 'Refresh',
+  /** The person's send of Ami's draft under Draft only (AL-1): the primary
+   * action where Approve and send cannot stand — the send is theirs (W-28). */
+  sendAction: 'Send',
 
   refundCheckLine: (amountUsd: number): string =>
     `Also refund $${amountUsd.toFixed(2)} in Stripe when this sends`,
