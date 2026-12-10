@@ -91,7 +91,12 @@ export function PigeonholeDialog({
             name,
             description,
             goesTo: goesTo === '' ? null : goesTo,
-            autonomy: reservedAutonomy ?? level,
+            // A reserved hole sends no autonomy field at all: its chip is
+            // the behavior, and the save must not touch the level (A-11,
+            // the Dec 10 production 500). The domain still refuses a real
+            // level aimed at a reserved hole, so a stale client fails loud
+            // instead of silently rewriting it.
+            autonomy: reservedAutonomy ? undefined : level,
           });
       if (!result.ok) {
         setError(result.error);

@@ -247,6 +247,27 @@ describe('Ami settings domain actions (PGlite)', () => {
     expect(must(row, 'shooed hole').autonomy).toBe('never');
   });
 
+  it('editPigeonhole saves a reserved hole with autonomy omitted and touches nothing autonomy-related (Dec 10 production 500)', async () => {
+    // The production log's 500: the settings action reached the autonomy
+    // write unconditionally for a Never-Ami hole, the guard threw, and the
+    // person got a raw failure. autonomy: null is the reserved dialog's
+    // save — it must succeed and leave the chip value exactly as stored.
+    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
+
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Needs a human',
+      description: 'Contracts, legal questions, or anyone upset twice.',
+      goesTo: null,
+      autonomy: null,
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'reserved hole').autonomy).toBe('never');
+  });
+
   it('editPigeonhole refuses to give a reserved hole a real level (A-11)', async () => {
     await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
 

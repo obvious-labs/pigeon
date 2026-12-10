@@ -418,7 +418,14 @@ export async function editPigeonhole(
     description: string;
     /** A member id, a special destination, or null (the owner handles it). */
     goesTo: string | null;
-    autonomy: string;
+    /**
+     * The level to set, or null to leave autonomy untouched. A reserved
+     * hole (Shooed, Needs a human) has no level to set — its behavior is
+     * the product's chip word — so a save that omits autonomy is the
+     * normal edit for it, and sending a real level for it is refused with
+     * the chip's own words (A-11). A hole's own row decides reservedness.
+     */
+    autonomy: string | null;
     userId: string | null;
   },
 ): Promise<void> {
@@ -426,9 +433,15 @@ export async function editPigeonhole(
   if (name.length === 0) {
     throw new PigeonholeNameTakenError();
   }
-  if (!isAutonomyLevel(input.autonomy) && !isReservedAutonomy(input.autonomy)) {
+  if (
+    input.autonomy !== null &&
+    !isAutonomyLevel(input.autonomy) &&
+    !isReservedAutonomy(input.autonomy)
+  ) {
     throw new Error(`Unknown autonomy level: ${input.autonomy}`);
   }
+  // input.autonomy === null: no level in this save — leave the stored
+  // behavior (a reserved hole's chip included) exactly as it is.
   if (await nameKeyTaken(db, input.organizationId, pigeonholeNameKey(name), input.pigeonholeId)) {
     throw new PigeonholeNameTakenError();
   }
@@ -461,10 +474,11 @@ export async function editPigeonhole(
   // the hole's own behavior, and a save that aims a real level at a
   // reserved hole is refused in the chip's own words.
   const reserved = isReservedAutonomy(before.autonomy);
-  if (reserved && !isReservedAutonomy(input.autonomy)) {
+  if (reserved && input.autonomy !== null && !isReservedAutonomy(input.autonomy)) {
     throw new ReservedAutonomyError(before.name, before.autonomy);
   }
-  const autonomyChanged = !reserved && before.autonomy !== input.autonomy;
+  const autonomyChanged =
+    input.autonomy !== null && !reserved && before.autonomy !== input.autonomy;
   // The edit and its log line commit together or not at all. No nameKey in
   // the patch: the key is immutable after create (A-2).
   await db.transaction(async (tx) => {
@@ -480,7 +494,7 @@ export async function editPigeonhole(
       description: input.description.trim(),
       ownerId,
       goesTo,
-      ...(reserved || autonomyChanged === false
+      ...(reserved || input.autonomy === null
         ? {}
         : {
             autonomy: input.autonomy,
@@ -491,8 +505,8 @@ export async function editPigeonhole(
     if (descriptionChanged) {
       sentences.push(`Pigeonhole ${name} edited. Ami sorts new messages by the new description.`);
     }
-    if (autonomyChanged && autonomy !== undefined) {
-      sentences.push(`Autonomy for ${name} set to ${autonomyLabel(autonomy)}.`);
+    if (autonomyChanged && input.autonomy !== null) {
+      sentences.push(`Autonomy for ${name} set to ${autonomyLabel(input.autonomy)}.`);
     }
     if (nameChanged) {
       sentences.push(`Pigeonhole ${before.name} renamed to ${name}.`);
