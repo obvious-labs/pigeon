@@ -16,9 +16,9 @@ import {
   autonomyPickGuide,
   autonomyLabel,
   isAutonomyLevel,
-  isReservedHoleAutonomy,
   type AutonomyLevel,
 } from '@/core/ami/settings';
+import { reservedAutonomyFor } from '@/core/ami/autonomy';
 import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
 import type { PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 
@@ -63,9 +63,11 @@ export function PigeonholeDialog({
   // A-11: a reserved hole's behavior is the product's chip word (Never Ami,
   // No reply), not a level. The dialog echoes it back untouched on save and
   // shows the chip in place of the segmented control, so no edit of a
-  // reserved hole can ever ask the domain to write a real level.
-  const reservedAutonomy =
-    hole?.autonomyValue && isReservedHoleAutonomy(hole.autonomyValue) ? hole.autonomyValue : null;
+  // reserved hole can ever ask the domain to write a real level. The slug
+  // decides reservedness, not the stored level: a pre-guard workspace's
+  // Draft only on a reserved hole must not bring the control back (the
+  // Dec 10 production finding on #247).
+  const reservedAutonomy = hole ? reservedAutonomyFor(hole.nameKey) : null;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const nameId = 'pigeonhole-name';

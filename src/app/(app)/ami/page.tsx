@@ -14,6 +14,7 @@ import { listConnectors } from '@/core/setup/data';
 import { AmiScreen } from '@/features/ami/AmiScreen';
 import { firstReplyWords, toActivityView } from '@/features/ami/view';
 import { capabilityRows } from '@/core/ami/copy';
+import { isReservedHole } from '@/core/ami/autonomy';
 import {
   addHouseRuleAction,
   loadOlderActivityAction,
@@ -72,11 +73,15 @@ export default async function AmiPage() {
       autonomy={holes
         // The reserved behaviors (Shooed's No reply, Needs a human's Never
         // Ami) are not levels the pills offer (W-45); the settings page
-        // words them instead.
-        .filter(({ hole }) => !['never', 'no_reply'].includes(hole.autonomy))
+        // words them instead. The slug decides reservedness, not the
+        // stored level — a pre-guard workspace's Draft only on a reserved
+        // hole must not bring the pills back (the Dec 10 production
+        // finding on #247).
+        .filter(({ hole }) => !isReservedHole(hole.nameKey))
         .map(({ hole }) => ({
           id: hole.id,
           name: hole.name,
+          nameKey: hole.nameKey,
           level: hole.autonomy,
         }))}
       connectors={capabilityRows(connectors)}

@@ -204,6 +204,13 @@
       "when": 1796867845683,
       "tag": "0028_purple_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796900100000,
+      "tag": "0029_backfill_reserved_hole_autonomy",
+      "breakpoints": true
     }
   ]
 }

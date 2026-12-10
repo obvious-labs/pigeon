@@ -14,6 +14,8 @@ export interface PigeonholeRowView {
   marker: MarkerKind;
   goesTo: string;
   autonomy: string;
+  /** The hole's immutable slug — the reserved kind's identity (A-11). */
+  nameKey: string;
   /** The raw destination for the edit dialog's prefill: a member id,
    * a special (ami/everyone/nobody), or null when unassigned. */
   goesToValue: string | null;

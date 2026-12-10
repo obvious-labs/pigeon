@@ -42,7 +42,7 @@ import {
   seedAutonomyFor,
 } from './builtin-pigeonholes';
 import { slugifyWorkspaceName, workspaceNameForEmail } from './naming';
-import { isReservedHoleAutonomy } from '@/core/ami/settings';
+import { isReservedHole } from '@/core/ami/autonomy';
 import {
   isValidSupportAddress,
   SUPPORT_ADDRESS_ERROR,
@@ -793,7 +793,10 @@ export async function releaseAmi(
     (hole) =>
       !hole.tuned &&
       hole.autonomy === seedAutonomyFor(hole.nameKey) &&
-      !isReservedHoleAutonomy(hole.autonomy),
+      // A-11 by identity, not stored level: a legacy Draft only on a
+      // reserved hole must not let the starting choice overwrite it (the
+      // Dec 10 production finding on #247).
+      !isReservedHole(hole.nameKey),
   );
   await db.transaction(async (tx) => {
     for (const hole of atSeedDefault) {

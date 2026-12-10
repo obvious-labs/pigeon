@@ -93,6 +93,8 @@ export default async function PigeonholeSettingsPage({
           marker: markerForSlug(hole.nameKey),
           goesTo: goesToLabel(goesTo, ownerName),
           autonomy: autonomyLabel(hole.autonomy),
+          // The immutable slug: the reserved kind's identity (A-11).
+          nameKey: hole.nameKey,
           // Raw values for the edit dialog's prefill: a member id, a special
           // (ami/everyone/nobody), or null when unassigned.
           goesToValue: goesTo ?? hole.ownerId ?? null,

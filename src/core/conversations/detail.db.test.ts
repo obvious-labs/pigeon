@@ -183,6 +183,48 @@ describe('conversation detail (seeded PGlite)', () => {
     expect(await getConversationDetail(db, otherOrgId, conversationId)).toBeUndefined();
   });
 
+  it("#247: a reserved hole with a legacy stored 'draft_only' resolves to its reserved behavior", async () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed, and the stored-level read drew the
+    // draft header's "Needs a human is set to Draft only" and left the
+    // composer unpauseable. The slug — not the stored level — decides.
+    const [reservedRows] = await db
+      .insert(pigeonhole)
+      .values(
+        buildPigeonhole({
+          organizationId: orgId,
+          name: 'Needs a human',
+          nameKey: 'needs-a-human',
+          autonomy: 'draft_only',
+        }),
+      )
+      .returning();
+    const reservedId = must(reservedRows, 'pigeonhole').id;
+    const convRows = await db
+      .insert(conversation)
+      .values(
+        buildConversation({
+          organizationId: orgId,
+          pigeonholeId: reservedId,
+          customerId: must(
+            (await db.select().from(customer).where(eq(customer.organizationId, orgId)))[0],
+            'customer',
+          ).id,
+          subject: 'A contract question',
+        }),
+      )
+      .returning();
+    const reservedConversationId = must(convRows[0], 'conversation').id;
+
+    const detail = must(
+      await getConversationDetail(db, orgId, reservedConversationId),
+      'reserved detail',
+    );
+    // The header line reads the reserved behavior, and the composer pause
+    // (amiMayDraft on this value) holds — no Draft only anywhere.
+    expect(detail.pigeonhole.autonomy).toBe('never');
+  });
+
   it("surfaces the newest person's move for the header chip (the Dec 10 retest)", async () => {
     // Before any routing act the chip has no mover to name.
     const before = must(await getConversationDetail(db, orgId, conversationId), 'before detail');

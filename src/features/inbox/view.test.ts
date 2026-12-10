@@ -425,6 +425,43 @@ describe('toDraftCardView across the answer states', () => {
       setting: 'Legal is set to Never Ami',
     });
   });
+
+  it("#247: a reserved hole with a legacy stored level reads the reserved words, not 'Draft only'", () => {
+    // The production finding: Trypigeon stored 'draft' on Needs a human
+    // before the server guard existed, and the draft header read "Needs a
+    // human is set to Draft only". The detail resolves the hole by its
+    // slug (effectiveAutonomy), so the header carries the reserved words
+    // and the card is the paused one — whatever the stored level said.
+    const view = toDraftCardView(
+      answerDetail({
+        pigeonhole: {
+          id: 'hole-legacy-reserved',
+          name: 'Needs a human',
+          color: 'violet',
+          // What effectiveAutonomy('needs-a-human', 'draft_only') resolves.
+          autonomy: 'never',
+          confidenceThreshold: 60,
+        },
+        draft: {
+          id: 'dft-7',
+          body: 'A draft the reserved hole must not have.',
+          status: 'draft',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: false,
+          undoDeadline: null,
+          refundChargeId: null,
+          failureMessage: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view).toEqual({
+      kind: 'paused',
+      setting: 'Needs a human is set to Never Ami',
+    });
+  });
 });
 
 describe('toEvidenceView (W-22)', () => {

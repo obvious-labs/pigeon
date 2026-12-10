@@ -20,6 +20,7 @@ import {
 } from '@/data-access/ami';
 import { listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
+import { isReservedHole, reservedAutonomyFor } from '@/core/ami/autonomy';
 import { and, eq } from 'drizzle-orm';
 import { pigeonhole } from '@/db/schema';
 
@@ -35,23 +36,17 @@ export function isAutonomyLevel(value: string): value is AutonomyLevel {
  * The two reserved behaviors the built-in Shooed and Needs-a-human holes
  * carry (W-48, W-8): Ami never drafts or sends there, so the settings
  * dialogs do not offer them a level — they render their own chip words.
+ * The words below stay the vocabulary for values a client may echo back;
+ * whether a hole IS reserved is its slug's decision (isReservedHole, W-8),
+ * never this value check — workspaces that signed up before the server
+ * guard stored Draft only on the reserved holes (the Dec 10 production
+ * finding on #247).
  */
 const RESERVED_AUTONOMY = ['never', 'no_reply'] as const;
 type ReservedAutonomy = (typeof RESERVED_AUTONOMY)[number];
 
 function isReservedAutonomy(value: string): value is ReservedAutonomy {
   return (RESERVED_AUTONOMY as readonly string[]).includes(value);
-}
-
-/**
- * Whether a hole's autonomy is one of the reserved levels (A-11). Setup's
- * release sweep and any other bulk writer must leave these holes alone:
- * Shooed's No reply and Needs a human's Never Ami are the product's word
- * that Ami never drafts or sends there, whatever starting level the
- * workspace picked.
- */
-export function isReservedHoleAutonomy(autonomy: string): boolean {
-  return isReservedAutonomy(autonomy);
 }
 
 /** The non-member destinations the "Goes to" select offers (W-45). */
@@ -365,15 +360,17 @@ export async function setPigeonholeAutonomy(
   if (!isAutonomyLevel(input.level)) {
     throw new Error(`Unknown autonomy level: ${input.level}`);
   }
-  // The hole's own row decides whether its behavior is reserved (A-11):
-  // Shooed and Needs a human are refused, not written.
+  // The hole's own identity decides whether its behavior is reserved
+  // (A-11): Shooed and Needs a human are refused, not written — by slug,
+  // not by stored level, so a legacy Draft only on one cannot slip the
+  // refusal (the Dec 10 production finding on #247).
   const holes = await listPigeonholes(db, input.organizationId);
   const hole = holes.find((candidate) => candidate.id === input.pigeonholeId);
   if (!hole) {
     throw new Error(`Unknown pigeonhole: ${input.pigeonholeId}`);
   }
-  if (isReservedAutonomy(hole.autonomy)) {
-    throw new ReservedAutonomyError(hole.name, hole.autonomy);
+  if (isReservedHole(hole.nameKey)) {
+    throw new ReservedAutonomyError(hole.name, reservedAutonomyFor(hole.nameKey) ?? hole.autonomy);
   }
   // The autonomy change and its log line commit together or not at all.
   await db.transaction(async (tx) => {
@@ -472,10 +469,14 @@ export async function editPigeonhole(
   // A-11: a reserved behavior (Shooed, Needs a human) is the product's
   // chip word, not a level the dialog offers — a save that names one keeps
   // the hole's own behavior, and a save that aims a real level at a
-  // reserved hole is refused in the chip's own words.
-  const reserved = isReservedAutonomy(before.autonomy);
+  // reserved hole is refused in the chip's own words. Reservedness is the
+  // slug's decision, not the stored level's: a legacy Draft only on a
+  // reserved hole must not turn the refusal off (the Dec 10 production
+  // finding on #247).
+  const reserved = isReservedHole(before.nameKey);
+  const reservedBehavior = reservedAutonomyFor(before.nameKey) ?? before.autonomy;
   if (reserved && input.autonomy !== null && !isReservedAutonomy(input.autonomy)) {
-    throw new ReservedAutonomyError(before.name, before.autonomy);
+    throw new ReservedAutonomyError(before.name, reservedBehavior);
   }
   const autonomyChanged =
     input.autonomy !== null && !reserved && before.autonomy !== input.autonomy;
