@@ -247,6 +247,9 @@ export default async function ConversationPage({ params, searchParams }: Convers
         isAssigned: detail.assignedTo !== null,
         snoozeChoices,
         moveTargets,
+        // #267: the Move menu shows where the conversation already is,
+        // marked current; picking it is a no-change, never a fake move.
+        currentPigeonhole: { id: detail.pigeonhole.id, name: detail.pigeonhole.name },
         assignTargets: members.map((member) => ({ id: member.userId, name: member.name })),
       }}
       details={{

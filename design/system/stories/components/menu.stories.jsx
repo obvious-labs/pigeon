@@ -18,7 +18,10 @@ export const Account = {
         Wren Castellanos
         <MenuSublabel>Bird Seed</MenuSublabel>
       </MenuLabel>
-      <MenuItem href="/team">Team</MenuItem>
+      <MenuItem href="/feedback">Feedback</MenuItem>
+      <MenuItem href="/team" current>
+        Team
+      </MenuItem>
       <MenuItem href="/billing">Billing</MenuItem>
       <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
       <MenuItem>Rename workspace</MenuItem>

@@ -24,6 +24,7 @@ vi.mock('./actions', () => ({
 }));
 
 import { ConversationTools, type ConversationToolsProps } from './ConversationTools';
+import { moveConversationAction } from './actions';
 
 const base: ConversationToolsProps = {
   conversationId: 'cnv-1',
@@ -154,5 +155,56 @@ describe('ConversationTools (CK-5, CK-6)', () => {
       (item) => item.textContent,
     );
     expect(items).toEqual(['Wren Castellanos']);
+  });
+
+  // #267: the Move menu shows where the conversation already is, marked
+  // current (aria-current plus the raised row from menu.css), and picking
+  // it is an honest no-change — the move action is never called.
+  it('the Move menu lists the current pigeonhole, marked current, as a no-op', () => {
+    act(() => {
+      root.render(
+        <ConversationTools {...base} currentPigeonhole={{ id: 'hole-1', name: 'Billing' }} />,
+      );
+    });
+    const move = Array.from(document.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Move',
+    );
+    if (!move) {
+      throw new Error('the Move trigger is missing');
+    }
+    act(() => {
+      move.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const current = document.querySelector('[role="menuitem"][aria-current="page"]');
+    expect(current).toBeTruthy();
+    expect(current!.textContent).toBe('Billing');
+    // The other holes stay plain choices.
+    expect(document.querySelectorAll('[role="menuitem"][aria-current="page"]')).toHaveLength(1);
+    expect(
+      Array.from(document.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent),
+    ).toEqual(['Billing', 'Bug']);
+    // Picking the current hole is a no-change: no move action fires.
+    const before = vi.mocked(moveConversationAction).mock.calls.length;
+    act(() => {
+      current!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vi.mocked(moveConversationAction)).not.toHaveBeenCalled();
+    expect(vi.mocked(moveConversationAction).mock.calls.length).toBe(before);
+  });
+
+  it('the Move menu omits the current row when none is passed (previews)', () => {
+    act(() => {
+      root.render(<ConversationTools {...base} />);
+    });
+    const move = Array.from(document.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Move',
+    );
+    if (!move) {
+      throw new Error('the Move trigger is missing');
+    }
+    act(() => {
+      move.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(document.querySelector('[role="menuitem"][aria-current="page"]')).toBeNull();
   });
 });

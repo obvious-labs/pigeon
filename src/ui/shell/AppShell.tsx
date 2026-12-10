@@ -87,6 +87,7 @@ export function AppShell({
             counts={counts}
             find={find}
             person={person}
+            pathname={pathname}
             onResumeAmi={onResumeAmi}
             onRenameWorkspace={onRenameWorkspace}
           />
@@ -99,6 +100,7 @@ export function AppShell({
         counts={sidebar}
         findSheet={findSheet}
         person={person}
+        pathname={pathname}
         onResumeAmi={onResumeAmi}
         onRenameWorkspace={onRenameWorkspace}
       />
