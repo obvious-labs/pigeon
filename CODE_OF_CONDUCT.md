@@ -11,10 +11,9 @@ rather than the person, and don't harass anyone.
 ## Reporting
 
 If someone's behavior concerns you, report it to the maintainers at
-**conduct@example.com**. Reports are kept confidential. The maintainers will
+**[ashley@obvious.ai](mailto:ashley@obvious.ai)**. Reports are kept confidential. The maintainers will
 review every report and respond in the way they judge appropriate, as the
 Covenant's enforcement guidelines describe.
 
-<!-- TODO(open-source): replace the placeholder address with a real one that
-reaches more than one person, and decide whether to paste the full Covenant
+<!-- TODO(open-source): decide whether to paste the full Covenant
 text here instead of linking to it. -->

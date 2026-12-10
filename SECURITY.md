@@ -9,11 +9,11 @@ them.
 **Please don't open a public issue, discussion, or PR for a security problem.**
 
 Report it privately through GitHub:
-**Security → Report a vulnerability** on this repository.
+**Security → Report a vulnerability** on this repository, or by email to
+**[ashley@obvious.ai](mailto:ashley@obvious.ai)** if you can't use the form.
 
 <!-- TODO(open-source): turn on private vulnerability reporting in the repo's
-settings (Settings → Code security), and add a fallback email address here,
-for example security@trypigeon.app. -->
+settings (Settings → Code security). -->
 
 Please include:
 
