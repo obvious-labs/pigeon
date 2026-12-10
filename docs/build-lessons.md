@@ -139,4 +139,11 @@ What follows are the lessons that keep applying to this repo.
   (dialog → action → domain, the level validated against `AUTONOMY_LEVELS` at the edge).
   When a form control misbehaves, diff its submit payload against a sibling that works
   before theorizing about state.
-
+- **A native `<dialog>`'s Escape never reaches React's `onCancel` (todo_sQCeAbVK).**
+  The dialog's `cancel` event does not bubble, so React's delegated prop silently
+  never fires and the browser closes the element behind React's back — the scrim
+  stayed mounted, intercepting every click, and a deep-link param survived a
+  reload. Listen for `cancel` on the element itself (`addEventListener`) and
+  hand the gesture to the close owner; and check that a dialog call site
+  actually passes its `onClose` — the pigeonhole dialog rendered the component
+  without it, so even a correctly owned Escape had nothing to call.
