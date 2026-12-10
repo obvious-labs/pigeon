@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AIRFORCE_EMAIL, FLOCK, flockTotalCents, seatIncreaseQuote } from './plans';
+import { cardWords } from './format';
 import {
   canRestartFlock,
   decideCancel,
@@ -41,6 +42,16 @@ function snapshot(overrides: Partial<SubscriptionSnapshot> = {}): SubscriptionSn
 }
 
 const NOW = new Date('2026-12-08T12:00:00Z');
+
+describe('card words', () => {
+  it('a card reads "brand ending last4"', () => {
+    expect(cardWords({ brand: 'visa', last4: '4242' })).toBe('Visa ending 4242');
+  });
+
+  it('a wallet method (Link) has no digits to end in — the brand alone', () => {
+    expect(cardWords({ brand: 'Link', last4: '····' })).toBe('Link');
+  });
+});
 
 describe('plans and money (W-64, W-77)', () => {
   it('prices Flock at $29.00 a seat', () => {

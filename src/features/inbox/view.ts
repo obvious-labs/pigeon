@@ -13,6 +13,7 @@ import {
   formatMonthDay,
   formatRowTime,
   formatSnoozedUntil,
+  replyAddresseeOf,
 } from '@/core/conversations/format';
 import type { CustomerEarlierConversation } from '@/core/inbox/data';
 import type { ConversationRow } from '@/core/conversations/rows';
@@ -256,7 +257,9 @@ export function toDraftCardView(
           : null,
       ),
       composer: {
-        label: AMI_COPY.composerLabel(firstNameOf(detail.customer.name)),
+        // W-5: the addressee is truthful — a person's first name, the chat
+        // visitor's whole name.
+        label: AMI_COPY.composerLabel(replyAddresseeOf(detail.customer.name)),
         note: AMI_COPY.composerNote(firstNameOf(personName)),
       },
     };

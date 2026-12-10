@@ -126,6 +126,14 @@ export interface BillingAdapter {
   /** Undoes a cancellation before the period ends (W-75). */
   resumeSubscription(organizationId: string): Promise<AdapterSubscription>;
   /**
+   * Cancels the subscription now — the downgrade path's billing half: a
+   * workspace Pigeon moves to Fledgling must stop billing at Stripe too,
+   * not keep charging a subscription the local row no longer names (B-1).
+   * Null when Stripe holds no live subscription to cancel (already canceled
+   * by another path, or never created).
+   */
+  cancelSubscription(organizationId: string): Promise<AdapterSubscription | null>;
+  /**
    * Moves the subscription to the given seat count (W-72): a join grows
    * the quantity Stripe bills. Null when no subscription exists — a trial
    * or Fledgling workspace has nothing to sync. Test mode only (W-77).

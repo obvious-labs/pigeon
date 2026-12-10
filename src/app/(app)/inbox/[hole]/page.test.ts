@@ -106,7 +106,7 @@ describe('the hunch banner mount on the inbox screen (K-2, fidelity row 5)', () 
 
 // The Dec 9 retest: a bad address renders the (app) 404 screen, but its tab
 // title must not echo the URL. Every bad signed-in address reads
-// "Page not found - Pigeon"; a real hole keeps its own title.
+// "Page not found · Pigeon"; a real hole keeps its own title.
 describe('the queue page tab title', () => {
   it("is the hole's name for a real pigeonhole queue", async () => {
     const { generateMetadata } = await import('./page');
@@ -135,7 +135,8 @@ describe('the queue page tab title', () => {
       searchParams: Promise.resolve({}),
     });
     // The page returns an absolute title, pinning the composed tab title
-    // "Page not found - Pigeon" while every other page composes "· Pigeon".
-    expect(metadata.title).toEqual({ absolute: 'Page not found - Pigeon' });
+    // "Page not found · Pigeon" — the same '·' separator every other page
+    // composes through the root template (retest 4): never the URL segment.
+    expect(metadata.title).toEqual({ absolute: 'Page not found · Pigeon' });
   });
 });

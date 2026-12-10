@@ -87,8 +87,8 @@ export function StepLeash(props: StepLeashProps) {
               team changed in Pigeonholes settings keep their level. The
               list above is what “today” means, row by row. */}
           <p className="ob-release-warn" role="note">
-            Pigeonholes still on their starting level move to Draft only. Ones you changed keep
-            their level.
+            Pigeonholes still on their starting level move to {levelLabel(props.chosen)}. Ones you
+            changed keep their level.
           </p>
         </div>
       )}

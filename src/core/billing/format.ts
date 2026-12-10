@@ -17,9 +17,13 @@ export function cardBrandWords(brand: string): string {
   return brand.charAt(0).toUpperCase() + brand.slice(1);
 }
 
-/** "Visa ending 4242". */
+/** "Visa ending 4242" — or just "Link" for a wallet method, which carries no digits to end in. */
 export function cardWords(card: { brand: string; last4: string }): string {
-  return `${cardBrandWords(card.brand)} ending ${card.last4}`;
+  // '····' is the masked last four the Stripe adapter stores for wallet
+  // payment methods (Link) that have no digits of their own.
+  return card.last4 === '····'
+    ? cardBrandWords(card.brand)
+    : `${cardBrandWords(card.brand)} ending ${card.last4}`;
 }
 
 /** Flock's next payment day: the period already paid for, else 30 days out — the cycle the adapter charges on. */

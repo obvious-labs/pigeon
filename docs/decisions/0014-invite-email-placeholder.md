@@ -1,6 +1,6 @@
 # 0014: the invite card's email field shows a format placeholder
 
-**Status:** accepted December 8, 2026, decided by build owner Ashley Tomblin via chat. Sibling to 0013; both are owner design rulings from today's chat.
+**Status:** accepted December 8, 2026, decided by the build owner via chat. Sibling to 0013; both are owner design rulings from today's chat.
 
 **Context:** The Invite a colleague card in design/prototypes/team.html (section.team-invite) had an empty email input with no placeholder. The built screen matches the prototype, so the gap lives in the prototype, the source of truth. No design-system pattern or story composes this card, so there is no library copy to change in the same commit; the placeholder lands in the prototype alone.
 

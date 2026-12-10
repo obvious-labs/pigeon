@@ -7,7 +7,7 @@ import AppNotFound from './(app)/not-found';
 import { NotFoundScreen } from './(site)/_components/NotFoundScreen';
 
 export const metadata: Metadata = {
-  title: 'Page not found | Pigeon',
+  title: { absolute: 'Page not found · Pigeon' },
 };
 
 /**

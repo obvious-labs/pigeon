@@ -31,6 +31,14 @@ const lastOutgoingSender = sql<string | null>`(
   order by m.created_at desc limit 1
 )`;
 
+/** The person who sent the last outgoing message, by name (U-21 chips). */
+const lastOutgoingSenderName = sql<string | null>`(
+  select u.name from message m
+  join "user" u on u.id = m.sent_by_user_id
+  where m.conversation_id = ${conversation.id} and m.direction = 'outgoing'
+  order by m.created_at desc limit 1
+)`;
+
 /** The thread's first message body — the snippet a row shows (W-15). */
 const firstMessageBody = sql<string | null>`(
   select m.body from message m
@@ -46,6 +54,8 @@ export interface QueueRowRaw {
   hasActiveDraft: boolean;
   /** The raw SQL value; core narrows it to 'ami' | 'user' | null. */
   lastOutgoingSender: string | null;
+  /** The sender's name, when that reply was a person's (U-21). */
+  lastOutgoingSenderName: string | null;
 }
 
 export interface QueueOptions {
@@ -102,6 +112,7 @@ function queueSelection() {
     messageStart: firstMessageBody.as('message_start'),
     hasActiveDraft: sql<boolean>`${activeDraftExists}`.as('has_active_draft'),
     lastOutgoingSender: lastOutgoingSender.as('last_outgoing_sender'),
+    lastOutgoingSenderName: lastOutgoingSenderName.as('last_outgoing_sender_name'),
   };
 }
 

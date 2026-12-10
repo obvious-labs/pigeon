@@ -45,8 +45,9 @@ export interface AnswerAreaProps {
   handoff: boolean;
   /** The holes the low-confidence Move can offer (W-25). */
   moveTargets: { id: string; name: string }[];
-  /** The customer's first name, for the composer's label. */
-  customerFirstName: string;
+  /** Who the reply addresses — the customer's first name, or the chat
+   *  visitor's whole name (W-5) — for the composer's label. */
+  replyAddressee: string;
   /** The signed-in person's first name, for the composer's note. */
   personFirstName: string;
   /** The open hole's name, for the sent-by status line (W-39). */
@@ -75,7 +76,7 @@ export function AnswerArea({
   paused,
   handoff,
   moveTargets,
-  customerFirstName,
+  replyAddressee,
   personFirstName,
   holeName,
   humanReply,
@@ -171,8 +172,14 @@ export function AnswerArea({
   }
 
   function draftActions(draftId: string, failed: boolean) {
+    // Build-owner directive (Dec 10 2026): the primary action sits rightmost
+    // in every action row, secondary actions to its left. Cancel first keeps
+    // the tab order the row always had.
     return editing ? (
       <>
+        <Button tone="secondary" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
         <Button
           onClick={() => {
             const next = editBodyRef.current?.value.trim();
@@ -181,12 +188,20 @@ export function AnswerArea({
         >
           Save
         </Button>
-        <Button tone="secondary" onClick={() => setEditing(false)}>
-          Cancel
-        </Button>
       </>
     ) : (
       <>
+        <Button tone="secondary" onClick={() => setEditing(true)}>
+          {AMI_COPY.editAction}
+        </Button>
+        <Button tone="secondary" onClick={() => void run(() => takeOverAction({ draftId }))}>
+          {AMI_COPY.takeOverAction}
+        </Button>
+        {failed ? (
+          <Button tone="secondary" onClick={() => void run(() => retryDraftAction({ draftId }))}>
+            {AMI_COPY.retryAction}
+          </Button>
+        ) : null}
         <Button
           onClick={() => {
             // The refund checkbox is the person's tick (W-29); read it at
@@ -199,17 +214,6 @@ export function AnswerArea({
         >
           {AMI_COPY.approveAction}
         </Button>
-        <Button tone="secondary" onClick={() => setEditing(true)}>
-          {AMI_COPY.editAction}
-        </Button>
-        <Button tone="secondary" onClick={() => void run(() => takeOverAction({ draftId }))}>
-          {AMI_COPY.takeOverAction}
-        </Button>
-        {failed ? (
-          <Button tone="secondary" onClick={() => void run(() => retryDraftAction({ draftId }))}>
-            {AMI_COPY.retryAction}
-          </Button>
-        ) : null}
       </>
     );
   }
@@ -419,7 +423,7 @@ export function AnswerArea({
       {card?.kind === 'paused' || (paused && !handoff && !card) ? (
         <Composer
           kind="reply"
-          label={AMI_COPY.composerLabel(customerFirstName)}
+          label={AMI_COPY.composerLabel(replyAddressee)}
           id={composerId}
           note={AMI_COPY.pausedNote}
           sendLabel="Send"
@@ -468,7 +472,7 @@ export function AnswerArea({
       {!card && composerOpen ? (
         <Composer
           kind="reply"
-          label={AMI_COPY.composerLabel(customerFirstName)}
+          label={AMI_COPY.composerLabel(replyAddressee)}
           id={composerId}
           note={AMI_COPY.composerNote(personFirstName)}
           notice={paused && handoff ? AMI_COPY.pausedNote : undefined}
