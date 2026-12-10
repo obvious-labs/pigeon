@@ -87,7 +87,7 @@ describe('POST /api/integrations/slack/events', () => {
     expect(response.headers.get('content-type')).toContain('text/plain');
   });
 
-  it('refuses an unverifiable signature with 401', async () => {
+  it('refuses an unverifiable signature with 401, never the challenge (OD12-3)', async () => {
     const response = await POST(
       new Request('http://x/api/integrations/slack/events', {
         method: 'POST',
@@ -96,6 +96,11 @@ describe('POST /api/integrations/slack/events', () => {
       }),
     );
     expect(response.status).toBe(401);
+    // The challenge echo is the route's one trust signal: a refused request
+    // must not receive it — not as the body, and not inside a JSON wrapper.
+    const body = await response.text();
+    expect(body).not.toBe('q9xT1');
+    expect(body).not.toContain('q9xT1');
   });
 
   it('refuses a deployed environment without a signing secret', async () => {

@@ -1,6 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/**/*.test.ts", "scripts/vercel/*.ts", "scripts/docs-build.ts"],
+  "entry": [
+    "src/**/*.test.ts",
+    "scripts/vercel/*.ts",
+    "scripts/docs-build.ts",
+    "scripts/probe-slack-challenge.ts",
+    "scripts/slack-app-manifest.test.ts"
+  ],
   "project": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.css"],
   "ignore": ["src/db/index.ts"],
   "ignoreDependencies": ["better-auth", "resend"],
