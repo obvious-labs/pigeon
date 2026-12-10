@@ -4,7 +4,7 @@
  * state — the copy lives here so the criteria's wording has one home.
  */
 import type { AnyDb } from '@/data-access/types';
-import { findPigeonholesByName, getPigeonholeByNameKey } from '@/data-access/inbox';
+import { findPigeonholesByName } from '@/data-access/inbox';
 import { findConversationRows } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from '../conversations/rows';
