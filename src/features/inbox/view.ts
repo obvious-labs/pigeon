@@ -210,11 +210,11 @@ export type DraftCardView =
       notSentWords: string;
       draftOnly?: boolean;
     }
-  /** W-27: the person took it — Ami's draft is set aside, the composer opens
-   * with the draft's words in the field (the build owner's Dec 10 directive:
-   * a take-over never silently erases the text). */
+  /** W-27 (the Dec 10 dogfood walk, defect 2): the person took it — Ami's draft is set aside,
+   * and the composer opens EMPTY. The criterion reads "an empty composer
+   * opens", so nothing of Ami's text rides in the field: a prefill there
+   * reads as the person's own words under their name. */
   | { kind: 'taken'; line: string; composer: { label: string; note: string; body: string } | null };
-
 /** The evidence card's rows: what Ami checked, with the source's label (W-22). */
 export interface EvidenceView {
   title: string;
@@ -327,9 +327,10 @@ export function toDraftCardView(
         // visitor's whole name.
         label: AMI_COPY.composerLabel(replyAddresseeOf(detail.customer.name)),
         note: AMI_COPY.composerNote(firstNameOf(personName)),
-        // The take-over hands Ami's words INTO the composer (the build
-        // owner's Dec 10 directive): the text is never silently erased.
-        body: draft.body,
+        // W-27 (the Dec 10 dogfood walk, defect 2): the criterion draws an empty composer —
+        // "an empty composer opens". Ami's text stays on the set-aside
+        // draft; the field is the person's own blank reply.
+        body: '',
       },
     };
   }

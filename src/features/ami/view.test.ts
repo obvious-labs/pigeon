@@ -150,6 +150,22 @@ describe('activityHeadline', () => {
     ).toContain('by Wren');
   });
 
+  it('humanizes the looped-in row — never the raw verb (the Dec 10 dogfood walk, defect 4b)', () => {
+    // The walk found the team log rendering "looped_in by Wren": the
+    // headline's default fell through to the raw action verb. The row says
+    // what happened, in the log's own verb-first pattern, with the actor
+    // attribution the person rows carry.
+    expect(
+      activityHeadline(
+        row({
+          entry: { action: 'looped_in', actorType: 'user', actorUserId: 'usr-wren' } as never,
+          actorName: 'Wren Castellanos',
+          subject: 'Changing our renewal terms',
+        }),
+      ),
+    ).toBe('Looped in "Changing our renewal terms" by Wren');
+  });
+
   it('names the assignee, never the customer, on an assigned row (T6 re-walk)', () => {
     // The re-walk reproduced the line reading "Assigned … to Slack user":
     // the customer's name — a raw Slack id on the walked build — stood

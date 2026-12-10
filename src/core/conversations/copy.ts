@@ -189,9 +189,10 @@ export const HOLDING_LINE =
  * The header chip while a promised reply still stands (W-35): a holding
  * reply went out and no human reply has followed. The promise does not
  * expire at midnight — the fixed seed walk can land on another day, and a
- * promise Ami made is still open until a person answers. The wording
- * tracks HOLDING_LINE above (HR-1): that line promises a follow-up, not a
- * reply today.
+ * promise Ami made is still open until a person answers. The wording is
+ * the criterion's, "Promised a reply today" (W-35, the Dec 10 dogfood walk's defect
+ * 4a) — the build owner's call for this fix; the chip tracks HOLDING_LINE
+ * in spirit but wears the criterion's own words.
  */
 export function promisedReplyChip(
   holdingReplySentAt: Date | null,
@@ -200,7 +201,7 @@ export function promisedReplyChip(
   if (holdingReplySentAt === null || humanReplied) {
     return null;
   }
-  return 'Promised a follow-up';
+  return 'Promised a reply today';
 }
 
 /** The muted label on Ami's holding reply in the thread (#inbox-done-reopen). */

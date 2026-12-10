@@ -26,6 +26,21 @@ const props = {
 };
 
 describe('Google optionality on the join screen (DB-2)', () => {
+  it('writes the refusal line with ordinary punctuation — never an em dash (Q-5, the Dec 10 dogfood walk, defect 4c)', () => {
+    // The walk found "to join — ask Wren Castellanos to send it again":
+    // Q-5 bans em dashes in every word the product shows. The needles stop
+    // at interpolation boundaries — renderToStaticMarkup splits adjacent
+    // text nodes with <!-- --> comments.
+    const html = renderToStaticMarkup(<JoinScreen {...props} state="mismatch" />);
+    expect(html).toContain('Sign in as');
+    expect(html).toContain('noor.haddad@birdseed.example');
+    expect(html).toContain('to join');
+    expect(html).toContain(', and ask');
+    expect(html).toContain('Wren Castellanos');
+    expect(html).toContain('to send it again if the address is wrong.');
+    expect(html).not.toContain('\u2014');
+  });
+
   it('hides Join with Google and the or divider when credentials are unset', () => {
     const html = renderToStaticMarkup(<JoinScreen {...props} googleEnabled={false} />);
     expect(html).not.toContain('Join with Google');

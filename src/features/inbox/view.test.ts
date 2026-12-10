@@ -506,9 +506,10 @@ describe('toDraftCardView across the answer states', () => {
       composer: {
         label: 'Your reply to Nell',
         note: 'Sends from Wren, not from Ami.',
-        // The take-over hands Ami's words INTO the composer (build-owner
-        // directive, Dec 10 live bug): the text is never silently erased.
-        body: 'Set aside.',
+        // W-27 and the answer prototype (inbox-take-over): the composer
+        // opens EMPTY — the criterion reads "an empty composer opens", and
+        // a prefill reads as the person's own words under their name.
+        body: '',
       },
     });
   });

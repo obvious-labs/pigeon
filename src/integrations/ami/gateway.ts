@@ -174,7 +174,7 @@ export function stripDashes(text: string): string {
  * back to you". A person approves and sends that draft under their own
  * name, and nothing tracks a promise written into it — no chip, no
  * reminder, no assignment. The tracked-promise machinery (the holding
- * line's "a person will follow up" and its "Promised a follow-up" chip)
+ * line's "a person will follow up" and its "Promised a reply today" chip)
  * is for Ami's own holding replies, not drafts, and stays untouched. The
  * rule rides the draft prompt only: sorting decides where a message goes,
  * and the rule says nothing about that. gateway.test.ts pins the words.
