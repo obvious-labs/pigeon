@@ -341,6 +341,77 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(ami.lastLookupQuery()).toContain('Customer: Hi, I was charged twice this month.');
   });
 
+  it("a person's earlier answer stays answered: the draft grounds on the newest open question (AMI-2, PR #285 retest)", async () => {
+    const conv = await seedConversation({
+      sortConfidence: null,
+      subject: 'Snooze and rename',
+    });
+    // The retest's thread shape: the customer asked about snoozing, Imani
+    // answered, and the customer asked something new. Explicit createdAt
+    // values because listMessages orders by them.
+    await db.insert(message).values([
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        channel: 'gmail',
+        body: 'Can I snooze a conversation?',
+        createdAt: new Date('2026-12-10T10:00:00Z'),
+      }),
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        direction: 'outgoing',
+        channel: 'gmail',
+        body: 'You can snooze from the row menu.',
+        sentByType: 'user',
+        createdAt: new Date('2026-12-10T10:05:00Z'),
+      }),
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        channel: 'gmail',
+        body: 'Got it. How do I rename a pigeonhole?',
+        createdAt: new Date('2026-12-10T10:10:00Z'),
+      }),
+    ]);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    // The full thread is still the grounding (W-7): the person's answer
+    // rides along as context.
+    const draftText = must(ami.lastDraftText(), 'draft text');
+    expect(draftText).toContain('Support person: You can snooze from the row menu.');
+
+    // But the assignment is only the newest unanswered message — the snooze
+    // question Imani already answered is not asked again.
+    expect(ami.lastOpenQuestion()).toBe('Got it. How do I rename a pigeonhole?');
+  });
+
+  it('every customer question answered means the draft carries no open question (AMI-2)', async () => {
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    await db.insert(message).values([
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        direction: 'outgoing',
+        channel: 'gmail',
+        body: 'Refunded the duplicate.',
+        sentByType: 'user',
+        createdAt: new Date('2026-12-10T10:05:00Z'),
+      }),
+    ]);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+    expect(ami.lastOpenQuestion()).toBeUndefined();
+  });
+
   it('Ask Ami drafts into the composer and never sends alone (A-10, W-37)', async () => {
     // A Send-autonomy hole: on arrival Ami sends alone here (covered
     // above); the person's Ask Ami press must only fill the composer.
@@ -407,6 +478,27 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(
       feed.filter((row) => row.entry.conversationId === conv.id && row.entry.action === 'sorted'),
     ).toHaveLength(0);
+  });
+
+  it('the sort line names the destination hole, never its raw id (#281)', async () => {
+    // The 11:20 PM retest: a sort line's detail read "Sorted into
+    // c658899f-…, 95% sure." — a UUID where the summary headline says the
+    // hole's name. The pipeline resolves the name from the workspace's own
+    // rows before the sort commits.
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    const feed = await listWorkspaceActivity(db, orgId);
+    const sorted = feed.find(
+      (row) => row.entry.conversationId === conv.id && row.entry.action === 'sorted',
+    );
+    expect(sorted?.entry.detail).toBe('Sorted into Billing, 95% sure.');
+    expect(sorted?.entry.detail).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
   });
 
   it('Ask Ami on a handoff drafts from the thread the person already answered (W-7)', async () => {

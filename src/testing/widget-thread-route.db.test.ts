@@ -277,4 +277,46 @@ describe('the widget API phase rule (W-1, PGlite)', () => {
     const response = await GET(poll(conversationId, 'someone-elses-token'));
     expect(response.status).toBe(404);
   });
+
+  // The 11:20 PM retest (defect a): the person's reply reached the widget
+  // unnamed while the header still read "Ami" — a person's words read as
+  // Ami's. The poll must carry the sender's own first name on the reply
+  // (the "Your reply to Viktor" pattern), end to end through the route.
+  it('carries the person sender’s first name on their reply (retest defect a)', async () => {
+    const conversationId = await seedPromisedThread();
+    await personReplies(conversationId);
+
+    const response = await GET(poll(conversationId));
+    const state = (await response.json()) as {
+      messages: Array<{ role: string; senderName?: string }>;
+    };
+    const reply = state.messages.at(-1);
+    expect(reply?.role).toBe('person');
+    expect(reply?.senderName).toBe('Imani');
+  });
+
+  it('carries the thread person name when a reply’s sender row is gone', async () => {
+    const conversationId = await seedPromisedThread();
+    await personReplies(conversationId);
+    // A reply whose sender row no longer resolves (account removed) still
+    // must not render bare: the Needs a human hole owner's first name rides
+    // the state as the thread-level fallback the widget names the bubble
+    // with. The owner lookup runs on the handed-off hole only.
+    await db
+      .update(message)
+      .set({ sentByUserId: null })
+      .where(eq(message.conversationId, conversationId));
+    await db
+      .update(pigeonhole)
+      .set({ ownerId: imaniId, nameKey: 'needs-a-human', name: 'Needs a human' })
+      .where(eq(pigeonhole.id, heldHoleId));
+
+    const response = await GET(poll(conversationId));
+    const state = (await response.json()) as {
+      personName?: string;
+      messages: Array<{ role: string; senderName?: string }>;
+    };
+    expect(state.messages.at(-1)?.senderName).toBeUndefined();
+    expect(state.personName).toBe('Imani');
+  });
 });

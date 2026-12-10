@@ -357,7 +357,10 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(entries[0]).toMatchObject({
       action: 'sorted',
       actorType: 'ami',
-      detail: `Sorted into ${howToId}, 96% sure.`,
+      // The detail speaks the hole's NAME, not its id (#281's fix): the
+      // retest found "Sorted into c658899f-…, 96% sure." where the summary
+      // line says How-to.
+      detail: 'Sorted into How-to, 96% sure.',
     });
     expect(entries.map((entry) => entry.action)).not.toContain('handed_off');
   });
@@ -866,6 +869,26 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(followUp.messages.at(-1)?.role).toBe('visitor');
     expect(amiLineCountOf(followUp)).toBe(amiLinesBefore);
+  });
+
+  it('grounds the follow-up draft on the newest open question, not the answered one (retest defect 2, AMI-2)', async () => {
+    // The retest's thread shape on the chat edge: the visitor asked about
+    // snoozing, Ami answered (Send autonomy), and the visitor asked
+    // something new. The next draft grounds on the full thread (W-7) but
+    // its assignment is only the visitor's newest unanswered message.
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-open-q',
+      text: 'Can I snooze a conversation?',
+    });
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-open-q',
+      text: 'Got it. How do I rename a pigeonhole?',
+    });
+    expect(ami.lastDraftText()).toContain('Customer: Can I snooze a conversation?');
+    expect(ami.lastOpenQuestion()).toBe('Got it. How do I rename a pigeonhole?');
   });
 
   it('does not draft for an empty handoff and says so in the row (retest defects 7, 8)', async () => {

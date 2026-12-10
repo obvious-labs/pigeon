@@ -58,6 +58,10 @@ export default async function AmiPage() {
       paused={paused}
       pausedBy={pauseActor}
       pausedAt={pauseAt}
+      // The on-duty line's real release moment (the leash, W-9/W-10): the
+      // header words it in the workspace's zone (TZ-1), never a hardcoded
+      // prototype clock.
+      onDutySince={orgRow?.setupFinishedAt ?? null}
       stats={{
         answeredAlone: stats.answeredAlone,
         drafted: stats.drafted,
@@ -65,7 +69,9 @@ export default async function AmiPage() {
         firstReply: firstReplyWords(stats.firstReplyMinutes),
         firstDay: stats.firstDay,
       }}
-      activity={activity.map(toActivityView)}
+      // The arrow, not a bare map(toActivityView): the array index would
+      // otherwise land in the view mapper's timeZone parameter (TZ-1).
+      activity={activity.map((row) => toActivityView(row))}
       // The Show older control's cursor (todo_FcBLXcfK): null when the
       // first page already holds the whole log.
       activityCursor={nextActivityCursor(activity.map((row) => row.entry))}

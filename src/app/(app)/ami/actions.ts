@@ -174,7 +174,9 @@ export async function loadOlderActivityAction(
   const { db, organizationId } = await requireWorkspaceContext();
   const rows = await listWorkspaceActivity(db, organizationId, parsed.data.cursor);
   return actionOk({
-    rows: rows.map(toActivityView),
+    // The arrow, not a bare map(toActivityView): the array index would
+    // otherwise land in the view mapper's timeZone parameter (TZ-1).
+    rows: rows.map((row) => toActivityView(row)),
     nextCursor: nextActivityCursor(rows.map((row) => row.entry)),
   });
 }

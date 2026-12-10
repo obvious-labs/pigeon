@@ -57,7 +57,7 @@ export function toQueueRowView(
     ? `/inbox/${address.listKey}/${row.id}` +
       (address.filter && address.filter !== 'all' ? `?filter=${address.filter}` : '')
     : `/inbox/${hole.nameKey}/${row.id}`;
-  const time = formatRowTime(row.at, now);
+  const time = formatRowTime(row.at, now, timeZone);
   // D-11 (Dec 9 sweep): a chat's stored subject IS its first message —
   // the row showed those words twice. A chat row shows the first message
   // once, as the subject line; email and Slack rows keep the snippet.
@@ -103,9 +103,14 @@ export interface ThreadMessageView {
   from: 'person' | 'ami' | 'team';
 }
 
-export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageView[] {
+export function toThreadMessageViews(
+  detail: ConversationDetail,
+  timeZone = 'UTC',
+): ThreadMessageView[] {
   return detail.messages.map((message) => {
-    const time = formatMessageTime(message.createdAt);
+    // TZ-1: the byline's clock answers to the workspace's zone, like the
+    // snooze words on the same screen — not the server's UTC.
+    const time = formatMessageTime(message.createdAt, timeZone);
     const via = `via ${channelLabel(message.channel)}`;
     // The message table stores 'incoming'/'outgoing'.
     // The prototype words the byline "Nell Abara at Fieldnote Studio"
@@ -513,12 +518,13 @@ export function toLoopInView(detail: ConversationDetail): LoopInView | null {
 }
 
 /**
- * A loop-in's clock time in the thread's log line (W-38), read in UTC like
- * every other calendar read (core/shared/dates.ts): a day boundary must not
- * shift with the server's zone.
+ * A loop-in's clock time in the thread's log line (W-38), read in the
+ * workspace's zone (TZ-1) like the thread's other clocks — a day boundary
+ * must not shift with the server's zone. The default 'UTC' keeps the demo
+ * workspace's deterministic fake-clock behavior.
  */
-export function loopInLogTime(at: Date): string {
-  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+export function loopInLogTime(at: Date, timeZone = 'UTC'): string {
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone });
 }
 
 /** The human reply that went out (W-39): the "Sent by ..." chip and status line. */
@@ -531,7 +537,10 @@ export interface HumanReplyView {
  * The newest outgoing message a person sent — any message whose sender is
  * neither Ami nor an incoming ghost — or null while none has (W-39).
  */
-export function toHumanReplyView(detail: ConversationDetail): HumanReplyView | null {
+export function toHumanReplyView(
+  detail: ConversationDetail,
+  timeZone = 'UTC',
+): HumanReplyView | null {
   const sent = detail.messages
     .filter(
       (message) =>
@@ -541,5 +550,5 @@ export function toHumanReplyView(detail: ConversationDetail): HumanReplyView | n
   if (!sent || !sent.sentBy) {
     return null;
   }
-  return { who: firstNameOf(sent.sentBy), time: formatMessageTime(sent.createdAt) };
+  return { who: firstNameOf(sent.sentBy), time: formatMessageTime(sent.createdAt, timeZone) };
 }

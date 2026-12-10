@@ -212,6 +212,16 @@ function capabilitySentence(
 }
 
 /**
+ * The sort's own activity-log line (#281's fix): the destination hole's
+ * NAME, never its raw id — the summary headline already names the hole,
+ * so the detail must not read a UUID. A hole that vanished between the
+ * model's choice and this write falls back to honest words, not a UUID.
+ */
+export function sortDetailLine(pigeonholeName: string | null, confidence: number): string {
+  return `Sorted into ${pigeonholeName ?? 'a deleted pigeonhole'}, ${confidence}% sure.`;
+}
+
+/**
  * The capability rows the Ami screen draws, in the prototype's order,
  * with the static "Past replies" row the prototype inserts after Notion.
  */

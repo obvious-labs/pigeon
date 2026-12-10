@@ -39,6 +39,33 @@ describe('formatMessageTime', () => {
   it('pads to two digits past noon and midnight hours', () => {
     expect(formatMessageTime(new Date('2026-12-08T13:05:00Z'))).toBe('1:05 PM');
   });
+
+  it('answers to the zone: 4:19 UTC is 11:19 PM Eastern (TZ-1, the retest case)', () => {
+    expect(formatMessageTime(new Date('2026-12-10T04:19:00Z'), 'America/New_York')).toBe(
+      '11:19 PM',
+    );
+  });
+});
+
+describe('formatRowTime in the workspace zone (TZ-1)', () => {
+  // The retest moment: 2026-12-10 04:19 UTC = 11:19 PM Eastern (TZ-1).
+  const NOW = new Date('2026-12-10T04:19:00Z');
+
+  it('reads "Yesterday" by the zone calendar, not the UTC one', () => {
+    // 2026-12-08 14:00 UTC is 9:00 AM Dec 8 in New York — zone-yesterday
+    // (now is 11:19 PM ET Dec 9) — while the UTC default is two UTC days
+    // behind and prints the date instead.
+    expect(formatRowTime(new Date('2026-12-08T14:00:00Z'), NOW, 'America/New_York')).toBe(
+      'Yesterday',
+    );
+    expect(formatRowTime(new Date('2026-12-08T14:00:00Z'), NOW)).toBe('Dec 8');
+  });
+
+  it('reads a same-zone-day clock, even across the UTC boundary', () => {
+    expect(formatRowTime(new Date('2026-12-10T04:19:00Z'), NOW, 'America/New_York')).toBe(
+      '11:19 PM',
+    );
+  });
 });
 
 describe('formatCustomerSince', () => {

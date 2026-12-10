@@ -24,6 +24,8 @@ interface ChatMessage {
   role: 'visitor' | 'ami' | 'person';
   body: string;
   createdAt: string;
+  /** The sender's first name on a person reply; undefined otherwise. */
+  senderName?: string;
 }
 
 /** What /api/widget/messages answers with. */
@@ -94,6 +96,23 @@ export function waitingNote(personRepliedLast: boolean): string | null {
 /** The email box's words: after a person's reply, the reply can also reach them by email. */
 export function emailPrompt(personRepliedLast: boolean): string {
   return personRepliedLast ? POST_REPLY_EMAIL_PROMPT : EMAIL_PROMPT;
+}
+
+/**
+ * The name on a person's bubble (the 11:20 PM retest, defect a): a person's
+ * words carry their own first name, so the header's "Ami" never claims
+ * them. The reply's own sender wins — the hole owner is the fallback for a
+ * thread whose replies predate an owner change — and an unknown sender
+ * falls back to the thread's person name, then to no name (a named
+ * "Ami"-style label would repeat the defect). Pure and exported for test.
+ */
+export function personBubbleName(
+  role: 'visitor' | 'ami' | 'person',
+  senderName: string | undefined,
+  threadPersonName: string | undefined,
+): string | undefined {
+  if (role !== 'person') return undefined;
+  return senderName ?? threadPersonName;
 }
 const EMAIL_PLACEHOLDER = 'you@company.example';
 const EMAIL_SAVE = 'Save my email';
@@ -180,6 +199,7 @@ export function WidgetChat({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [phase, setPhase] = useState<'empty' | 'restoring' | 'sending' | 'ami' | 'person'>('empty');
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+  const [personName, setPersonName] = useState<string | undefined>(undefined);
   const [emailSaved, setEmailSaved] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // woc_er5: a send or handoff that threw shows the one shared sentence
@@ -217,6 +237,7 @@ export function WidgetChat({
           // (a person takes over, or Ami resumes holding it), the widget
           // follows instead of pinning the phase it started with.
           setPhase(state.phase);
+          setPersonName(state.personName);
           // The reply toast fires when a person's reply arrives — once per
           // reply, keyed on the message id, never on the visitor's own
           // sends (their response's last bubble is their own words).
@@ -267,6 +288,7 @@ export function WidgetChat({
         // seeded and the first poll never re-toasts them.
         seedLastPersonReplyId(state.messages, lastPersonReplyRef);
         setConversationId(state.conversationId);
+        setPersonName(state.personName);
         setPhase(state.phase);
       } catch {
         if (!alive) return;
@@ -365,6 +387,7 @@ export function WidgetChat({
       setMessages(state.messages);
       setConversationId(state.conversationId);
       rememberConversationId(state.conversationId);
+      setPersonName(state.personName);
       setPhase(state.phase);
       setActionFailed(false);
     } else {
@@ -396,6 +419,7 @@ export function WidgetChat({
       setMessages(state.messages);
       setConversationId(state.conversationId);
       rememberConversationId(state.conversationId);
+      setPersonName(state.personName);
       setPhase('person');
       setActionFailed(false);
     } else {
@@ -430,20 +454,27 @@ export function WidgetChat({
     }
   };
 
-  const bubbles = messages.map((message) => (
-    <p
-      key={message.id}
-      className={
-        message.role === 'visitor'
-          ? 'pg-widget-me'
-          : message.role === 'person'
-            ? 'pg-widget-person'
-            : 'pg-widget-ami'
-      }
-    >
-      {message.body}
-    </p>
-  ));
+  const bubbles = messages.map((message) => {
+    // The person's own first name rides their bubble (retest defect a): the
+    // header keeps the prototype's "Ami" words, so the name on the bubble
+    // is what keeps a person's words from reading as Ami's.
+    const name = personBubbleName(message.role, message.senderName, personName);
+    return (
+      <p
+        key={message.id}
+        className={
+          message.role === 'visitor'
+            ? 'pg-widget-me'
+            : message.role === 'person'
+              ? 'pg-widget-person'
+              : 'pg-widget-ami'
+        }
+      >
+        {name ? <b className="pg-widget-person-name">{name}</b> : null}
+        {message.body}
+      </p>
+    );
+  });
 
   const lastIsAmiAnswer =
     bubbles.at(-1)?.key?.startsWith('err') === false && messages.at(-1)?.role === 'ami';

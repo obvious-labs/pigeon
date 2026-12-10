@@ -50,27 +50,54 @@ const GATEWAY_TIMEOUT_MS = 10_000;
  * and the answer pipeline records it as a fact (source "Pigeon docs") —
  * the owner's Dec 10 tracing rule for PR #249's hard-coded copy. The
  * fragment is checked case-insensitively against the dash-stripped draft.
+ *
+ * AF-1 (Dec 10 retest): every entry is worded from the app's real labels
+ * and topics, audited screen by screen — the old move step said "use
+ * Transfer" (a button the app does not have; it is Move) and sat where a
+ * Snooze answer belonged. gateway.test.ts's audit snapshot pins the
+ * list; changing an entry is a deliberate, reviewed diff.
  */
-const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
+export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
   {
-    step: 'Add a teammate: Settings > Team, enter their email, pick a role, send the invite.',
-    marker: 'settings > team',
+    step: 'Add a teammate: the Team page, enter their email, send the invite.',
+    marker: 'the team page',
   },
   {
-    step: 'Rename a pigeonhole: Sidebar, hover the pigeonhole, choose Rename, save the new name.',
-    marker: 'choose rename',
+    step: 'Rename a pigeonhole: Sidebar, choose Edit, open the pigeonhole, change its Name, save.',
+    marker: 'choose edit',
   },
   {
-    step: 'Pause or resume Ami: the Ami screen, the Pause button; Paused Ami still sorts but never drafts or sends.',
-    marker: 'the pause button',
+    step: 'Pause or resume Ami: the Ami screen, the Pause Ami button; Paused Ami still sorts but never drafts or sends.',
+    marker: 'the pause ami button',
   },
   {
-    step: 'Move a conversation: open it, use Transfer, pick the destination pigeonhole or person.',
-    marker: 'use transfer',
+    step: 'Snooze a conversation: open it, use Snooze, pick when it should come back.',
+    marker: 'use snooze',
+  },
+  {
+    step: 'Move a conversation: open it, use Move, pick the destination pigeonhole.',
+    marker: 'use move',
   },
   {
     step: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
     marker: 'connectors in the sidebar',
+  },
+  {
+    // AMI-2 (PR #285 retest): the levels' definitions, the product's own
+    // words (autonomyGuide in core/ami/settings.ts), so "how do Draft only
+    // and Ask first differ" gets the answer instead of a confession the
+    // model does not know. Hard-coded beside the other steps: core/ami
+    // imports data-access, so integrations cannot import the guide.
+    step: 'Draft only: Ami writes a draft and waits for a person to send it.',
+    marker: 'waits for a person to send',
+  },
+  {
+    step: 'Ask first: Ami sends after one tap of approval.',
+    marker: 'one tap of approval',
+  },
+  {
+    step: 'Send: Ami replies on its own and logs what it did.',
+    marker: 'replies on its own and logs what it did',
   },
 ];
 
@@ -251,6 +278,12 @@ async function draftWithGateway(
         // AL-4: the product's own how-to rides every draft, so a how-to
         // question gets the actual steps instead of a stalling question.
         `${PRODUCT_HELP_WORDS}\n` +
+        // AMI-2 (PR #285 retest): when the thread names the open question,
+        // it is the assignment. Earlier questions the person already
+        // answered stay answered; the draft does not re-answer them.
+        "If the thread names the customer's latest unanswered message, write the reply to that " +
+        'message only. Questions earlier in the thread that already have a reply after them are ' +
+        'answered; do not answer them again.\n' +
         // W-29/A-3: the handoff rule rides the draft prompt — the model must
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
@@ -261,7 +294,14 @@ async function draftWithGateway(
     },
     {
       role: 'user',
-      content: `Message: ${request.text}\n${facts ? `Facts:\n${facts}` : 'No connector facts.'}`,
+      // AMI-2 (PR #285 retest): the thread is context, the open question is
+      // the assignment. A draft asked about the whole transcript answered
+      // a question the person had already replied to later in the thread.
+      content:
+        (request.openQuestion
+          ? `Thread so far: ${request.text}\n\n` +
+            `Reply only to the customer's latest unanswered message: ${request.openQuestion}`
+          : `Message: ${request.text}`) + (facts ? `\nFacts:\n${facts}` : '\nNo connector facts.'),
     },
   ]);
   const parsed = parseJsonObject(content) as { text?: string } | null;
