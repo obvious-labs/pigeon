@@ -72,6 +72,23 @@ const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
     step: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
     marker: 'connectors in the sidebar',
   },
+  {
+    // AMI-2 (PR #285 retest): the levels' definitions, the product's own
+    // words (autonomyGuide in core/ami/settings.ts), so "how do Draft only
+    // and Ask first differ" gets the answer instead of a confession the
+    // model does not know. Hard-coded beside the other steps: core/ami
+    // imports data-access, so integrations cannot import the guide.
+    step: 'Draft only: Ami writes a draft and waits for a person to send it.',
+    marker: 'waits for a person to send',
+  },
+  {
+    step: 'Ask first: Ami sends after one tap of approval.',
+    marker: 'one tap of approval',
+  },
+  {
+    step: 'Send: Ami replies on its own and logs what it did.',
+    marker: 'replies on its own and logs what it did',
+  },
 ];
 
 /** The prompt paragraph: the steps as the model reads them. */
@@ -251,6 +268,12 @@ async function draftWithGateway(
         // AL-4: the product's own how-to rides every draft, so a how-to
         // question gets the actual steps instead of a stalling question.
         `${PRODUCT_HELP_WORDS}\n` +
+        // AMI-2 (PR #285 retest): when the thread names the open question,
+        // it is the assignment. Earlier questions the person already
+        // answered stay answered; the draft does not re-answer them.
+        "If the thread names the customer's latest unanswered message, write the reply to that " +
+        'message only. Questions earlier in the thread that already have a reply after them are ' +
+        'answered; do not answer them again.\n' +
         // W-29/A-3: the handoff rule rides the draft prompt — the model must
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
@@ -261,7 +284,14 @@ async function draftWithGateway(
     },
     {
       role: 'user',
-      content: `Message: ${request.text}\n${facts ? `Facts:\n${facts}` : 'No connector facts.'}`,
+      // AMI-2 (PR #285 retest): the thread is context, the open question is
+      // the assignment. A draft asked about the whole transcript answered
+      // a question the person had already replied to later in the thread.
+      content:
+        (request.openQuestion
+          ? `Thread so far: ${request.text}\n\n` +
+            `Reply only to the customer's latest unanswered message: ${request.openQuestion}`
+          : `Message: ${request.text}`) + (facts ? `\nFacts:\n${facts}` : '\nNo connector facts.'),
     },
   ]);
   const parsed = parseJsonObject(content) as { text?: string } | null;

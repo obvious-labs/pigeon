@@ -33,9 +33,13 @@ function recordingFetch(body: unknown): {
 }
 
 /** One draft call against a model that answers with the given text. */
-async function draftWithModelReply(text: string): Promise<{
+async function draftWithModelReply(
+  text: string,
+  request: { openQuestion?: string } = {},
+): Promise<{
   body: string;
   prompt: string;
+  userContent: string;
   outcome: { text: string; productHelpSteps?: string[] };
 }> {
   const { fetchImpl, requests } = recordingFetch({
@@ -54,6 +58,7 @@ async function draftWithModelReply(text: string): Promise<{
     conversationId: 'cnv-1',
     text: 'How do I add a teammate?',
     context: [],
+    ...request,
   });
   const requestBody = JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
     messages: { role: string; content: string }[];
@@ -62,7 +67,11 @@ async function draftWithModelReply(text: string): Promise<{
     requestBody.messages.find((message) => message.role === 'system'),
     'system message',
   ).content as string;
-  return { body: outcome.text, prompt: systemPrompt, outcome };
+  const userContent = must(
+    requestBody.messages.find((message) => message.role === 'user'),
+    'user message',
+  ).content as string;
+  return { body: outcome.text, prompt: systemPrompt, userContent, outcome };
 }
 
 describe('the gateway draft prompt (AL-4, Q-5)', () => {
@@ -71,6 +80,12 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
     // AL-4: the how-to grounding rides the prompt.
     expect(prompt).toContain('Add a teammate');
     expect(prompt).toContain('Rename a pigeonhole');
+    // AMI-2 (PR #285 retest): the three autonomy levels' definitions ride
+    // the prompt in the product's own words (autonomyGuide), so "how do
+    // Draft only and Ask first differ" gets the answer, not a confession.
+    expect(prompt).toContain('Draft only: Ami writes a draft and waits for a person to send it.');
+    expect(prompt).toContain('Ask first: Ami sends after one tap of approval.');
+    expect(prompt).toContain('Send: Ami replies on its own and logs what it did.');
     // Q-5: the dash ban rides the prompt.
     expect(prompt).toContain('Never use em dashes');
   });
@@ -94,6 +109,37 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
   it('a draft that repeats no product-help step reports none', async () => {
     const { outcome } = await draftWithModelReply('I will ask the team and write back soon.');
     expect(outcome.productHelpSteps).toEqual([]);
+  });
+
+  it('when asked how the levels differ, a draft explaining Draft only and Ask first traces to the autonomy steps', async () => {
+    // The emulated answer: the model was given the levels' definitions, so
+    // its draft explains both in the product's own words — and the tracing
+    // rule records each step the words repeat.
+    const { outcome } = await draftWithModelReply(
+      'Draft only: Ami writes a draft and waits for a person to send it. ' +
+        'Ask first: Ami sends after one tap of approval.',
+    );
+    expect(outcome.productHelpSteps).toEqual([
+      'Draft only: Ami writes a draft and waits for a person to send it.',
+      'Ask first: Ami sends after one tap of approval.',
+    ]);
+  });
+
+  it('a thread with an open question names it as the assignment and keeps the transcript as context', async () => {
+    const { userContent } = await draftWithModelReply('How do I rename a pigeonhole?', {
+      openQuestion: 'How do I rename a pigeonhole?',
+    });
+    expect(userContent).toContain('Thread so far: How do I add a teammate?');
+    expect(userContent).toContain(
+      "Reply only to the customer's latest unanswered message: How do I rename a pigeonhole?",
+    );
+    expect(userContent).toContain('No connector facts.');
+  });
+
+  it('without an open question the draft request reads as a single message', async () => {
+    const { userContent } = await draftWithModelReply('Open Settings > Team and add them.');
+    expect(userContent).toContain('Message: How do I add a teammate?');
+    expect(userContent).not.toContain('Thread so far');
   });
 
   it('stripDashes leaves plain text alone', () => {
