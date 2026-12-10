@@ -280,5 +280,18 @@ describe('the docs route', () => {
       expect(linkRule).toBeTruthy();
       expect(linkRule![0]).toContain('text-decoration: underline dotted');
     });
+
+    it('gives docs-em spans an italic style of their own (D4: emphasis)', async () => {
+      // The class lands on a <span>, which has no browser default, so the
+      // rule must exist in site.css — including when the span also carries
+      // docs-strong (a *emphasis* inside a bold run), which sets no
+      // font-style and therefore cannot override it.
+      const buildLessons = await renderDocsPage(['build-lessons']);
+      expect(buildLessons).toContain('class="docs-strong docs-em"');
+      const css = readFileSync(path.join(process.cwd(), 'src/app/(site)/site.css'), 'utf8');
+      const emRule = css.match(/\.docs-em \{[^}]*\}/);
+      expect(emRule).toBeTruthy();
+      expect(emRule![0]).toContain('font-style: italic');
+    });
   });
 });

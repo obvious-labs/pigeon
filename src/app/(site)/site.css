@@ -1596,6 +1596,13 @@ img {
   color: var(--ink);
   font-weight: 600;
 }
+.docs-em {
+  /* Italic, not the browser default: the class lands on a <span>, which
+     carries no style of its own, so without this rule a *emphasis* span
+     inside a bold run (docs-strong docs-em on one element) renders
+     upright and the emphasis disappears. */
+  font-style: italic;
+}
 .docs-edit {
   border-top: var(--hairline) solid var(--line-strong);
   margin: var(--space-6) 0 0;
