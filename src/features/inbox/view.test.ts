@@ -57,6 +57,42 @@ describe('toQueueRowView with a snoozed row (#inbox-snoozed)', () => {
   });
 });
 
+describe('toQueueRowView with a holding-line row (AL-7, one orange chip)', () => {
+  it('renders the stepped-back chip orange, with no reason chip repeating it', () => {
+    // The row core hands over already carries one chip: the status chip
+    // owns the words and the reason chip was suppressed at the source.
+    // The view's only job is the tone — a handoff never wears a send's
+    // green, and the queue renders one Chip, not two.
+    const row = toQueueRowView(
+      {
+        ...baseRow,
+        chip: 'Ami stepped back',
+        reasonChip: null,
+      },
+      { name: 'Needs a human', nameKey: 'needs-a-human' },
+      NOW,
+    );
+    expect(row.chipLabel).toBe('Ami stepped back');
+    expect(row.chipTone).toBe('orange');
+    expect(row.reasonChip).toBeNull();
+  });
+
+  it('keeps the solid reason chip when it adds words the status chip lacks', () => {
+    const row = toQueueRowView(
+      {
+        ...baseRow,
+        chip: 'Ami stepped back',
+        reasonChip: 'Contract question',
+      },
+      { name: 'Needs a human', nameKey: 'needs-a-human' },
+      NOW,
+    );
+    expect(row.chipLabel).toBe('Ami stepped back');
+    expect(row.chipTone).toBe('orange');
+    expect(row.reasonChip).toBe('Contract question');
+  });
+});
+
 // D-1 (Dec 9 sweep): a row's address keeps the list you came from — the
 // list's own hole segment and the current filter — so opening a conversation
 // beside the list never swaps it for the row's pigeonhole queue.
