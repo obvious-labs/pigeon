@@ -46,7 +46,21 @@ const CONNECT_FLAGS: Record<string, string> = {
   'slack-connected': 'Slack is connected.',
   'github-failed': connectIncompleteWords('GitHub'),
   'notion-failed': connectIncompleteWords('Notion'),
+  // todo_Z9fgFlHU: the Gmail callback returns Connectors-page trips here —
+  // the success flag completes the same pattern the Slack callback uses.
+  'gmail-connected': 'Gmail is connected.',
 };
+
+/** The failure sentence a Gmail consent refusal returns with. The callback
+ * only ever writes its own designed sentences into this param, but the query
+ * is still untrusted input: capped and rendered as text, never markup
+ * (todo_Z9fgFlHU — a refusal must be readable on the page it belongs to). */
+const CONSENT_ERROR_MAX_LENGTH = 300;
+
+function consentErrorWords(raw: string | string[] | undefined): string | undefined {
+  if (typeof raw !== 'string' || raw.trim() === '') return undefined;
+  return raw.slice(0, CONSENT_ERROR_MAX_LENGTH);
+}
 
 /**
  * The Connectors page (track 7, W-50..W-59): the connect prototype's
@@ -64,8 +78,9 @@ export default async function ConnectorsPage({
   // Item 4: the honest-state rule is mode-aware — in a deployed environment
   // a connected Gmail card must be backed by the token the sync selects on.
   const view = buildConnectorsView(data, new Date(), isDeployedAppEnv(getEnv().appEnv));
-  const { connect, reason } = await searchParams;
+  const { connect, reason, error } = await searchParams;
   const flag = typeof connect === 'string' ? CONNECT_FLAGS[connect] : undefined;
+  const consentError = consentErrorWords(error);
   // The Slack callback names its failing step (the GitHub flow's reason-code
   // pattern); its banner says the step's designed words, not a generic
   // sentence — the Dec 10 production bounce must never land silent again.
@@ -97,6 +112,11 @@ export default async function ConnectorsPage({
       {flagWords ? (
         <p className="connectors-notice" role="status">
           {flagWords}
+        </p>
+      ) : null}
+      {consentError ? (
+        <p className="connectors-notice" role="alert">
+          {consentError}
         </p>
       ) : null}
       {view.notice ? (

@@ -2,20 +2,40 @@
  * GET /api/connectors/gmail/callback — Google (or the emulated connector in
  * sandbox/CI) returns here after the consent trip. A thin edge: the session
  * (and the idempotent workspace resolution) identifies the workspace, the
- * setup domain owns the exchange, and the browser lands back on setup.
+ * setup domain owns the exchange, and the browser lands back on the page the
+ * trip began on (/connectors for a Connectors-page trip, setup otherwise).
+ *
+ * The session edge is read, not required (todo_Z9fgFlHU, the Dec 10
+ * session-takeover repro): a consent trip that arrives without a session
+ * must not silently become a sign-in. The old shape redirected to /sign-in
+ * bare — dropping the trip's code and state — and the Google sign-in that
+ * followed then signed the browser into whichever Pigeon account owned the
+ * chosen identity. The redirect still goes to /sign-in (a genuine sign-in
+ * attempt keeps its behavior, and the session itself is never touched by
+ * this route), but the trip's origin rides `next` so the person comes back
+ * to the Connectors page instead of stranding wherever sign-in defaults.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { requireAuthSession } from '@/auth/session';
-import { completeGmailConsent } from '@/core/setup/service';
+import { readAuthSession } from '@/auth/session';
+import { completeGmailConsent, verifyConsentOrigin } from '@/core/setup/service';
 import { ensureWorkspaceForUser } from '@/auth/workspace';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
 export async function GET(request: NextRequest) {
-  const session = await requireAuthSession();
-  const db = getDb();
   const env = getEnv();
+  const session = await readAuthSession();
+  if (!session) {
+    // Verify the trip's signed state to learn where it began; an unverifiable
+    // state says nothing, and the plain sign-in return stands.
+    const rawState = request.nextUrl.searchParams.get('state');
+    const next = rawState ? verifyConsentOrigin(rawState, env) : undefined;
+    const signIn = new URL('/sign-in', request.nextUrl.origin);
+    if (next) signIn.searchParams.set('next', next);
+    return NextResponse.redirect(signIn);
+  }
+  const db = getDb();
   const organization = await ensureWorkspaceForUser(db, {
     id: session.user.id,
     email: session.user.email,
@@ -23,6 +43,7 @@ export async function GET(request: NextRequest) {
   const result = await completeGmailConsent(db, {
     env,
     organizationId: organization.id,
+    sessionUserId: session.user.id,
     code: request.nextUrl.searchParams.get('code') ?? undefined,
     state: request.nextUrl.searchParams.get('state') ?? undefined,
   });

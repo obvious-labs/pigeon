@@ -87,6 +87,9 @@ export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>
     env,
     organizationId,
     supportAddress,
+    // todo_Z9fgFlHU: the callback must return to this page — with the
+    // honest failure on a refusal — never into the setup wizard.
+    origin: 'connectors',
   });
   if (!consent.ok) {
     return actionFailLogged(consent.error, {
@@ -126,6 +129,9 @@ export async function connectGmailWithAddressAction(
     env,
     organizationId,
     supportAddress: address,
+    // todo_Z9fgFlHU: same return-path rule as the direct action above —
+    // this trip began on the Connectors page and comes back to it.
+    origin: 'connectors',
   });
   if (!consent.ok) {
     return actionFailLogged(consent.error, {
