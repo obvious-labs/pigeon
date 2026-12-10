@@ -21,3 +21,27 @@ body {
 ::after {
   box-sizing: border-box;
 }
+
+/* The reply toast must never cover the composer (the 11:20 PM retest,
+   defect b). The pattern's .pg-toast is fixed to the viewport's bottom
+   edge — right for a full page, but the widget's viewport bottom IS the
+   composer, so the pill landed on the field the visitor may be typing in.
+   The frame renders the toast slot in flow above the composer; drawing it
+   there (static, centered) makes an intersection impossible whether the
+   field is empty or typed into. */
+.pg-widget .pg-toast {
+  position: static;
+  transform: none;
+  align-self: center;
+  margin: 0 var(--space-4) var(--space-2);
+}
+
+/* The person's first name on their bubble (the 11:20 PM retest, defect
+   a): its own small line above the words, quiet so the reply itself
+   stays the loudest thing on the bubble. */
+.pg-widget-person-name {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+}
