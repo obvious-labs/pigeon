@@ -23,11 +23,18 @@ vi.mock('@/core/conversations/queue', () => ({
   listPigeonholeRows: async () => [],
   countInboxRows: async () => 0,
   countPigeonholeRows: async () => 0,
+  countWorkspaceConversations: async () => 0,
 }));
 // The over-limit notice (W-67) reads the workspace's meter; a Fledgling
 // subscription far under the limit keeps the notice out of these renders.
 vi.mock('@/data-access/billing', () => ({
   getOrCreateSubscription: async () => ({ plan: 'fledgling', conversationsUsed: 0 }),
+}));
+
+// Day one (woc_empty1) reads the Gmail connector for the freshness line; the
+// stub answers no connector, the generic first-day render for these tests.
+vi.mock('@/core/inbox/data', () => ({
+  getConnectorByKind: async () => undefined,
 }));
 
 /**

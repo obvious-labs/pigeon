@@ -47,7 +47,22 @@ export interface QueueScreenProps {
   /** The open conversation's row href, marked aria-current. */
   activeHref?: string;
   /** Shown instead of the rows when nothing matches the filter. */
-  empty?: { title: string; words: string };
+  empty?: {
+    title: string;
+    words: string;
+    /**
+     * Day one (woc_empty1): the three ways first mail arrives, each an
+     * action to take now. Rendered under the words.
+     */
+    checklist?: {
+      words: string;
+      hint: string;
+      href: string;
+      action: string;
+    }[];
+    /** The Gmail sync freshness line while the first mail is awaited. */
+    fresh?: string;
+  };
   /** The next page's address; a plain link a server page can render. */
   showMoreHref?: string;
 }
@@ -93,6 +108,18 @@ export function QueueScreen({
         {rows.length === 0 && empty ? (
           <EmptyState title={empty.title} role="status">
             {empty.words}
+            {empty.checklist ? (
+              <ul className="pg-empty-checklist">
+                {empty.checklist.map((item) => (
+                  <li key={item.words}>
+                    <b>{item.words}</b>
+                    <span>{item.hint}</span>
+                    <a href={item.href}>{item.action}</a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {empty.fresh ? <p className="pg-empty-fresh">{empty.fresh}</p> : null}
           </EmptyState>
         ) : (
           rows.map((row) => (

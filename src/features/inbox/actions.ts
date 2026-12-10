@@ -26,11 +26,12 @@ import {
   move,
   markDone,
   reopen,
+  queueAddressForConversation,
   snooze,
   loopInTeammate,
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
-import { getHandoffForConversation, getPigeonholeById } from '@/core/inbox/data';
+import { getHandoffForConversation } from '@/core/inbox/data';
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 
 /**
@@ -43,6 +44,26 @@ async function writableContext() {
   const context = await requireWorkspaceContext();
   await requireWritableSeat(context);
   return context;
+}
+
+/**
+ * Follow the write with a redirect to the conversation's current address
+ * (CK-1): the address is read from the rows, so a stale tab — an old
+ * underscore spelling, or a hole the conversation has since left — lands
+ * on the current address after the action instead of re-rendering its
+ * stale route into the app's 404. Skipped when the conversation is gone
+ * (another workspace's, or deleted): the revalidation above has already
+ * refreshed the screen, and inventing an address would 404 anyway.
+ */
+async function redirectAfterAction(
+  db: Parameters<typeof queueAddressForConversation>[0],
+  organizationId: string,
+  conversationId: string,
+): Promise<void> {
+  const address = await queueAddressForConversation(db, organizationId, conversationId);
+  if (address) {
+    redirect(address);
+  }
 }
 
 export async function snoozeConversationAction(input: {
@@ -61,18 +82,21 @@ export async function snoozeConversationAction(input: {
     userId,
   });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function markDoneAction(input: { conversationId: string }): Promise<void> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await markDone(db, { organizationId, conversationId: input.conversationId, userId });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function reopenConversationAction(input: { conversationId: string }): Promise<void> {
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await reopen(db, { organizationId, conversationId: input.conversationId, userId });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function assignConversationAction(input: {
@@ -87,6 +111,7 @@ export async function assignConversationAction(input: {
     userId,
   });
   revalidatePath('/inbox');
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 export async function moveConversationAction(input: {
@@ -102,12 +127,10 @@ export async function moveConversationAction(input: {
   });
   revalidatePath('/inbox');
   // The conversation now lives in another hole; follow it to that queue's
-  // address. The slug comes from the workspace's own pigeonholes, which the
-  // server re-reads rather than trusting the client's spelling.
-  const hole = await getPigeonholeById(db, organizationId, input.pigeonholeId);
-  if (hole) {
-    redirect(`/inbox/${hole.nameKey}/${input.conversationId}`);
-  }
+  // address (CK-1: the same current-address rule every action follows).
+  // The slug comes from the workspace's own pigeonholes, which the server
+  // re-reads rather than trusting the client's spelling.
+  await redirectAfterAction(db, organizationId, input.conversationId);
 }
 
 /**

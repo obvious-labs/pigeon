@@ -22,6 +22,7 @@ import {
   suggestionLine,
 } from '@/core/ami/suggest';
 import { markerForSlug } from '@/ui/shell/navigation';
+import { countWorkspaceConversations } from '@/core/conversations/queue';
 import {
   addPigeonholeAction,
   addSuggestedPigeonholeAction,
@@ -56,8 +57,11 @@ export default async function PigeonholeSettingsPage({
   // The suggestion banner (W-47, CK-3) shows only when the workspace both
   // lacks the Partnerships hole and has real How-to rows that back it —
   // the count in the line is this month's pitch-matching messages, never
-  // the prototype's eleven. The teammate it names is the Feature request
+  // the prototype's eleven. Day one (woc_empty2): an empty workspace has
+  // no mail to sort, so the suggestion never appears — there is nothing
+  // it could act on yet. The teammate it names is the Feature request
   // owner; with no owner the sentence falls back to "a person" whole.
+  const firstDay = (await countWorkspaceConversations(db, organizationId)) === 0;
   const featureRequestName = holes.find(
     (hole) => hole.hole.nameKey === 'feature-request',
   )?.ownerName;
@@ -65,14 +69,14 @@ export default async function PigeonholeSettingsPage({
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const pitchCount = await countPartnershipPitchesInHowTo(db, organizationId, monthStart);
   const suggestion =
-    suggestionApplies(nameKeys.map((row) => row.nameKey)) && pitchCount > 0
-      ? {
+    firstDay || pitchCount === 0 || !suggestionApplies(nameKeys.map((row) => row.nameKey))
+      ? null
+      : {
           headline: suggestionHeadline(),
           line: suggestionLine(pitchCount, firstName(featureRequestName ?? '')),
           name: SUGGESTION_NAME,
           description: SUGGESTION_DESCRIPTION,
-        }
-      : null;
+        };
 
   return (
     <PigeonholeSettingsScreen

@@ -381,8 +381,15 @@ async function fileHoldingReply(
         pigeonholeId: input.handoffHoleId,
         status: 'needs_you',
         // W-3: the reason distinguishes this handoff from a visitor's tap:
-        // Ami promised the follow-up, so the queue shows who owes it.
-        handoffReason: input.conversation.handoffReason ?? 'ami_stepped_back',
+        // Ami promised the follow-up, so the queue shows who owes it. But a
+        // thread already sitting in the handoff hole keeps its own reason —
+        // a visitor's tap records none (build-owner decision, PR #199), and
+        // a follow-up on that thread must not manufacture a step-back after
+        // the fact.
+        handoffReason:
+          input.conversation.pigeonholeId === input.handoffHoleId
+            ? input.conversation.handoffReason
+            : (input.conversation.handoffReason ?? 'ami_stepped_back'),
       });
     }
     await addMessage(tx, {

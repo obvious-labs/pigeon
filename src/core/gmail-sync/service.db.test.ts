@@ -8,7 +8,7 @@
  * standing in for the Gmail REST reads; the fault switches ride it the way
  * the emulated double's do for the checker.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { syncGmailEverywhere, syncGmailWorkspace, toInboundEvent } from './service';
 import { runPastMailBackfill } from './backfill';
 import { savePastMailChoice } from '@/core/setup/service';
@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 
 import { intakeEmail } from '@/core/conversations/email-intake';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { connector, conversation, message, organization, pigeonhole } from '@/db/schema';
 
@@ -108,11 +109,21 @@ function fakeMailbox(initialHistoryId = '100') {
 
 describe('gmail history sync (PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;
 
-  beforeEach(async () => {
-    db = (await testDb()).db;
+  beforeAll(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
 
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgRows = await db
       .insert(organization)
       .values(buildOrganization({ supportAddress: 'support@birdseed.example' }))

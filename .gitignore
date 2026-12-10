@@ -35,3 +35,7 @@ ds-work/compare/
 ds-work/library/
 storybook-static/
 .vitest/
+
+# Claude tooling — kept locally, not part of the build
+.claude/
+CLAUDE.md

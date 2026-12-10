@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { startTrial } from './service';
 import { FLOCK_TRIAL_INTENT, parseSignupIntent } from './signup-intent';
@@ -6,6 +6,7 @@ import { getOrCreateSubscription, getSubscription } from '@/data-access/billing'
 import type { SignupAlertSender } from '@/integrations/signup-alert/types';
 import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { user } from '@/db/schema';
 
@@ -25,10 +26,14 @@ describe('the Flock-trial CTA wiring (P-7) over PGlite', () => {
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let userId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values(buildUser()).returning();
     userId = users[0]!.id;
   });

@@ -3,7 +3,7 @@
  * autonomy changes, pigeonhole create/edit, and the workspace rename
  * (W-41..W-49). Uses the F2 factories — never the seed (W-12 to W-14).
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import {
@@ -21,6 +21,7 @@ import {
 } from './settings';
 import { activityLog, houseRule, organization, pigeonhole, user } from '@/db/schema';
 import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
 function must<T>(value: T | undefined, what: string): T {
@@ -37,11 +38,14 @@ describe('Ami settings domain actions (PGlite)', () => {
   let userId: string;
   let holeId: string;
 
-  beforeEach(async () => {
-    const setup = await testDb();
-    db = setup.db;
-    client = setup.client;
+  beforeAll(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
 
+  beforeEach(async () => {
+    await truncateAll(db);
     const [org] = await db.insert(organization).values(buildOrganization()).returning();
     orgId = must(org, 'organization').id;
 

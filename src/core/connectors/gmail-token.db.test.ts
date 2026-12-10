@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureFreshGmailToken } from './gmail-token';
 import { getConnector, upsertConnector } from '@/data-access/setup';
 import { buildOrganization } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { organization } from '@/db/schema';
 import type { GmailOAuthConfig } from '@/integrations/gmail/oauth';
@@ -22,11 +23,21 @@ const NOW = new Date('2026-12-09T12:00:00Z');
 
 describe('ensureFreshGmailToken over PGlite', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let organizationId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const [org] = await db.insert(organization).values(buildOrganization()).returning();
     organizationId = org!.id;
   });

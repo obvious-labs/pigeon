@@ -82,9 +82,10 @@ async function sortWithGateway(
   const bounded = Math.max(0, Math.min(100, Math.round(confidence)));
   // The reason rides along when the model gave one; a model that omits it
   // still sorts, and the panel falls back to the confidence line.
-  const reason = typeof parsed?.reason === 'string' && parsed.reason.trim() !== ''
-    ? parsed.reason.trim().slice(0, 300)
-    : undefined;
+  const reason =
+    typeof parsed?.reason === 'string' && parsed.reason.trim() !== ''
+      ? parsed.reason.trim().slice(0, 300)
+      : undefined;
   return { pigeonholeId, confidence: bounded, reason };
 }
 

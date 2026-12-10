@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"The envelope and card every Pigeon email is drawn in.\n\n**Rules.** Envelope header states From and To; the card holds the words.\n\n**When to use something else.** For a long list of similar items, use rows. For grouping with no action or summary of its own, use spacing and a heading.\n\n**Do**\n\n- Give each card one clear purpose and title.\n- If the whole card is clickable, make one link the target and keep other actions separate.\n\n**Don't**\n\n- Don't nest cards in cards.\n- Don't put more than two actions on a card.\n\n**Accessibility.** Heading first; links are real links.\n\n**Keyboard.** One tab stop for the main link; secondary actions follow in order.\n\n**Roles and names.** A heading for its title; a list of cards is a <ul> when order or count matters.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a card (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"The envelope and card every Pigeon email is drawn in.\n\n**Rules.** Envelope header states From and To; the card holds the words.\n\n**Accessibility.** Heading first; links are real links."}, components: { Controls: () => null }}},
 };
 
 export const SignIn = {

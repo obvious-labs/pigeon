@@ -14,10 +14,7 @@
  *  A visitor-initiated tap is not an Ami step-back: it records null and
  *  no chip renders (build-owner decision on todo_iYQYLNRy, PR #199). */
 export type HandoffReason =
-  | 'contract_question'
-  | 'upset_twice'
-  | 'legal_and_security'
-  | 'ami_stepped_back';
+  'contract_question' | 'upset_twice' | 'legal_and_security' | 'ami_stepped_back';
 
 /**
  * The rule's exact words, quoted in the sort and draft prompts (Q-5: the

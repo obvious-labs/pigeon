@@ -1,5 +1,5 @@
 /** The W-20 revision token against migrated PGlite. */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getWorkspaceRevision } from './revision';
 import { recordActivity } from '@/data-access/inbox';
@@ -11,6 +11,7 @@ import {
   buildPigeonhole,
 } from '@/testing/factories';
 import { conversation, customer, message, organization, pigeonhole } from '@/db/schema';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
 function must<T>(value: T | undefined, what: string): T {
@@ -28,10 +29,14 @@ describe('workspace revision token (W-20)', () => {
   let holeId: string;
   let customerId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgs = await db
       .insert(organization)
       .values([buildOrganization(), buildOrganization()])

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { billingView } from './billing-view';
@@ -17,6 +17,7 @@ import {
   updateSubscription,
 } from '@/data-access/billing';
 import { buildOrganization } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { invoice, organization, subscription, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
@@ -55,15 +56,25 @@ function membersOf(orgId: string, userIds: string[], names: string[]) {
 
 describe('the Billing page view over the driven billing domain (PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let billing: BillingAdapter;
   let email: EmailConnector;
   let double: BillingDouble;
   let orgId: string;
   let ownerId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     double = createBillingDouble();
     billing = createBillingConnector('emulated', double);
     email = createEmailDouble();
