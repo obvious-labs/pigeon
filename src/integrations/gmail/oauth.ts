@@ -42,19 +42,35 @@ export interface ConsentUrlOptions {
   secret: string;
   /** For tests: a fixed nonce instead of a random one. */
   nonce?: string;
+  /** The consent trip began from a replayed wizard (AL-10); the callback
+   * lands back on the replay, not the first-run flow. */
+  replay?: boolean;
 }
 
 /** One signed state: nonce, workspace, typed address, age. The HMAC stops
  * forged states; the address rides signed so the callback can trust it (audit
- * finding 4 — start writes nothing, so the state is the only carrier). */
+ * finding 4 — start writes nothing, so the state is the only carrier).
+ *
+ * The replay marker (AL-10) rides the same claim: setup's Connect step is
+ * the consent trip when the workspace is replaying the wizard, and the
+ * callback must land the browser back on the replay, not the first-run
+ * flow. Google's registered redirect URI cannot grow a query parameter,
+ * so the marker travels signed, exactly like the address it joins.
+ *
+ * The claim is `address[|replay]` — a bar that base64url never emits, so
+ * legacy address-only states decode unchanged. */
+const REPLAY_CLAIM_SUFFIX = '|replay';
+
 export function buildGmailState(
   organizationId: string,
   supportAddress: string,
   secret: string,
   nonce?: string,
+  options?: { replay?: boolean },
 ): string {
   // base64url holds no dots, so the address cannot break the state split.
-  const claim = Buffer.from(supportAddress, 'utf8').toString('base64url');
+  const address = Buffer.from(supportAddress, 'utf8').toString('base64url');
+  const claim = options?.replay ? address + REPLAY_CLAIM_SUFFIX : address;
   return buildSignedState(organizationId, secret, nonce, claim);
 }
 
@@ -63,12 +79,16 @@ export interface VerifiedGmailState {
   organizationId: string;
   /** The typed support address, as bound at consent start. */
   supportAddress?: string;
+  /** True when the consent trip began from a replayed wizard (AL-10). */
+  replay?: boolean;
 }
 
 /**
  * The anti-forgery state rides the shared signed-state scheme, the one the
  * GitHub connect flow uses too; the Gmail flow binds the typed support
- * address as the signed claim and decodes it back out.
+ * address as the signed claim and decodes it back out. A legacy state
+ * (address only, pre-AL-10) decodes with replay undefined — an in-flight
+ * consent from before a deploy still completes.
  */
 export function verifyGmailState(
   state: string,
@@ -76,12 +96,21 @@ export function verifyGmailState(
   now = Date.now(),
 ): VerifiedGmailState {
   const verified = verifySignedState(state, secret, now);
+  const decoded = verified.claim
+    ? Buffer.from(verified.claim, 'base64url').toString('utf8')
+    : undefined;
+  const replay = decoded?.endsWith(REPLAY_CLAIM_SUFFIX) ?? false;
+  const supportAddress =
+    decoded === undefined
+      ? undefined
+      : replay
+        ? decoded.slice(0, -REPLAY_CLAIM_SUFFIX.length)
+        : decoded;
   return {
     nonce: verified.nonce,
     organizationId: verified.organizationId,
-    supportAddress: verified.claim
-      ? Buffer.from(verified.claim, 'base64url').toString('utf8')
-      : undefined,
+    supportAddress,
+    replay: replay || undefined,
   };
 }
 
@@ -92,6 +121,7 @@ export function buildGmailConsentUrl(config: GmailOAuthConfig, options: ConsentU
     options.supportAddress,
     options.secret,
     options.nonce,
+    { replay: options.replay },
   );
   const params = new URLSearchParams({
     client_id: config.googleClientId,

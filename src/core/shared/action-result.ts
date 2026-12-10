@@ -35,3 +35,26 @@ const ACTION_INPUT_ERROR = 'That request could not be read. Refresh the page and
 export function actionInputFail(): ActionResult<never> {
   return actionFail(ACTION_INPUT_ERROR);
 }
+
+/**
+ * The logged refusal (AL-11, Dec 10 audit): every handled failure leaves one
+ * warning line in the server log — the owner's failed Gmail connect left no
+ * entry in Vercel, so the failure was invisible twice over (the person saw
+ * nothing usable and the log said nothing either). New failures that go
+ * through this helper are logged by default.
+ *
+ * The line carries a stable event, a stable reason code and the workspace
+ * id — never the refusal sentence and never any user input: the sentences
+ * name addresses (the wrong-account refusal names two), and a log line is
+ * copied into tickets. Shape:
+ *
+ *     action refused: event=gmail_consent reason=address_taken org=org-x
+ */
+export function actionFailLogged(
+  error: string,
+  detail: { event: string; reason: string; organizationId?: string },
+): ActionResult<never> {
+  const org = detail.organizationId ? ` org=${detail.organizationId}` : '';
+  console.warn(`action refused: event=${detail.event} reason=${detail.reason}${org}`);
+  return actionFail(error);
+}
