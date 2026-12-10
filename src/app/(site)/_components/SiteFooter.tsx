@@ -7,7 +7,7 @@
  * Button has no light tone on main (primary/secondary/quiet), and design
  * system internals are out of scope.
  */
-import { DOCS_URL, GITHUB_URL, repoIsPublic } from '../links';
+import { AGPL_URL, DOCS_URL, GITHUB_URL, repoIsPublic } from '../links';
 import { FooterStatus } from './FooterStatus';
 
 type SiteFooterVariant = 'home' | 'doc';
@@ -64,8 +64,11 @@ export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
             <a href={DOCS_URL}>Docs</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href={AGPL_URL}>AGPL-3.0</a>
           </span>
-          <span className="site-footer-fact">Free and open source</span>
+          <span className="site-footer-fact">
+            Licensed AGPL-3.0. Contributions are inbound = outbound.
+          </span>
         </div>
         <div aria-hidden="true" className="site-wordmark-giant">
           pigeon

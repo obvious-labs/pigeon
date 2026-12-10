@@ -6,7 +6,7 @@
  */
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,7 +63,14 @@ describe('the docs route', () => {
   describe('the allowlist', () => {
     it('renders only the allowlisted pages, and no internal ones', () => {
       const slugs = DOCS_PAGES.map((page) => page.slug.join('/'));
-      expect(slugs).toEqual(['', 'getting-started', 'architecture', 'self-hosting', 'guides/adding-a-connector']);
+      expect(slugs).toEqual([
+        '',
+        'getting-started',
+        'architecture',
+        'self-hosting',
+        'guides/adding-a-connector',
+        'build-lessons',
+      ]);
     });
 
     it('never emits a decision record or build notes as a page', () => {
@@ -179,6 +186,61 @@ describe('the docs route', () => {
       } finally {
         setRepoIsPublicForTests(undefined);
       }
+    });
+  });
+
+  describe('the launch-walk drift fixes (D2, D3, D4-docs, D5)', () => {
+    it('renders build-lessons on the site (D2: it was missing from the allowlist)', async () => {
+      const lessons = await renderDocsPage(['build-lessons']);
+      expect(lessons).toContain('Build lessons that outlast the build diary');
+      const entry = DOCS_SIDEBAR
+        .flatMap((section) => section.entries)
+        .find((entry) => entry.title === 'Build lessons');
+      expect(entry?.onSite).toBe(true);
+      expect(entry?.href).toBe('/docs/build-lessons');
+    });
+
+    it('renders no HTML comment as content on any page (D3)', async () => {
+      for (const page of DOCS_PAGES) {
+        const pageHtml = await renderDocsPage(page.slug);
+        expect(pageHtml).not.toContain('<!--');
+      }
+      // The exact comment the launch walk caught, never again visible.
+      const gettingStarted = await renderDocsPage(['getting-started']);
+      expect(gettingStarted).not.toContain('TODO(open-source)');
+    });
+
+    it('renders doc prose apostrophes curly (D4: Q-10)', async () => {
+      // The four phrases the launch walk named, exactly as the docs write
+      // them — curly in the rendered HTML, never straight.
+      const gettingStarted = await renderDocsPage(['getting-started']);
+      expect(gettingStarted).toContain('won’t need an account');
+      expect(gettingStarted).toContain('project’s Neon integration');
+      expect(gettingStarted).toContain('Ami’s drafts');
+      expect(gettingStarted).toContain('don’t need your Postgres');
+      expect(gettingStarted).not.toContain('won\'t need an account');
+      expect(gettingStarted).not.toContain('project\'s Neon integration');
+    });
+
+    it('makes every scrollable region keyboard focusable (D5: scrollable-region-focusable)', async () => {
+      for (const page of DOCS_PAGES) {
+        const pageHtml = await renderDocsPage(page.slug);
+        const pres = page.blocks.filter((b) => b.kind === 'code').length;
+        const tables = page.blocks.filter((b) => b.kind === 'table').length;
+        const focusable = pageHtml.match(/tabindex="0"/g)?.length ?? 0;
+        expect(focusable, page.repoPath).toBe(pres + tables);
+      }
+    });
+
+    it('gives in-prose links an affordance beyond color (D5: link-in-text-block)', async () => {
+      const pageHtml = await renderDocsPage(['getting-started']);
+      expect(pageHtml).toContain('class="docs-link"');
+      // The rule lives in site.css, read as text like the wordmark test does:
+      // a dotted underline separates the link from the sentence around it.
+      const css = readFileSync(path.join(process.cwd(), 'src/app/(site)/site.css'), 'utf8');
+      const linkRule = css.match(/\.docs-link \{[^}]*\}/);
+      expect(linkRule).toBeTruthy();
+      expect(linkRule![0]).toContain('text-decoration: underline dotted');
     });
   });
 });

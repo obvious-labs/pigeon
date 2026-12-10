@@ -18,6 +18,12 @@ export const DOCS_URL = '/docs';
 export const SELF_HOSTING_URL = '/docs/self-hosting';
 
 /**
+ * The AGPL-3.0 license text on gnu.org — canonical and readable while the
+ * repository itself is private, so the license link is never gated.
+ */
+export const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.txt';
+
+/**
  * True when href points into the Pigeon repository on GitHub (including
  * the docs' "Edit on GitHub" base, which is a GITHUB_URL/blob/main path).
  */

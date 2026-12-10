@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -115,5 +115,32 @@ describe('SiteFooter GitHub link', () => {
       const publicHtml = await renderFooter({ variant });
       expect(publicHtml).toContain('https://github.com/obvious-labs/pigeon');
     }
+  });
+});
+
+describe('SiteFooter license fact (launch-walk D1)', () => {
+  beforeEach(() => {
+    stubDb(() => Promise.resolve([{ '1': 1 }]));
+  });
+  afterEach(() => {
+    setRepoIsPublicForTests(undefined);
+  });
+
+  it('names AGPL-3.0, links the canonical license text, and states inbound = outbound', async () => {
+    // The launch walk found no license mention anywhere on the home page.
+    // The words match the README's License section and decision 0024.
+    const html = await renderFooter({ variant: 'home' });
+    expect(html).toContain('Licensed AGPL-3.0. Contributions are inbound = outbound.');
+    expect(html).toMatch(
+      /<a href="https:\/\/www\.gnu\.org\/licenses\/agpl-3\.0\.txt">AGPL-3\.0<\/a>/,
+    );
+  });
+
+  it('links the license text even while the repository is private', async () => {
+    // gnu.org is canonical and always readable: the license link is not a
+    // repository link and is never gated.
+    setRepoIsPublicForTests(undefined);
+    const html = await renderFooter({ variant: 'home' });
+    expect(html).toContain('https://www.gnu.org/licenses/agpl-3.0.txt');
   });
 });
