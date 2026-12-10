@@ -1,11 +1,11 @@
 import { GITHUB_API_BASE, githubApiHeaders } from '../github/app-auth';
 import { listAppInstallations, mintInstallationToken } from '../github/real';
-import { FEEDBACK_ISSUE_REPO, feedbackIssueBody } from './message';
+import { feedbackIssueBody } from './message';
 import type { FeedbackDeliveryNote, FeedbackIssueResult } from './types';
 
 /**
- * The real GitHub half of the feedback delivery: one issue per note on
- * obvious-labs/pigeon, authenticated as the workspace's GitHub App
+ * The real GitHub half of the feedback delivery: one issue per note on the
+ * repo FEEDBACK_ISSUE_REPO names, authenticated as the workspace's GitHub App
  * (woc_feedbackDeliv1). No SDK — the App token flow is two calls, both of
  * them `integrations/github`'s (the installation list and the token mint,
  * each behind a deadline), and the transport is injectable so tests run
@@ -23,6 +23,9 @@ export interface GithubIssueCreatorOptions {
   appId?: string;
   /** The App's PEM private key, possibly with escaped newlines. */
   privateKey?: string;
+  /** The `owner/repo` the issues land on (FEEDBACK_ISSUE_REPO). Unset, the
+   * issue is skipped — the destination is never guessed (todo_UrUPmVH0). */
+  repo?: string;
   /** Injectable transport; defaults to the global fetch. */
   fetchImpl?: typeof fetch;
 }
@@ -51,8 +54,19 @@ export function createGithubFeedbackIssueCreator(
   options: GithubIssueCreatorOptions = {},
 ): (note: FeedbackDeliveryNote) => Promise<FeedbackIssueResult> {
   const { appId, privateKey, fetchImpl = fetch } = options;
+  const repo = options.repo;
 
   return async (note: FeedbackDeliveryNote): Promise<FeedbackIssueResult> => {
+    if (repo === undefined || repo === '') {
+      // No destination repo in this environment: the issue is skipped, not
+      // failed. Delivery is off until FEEDBACK_ISSUE_REPO names a repo —
+      // public code must never guess where user feedback lands.
+      console.log(
+        '[feedback-delivery] FEEDBACK_ISSUE_REPO is unset; the GitHub issue was skipped.',
+      );
+      return { ok: false, reason: 'The feedback issue repo is not configured.', skipped: true };
+    }
+    const repoOwner = repo.split('/', 1)[0];
     if (appId === undefined || appId === '' || privateKey === undefined || privateKey === '') {
       // No App credentials in this environment: the issue is skipped, not failed.
       console.log(
@@ -66,7 +80,7 @@ export function createGithubFeedbackIssueCreator(
       const config = { appId, privateKey };
       const installations = await listAppInstallations(config, { fetchImpl });
       const installation =
-        installations.find((entry) => entry.account?.login === 'obvious-labs') ?? installations[0];
+        installations.find((entry) => entry.account?.login === repoOwner) ?? installations[0];
       if (!installation) {
         return { ok: false, reason: 'The GitHub App has no installation to mint a token from.' };
       }
@@ -86,7 +100,7 @@ export function createGithubFeedbackIssueCreator(
       const marker = `feedback-note:${note.noteId}`;
       const search = await getJson<SearchResponse>(
         fetchImpl,
-        `${GITHUB_API_BASE}/search/issues?q=${encodeURIComponent(`repo:${FEEDBACK_ISSUE_REPO} "${marker}" in:body`)}`,
+        `${GITHUB_API_BASE}/search/issues?q=${encodeURIComponent(`repo:${repo} "${marker}" in:body`)}`,
         token,
       );
       if (search.status === 200 && (search.data?.total_count ?? 0) > 0) {
@@ -99,12 +113,12 @@ export function createGithubFeedbackIssueCreator(
       // The 'feedback' label goes on only when the repo has one.
       const label = await getJson<unknown>(
         fetchImpl,
-        `${GITHUB_API_BASE}/repos/${FEEDBACK_ISSUE_REPO}/labels/feedback`,
+        `${GITHUB_API_BASE}/repos/${repo}/labels/feedback`,
         token,
       );
       const labels = label.status === 200 ? ['feedback'] : undefined;
 
-      const response = await fetchImpl(`${GITHUB_API_BASE}/repos/${FEEDBACK_ISSUE_REPO}/issues`, {
+      const response = await fetchImpl(`${GITHUB_API_BASE}/repos/${repo}/issues`, {
         method: 'POST',
         headers: {
           ...githubApiHeaders(token),
