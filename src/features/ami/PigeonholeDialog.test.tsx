@@ -29,7 +29,7 @@ function holeWith(autonomyValue: string): PigeonholeRowView {
     id: 'hole-1',
     name: 'Needs a human',
     description: 'Contracts, legal questions, or anyone upset twice.',
-    marker: 'gray',
+    marker: 'bug',
     goesTo: 'Unassigned',
     autonomy: 'Never Ami',
     goesToValue: null,
@@ -38,7 +38,7 @@ function holeWith(autonomyValue: string): PigeonholeRowView {
 }
 
 const noop = () => {};
-const noopAction = async () => ({ ok: true as const });
+const noopAction = async () => ({ ok: true as const, data: null });
 
 describe('the edit dialog on a reserved hole (A-11)', () => {
   it('a reserved hole shows its chip word and no segmented control', () => {
