@@ -501,6 +501,121 @@ describe('Ami obeys its controls from the next message (T6 regressions)', () => 
     expect(stats.firstReplyMinutes).toBe(2);
   });
 
+  it('AL-5: an approved send counts under drafted, not answered-alone', async () => {
+    // The counting half of AL-5: an approved send is a person's answer
+    // Ami wrote — its message row carries approvedByUserId, so the
+    // answered-alone count skips it and the drafted count holds it.
+    const nellId = must(
+      (
+        await db
+          .insert(customer)
+          .values({
+            id: 'cus-nell-al5',
+            organizationId: orgId,
+            name: 'Nell Abara',
+            email: 'nell-al5@fieldnote.example',
+          })
+          .returning()
+      )[0],
+      'customer',
+    ).id;
+    const convRows = await db
+      .insert(conversation)
+      .values({
+        id: 'cnv-al5',
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        customerId: nellId,
+        subject: 'Approved send',
+        createdAt: new Date('2026-12-08T09:00:00Z'),
+      })
+      .returning();
+    const convId = must(convRows[0], 'conversation').id;
+    await db.insert(amiDraft).values({
+      id: 'draft-al5',
+      conversationId: convId,
+      body: 'The approved draft.',
+      status: 'sent',
+      senderType: 'ami',
+      approvedById: wrenId,
+      sentAt: new Date('2026-12-08T09:02:00Z'),
+      createdAt: new Date('2026-12-08T09:01:00Z'),
+    });
+    await db.insert(message).values({
+      id: 'msg-al5',
+      conversationId: convId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'gmail',
+      body: 'Sent after Wren approved.',
+      sentByType: 'ami',
+      approvedByUserId: wrenId,
+      createdAt: new Date('2026-12-08T09:02:00Z'),
+    });
+
+    const stats = await getAmiDayStats(db, orgId, new Date('2026-12-09T12:00:00Z'));
+    expect(stats.answeredAlone).toBe(0);
+    expect(stats.drafted).toBe(1);
+  });
+
+  it('A-13: a holding line does not count as answered alone', async () => {
+    // The Ami page's "answered alone" must not read Ami's handoff holding
+    // line as an answer: the line promises a person, so a day of holding
+    // replies is a day of owed replies, not answered conversations. The
+    // writer stamps the message and the handoff with two separate
+    // new Date() calls (visitor.ts fileHoldingReply), so the pairing is
+    // by the handoff's stored copy, with the timestamps differing here.
+    const nellId = must(
+      (
+        await db
+          .insert(customer)
+          .values({
+            id: 'cus-nell-holding',
+            organizationId: orgId,
+            name: 'Nell Abara',
+            email: 'nell-holding@fieldnote.example',
+          })
+          .returning()
+      )[0],
+      'customer',
+    ).id;
+    const convRows = await db
+      .insert(conversation)
+      .values({
+        id: 'cnv-holding-stat',
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        customerId: nellId,
+        subject: 'Holding only',
+        createdAt: new Date('2026-12-08T09:00:00Z'),
+      })
+      .returning();
+    const convId = must(convRows[0], 'conversation').id;
+    const holdingBody = 'Of course — I have passed this to the team.';
+    await db.insert(message).values({
+      id: 'msg-holding-stat',
+      conversationId: convId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: holdingBody,
+      sentByType: 'ami',
+      createdAt: new Date('2026-12-08T09:02:00Z'),
+    });
+    await db.insert(handoff).values({
+      id: 'hnd-holding-stat',
+      conversationId: convId,
+      organizationId: orgId,
+      theRule: 'Ami promised a person would follow up; a person owes the reply.',
+      theFacts: 'The subject.',
+      holdingReplySentAt: new Date('2026-12-08T09:02:00.250Z'),
+      holdingReplyBody: holdingBody,
+    });
+
+    const stats = await getAmiDayStats(db, orgId, new Date('2026-12-09T12:00:00Z'));
+    expect(stats.answeredAlone).toBe(0);
+  });
+
   it('W-41: later bookkeeping does not drag the stats to a zero day', async () => {
     // Ami worked on the 8th; on the 9th a person added a rule. The
     // checker's zeros came from the anchor following that bookkeeping.

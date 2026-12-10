@@ -16,6 +16,10 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
     requireWritableSeat: vi.fn(),
   };
 });
+// The refusal tests run against a stub context; the hole lookup reads the
+// workspace's rows, which the stub db cannot serve — the test hands the
+// action an empty hole list (the missing-pigeonhole case) directly.
+vi.mock('@/core/ami/data', () => ({ listPigeonholesWithOwners: vi.fn(async () => []) }));
 
 import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import {
@@ -55,4 +59,28 @@ describe('every Ami settings action refuses a locked-out seat (OD10-01)', () => 
       expect(requireWritableSeat).toHaveBeenCalledWith(context);
     });
   }
+});
+
+describe('setAutonomyAction refuses with words, never a raw throw (A-15, Q-4)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireWorkspaceContext).mockResolvedValue(context);
+    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+  });
+
+  it('answers a malformed autonomy level with the refusal words', async () => {
+    const result = await setAutonomyAction('hole-1', 'send_it_all');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('not one of the choices');
+    }
+  });
+
+  it('answers a missing pigeonhole with the refusal words', async () => {
+    const result = await setAutonomyAction('hole-gone', 'draft_only');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('pigeonhole is gone');
+    }
+  });
 });

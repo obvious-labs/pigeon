@@ -182,7 +182,68 @@ describe('toDraftCardView across the answer states', () => {
       body: 'Sorry about the double charge.',
       refundOffer: 'Also refund $58.00 in Stripe when this sends',
       approveChecked: false,
+      draftOnly: false,
     });
+  });
+
+  it('marks an Ami draft in a Draft only hole so the card drops the approve act (AL-1)', () => {
+    const view = toDraftCardView(
+      answerDetail({
+        pigeonhole: {
+          id: 'hole-billing',
+          name: 'Billing',
+          color: 'blue',
+          autonomy: 'draft_only',
+          confidenceThreshold: 60,
+        },
+        draft: {
+          id: 'dft-1',
+          body: 'Sorry about the double charge.',
+          status: 'draft',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundChargeId: null,
+          refundApproved: false,
+          undoDeadline: null,
+          failureMessage: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('ready');
+    expect(view).toMatchObject({ draftOnly: true });
+  });
+
+  it('does not mark a person-authored draft in a Draft only hole as draft-only (AL-1)', () => {
+    // The person's own reply may send from a Draft only hole — the lock is
+    // on Ami-authored sends, not on the person's.
+    const view = toDraftCardView(
+      answerDetail({
+        pigeonhole: {
+          id: 'hole-billing',
+          name: 'Billing',
+          color: 'blue',
+          autonomy: 'draft_only',
+          confidenceThreshold: 60,
+        },
+        draft: {
+          id: 'dft-1',
+          body: 'Sorry about the double charge.',
+          status: 'draft',
+          senderType: 'user',
+          refundAmountCents: null,
+          refundChargeId: null,
+          refundApproved: false,
+          undoDeadline: null,
+          failureMessage: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('ready');
+    expect(view).toMatchObject({ draftOnly: false });
   });
 
   it('maps a pending send to the sent/undo banner with the seconds left (W-24)', () => {

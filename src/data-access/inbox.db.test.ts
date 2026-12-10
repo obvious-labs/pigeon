@@ -23,7 +23,7 @@ import {
   undoDraftSend,
   assignConversation,
 } from './inbox';
-import { findConversationRows } from './queue';
+import { countQueueRows, findConversationRows } from './queue';
 import {
   buildActivityLogEntry,
   buildConversation,
@@ -40,6 +40,7 @@ import {
   amiDraft,
   conversation,
   customer,
+  handoff,
   member,
   message,
   organization,
@@ -173,6 +174,59 @@ describe('inbox data access (seeded PGlite)', () => {
       expect(await countQueue(db, orgId, holeId)).toBe(0);
       const log = await listActivity(db, orgId, row.id);
       expect(log.some((e) => e.action === 'snoozed')).toBe(true);
+    });
+
+    it('a holding-line conversation still shows under Needs you (A-13, W-14)', async () => {
+      // Talk-to-a-person hands off with Ami's holding reply. That line
+      // promises a person, so the conversation must not read as answered:
+      // with no other outgoing message it stays in the needs_you filter.
+      const conv = await seedConversation();
+      // The live writer (visitor.ts fileHoldingReply) stores the same copy
+      // in the message and the handoff, but stamps them with two separate
+      // new Date() calls — so the test's timestamps deliberately differ:
+      // the body is the pairing identity, not the clock.
+      const holdingBody = 'Of course — I have passed this to the team.';
+      await db.insert(handoff).values({
+        id: 'hnd-holding',
+        conversationId: conv.id,
+        organizationId: orgId,
+        theRule: 'Billing escalations go to a person.',
+        theFacts: 'The facts.',
+        holdingReplySentAt: new Date('2026-12-08T10:05:00.250Z'),
+        holdingReplyBody: holdingBody,
+      });
+      await db.insert(message).values([
+        buildMessage({
+          organizationId: orgId,
+          conversationId: conv.id,
+          channel: 'chat',
+          direction: 'incoming',
+          createdAt: new Date('2026-12-08T10:00:00Z'),
+        }),
+        buildMessage({
+          organizationId: orgId,
+          conversationId: conv.id,
+          channel: 'chat',
+          direction: 'outgoing',
+          sentByType: 'ami',
+          body: holdingBody,
+          createdAt: new Date('2026-12-08T10:05:00Z'),
+        }),
+      ]);
+
+      expect(await countQueueRows(db, { organizationId: orgId, filter: 'needs_you' })).toBe(1);
+      // A real person or Ami answer after the holding line moves it out.
+      await db.insert(message).values(
+        buildMessage({
+          organizationId: orgId,
+          conversationId: conv.id,
+          channel: 'chat',
+          direction: 'outgoing',
+          sentByType: 'user',
+          createdAt: new Date('2026-12-08T10:06:00Z'),
+        }),
+      );
+      expect(await countQueueRows(db, { organizationId: orgId, filter: 'needs_you' })).toBe(0);
     });
 
     it('never crosses workspaces, even for the same pigeonhole id', async () => {
