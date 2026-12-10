@@ -5711,26 +5711,23 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "*"
-            },
-            {
-              "kind": "text",
               "text": "A JSX comment only works ",
-              "italic": true
+              "bold": true
             },
             {
               "kind": "text",
-              "text": "inside"
+              "text": "inside",
+              "bold": true,
+              "italic": true
             },
             {
               "kind": "text",
               "text": " JSX (todo_HOnD9Evg).",
-              "italic": true
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " Above the root element the braces parse as an object literal followed by a second expression (\"Expected ",
-              "italic": true
+              "text": " Above the root element the braces parse as an object literal followed by a second expression (\"Expected "
             },
             {
               "kind": "code",
@@ -5738,8 +5735,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " or ",
-              "italic": true
+              "text": " or "
             },
             {
               "kind": "code",
@@ -5747,8 +5743,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " but found ",
-              "italic": true
+              "text": " but found "
             },
             {
               "kind": "code",
@@ -5756,8 +5751,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "\"); a comment that explains a whole element belongs above ",
-              "italic": true
+              "text": "\"); a comment that explains a whole element belongs above "
             },
             {
               "kind": "code",
@@ -5765,8 +5759,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " as plain ",
-              "italic": true
+              "text": " as plain "
             },
             {
               "kind": "code",
@@ -5774,39 +5767,31 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " lines, and `{/",
-              "italic": true
-            },
-            {
-              "kind": "text",
-              "text": " … "
-            },
-            {
-              "kind": "text",
-              "text": "/}",
-              "italic": true
+              "text": " lines, and "
             },
             {
               "kind": "code",
+              "text": "{/* … */}"
+            },
+            {
+              "kind": "text",
               "text": " belongs between children. The same trap in reverse: a raw "
             },
             {
-              "kind": "text",
-              "text": "//",
-              "italic": true
+              "kind": "code",
+              "text": "//"
             },
             {
-              "kind": "code",
+              "kind": "text",
               "text": " line inside JSX needs conversion to "
             },
             {
-              "kind": "text",
-              "text": "{/",
-              "italic": true
+              "kind": "code",
+              "text": "{/* … */}"
             },
             {
               "kind": "text",
-              "text": " … */}` when moved across the root."
+              "text": " when moved across the root."
             }
           ],
           [

@@ -36,12 +36,18 @@ function slugify(text: string): string {
 
 /** Inline markdown to plain text (code spans, links, emphasis flattened). */
 export function inlineText(text: string): string {
+  // Park code spans first: emphasis replaces must never scan the asterisks
+  // inside a code span's content (DOC-3). Parked content is restored verbatim
+  // before the typographic pass.
+  const codes: string[] = [];
+  const flat = text
+    .replace(/`([^`]+)`/g, (_match, body: string) => `\u0000${codes.push(body) - 1}\u0000`)
+    .replace(/\[([^\]]*)\]\(([^)]+)\)/g, '$1')
+    .replace(/\*\*((?:[^*]|\*(?!\*))+)\*\*/g, '$1')
+    .replace(/\*((?:`[^`]*`|[^*`])+)\*/g, '$1')
+    .replace(/`/g, '');
   return typographic(
-    text
-      .replace(/\[([^\]]*)\]\(([^)]+)\)/g, '$1')
-      .replace(/\*\*([^*]+)\*\*/g, '$1')
-      .replace(/\*([^*]+)\*/g, '$1')
-      .replace(/`/g, ''),
+    flat.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => codes[Number(index)]!),
   );
 }
 
@@ -84,13 +90,15 @@ type Emphasis = { bold?: boolean; italic?: boolean };
 /**
  * Inline markers, tried in this order at each position: links first (a label
  * may hold code ticks), then code, then bold before italic (so `**` never
- * parses as two italics).
+ * parses as two italics). A bold body may hold lone asterisks — a nested
+ * `*italic*` run — but never another `**`, so two separate bold runs in one
+ * line never pair across the gap between them.
  */
 const MARKER_PATTERNS: Array<{ re: RegExp; kind: 'link' | 'code' | 'bold' | 'italic' }> = [
   { re: /\[([^\]]+)\]\(([^)]+)\)/y, kind: 'link' },
   { re: /`([^`]+)`/y, kind: 'code' },
-  { re: /\*\*([^*]+)\*\*/y, kind: 'bold' },
-  { re: /\*([^*]+)\*/y, kind: 'italic' },
+  { re: /\*\*((?:[^*]|\*(?!\*))+)\*\*/y, kind: 'bold' },
+  { re: /\*((?:`[^`]*`|[^*`])+)\*/y, kind: 'italic' },
 ];
 
 type MarkerMatch =
@@ -117,10 +125,13 @@ export function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
 }
 
 /**
- * Left-to-right inline pass. Bold and italic bodies recurse, so a code span
- * nested inside emphasis parses into a chip instead of rendering literal
- * backticks (task todo_0YGxRgo0, defect D1); the code span carries the
- * emphasis's bold so a chip inside a bold lead-in stays strong.
+ * Left-to-right inline pass. Bold and italic bodies recurse, so code spans
+ * nested inside emphasis parse into a chip instead of rendering literal
+ * backticks (task todo_0YGxRgo0, defect D1), and a bold body containing a
+ * nested `*italic*` run parses into nested spans instead of leaking its
+ * markers and mis-pairing as italic (task todo_JpOdykbn, defect D3); a code
+ * span inside emphasis carries the emphasis's bold so a chip inside a bold
+ * lead-in stays strong.
  */
 function parseInline(text: string, fileDir: string, emphasis: Emphasis): InlineSpan[] {
   const spans: InlineSpan[] = [];
