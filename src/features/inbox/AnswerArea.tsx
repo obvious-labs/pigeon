@@ -15,6 +15,7 @@ import { AmiWaiting } from '@design/patterns/inbox/ami-waiting/AmiWaiting';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
 import { Button } from '@design/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
+import { SESSION_ENDED } from '@/core/shared/error-words';
 import type { DraftCardView, EvidenceView, LoopInView } from './view';
 import type { HumanReplyView } from './view';
 import {
@@ -90,6 +91,10 @@ export function AnswerArea({
   const [modelDown, setModelDown] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const router = useRouter();
+  // A composer send that threw (a session that ended mid-compose): the
+  // notice's words come from SESSION_ENDED, and the draft stays in the
+  // field because the composer never unmounts on failure.
+  const [sendNotice, setSendNotice] = useState(false);
   const editBodyRef = useRef<HTMLTextAreaElement>(null);
   const composerId = `pg-composer-${conversationId}`;
 
@@ -151,6 +156,7 @@ export function AnswerArea({
       if (outcome === 'ok') {
         setConflict(false);
         setModelDown(false);
+        setSendNotice(false);
         setEditing(false);
         setComposerOpen(false);
       }
@@ -228,7 +234,22 @@ export function AnswerArea({
         const field = document.getElementById(composerId) as HTMLTextAreaElement | null;
         const body = field?.value.trim() ?? '';
         if (!body) return 'not_found';
-        return sendReplyAction({ conversationId, body });
+        try {
+          return await sendReplyAction({ conversationId, body });
+        } catch (error) {
+          // A session that ends mid-compose throws here (woc_er6): say the
+          // pattern's three parts and keep the draft in the field. A
+          // framework redirect is not a failure — rethrow it so the
+          // router still navigates.
+          const digest =
+            typeof error === 'object' && error !== null && 'digest' in error
+              ? String((error as { digest: unknown }).digest)
+              : '';
+          if (digest.startsWith('NEXT_REDIRECT')) throw error;
+          console.warn('composer send failed.', error);
+          setSendNotice(true);
+          return 'not_found';
+        }
       });
     };
   }
@@ -318,6 +339,15 @@ export function AnswerArea({
       {/* While Ami works on the ask and nothing of the answer has arrived,
           the waiting card shows the progress in the draft's place. */}
       {asking && !card ? <AmiWaiting /> : null}
+
+      {sendNotice ? (
+        <p className="pg-notice" role="alert" data-testid="session-notice">
+          <b>{SESSION_ENDED.title}</b> {SESSION_ENDED.words}{' '}
+          <a href="/sign-in" className="pg-notice-link">
+            {SESSION_ENDED.action}
+          </a>
+        </p>
+      ) : null}
 
       {card && (card.kind === 'ready' || card.kind === 'failed') ? (
         <div data-testid="draft-card">

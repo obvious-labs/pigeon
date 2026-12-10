@@ -25,15 +25,16 @@ import {
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
 import { buildConnectorsView } from '@/core/connectors/view';
+import { connectIncompleteWords } from '@/core/shared/error-words';
 import { getEnv } from '@/env';
 
 export const metadata: Metadata = { title: 'Connectors' };
 
 /** The copy for the callback routes' one-word result flags. */
 const CONNECT_FLAGS: Record<string, string> = {
-  'slack-failed': 'Slack could not be connected just now. Try again from its card.',
-  'github-failed': 'GitHub could not be connected just now. Try again from its card.',
-  'notion-failed': 'Notion could not be connected just now. Try again from its card.',
+  'slack-failed': connectIncompleteWords('Slack'),
+  'github-failed': connectIncompleteWords('GitHub'),
+  'notion-failed': connectIncompleteWords('Notion'),
 };
 
 /**

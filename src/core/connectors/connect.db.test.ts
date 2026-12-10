@@ -181,7 +181,8 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     expect(result).toEqual({
       ok: false,
       code: 'state_workspace_mismatch',
-      reason: 'That connection was started in a different workspace. Try again.',
+      reason:
+        'That connection was started in a different workspace. Nothing was connected. Start the connection from this workspace.',
     });
     expect(await connectorRow(db, organizationId)).toBeNull();
   });

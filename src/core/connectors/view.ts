@@ -128,6 +128,26 @@ function connectedMetaLine(row: ConnectorRowInput): string | null {
   return `Connected ${formatConnectedAt(row.createdAt)} by ${name}.`;
 }
 
+/**
+ * The Needs-attention card's scope line (W-59, woc_er6): what happened,
+ * the honest cost — nothing has been read since the last sync — and the
+ * stop time so "revoked" has a when. The last sync is the last moment
+ * reading worked, which is the stop time a revoked connector can name
+ * without a new column.
+ */
+function needsAttentionScopeLine(row: ConnectorRowInput, _now: Date): string {
+  const where =
+    row.kind === 'chat_widget'
+      ? 'the widget'
+      : (CONNECTOR_NAMES[row.kind as ConnectorKind] ?? row.kind);
+  // The last sync is the last moment reading worked — the stop time a
+  // revoked connector can name without a new column.
+  const stopped = row.lastSyncedAt
+    ? `Nothing has been read since ${formatConnectedAt(row.lastSyncedAt)}.`
+    : 'Nothing has been read through this connection.';
+  return `Access was revoked in ${where}. ${stopped} Connect ${where} again on this card.`;
+}
+
 function stateFor(row: ConnectorRowInput): ConnectorCardState {
   if (row.state === 'connected') return 'connected';
   if (row.state === 'needs_attention') return 'needs_attention';
@@ -154,7 +174,9 @@ function cardFor(
     scopeLine:
       row.state === 'connected'
         ? connectedScopeLine(row, widgetSiteCount, channelNames.length, now)
-        : null,
+        : row.state === 'needs_attention'
+          ? needsAttentionScopeLine(row, now)
+          : null,
     connectedMeta: connectedMetaLine(row),
     channelNames: kind === 'slack' ? channelNames : [],
     widgetKey: isWidget ? widgetKey : null,

@@ -136,5 +136,25 @@ describe('sortRecentMail (the W-8 read)', () => {
     expect(read.tallies).toEqual([
       { pigeonholeId: 'hole-1', pigeonholeName: 'Bug', count: read.sorted },
     ]);
+    // The deadline is a budget, not an error (woc_er6): the read succeeds
+    // with what finished, and flags the stop so step 2 can say so with an
+    // honest total.
+    expect(read.stoppedEarly).toBe(true);
+    expect(read.mailboxTotal).toBe(20);
+  });
+
+  it('omits the stopped-early flag on a read that finishes the mailbox', async () => {
+    const read = await sortRecentMail(
+      Array.from({ length: 4 }, (_, i) => message(`t${i}`)),
+      {
+        sort: async () => ({ pigeonholeId: 'hole-1', confidence: 90 }),
+      },
+      () => 'Bug',
+      50,
+      { deadlineMs: 5_000, concurrency: 4 },
+    );
+    expect(read.sorted).toBe(4);
+    expect(read.stoppedEarly).toBeUndefined();
+    expect(read.mailboxTotal).toBeUndefined();
   });
 });
