@@ -175,6 +175,13 @@ function connectedScopeLine(
     if (synced) return `${synced} / ${scopes ?? 'read only'}`;
     return head;
   }
+  if (row.kind === 'stripe') {
+    // D-1 (OD-15): the real account's name (the adapter proved it off
+    // GET /v1/account) leads the line, and test mode is always named
+    // (W-54: test mode only, ever).
+    if (account && scopes) return `${account} / test mode / ${scopes}`;
+    return account ?? scopes;
+  }
   if (account && scopes) return `${account} / ${scopes}`;
   return account ?? scopes;
 }

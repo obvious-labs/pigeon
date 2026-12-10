@@ -16,6 +16,10 @@ export const STRIPE_SECRET_KEY_COPY =
 export const STRIPE_BAD_KEY_COPY =
   'Pigeon could not read that key. A restricted test key starts with rk_test_.';
 
+/** The sentence when the key cannot read the account (no Accounts read scope, decision D-1). */
+export const STRIPE_MISSING_PERMISSION_COPY =
+  'That key cannot read the Stripe account. Enable the Accounts read permission on the key, then connect again.';
+
 const LIVE_PREFIXES = ['sk_live_', 'pk_live_', 'rk_live_'];
 const SECRET_TEST_PREFIXES = ['sk_test_'];
 
