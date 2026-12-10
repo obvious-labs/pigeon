@@ -58,7 +58,9 @@ export function StepInbox(props: StepInboxProps) {
         if (cancelled) return;
         if (result.ok) {
           setPreview(
-            result.messages.length ? { phase: 'ready', rows: result.messages } : { phase: 'empty' },
+            result.data.messages.length
+              ? { phase: 'ready', rows: result.data.messages }
+              : { phase: 'empty' },
           );
         } else {
           setPreview({ phase: 'failed' });

@@ -8,6 +8,7 @@ import { recordActivity } from '@/data-access/ami';
 import {
   countHouseRules,
   deleteHouseRule,
+  getPigeonholeAutonomy,
   insertHouseRule,
   insertPigeonhole,
   listMemberNames,
@@ -317,8 +318,17 @@ export async function setPigeonholeAutonomy(
   }
   // The autonomy change and its log line commit together or not at all.
   await db.transaction(async (tx) => {
+    // A level that actually moves marks the hole tuned (CK-2 retest, Dec
+    // 2026): the setup release never rewrites a tuned hole, even when the
+    // team later returns it to its starting level. Re-saving the level it
+    // already carries is not a tuning.
+    const current = await getPigeonholeAutonomy(tx, {
+      organizationId: input.organizationId,
+      pigeonholeId: input.pigeonholeId,
+    });
     await updatePigeonhole(tx, input.organizationId, input.pigeonholeId, {
       autonomy: input.level,
+      ...(current === null || current !== input.level ? { tuned: true } : {}),
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,
@@ -369,13 +379,25 @@ export async function editPigeonhole(
   const autonomy = isReservedAutonomy(input.autonomy) ? undefined : input.autonomy;
   // The edit and its log line commit together or not at all.
   await db.transaction(async (tx) => {
+    // The Edit dialog submits the level on every save (CK-2 retest, Dec
+    // 2026): mark the hole tuned only when the level actually moves, the
+    // same rule the autonomy pills follow.
+    const current = await getPigeonholeAutonomy(tx, {
+      organizationId: input.organizationId,
+      pigeonholeId: input.pigeonholeId,
+    });
     await updatePigeonhole(tx, input.organizationId, input.pigeonholeId, {
       name,
       nameKey,
       description: input.description.trim(),
       ownerId,
       goesTo,
-      ...(autonomy === undefined ? {} : { autonomy }),
+      ...(autonomy === undefined
+        ? {}
+        : {
+            autonomy,
+            ...(current === null || current !== autonomy ? { tuned: true } : {}),
+          }),
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,

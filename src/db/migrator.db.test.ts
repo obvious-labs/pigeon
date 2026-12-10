@@ -73,7 +73,10 @@ describe('applyMigrations', () => {
     // than the branch row), leaving the tables missing — the outage.
     await db.execute(sql`select id from demo_connector`);
     await db.execute(sql`select id from demo_event`);
-  });
+    // Each of these boots a fresh PGlite and applies real migrations; the
+    // 5s default is marginal even on a green main (8.6s file in CI) and
+    // times out under shard contention, so give the boots room.
+  }, 20_000);
 
   it('records ledger rows drizzle-kit reads, keeping the branch row intact', async () => {
     const db = await rawDb();
@@ -92,7 +95,7 @@ describe('applyMigrations', () => {
       'main-0021-hash',
     ]);
     expect(rows[1]?.createdAt).toBe('1796856332727');
-  });
+  }, 20_000);
 
   it('applies nothing on the second run', async () => {
     const db = await rawDb();
@@ -102,5 +105,5 @@ describe('applyMigrations', () => {
 
     expect(second).toEqual([]);
     expect(await ledgerRows(db)).toHaveLength(2);
-  });
+  }, 20_000);
 });
