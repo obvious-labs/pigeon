@@ -483,6 +483,52 @@ img {
     border: 0;
   }
 }
+
+/* The home page's one announcement bar: the sentence and its three
+destinations, in the flow between the header and the hero. It takes the violet
+wash so it reads as an aside rather than a section, the site's underline on the
+links, and the word band's slash between them. Nothing here is sticky: the phone
+menu is a fixed sheet above it (z-index 40), so the two never collide. */
+.site-announce {
+  background: var(--violet-wash);
+  border-bottom: var(--hairline) solid var(--violet-tint);
+}
+.site-announce-inner {
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  flex-wrap: wrap;
+  padding-top: var(--space-2h);
+  padding-bottom: var(--space-2h);
+  display: flex;
+}
+.site-announce-sentence {
+  color: var(--violet-text);
+  text-align: center;
+  font-size: var(--text-md-plus);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-meta);
+}
+.site-announce-links {
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  display: flex;
+}
+.site-announce-links a {
+  color: var(--violet-text);
+  padding: var(--space-1h) 0;
+  text-decoration: underline;
+}
+.site-announce-links a:hover {
+  color: var(--violet);
+}
+.site-announce-slash {
+  color: var(--violet);
+}
 .site-hero {
   padding: clamp(32px, 5vw, 72px) 0 clamp(56px, 7vw, 104px);
 }
