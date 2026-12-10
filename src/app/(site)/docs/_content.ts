@@ -1411,7 +1411,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " On the same armed environments, corrupt one workspace’s stored connector key so the real decryption-failure path marks it needs-attention — same machinery a genuinely revoked key trips:"
+            "text": " On the same armed environments, corrupt one workspace’s stored connector key so the real decryption-failure path marks it needs-attention; the same machinery a genuinely revoked key trips:"
           }
         ]
       },
@@ -1425,7 +1425,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Only the named workspace’s named connector row is touched (a preview shares the production database — aim carefully). The connector’s card flips to \"Needs attention\" with the standard revoked-access words; the switch is not undoable in place. "
+            "text": "Only the named workspace’s named connector row is touched (a preview shares the production database; aim carefully). The connector’s card flips to \"Needs attention\" with the standard revoked-access words; the switch is not undoable in place. "
           },
           {
             "kind": "text",
@@ -1442,7 +1442,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " id — find it in the database or in the sign-in session’s workspace context, not from the request of another workspace."
+            "text": " id: find it in the database or in the sign-in session’s workspace context, not from the request of another workspace."
           }
         ]
       },

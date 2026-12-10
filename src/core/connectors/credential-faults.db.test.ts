@@ -104,7 +104,7 @@ describe('the credential revoke fault switch over PGlite', () => {
     expect(credentials).toBeUndefined();
   });
 
-  it('reports the last arm for the route\'s GET and clears it on reset', async () => {
+  it("reports the last arm for the route's GET and clears it on reset", async () => {
     expect(connectorCredentialRevokeState()).toBeUndefined();
     await armConnectorCredentialRevoke(db, { organizationId: orgId, kind: 'stripe' });
     expect(connectorCredentialRevokeState()).toEqual({

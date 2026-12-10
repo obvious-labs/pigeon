@@ -23,13 +23,13 @@ dev-only route (`src/app/api/dev/fault/route.ts`, sandbox venues with
 `ALLOW_FAULT_SWITCHES=1` and preview deployments with
 `ALLOW_PREVIEW_FAULT_SWITCHES=1` — it 404s on production):
 
-| Body                                      | Effect                                                                                      |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `{"connector":"stripe","kind":"revoked"}` | The next Stripe connect flow fails with the fault and marks the card Needs-attention (W-59) |
-| `{"kind":"down"}`                         | The next gated email send fails (K-11)                                                      |
-| `{"target":"ami","kind":"down"}`          | Every gated Ami model call fails — the model is down (W-33, W-37)                           |
+| Body                                                                   | Effect                                                                                                                                               |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"connector":"stripe","kind":"revoked"}`                              | The next Stripe connect flow fails with the fault and marks the card Needs-attention (W-59)                                                          |
+| `{"kind":"down"}`                                                      | The next gated email send fails (K-11)                                                                                                               |
+| `{"target":"ami","kind":"down"}`                                       | Every gated Ami model call fails — the model is down (W-33, W-37)                                                                                    |
 | `{"target":"credential","connector":"stripe","organizationId":"<id>"}` | Corrupts that workspace's stored Stripe credential; the real decryption-failure path marks the card Needs-attention. Recovery: reconnect on the card |
-| `{"reset":true}`                          | Clears the switches (a corrupted credential is recovered by reconnecting, not by reset)     |
+| `{"reset":true}`                                                       | Clears the switches (a corrupted credential is recovered by reconnecting, not by reset)                                                              |
 
 The checker's W-59 walk (arm the fault, disconnect the card, reconnect into the
 fault) is preserved in the archived build notes (git tag

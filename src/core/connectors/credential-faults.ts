@@ -1,11 +1,11 @@
 import type { ConnectorKind } from '@/core/shared/enums';
-import {
-  getConnectorCredentials,
-  overwriteConnectorAccessToken,
-} from '@/data-access/connector-credentials';
 import type { AnyDb } from '@/data-access/types';
 
-import { readConnectorCredentials } from './credentials';
+import {
+  corruptConnectorAccessToken,
+  readConnectorCredentials,
+  readStoredConnectorCredential,
+} from './credentials';
 
 /**
  * The checker-facing credential fault (the preview-only revoke switch,
@@ -47,11 +47,9 @@ function globalStore(): { record?: RevokeRecord } {
 }
 
 /** Why an arm did not take: the row is missing, or not in `connected`. */
-export type ConnectorCredentialRevokeRefusal = 'missing_row' | 'not_connected';
-
 export type ConnectorCredentialRevokeOutcome =
   | { armed: true; record: RevokeRecord }
-  | { armed: false; reason: ConnectorCredentialRevokeRefusal | 'not_marked' };
+  | { armed: false; reason: 'missing_row' | 'not_connected' | 'not_marked' };
 
 /**
  * The corruption value: deliberately not `pgn1.` ciphertext, so
@@ -71,21 +69,21 @@ export async function armConnectorCredentialRevoke(
   db: AnyDb,
   input: { organizationId: string; kind: ConnectorKind },
 ): Promise<ConnectorCredentialRevokeOutcome> {
-  const row = await getConnectorCredentials(db, input);
+  const row = await readStoredConnectorCredential(db, input);
   if (!row) return { armed: false, reason: 'missing_row' };
   if (row.state !== 'connected') return { armed: false, reason: 'not_connected' };
 
-  await overwriteConnectorAccessToken(db, {
+  await corruptConnectorAccessToken(db, {
     organizationId: input.organizationId,
     kind: input.kind,
-    accessToken: corruptCiphertext(),
+    corruptedValue: corruptCiphertext(),
   });
 
   // The real machinery: this read fails decryption and marks the row
   // needs_attention (the graceful default — the error is not rethrown).
   await readConnectorCredentials(db, input);
 
-  const after = await getConnectorCredentials(db, input);
+  const after = await readStoredConnectorCredential(db, input);
   if (after?.state !== 'needs_attention') {
     return { armed: false, reason: 'not_marked' };
   }

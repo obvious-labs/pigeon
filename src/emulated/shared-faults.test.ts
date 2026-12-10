@@ -23,24 +23,44 @@ import {
 describe('the shared fault decision', () => {
   it('refuses while no flag is set — the default everywhere', () => {
     expect(
-      sharedFaultDecision({ appEnv: 'sandbox', allowFaultSwitches: false, allowPreviewFaultSwitches: false }),
+      sharedFaultDecision({
+        appEnv: 'sandbox',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: false,
+      }),
     ).toBe('refuse');
     expect(
-      sharedFaultDecision({ appEnv: 'preview', allowFaultSwitches: false, allowPreviewFaultSwitches: false }),
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: false,
+      }),
     ).toBe('refuse');
     expect(
-      sharedFaultDecision({ appEnv: 'production', allowFaultSwitches: false, allowPreviewFaultSwitches: false }),
+      sharedFaultDecision({
+        appEnv: 'production',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: false,
+      }),
     ).toBe('refuse');
   });
 
   it('allows the route in the sandbox with ALLOW_FAULT_SWITCHES set', () => {
     expect(
-      sharedFaultDecision({ appEnv: 'sandbox', allowFaultSwitches: true, allowPreviewFaultSwitches: false }),
+      sharedFaultDecision({
+        appEnv: 'sandbox',
+        allowFaultSwitches: true,
+        allowPreviewFaultSwitches: false,
+      }),
     ).toBe('allow');
     // The preview flag does not arm the sandbox — each environment has its
     // own flag, so a preview setting cannot leak onto local machines.
     expect(
-      sharedFaultDecision({ appEnv: 'sandbox', allowFaultSwitches: false, allowPreviewFaultSwitches: true }),
+      sharedFaultDecision({
+        appEnv: 'sandbox',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: true,
+      }),
     ).toBe('refuse');
   });
 
@@ -49,13 +69,25 @@ describe('the shared fault decision', () => {
     // preview as deployed, so the switch is preview-only, not
     // 'deployed'-scoped.
     expect(
-      sharedFaultDecision({ appEnv: 'preview', allowFaultSwitches: true, allowPreviewFaultSwitches: false }),
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: true,
+        allowPreviewFaultSwitches: false,
+      }),
     ).toBe('refuse');
     expect(
-      sharedFaultDecision({ appEnv: 'preview', allowFaultSwitches: false, allowPreviewFaultSwitches: true }),
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: true,
+      }),
     ).toBe('allow');
     expect(
-      sharedFaultDecision({ appEnv: 'preview', allowFaultSwitches: true, allowPreviewFaultSwitches: true }),
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: true,
+        allowPreviewFaultSwitches: true,
+      }),
     ).toBe('allow');
   });
 

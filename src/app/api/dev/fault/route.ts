@@ -53,9 +53,10 @@ const KINDS = ['down', 'refused', 'declined', 'revoked'] as const;
  * through the real decryption-failure path. Extracted so POST reads as a
  * dispatch.
  */
-async function armCredentialRevokeFault(
-  body: { connector?: string; organizationId?: string },
-): Promise<Response> {
+async function armCredentialRevokeFault(body: {
+  connector?: string;
+  organizationId?: string;
+}): Promise<Response> {
   const kind = body.connector;
   const organizationId = body.organizationId?.trim();
   if (

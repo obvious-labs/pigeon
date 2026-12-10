@@ -11,10 +11,12 @@ import type { ConnectorKind } from '@/core/shared/enums';
 import {
   getConnectorCredentials,
   listConnectedSlackCredentials,
+  overwriteConnectorAccessToken,
   updateConnectorAccessToken,
   upsertConnectedConnector,
   upsertConnector,
   type ConnectorConnectionValues,
+  type ConnectorCredentialRow,
 } from '@/data-access/connector-credentials';
 import { markConnectorNeedsAttention } from '@/data-access/connectors';
 import type { AnyDb } from '@/data-access/types';
@@ -147,6 +149,35 @@ export async function readConnectorCredentials(
     }
     throw error;
   }
+}
+
+/**
+ * Overwrites the stored access-token value for one connector row with a
+ * caller-supplied string, leaving expiry and sync bookkeeping untouched —
+ * the credential fault switch's corruption write. Kept in the seam: it is
+ * the one writer of deliberately undecryptable credential values.
+ */
+export async function corruptConnectorAccessToken(
+  db: AnyDb,
+  input: { organizationId: string; kind: ConnectorKind; corruptedValue: string },
+): Promise<void> {
+  await overwriteConnectorAccessToken(db, {
+    organizationId: input.organizationId,
+    kind: input.kind,
+    accessToken: input.corruptedValue,
+  });
+}
+
+/**
+ * The raw stored row (ciphertext and state, undecrypted) for one
+ * connector — the credential fault switch verifies its corruption took
+ * through this, not through the data-access module directly.
+ */
+export async function readStoredConnectorCredential(
+  db: AnyDb,
+  input: { organizationId: string; kind: ConnectorKind },
+): Promise<ConnectorCredentialRow | undefined> {
+  return getConnectorCredentials(db, input);
 }
 
 /**

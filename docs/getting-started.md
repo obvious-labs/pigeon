@@ -153,7 +153,7 @@ and `GET` return 404 there regardless of any setting.
 
 **Revoke a stored credential (checkers, not a real revocation).** On the same
 armed environments, corrupt one workspace's stored connector key so the real
-decryption-failure path marks it needs-attention — same machinery a genuinely
+decryption-failure path marks it needs-attention; the same machinery a genuinely
 revoked key trips:
 
 ```bash
@@ -163,11 +163,11 @@ curl -X POST https://<your-deployment>/api/dev/fault \
 ```
 
 Only the named workspace's named connector row is touched (a preview shares
-the production database — aim carefully). The connector's card flips to
+the production database; aim carefully). The connector's card flips to
 "Needs attention" with the standard revoked-access words; the switch is not
 undoable in place. **Recovery: connect again on that card** with the
 workspace's test key, which rewrites the stored credential. The workspace id
-is the `organization` id — find it in the database or in the sign-in
+is the `organization` id: find it in the database or in the sign-in
 session's workspace context, not from the request of another workspace.
 
 **Try the chat widget.** `public/widget-test.html` embeds the widget the way a
