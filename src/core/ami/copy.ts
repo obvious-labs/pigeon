@@ -7,7 +7,7 @@ import { MODEL_DOWN, notSentWords } from '@/core/shared/error-words';
 
 export const AMI_COPY = {
   evidenceTitle: 'What Ami checked',
-  draftHeading: "Ami's draft",
+  draftHeading: 'Ami\u2019s draft',
   approveAction: 'Approve and send',
   editAction: 'Edit draft',
   takeOverAction: 'Take it from here',
@@ -28,8 +28,8 @@ export const AMI_COPY = {
 
   takenOverLine: (refundAmountUsd: number | null): string =>
     refundAmountUsd === null
-      ? "You took this one. Ami's draft is set aside."
-      : `You took this one. Ami's draft and the $${refundAmountUsd.toFixed(2)} refund are set aside.`,
+      ? 'You took this one. Ami\u2019s draft is set aside.'
+      : `You took this one. Ami\u2019s draft and the $${refundAmountUsd.toFixed(2)} refund are set aside.`,
 
   composerLabel: (firstName: string): string => `Your reply to ${firstName}`,
   composerNote: (senderFirstName: string): string => `Sends from ${senderFirstName}, not from Ami.`,
@@ -116,7 +116,7 @@ export const AMI_COPY = {
   handoffFactsLabel: 'The facts',
   handoffWorthLabel: 'Worth knowing',
 
-  whosOnItLabel: "Who's on it",
+  whosOnItLabel: 'Who\u2019s on it',
   /** The details row for the suggested teammate, before anyone loops them in. */
   suggestedByAmiRole: 'suggested by Ami',
   /** The details row once a person looped them in — nobody is emailed (W-38). */

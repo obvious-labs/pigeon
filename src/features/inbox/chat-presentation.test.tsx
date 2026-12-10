@@ -87,7 +87,7 @@ const screenProps: ConversationScreenProps = {
     facts: [],
     connected: null,
     earlier: [],
-    whosOnIt: { label: "Who's on it", rows: [] },
+    whosOnIt: { label: 'Who\u2019s on it', rows: [] },
   },
 };
 
