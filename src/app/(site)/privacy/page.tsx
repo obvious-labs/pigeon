@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: 'Pigeon privacy',
 };
 
-/** The privacy page, drawn from visit.html's site-privacy state, word for word (P-8). */
+/** The privacy page, drawn from visit.html's site-privacy state (P-8), plus the AI-key and self-hosting sections of the open-source launch. */
 export default function PrivacyPage() {
   return (
     <DocPage>
@@ -14,7 +14,7 @@ export default function PrivacyPage() {
           <p className="pg-t-eyebrow">Privacy</p>
           <h1 className="cl-h1">Your data, plainly.</h1>
           <p className="cl-line">
-            What Pigeon keeps, why it keeps it, and how to make it go away. Last updated Dec 8,
+            What Pigeon keeps, why it keeps it, and how to make it go away. Last updated Dec 9,
             2026.
           </p>
         </div>
@@ -36,14 +36,25 @@ export default function PrivacyPage() {
             connect, and you can disconnect any of them at any time.
           </p>
           <p className="cl-entry-text">
-            Your card is held by our payment provider. Pigeon never receives or stores the card
-            number.
+            If you add your own AI key: the key itself, used only to run Ami for your workspace.
+            Remove it and it&apos;s gone.
           </p>
           <h2 className="cl-entry-heading">What we use it for</h2>
           <p className="cl-entry-text">
             Your customers&apos; data is used only to run your workspace: to sort messages, draft
             replies and tell people when their fix ships. It is never used to train models, and it
             is never sold.
+          </p>
+          <h2 className="cl-entry-heading">Where Ami sends your messages</h2>
+          <p className="cl-entry-text">
+            To sort and draft, Ami sends a message&apos;s text to an AI model. Without your own key,
+            that is the model we provide. With your own key, it is the provider you chose, under
+            your agreement with them.
+          </p>
+          <h2 className="cl-entry-heading">Running Pigeon yourself</h2>
+          <p className="cl-entry-text">
+            This page covers trypigeon.app. If you deploy Pigeon to your own Vercel account, your
+            data stays there and never reaches us.
           </p>
           <h2 className="cl-entry-heading">Gmail data</h2>
           <p className="cl-entry-text">

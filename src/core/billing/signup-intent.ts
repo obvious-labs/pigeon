@@ -5,6 +5,10 @@
  * it when the sign-up lands. The trial's rules live in the billing domain
  * (`startTrial`); this module only carries and reads the mark, so it stays
  * free of server imports and is safe for the client CTA to import.
+ *
+ * The open-source launch removed the site's trial CTA (P-7), so nothing
+ * writes the mark any more. The reader stays until track 9 moves billing to
+ * the Hosted plan, which retires the Flock trial and this module with it.
  */
 
 /** The first-party cookie that carries the intent through sign-in. */
@@ -12,9 +16,6 @@ export const SIGNUP_INTENT_COOKIE = 'pigeon_signup_intent';
 
 /** The value the pricing CTA writes into the cookie. */
 export const FLOCK_TRIAL_INTENT = 'flock-trial';
-
-/** How long the mark lives (30 minutes): long enough for a sign-in round trip. */
-export const SIGNUP_INTENT_MAX_AGE_SECONDS = 1800;
 
 export type SignupIntent = 'flock_trial' | undefined;
 
