@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { answerConversation } from './answer';
@@ -40,11 +40,20 @@ describe('amiModel slug resolution (W-55 regression: the how-to FK violation)', 
 
   it('a re-sort through the factory lands on a real hole and drafts (the Ask Ami path)', async () => {
     // Pick an open conversation (no handoff) and put its hole at Ask first,
-    // so the expected outcome is a draft, not a legitimate skip.
+    // so the expected outcome is a draft, not a legitimate skip. The seed
+    // carries a handed-off row (legal_and_security), and the answerer now
+    // refuses to draft for a handoff (W-3, retest defect 7), so the Ask-Ami
+    // subject must be a conversation Ami is actually allowed to draft for.
     const conversationRows = await harness.db
       .select()
       .from(conversation)
-      .where(eq(conversation.organizationId, 'org-birdseed'))
+      .where(
+        and(
+          eq(conversation.organizationId, 'org-birdseed'),
+          isNull(conversation.handoffReason),
+        ),
+      )
+      .orderBy(asc(conversation.id))
       .limit(1);
     const conv = conversationRows[0];
     expect(conv).toBeDefined();
