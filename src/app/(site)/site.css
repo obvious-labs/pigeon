@@ -490,9 +490,10 @@ img {
    the sentence carry its links, so the bar stays one sentence; those take a
    dotted underline and the on-dark accent to read as asides rather than the
    site's standard solid-underlined links. It is deliberately not fixed or
-   sticky: it scrolls away, so the phone's menu button keeps the top of the
-   viewport once the reader has scrolled past it, and the fixed menu sheet
-   (z-index 40) still covers it cleanly while it is in view. */
+   sticky: it scrolls away with the page and never pins itself to the viewport.
+   The header is in normal flow too, so nothing has to be made room for, and the
+   fixed menu sheet (z-index 40) still covers the bar completely while it is in
+   view. */
 .site-announce {
   background: var(--ink);
   border-bottom: var(--hairline) solid var(--dark-line);

@@ -10,11 +10,12 @@ import { GITHUB_URL } from '../links';
  *
  * It sits at the very top of the page, above the header, so it is the first
  * thing the page says. It is in normal document flow — not fixed, not sticky —
- * so it scrolls away: once the reader has moved past it the phone's menu button
- * holds the top of the viewport, and while it is in view the open menu sheet is
- * a fixed overlay (z-index 40) that covers it cleanly. It is static markup — no
- * database, no request-time read — so the page still loads in full when the app
- * and its services are down (P-2).
+ * so it scrolls away with the page and never pins itself to the viewport. The
+ * header is in normal flow too, so the two simply follow one another and
+ * nothing has to be made room for; the open phone sheet is a fixed overlay
+ * (z-index 40) that covers this bar completely while it is in view. It is
+ * static markup — no database, no request-time read — so the page still loads
+ * in full when the app and its services are down (P-2).
  *
  * All three destinations are knowingly early: the explainer at
  * https://obvious.ai/autonomous-faq ships as a page separately, and the
