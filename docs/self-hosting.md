@@ -212,6 +212,14 @@ URLs; replace both with your own domain before you create the app.
 <!-- TODO(open-source): finish scripts/stripe/setup-webhook.ts (AGENTS.md
 principle 8 says webhook plumbing is repo code, never a dashboard click). -->
 
+## Storage
+
+Everything Pigeon keeps lives in your Postgres database, and nothing is stored
+outside it. What grows over time: message text, Ami's drafts, the activity
+log, and the Notion page titles the changelog surfaces. There is no attachment
+storage and no object store. Storage is whatever your
+[Neon plan](https://neon.com/pricing) gives you.
+
 ## Upgrading
 
 Pull the new version and deploy. Migrations run before the new code, and every

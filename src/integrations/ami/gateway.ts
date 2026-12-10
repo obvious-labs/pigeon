@@ -8,6 +8,7 @@ import { AdapterNotImplementedError } from '../errors';
 import { fetchWithDeadline } from '../deadline';
 import { getVercelOidcToken } from '@vercel/oidc';
 import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
+import { DEFAULT_GATEWAY_MODEL } from '@/core/shared/gateway-model';
 import type { AdapterMode } from '../modes';
 import type {
   AmiModel,
@@ -46,8 +47,8 @@ const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
  * The model id used when AI_GATEWAY_MODEL is unset (DB-6, D-07). A chat
  * model from the gateway's catalog, read from https://ai-gateway.vercel.sh/v1/models
  * in December 2026; the hosted deployment pins its own id explicitly.
+ * Owned by gateway-model.ts, which maps ids to the site's public names.
  */
-const DEFAULT_GATEWAY_MODEL = 'openai/gpt-4.1-mini';
 
 /**
  * The gateway call deadline (the /onboarding 504, T7, 2026-12-08): a hung

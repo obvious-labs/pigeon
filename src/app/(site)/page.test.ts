@@ -6,6 +6,8 @@ import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setRepoIsPublicForTests, setSelfHostedLandingForTests } from '@/env';
+import { modelDisplayName, hostedModelId } from '@/core/shared/gateway-model';
+import { ALL_QUESTIONS } from './questions';
 
 // connection() throws outside a request scope; the home page only reads
 // the session cookie's presence, and the session module drags in
@@ -251,6 +253,65 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     // quietly reintroduce a straight apostrophe.
     const text = html.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;|&#\d+;/g, ' ');
     expect(text.match(/[A-Za-z]'[A-Za-z]/) ?? []).toEqual([]);
+  });
+});
+
+describe('the Questions section (the owner Dec 10 spec)', () => {
+  let html: string;
+
+  beforeEach(async () => {
+    html = await renderHomePage();
+  });
+
+  it('renders every question in order as native disclosures, closed by default', () => {
+    const sectionStart = html.indexOf('id="questions"');
+    expect(sectionStart).toBeGreaterThan(-1);
+    const section = html.slice(sectionStart, html.indexOf('</section>', sectionStart));
+    for (const item of ALL_QUESTIONS) {
+      expect(section).toContain(item.question);
+    }
+    // Native details elements, none open: nothing auto-opens.
+    const details = section.match(/<details/g) ?? [];
+    expect(details.length).toBe(ALL_QUESTIONS.length);
+    expect(section.match(/<details[^>]*open/g) ?? []).toEqual([]);
+    // The section follows Pricing in the document.
+    expect(html.indexOf('id="pricing"')).toBeLessThan(sectionStart);
+  });
+
+  it('emits FAQPage structured data from the same list', () => {
+    const match = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
+    expect(match).not.toBeNull();
+    const data = JSON.parse(match![1]!) as {
+      '@type': string;
+      mainEntity: { '@type': string; name: string; acceptedAnswer: { text: string } }[];
+    };
+    expect(data['@type']).toBe('FAQPage');
+    expect(data.mainEntity.map((q) => q.name)).toEqual(ALL_QUESTIONS.map((q) => q.question));
+    expect(data.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(
+      ALL_QUESTIONS.map((q) => q.answer),
+    );
+  });
+
+  it('names the model on the Hosted card from the gateway config, not a typed string', () => {
+    // The test runs without AI_GATEWAY_MODEL set, so the page names the
+    // default; the mapping functions are the same source the page reads.
+    const expected = modelDisplayName(hostedModelId(undefined));
+    expect(html).toContain(`Ami runs on ${expected}`);
+    // The Good to know block carries the same name.
+    expect(html).toContain(`Hosted model: ${expected}`);
+  });
+
+  it('states storage on both pricing cards', () => {
+    expect(html).toContain('Message text only, no attachments');
+    expect(html).toContain('Your own Postgres database');
+    expect(html).toContain('https://neon.com/pricing');
+  });
+
+  it('links Questions from the menu sheet, after Pricing', () => {
+    const pricing = html.indexOf('>Pricing<');
+    const questions = html.indexOf('>Questions<');
+    expect(pricing).toBeGreaterThan(-1);
+    expect(questions).toBeGreaterThan(pricing);
   });
 });
 

@@ -13,6 +13,8 @@ import { SiteFooter } from './_components/SiteFooter';
 import { Screen } from './_components/Screen';
 import { SiteHeader } from './_components/SiteHeader';
 import { GITHUB_URL, DOCS_URL, SELF_HOSTING_URL, repoIsPublic } from './links';
+import { buildQuestionGroups } from './questions';
+import { modelDisplayName, hostedModelId } from '@/core/shared/gateway-model';
 
 /**
  * The home page, drawn from visit.html's site-home state, word for word,
@@ -75,6 +77,41 @@ const OPEN_SOURCE_POINTS = [
     line: 'Deploy Pigeon to your own Vercel account, free forever, or let us run it for you. Same code either way.',
   },
 ] as const;
+
+/**
+ * The Good to know block (the owner's Dec 10 spec, R5): four facts a buyer
+ * should see before the Questions list, in the site's mono label style.
+ * The model name reads the same config the gateway calls with, so the block
+ * cannot drift from what runs.
+ */
+const HOSTED_MODEL_NAME = modelDisplayName(hostedModelId(getEnv().aiGatewayModel));
+
+/** The question groups with this deployment's own model resolved (R3). */
+const QUESTIONS = buildQuestionGroups(getEnv().aiGatewayModel);
+
+const GOOD_TO_KNOW: ReadonlyArray<string> = [
+  'License: AGPL-3.0, fully open source',
+  `Hosted model: ${HOSTED_MODEL_NAME}`,
+  'Your data: never used for training',
+  'Built by: AI agents, managed by Obvious',
+];
+
+/**
+ * FAQPage structured data (the owner's Dec 10 spec, R1), emitted from the
+ * same questions list the section renders, so a search engine reads exactly
+ * what a visitor reads.
+ */
+function faqStructuredData(): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: QUESTIONS.flatMap((group) => group.questions).map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  });
+}
 
 /** The pigeon mark on its own ink chip, as the chat widget tile draws it. */
 function ChatWidgetMark() {
@@ -496,6 +533,8 @@ export default async function HomePage() {
                   <li>Unlimited with your own AI key</li>
                   <li>Unlimited seats</li>
                   <li>Flocks, Return flight and all six connectors</li>
+                  <li>Ami runs on {HOSTED_MODEL_NAME}</li>
+                  <li>Message text only, no attachments</li>
                 </ul>
                 {openPigeon ? (
                   <a
@@ -526,7 +565,11 @@ export default async function HomePage() {
                 <ul className="site-pricing-lines">
                   <li>Everything in Hosted, with no limits</li>
                   <li>One-click deploy to your Vercel account</li>
-                  <li>Your own AI key</li>
+                  <li>Your own AI key, any model on the Vercel AI Gateway</li>
+                  <li>
+                    Your own Postgres database. Storage is whatever your{' '}
+                    <a href="https://neon.com/pricing">Neon plan</a> gives you
+                  </li>
                   <li>Read and change every line</li>
                 </ul>
                 <a
@@ -543,6 +586,41 @@ export default async function HomePage() {
             </p>
           </div>
         </section>
+        <section className="site-section site-questions" id="questions">
+          <div className="site-frame site-stack">
+            <div className="site-head site-head--wide">
+              <p className="site-eyebrow">Good to know</p>
+              <ul className="site-gtk-list">
+                {GOOD_TO_KNOW.map((fact) => (
+                  <li className="site-gtk-fact" key={fact}>
+                    {fact}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="site-head">
+              <p className="site-eyebrow">Questions</p>
+              <h2 className="site-h2">Ask us the awkward ones.</h2>
+            </div>
+            <div className="site-questions-groups">
+              {QUESTIONS.map((group) => (
+                <div className="site-questions-group" key={group.topic}>
+                  <h3 className="site-h3 site-questions-topic">{group.topic}</h3>
+                  {group.questions.map((item) => (
+                    <details className="site-question" key={item.question}>
+                      <summary className="site-question-summary">{item.question}</summary>
+                      <p className="site-question-answer">{item.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: faqStructuredData() }}
+        />
       </main>
       <SiteFooter signedIn={signedIn} variant="home" />
     </>
