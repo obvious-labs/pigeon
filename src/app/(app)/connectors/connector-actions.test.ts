@@ -164,7 +164,7 @@ describe('the Gmail connect refusals are logged and the missing address is survi
     const formData = new FormData();
     formData.set('address', 'support@birdseed.example');
     const result = await connectGmailWithAddressAction(null, formData);
-    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(`action failed: ${result.error}`);
     expect(result.url).toMatch(/^https:\/\/accounts\.google\.com\//);
     expect(startGmailConsent).toHaveBeenCalledWith(
       ownerContext.db,
