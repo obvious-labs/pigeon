@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 
+import { saveConnectedConnector } from '@/core/connectors/credentials';
 import { intakeSlackEvent, intakeSlackMessage, postReplyToSlackThread } from './slack-intake';
 import { getConversationDetail } from './detail';
 import { listMessages } from '@/data-access/inbox';
@@ -535,24 +536,16 @@ describe('member_joined_channel: the map fills after the connect (Sa6qoabJ)', ()
       await db.insert(pigeonhole).values(buildPigeonhole({ organizationId: id, sortOrder: 0 }));
     }
 
-    // Two connected Slack workspaces, each with a token; neither has the
+    // Two connected Slack workspaces, each with an encrypted token; neither has the
     // joined channel in its map yet.
-    await db.insert(connector).values([
-      {
-        id: 'cnx-join-first',
-        organizationId: orgId,
-        kind: 'slack',
-        state: 'connected',
-        accessToken: 'xoxb-first-workspace',
-      },
-      {
-        id: 'cnx-join-second',
-        organizationId: otherOrgId,
-        kind: 'slack',
-        state: 'connected',
-        accessToken: 'xoxb-second-workspace',
-      },
-    ]);
+    await saveConnectedConnector(db, orgId, 'slack', {
+      state: 'connected',
+      accessToken: 'xoxb-first-workspace',
+    });
+    await saveConnectedConnector(db, otherOrgId, 'slack', {
+      state: 'connected',
+      accessToken: 'xoxb-second-workspace',
+    });
   });
 
   afterAll(async () => {

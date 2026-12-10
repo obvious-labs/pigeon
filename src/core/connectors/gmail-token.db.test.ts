@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureFreshGmailToken } from './gmail-token';
-import { readConnectorCredentials } from './credentials';
+import { readConnectorCredentials, saveConnectorCredentials } from './credentials';
 import { isEncryptedCredential } from './crypto';
-import { getConnectorCredentials, upsertConnector } from '@/data-access/connector-credentials';
+import { getConnectorCredentials } from '@/data-access/connector-credentials';
 import { buildOrganization } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
@@ -49,7 +49,7 @@ describe('ensureFreshGmailToken over PGlite', () => {
     refreshToken?: string;
     accessTokenExpiresAt?: Date;
   }) {
-    await upsertConnector(db, {
+    await saveConnectorCredentials(db, {
       organizationId,
       kind: 'gmail',
       state: 'connected',

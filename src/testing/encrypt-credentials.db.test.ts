@@ -10,6 +10,7 @@ import {
 } from '../../scripts/db/encrypt-credentials';
 import { readConnectorCredentials, saveRefreshedAccessToken } from '@/core/connectors/credentials';
 import {
+  decryptCredential,
   encryptCredential,
   getEncryptedCredentialKeyId,
   isEncryptedCredential,
@@ -348,21 +349,21 @@ describe('scripts/db/encrypt-credentials.ts over PGlite', () => {
     });
 
     // The concurrent refresh won and was NOT overwritten by the stale backfill value.
-    const decoded = await readConnectorCredentials(
-      db,
-      { organizationId: orgId, kind: 'gmail' },
-      { keys: [key1] },
-    );
-    expect(decoded?.accessToken).toBe('ya29.concurrent-fresh-token');
-    expect(decoded?.refreshToken).toBe('1//gmail-rt');
-
     // A follow-up run now encrypts only the still-unprefixed refresh_token without touching access_token.
     const [rawBeforeFollowUp] = await db
       .select({ accessToken: connector.accessToken, refreshToken: connector.refreshToken })
       .from(connector)
       .where(eq(connector.id, 'cnx-gmail-race'));
     expect(isEncryptedCredential(rawBeforeFollowUp!.accessToken!)).toBe(true);
+    expect(
+      decryptCredential(
+        rawBeforeFollowUp!.accessToken!,
+        { organizationId: orgId, kind: 'gmail', column: 'access_token' },
+        [key1],
+      ),
+    ).toBe('ya29.concurrent-fresh-token');
     expect(isEncryptedCredential(rawBeforeFollowUp!.refreshToken!)).toBe(false);
+    expect(rawBeforeFollowUp?.refreshToken).toBe('1//gmail-rt');
 
     const followUp = await runCredentialBackfill(db, {
       apply: true,

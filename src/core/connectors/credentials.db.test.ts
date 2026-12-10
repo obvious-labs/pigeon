@@ -122,7 +122,7 @@ describe('connector credentials seam over PGlite', () => {
     siblingOrgId = must(orgs[1], 'sibling org').id;
   });
 
-  it('enables ENCRYPT_ON_WRITE for all 5 connectors while dual-read still supports legacy unprefixed and rotated rows', async () => {
+  it('encrypts writes and requires encrypted reads for all 5 connectors including rotated keys', async () => {
     expect(ENCRYPT_ON_WRITE).toBe(true);
 
     const key1: CredentialKeyEntry = { id: 'k1', key: randomBytes(32) };
@@ -203,19 +203,6 @@ describe('connector credentials seam over PGlite', () => {
     expect(await readConnectorAccessToken(db, { organizationId: orgId, kind: 'github' })).toBe(
       '12345678',
     );
-
-    // Dual-read: legacy unprefixed rows inserted directly still read cleanly during rollout.
-    await db.insert(connector).values({
-      id: `cnx-${siblingOrgId}-legacy-slack`,
-      organizationId: siblingOrgId,
-      kind: 'slack',
-      state: 'connected',
-      accessToken: 'xoxb-legacy-unprefixed',
-    });
-    expect(
-      await readConnectorAccessToken(db, { organizationId: siblingOrgId, kind: 'slack' }),
-    ).toBe('xoxb-legacy-unprefixed');
-    await db.delete(connector).where(eq(connector.id, `cnx-${siblingOrgId}-legacy-slack`));
 
     // Pre-seeded pgn1. ciphertexts (encrypted under key1) decrypt via rotated key ring [key2, key1]
     // for all five connector types.
@@ -340,8 +327,16 @@ describe('connector credentials seam over PGlite', () => {
         kind: 'gmail',
         state: 'connected',
         externalAccount: 'support@acme.example',
-        accessToken: 'ya29.secret',
-        refreshToken: '1//secret',
+        accessToken: encryptCredential(
+          'ya29.secret',
+          { organizationId: orgId, kind: 'gmail', column: 'access_token' },
+          [DEV_ONLY_CREDENTIAL_KEY],
+        ),
+        refreshToken: encryptCredential(
+          '1//secret',
+          { organizationId: orgId, kind: 'gmail', column: 'refresh_token' },
+          [DEV_ONLY_CREDENTIAL_KEY],
+        ),
         accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
       },
       {
@@ -427,6 +422,123 @@ describe('connector credentials seam over PGlite', () => {
     );
     expect(rawAfterReconnect?.refreshToken).toBeNull();
     expect(rawAfterReconnect?.accessTokenExpiresAt).toBeNull();
+  });
+
+  it('fails closed on unprefixed stored tokens, throws CredentialDecryptionError when requested, and marks connector needs_attention', async () => {
+    const unprefixedSlack = 'xoxb-unprefixed-secret-token-1234';
+    const unprefixedRefresh = '1//unprefixed-refresh-secret-5678';
+    const encryptedGmailAccess = encryptCredential(
+      'ya29.valid-encrypted-access',
+      { organizationId: orgId, kind: 'gmail', column: 'access_token' },
+      [DEV_ONLY_CREDENTIAL_KEY],
+    );
+    const healthySiblingSlack = encryptCredential(
+      'xoxb-sibling-valid-encrypted',
+      { organizationId: siblingOrgId, kind: 'slack', column: 'access_token' },
+      [DEV_ONLY_CREDENTIAL_KEY],
+    );
+
+    await db.insert(connector).values([
+      {
+        id: 'cnx-unprefixed-slack',
+        organizationId: orgId,
+        kind: 'slack',
+        state: 'connected',
+        accessToken: unprefixedSlack,
+      },
+      {
+        id: 'cnx-unprefixed-gmail-refresh',
+        organizationId: orgId,
+        kind: 'gmail',
+        state: 'connected',
+        accessToken: encryptedGmailAccess,
+        refreshToken: unprefixedRefresh,
+      },
+      {
+        id: 'cnx-healthy-sibling-slack',
+        organizationId: siblingOrgId,
+        kind: 'slack',
+        state: 'connected',
+        accessToken: healthySiblingSlack,
+      },
+    ]);
+
+    const logs = captureConsole();
+    try {
+      // Graceful read returns undefined and marks the connector needs_attention.
+      expect(
+        await readConnectorAccessToken(db, { organizationId: orgId, kind: 'slack' }),
+      ).toBeUndefined();
+      expect((await getConnector(db, { organizationId: orgId, kind: 'slack' }))?.state).toBe(
+        'needs_attention',
+      );
+
+      // Reset to connected and verify throwOnDecryptionError throws CredentialDecryptionError.
+      await db
+        .update(connector)
+        .set({ state: 'connected' })
+        .where(eq(connector.id, 'cnx-unprefixed-slack'));
+      await expect(
+        readConnectorCredentials(
+          db,
+          { organizationId: orgId, kind: 'slack' },
+          { throwOnDecryptionError: true },
+        ),
+      ).rejects.toMatchObject({
+        name: 'CredentialDecryptionError',
+        organizationId: orgId,
+        kind: 'slack',
+        column: 'access_token',
+        reason: 'malformed_format',
+      });
+      expect((await getConnector(db, { organizationId: orgId, kind: 'slack' }))?.state).toBe(
+        'needs_attention',
+      );
+
+      // Unprefixed refreshToken alongside an encrypted accessToken also fails closed.
+      await expect(
+        readConnectorCredentials(
+          db,
+          { organizationId: orgId, kind: 'gmail' },
+          { throwOnDecryptionError: true },
+        ),
+      ).rejects.toMatchObject({
+        name: 'CredentialDecryptionError',
+        organizationId: orgId,
+        kind: 'gmail',
+        column: 'refresh_token',
+        reason: 'malformed_format',
+      });
+      expect((await getConnector(db, { organizationId: orgId, kind: 'gmail' }))?.state).toBe(
+        'needs_attention',
+      );
+
+      // Cross-workspace Slack scan skips the unprefixed row, marks it needs_attention,
+      // and still returns healthy encrypted workspaces.
+      await db
+        .update(connector)
+        .set({ state: 'connected' })
+        .where(eq(connector.id, 'cnx-unprefixed-slack'));
+      const slackCreds = await readConnectedSlackCredentials(db);
+      expect(slackCreds).toEqual([
+        {
+          id: 'cnx-healthy-sibling-slack',
+          organizationId: siblingOrgId,
+          accessToken: 'xoxb-sibling-valid-encrypted',
+        },
+      ]);
+      expect((await getConnector(db, { organizationId: orgId, kind: 'slack' }))?.state).toBe(
+        'needs_attention',
+      );
+
+      // Structured logs never leak the unprefixed token values.
+      const combined = logs.text();
+      expect(combined).not.toContain(unprefixedSlack);
+      expect(combined).not.toContain(unprefixedRefresh);
+      expect(combined).not.toContain('xoxb-sibling-valid-encrypted');
+    } finally {
+      logs.restore();
+    }
   });
 
   it('marks connector needs_attention on corrupted ciphertext and logs only { organizationId, kind, reason } without leaking secrets', async () => {
