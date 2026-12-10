@@ -32,19 +32,15 @@
     },
     {
       "path": "/api/cron/flock-landings",
-      "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/cron/ami-dispatch",
-      "schedule": "* * * * *"
+      "schedule": "0 5 * * *"
     },
     {
       "path": "/api/cron/ami-catch-up",
-      "schedule": "* * * * *"
+      "schedule": "20 5 * * *"
     },
     {
       "path": "/api/cron/gmail-sync",
-      "schedule": "* * * * *"
+      "schedule": "40 5 * * *"
     }
   ]
 }

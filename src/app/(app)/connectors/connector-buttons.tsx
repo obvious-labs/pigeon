@@ -35,6 +35,9 @@ import {
   MANAGE_NOTES,
   manageDoesFor,
   manageReadsFor,
+  SYNC_NOW_HINT,
+  SYNC_NOW_LABEL,
+  syncNowDoneWords,
   STRIPE_DIALOG_TITLE,
   STRIPE_KEY_HINT,
   STRIPE_KEY_LABEL,
@@ -75,6 +78,7 @@ import {
   revokeConnectorAction,
   saveStarterPromptsAction,
   saveWidgetSitesAction,
+  syncGmailNowAction,
 } from './connector-actions';
 
 /**
@@ -115,6 +119,44 @@ function useConnectAction() {
 /** The dialog open state: which connector's which dialog. */
 type OpenDialog = { kind: ConnectorKind; which: 'manage' | 'disconnect' | 'connect' } | null;
 
+/**
+ * The Gmail card's Sync now (DB-3, OD-11 decision D-04): the person's
+ * freshness lever on Vercel Hobby, where the poll runs once a day. The
+ * result line states the honest count — never a generic "done" — and a
+ * refusal shows the action's plain words on the card, same as connect.
+ */
+function GmailSyncNow() {
+  const [pending, startTransition] = useTransition();
+  const [result, setResult] = useState<{ ok: boolean; words: string } | null>(null);
+  const sync = () => {
+    startTransition(async () => {
+      setResult(null);
+      const outcome = await syncGmailNowAction();
+      if (outcome.ok) {
+        setResult({ ok: true, words: syncNowDoneWords(outcome.data.stored) });
+      } else {
+        setResult({ ok: false, words: outcome.error });
+      }
+    });
+  };
+  return (
+    <span className="ob-gmail-sync-now">
+      <Button tone="quiet" size="sm" disabled={pending} onClick={sync}>
+        {SYNC_NOW_LABEL}
+      </Button>
+      <span className="ob-gmail-sync-hint">{SYNC_NOW_HINT}</span>
+      {result ? (
+        <span
+          className={result.ok ? 'ob-gmail-sync-result' : 'ob-connector-error'}
+          role={result.ok ? 'status' : 'alert'}
+        >
+          {result.words}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appUrl: string }) {
   const [open, setOpen] = useState<OpenDialog>(null);
   const { connect, pending, error } = useConnectAction();
@@ -144,14 +186,17 @@ export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appU
   return (
     <div className="ob-connector-actions">
       {card.state === 'connected' ? (
-        <Button
-          tone="secondary"
-          size="sm"
-          disabled={pending}
-          onClick={() => setOpen({ kind: card.kind, which: 'manage' })}
-        >
-          {MANAGE_LABEL}
-        </Button>
+        <>
+          <Button
+            tone="secondary"
+            size="sm"
+            disabled={pending}
+            onClick={() => setOpen({ kind: card.kind, which: 'manage' })}
+          >
+            {MANAGE_LABEL}
+          </Button>
+          {card.kind === 'gmail' ? <GmailSyncNow /> : null}
+        </>
       ) : (
         <Button size="sm" disabled={pending} onClick={startConnect}>
           {card.state === 'needs_attention'

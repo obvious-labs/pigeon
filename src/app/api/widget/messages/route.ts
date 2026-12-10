@@ -3,9 +3,11 @@
  * and polls the thread here. The key and origin gate everything (C-10);
  * the visitor token in the body owns the thread.
  */
+import { after } from 'next/server';
 import { VisitorChatNotFoundError, sendVisitorMessage } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
 import { readWidgetChatState } from '@/core/conversations/widget-phase';
+import { runIntakeKicks } from '@/core/jobs/kicks';
 import { authorizeWidgetKey, NO_STORE, parseWidgetBody } from '../shared';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +27,11 @@ export async function POST(request: Request): Promise<Response> {
       visitorToken: body.visitorToken,
       text: body.text,
     });
+    // The intake kick (DB-3): the visitor's message is an intake request,
+    // so the send sweeps and the flock landing check ride it through
+    // after() — the widget's answer is never held up by them, and the
+    // daily catch-up cron covers a day with no visitors.
+    after(() => runIntakeKicks(getDb()));
     // W-1: the send's answer carries the phase rule too — Ami's own
     // handoff (the holding line) must return person, so the widget polls.
     return Response.json(

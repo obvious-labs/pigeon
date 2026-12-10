@@ -169,6 +169,31 @@ function deriveAppEnv(raw: Record<string, string | undefined>): AppEnv {
 }
 
 /**
+ * Derives the app's public URL — the base sign-in links and OAuth
+ * redirects are built on (DB-4, OD-11 decision D-05). An explicit APP_URL
+ * wins, so a self-hosted fork pins its own domain. On Vercel, production
+ * prefers VERCEL_PROJECT_PRODUCTION_URL — the project's stable domain,
+ * e.g. trypigeon.app — before the branch and per-deployment URLs, so a
+ * sign-in link minted during a deploy lands on the domain that still
+ * resolves tomorrow instead of a deployment URL that stops existing.
+ * Preview and branch deployments keep their own URL and never claim the
+ * production domain. CI and sandboxes run on localhost.
+ */
+export function deriveAppUrl(raw: Record<string, string | undefined>, appEnv: AppEnv): string {
+  if (raw.APP_URL) return raw.APP_URL;
+  if (appEnv === 'ci') return 'http://localhost:3000';
+  const stableProductionUrl =
+    appEnv === 'production' && raw.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${raw.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined;
+  return (
+    stableProductionUrl ??
+    (raw.VERCEL_BRANCH_URL ? `https://${raw.VERCEL_BRANCH_URL}` : undefined) ??
+    (raw.VERCEL_URL ? `https://${raw.VERCEL_URL}` : 'http://localhost:3000')
+  );
+}
+
+/**
  * Pure parse of BETTER_AUTH_TRUSTED_ORIGINS (comma separated origins) — the
  * deploy-time half of the trusted-origin list (src/auth/index.ts holds the
  * code half). A trailing slash is normalized away; anything that is not a
@@ -261,14 +286,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
   }
 
   const databaseUrl = raw.DATABASE_URL ?? 'postgres://localhost:5432/pigeon-ci';
-  const appUrl =
-    raw.APP_URL ??
-    (raw.VERCEL_BRANCH_URL ? `https://${raw.VERCEL_BRANCH_URL}` : undefined) ??
-    (appEnv === 'ci'
-      ? 'http://localhost:3000'
-      : raw.VERCEL_URL
-        ? `https://${raw.VERCEL_URL}`
-        : 'http://localhost:3000');
+  const appUrl = deriveAppUrl(raw, appEnv);
 
   /**
    * Deployed environments sign in for real: magic links go out through Resend

@@ -35,6 +35,13 @@ vi.mock('@/env', () => ({ getEnv: vi.fn() }));
 import { getEnv } from '@/env';
 import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 import { startGmailConsent } from '@/core/setup/service';
+vi.mock('next/server', () => ({ after: vi.fn() }));
+vi.mock('@/core/gmail-sync/service', () => ({ syncGmailWorkspace: vi.fn() }));
+vi.mock('@/core/jobs/kicks', () => ({ runSendKick: vi.fn(), runIntakeKicks: vi.fn() }));
+
+import { after } from 'next/server';
+import { syncGmailWorkspace } from '@/core/gmail-sync/service';
+import { SYNC_NOW_ERROR } from '@/core/connectors/copy';
 import {
   connectChatWidgetAction,
   connectGithubAction,
@@ -47,6 +54,7 @@ import {
   revokeConnectorAction,
   saveStarterPromptsAction,
   saveWidgetSitesAction,
+  syncGmailNowAction,
 } from './connector-actions';
 
 const ownerContext = {
@@ -292,5 +300,42 @@ describe('the Connect Stripe empty-field refusal names the restricted key (Q-5)'
         'Nothing was pasted yet. Nothing is saved. Paste a restricted key starting rk_test_, then try again.',
       );
     }
+  });
+});
+
+describe('syncGmailNowAction (DB-3)', () => {
+  beforeEach(() => {
+    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
+  });
+
+  it('syncs the workspace and reports the stored count', async () => {
+    vi.mocked(syncGmailWorkspace).mockResolvedValue({
+      listed: 3,
+      stored: 2,
+      skipped: 1,
+      initialized: false,
+    });
+    const result = await syncGmailNowAction();
+    expect(result).toEqual({ ok: true, data: { stored: 2 } });
+    expect(syncGmailWorkspace).toHaveBeenCalledWith(ownerContext.db, 'org-1');
+  });
+
+  it('kicks the send sweep off the request (DB-3)', async () => {
+    vi.mocked(syncGmailWorkspace).mockResolvedValue({
+      listed: 0,
+      stored: 0,
+      skipped: 0,
+      initialized: false,
+    });
+    await syncGmailNowAction();
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses with the plain words and logs when the sync fails', async () => {
+    vi.mocked(syncGmailWorkspace).mockRejectedValue(new Error('gmail down'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const result = await syncGmailNowAction();
+    expect(result).toEqual({ ok: false, error: SYNC_NOW_ERROR });
+    errorSpy.mockRestore();
   });
 });

@@ -3,9 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 
 import { POST } from './route';
+import { after } from 'next/server';
+import { intakeSlackEvent } from '@/core/conversations/slack-intake';
 import { getEnv } from '@/env';
 import { verifySlackSignature } from '@/core/intake/slack';
 
+vi.mock('next/server', () => ({ after: vi.fn() }));
+vi.mock('@/core/conversations/slack-intake', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, intakeSlackEvent: vi.fn(actual.intakeSlackEvent as typeof intakeSlackEvent) };
+});
+vi.mock('@/core/flocks/service', () => ({ autoJoinFlock: vi.fn(), clusterHunches: vi.fn() }));
 vi.mock('@/db', () => ({ getDb: vi.fn() }));
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
 
@@ -153,5 +161,28 @@ describe('POST /api/integrations/slack/events', () => {
       action: 'ignored',
       reason: 'unrecognized_payload',
     });
+  });
+
+  it('kicks the background sweeps from the intake request (DB-3)', async () => {
+    vi.mocked(getEnv).mockReturnValue({ appEnv: 'sandbox' } as ReturnType<typeof getEnv>);
+    vi.mocked(intakeSlackEvent).mockResolvedValue({
+      action: 'received',
+      organizationId: 'org-1',
+      conversationId: 'c-1',
+      created: true,
+    });
+    const body = JSON.stringify({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C123', text: 'hello', ts: '1728732000.000100' },
+    });
+    const response = await POST(
+      new Request('http://x/api/integrations/slack/events', {
+        method: 'POST',
+        headers: signedHeaders('test-signing-secret', body),
+        body,
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(after).toHaveBeenCalledTimes(1);
   });
 });
