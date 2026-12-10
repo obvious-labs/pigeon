@@ -8,6 +8,7 @@
 import { and, desc, eq, gte, inArray, like, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
+import { ACTIVITY_PAGE_SIZE, olderThanCursor, type ActivityCursor } from './activity-paging';
 import { getOrganization } from './workspace';
 import { memberUserJoin } from './scoping';
 import { isPartnershipPitch } from '@/core/shared/partnership';
@@ -34,7 +35,7 @@ import type { AnyDb } from '@/data-access/types';
 // writer and no update or delete path anywhere.
 export { recordActivity } from '@/data-access/inbox';
 
-/** The workspace's log, newest first (W-41), with the names a row names. */
+/** The workspace's log row, with the names a row names. */
 export interface ActivityRow {
   entry: ActivityLogEntry;
   /** The acting person's name when the actor was a person. */
@@ -52,10 +53,17 @@ export interface ActivityRow {
   assigneeName: string | null;
 }
 
+/**
+ * The workspace's log, newest first (W-41), with the names a row names.
+ * Paged (todo_FcBLXcfK): one `ACTIVITY_PAGE_SIZE` page per read, the
+ * `cursor` marking where the next older page starts, so a busy workspace
+ * can still reach its history.
+ */
 export async function listWorkspaceActivity(
   db: AnyDb,
   organizationId: string,
-  limit = 30,
+  cursor: ActivityCursor | null = null,
+  limit = ACTIVITY_PAGE_SIZE,
 ): Promise<ActivityRow[]> {
   // The hole owner is a second user join (the first is the actor), so it
   // gets its own alias. The assignee is a third (the assigned headline
@@ -116,8 +124,13 @@ export async function listWorkspaceActivity(
     // The assignee joins through the conversation's assignee id — the
     // same workspace-scoped conversation join the subject comes from.
     .leftJoin(assignee, eq(conversation.assignedToId, assignee.id))
-    .where(eq(activityLog.organizationId, organizationId))
-    .orderBy(desc(activityLog.createdAt))
+    .where(
+      and(
+        eq(activityLog.organizationId, organizationId),
+        cursor ? olderThanCursor(cursor) : undefined,
+      ),
+    )
+    .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
     .limit(limit);
   return rows;
 }
