@@ -2144,7 +2144,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Queries. The only place Drizzle tables are imported."
+                "text": "Queries. Where Drizzle queries are written; core may import the schema’s tables, but reaches the database only through this layer."
               }
             ],
             [
@@ -2591,15 +2591,23 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " An approved draft waits out its undo window, then the "
+              "text": " An approved draft waits out its undo window, then a send sweep dispatches it through the channel it came from. On Vercel Hobby the sweep rides the requests that already exist — intake, an approval, the composer send (the kicks, "
             },
             {
               "kind": "code",
-              "text": "ami-dispatch"
+              "text": "src/core/jobs/kicks.ts"
             },
             {
               "kind": "text",
-              "text": " cron sends it through the channel it came from."
+              "text": ") — and the daily "
+            },
+            {
+              "kind": "code",
+              "text": "ami-catch-up"
+            },
+            {
+              "kind": "text",
+              "text": " cron is the safety net (decision 0027)."
             }
           ],
           [
@@ -2861,7 +2869,15 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " is unset) and calls one core function. Every job is idempotent, because delivery is at-least-once."
+            "text": " is unset) and calls one core function. Every job is idempotent, because delivery is at-least-once. Every schedule is daily or slower — the Vercel Hobby ceiling (decision 0027) — and the freshness-sensitive work rides the intake and approval requests through the kicks ("
+          },
+          {
+            "kind": "code",
+            "text": "src/core/jobs/kicks.ts"
+          },
+          {
+            "kind": "text",
+            "text": ") instead of the clock."
           }
         ]
       },
@@ -2898,13 +2914,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "every minute"
+                "text": "on demand"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Sends approved drafts whose undo window has closed"
+                "text": "Sends approved drafts whose undo window has closed (no schedule; checkers trigger it)"
               }
             ]
           ],
@@ -2918,13 +2934,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "every minute"
+                "text": "daily"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Re-runs Ami over messages left unsorted by a failure"
+                "text": "Re-runs Ami over messages left unsorted by a failure, and dispatches sends a quiet day left pending"
               }
             ]
           ],
@@ -2938,13 +2954,13 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "every minute"
+                "text": "daily"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Pulls new mail from connected Gmail accounts"
+                "text": "Pulls new mail from connected Gmail accounts (plus Sync now, on demand)"
               }
             ]
           ],
@@ -2958,7 +2974,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "every 5 min"
+                "text": "daily"
               }
             ],
             [
@@ -3745,7 +3761,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " is the source of truth: every variable is validated there, with a comment. Preview and production refuse to boot without the four marked "
+            "text": " is the source of truth: every variable is validated there, with a comment. Preview and production refuse to boot without the two marked "
           },
           {
             "kind": "text",
@@ -3754,7 +3770,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": "."
+            "text": " (DB-2); Google OAuth is optional — unset, the sign-in screen hides its button and the omission is logged once at startup."
           }
         ]
       },
@@ -3861,6 +3877,20 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
+                "text": "EMAIL_FROM"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Sender identity on every outbound email (DB-1). Unset, the hosted address is used."
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
                 "text": "GOOGLE_OAUTH_CLIENT_ID"
               },
               {
@@ -3870,21 +3900,12 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "code",
                 "text": "_SECRET"
-              },
-              {
-                "kind": "text",
-                "text": " "
-              },
-              {
-                "kind": "text",
-                "text": "boot",
-                "bold": true
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Google sign-in. Redirect URI: "
+                "text": "Optional (DB-2): Google sign-in. Unset, the Continue with Google button hides. Redirect URI: "
               },
               {
                 "kind": "code",
