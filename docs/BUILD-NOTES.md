@@ -18,6 +18,10 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 
 ## Learned
 
+### Learned by the Sidebar item truncation rule (todo_bQjLRFZV, 2026-12-10)
+
+- **A flex row truncates only when every flexible child is allowed to shrink.** The sidebar's ragged rows came from the name span being an implicit flex item with `flex: 0 1 auto` but no `min-width: 0` — its automatic minimum size (`min-width: auto`) made it as wide as its longest word, so "Feature request" pushed the row instead of shrinking. The pattern's rule is three declarations doing three jobs: the name gets `min-width: 0` + `overflow: hidden` + `white-space: nowrap` + `text-overflow: ellipsis`; the count gets `flex: 0 0 auto` + `white-space: nowrap` so "No mail yet" and a bare count sit on one axis; the row keeps its token `min-height` so no row grows. Truncation is visual only — the full name stays in the link's own words (the accessible name, WCAG 2.5.3) with `title` for hover; adding an aria-label here would resurrect the label-content-name-mismatch failure sidebar-accessible-names.test.tsx exists for.
+
 - **A popover that owns focus return must capture it on open, not on close.** The MenuPopover records `document.activeElement` in an open-effect and restores it in that effect's cleanup — so every close path (Escape, outside click, item activation, unmount) gets the restore for free, and no close handler can forget it. Capturing at close time instead reads whatever the browser focused last (often body after the list unmounts) and silently returns focus to nothing.
 - Prototype media queries are load-bearing when porting: `answer.css` collapses the customer panel's Earlier links to text height (`min-height: 0`) only at `min-width: 800px`; porting the collapse unconditionally defeated the shared `.pg-link` 44px touch target at every width (axe serious, WCAG 2.5.8). Port the media query with the rule, and floor any collapsed link at 24px on desktop.
 - Greenfield on 2026-12-08: single initial commit, no tooling. The scaffold package sets the stack (decisions 0001-0002) and the repo's `AGENTS.md`.
