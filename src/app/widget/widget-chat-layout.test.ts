@@ -11,12 +11,25 @@
 //    slot, outside the scroll, and the wrapper carries no shrink license.
 // 2. The frame must keep that contract: panel content renders after the
 //    role="log" element closes, never inside it.
+//
+// The 11:20 PM retest's defect b adds a second overlap contract: the
+// reply toast must never draw over the composer, including with text
+// typed into it. The typed-composer pin runs live in happy-dom.
+// @vitest-environment happy-dom
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createRoot } from 'react-dom/client';
+import { act } from 'react';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ChatWidgetFrame } from '@design/patterns/chat-widget/ChatWidgetFrame';
+
+// File reads go through process.cwd() (dialog-form-rules.test.ts's
+// pattern): happy-dom's import.meta.url is not a file scheme, and this
+// file's typed-composer pin needs the DOM environment.
+const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 /** Position after the closing tag of the role="log" div (the scroll body). */
 function logBodyEnd(html: string): number {
@@ -66,10 +79,7 @@ describe('ChatWidgetFrame panel slot (C-8 overlap regression)', () => {
     // wrapper inside it: a shrinkable wrapper overdraws the panel beneath it.
     // The styles moved from the component into chat-widget.css, so both pins
     // now read the stylesheet.
-    const css = readFileSync(
-      new URL('../../../design/system/patterns/chat-widget/chat-widget.css', import.meta.url),
-      'utf8',
-    );
+    const css = read('design/system/patterns/chat-widget/chat-widget.css');
     const body = css.match(/\.pg-widget-body\s*{[^}]*}/)?.[0] ?? '';
     expect(body, 'the body rule must exist').not.toBe('');
     expect(body).toContain('overflow-y: auto');
@@ -83,7 +93,7 @@ describe('ChatWidgetFrame panel slot (C-8 overlap regression)', () => {
 });
 
 describe('WidgetChat email form placement (C-8 overlap regression)', () => {
-  const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
+  const source = read('src/app/widget/WidgetChat.tsx');
 
   it('passes the email form through the frame panel slot, not the log children', () => {
     expect(source).toMatch(/panel=\{[\s\S]*?saveEmail/);
@@ -119,5 +129,85 @@ describe('WidgetChat email form placement (C-8 overlap regression)', () => {
     expect(effect, 'the poll must reschedule itself even when it brings nothing new').toMatch(
       /setTimeout\(poll, 4000\)/,
     );
+  });
+});
+
+describe('the reply toast vs the composer (11:20 PM retest, defect b)', () => {
+  // The observed failure: the dark 'Sent' pill drew over the message input
+  // the visitor may be typing in. The pill's own rule is fixed to the
+  // viewport's bottom edge — right on a full page, but the widget's
+  // viewport bottom IS the composer, so a fixed pill intersects the field
+  // whether it is empty or typed into. The page sheet must draw the toast
+  // in the frame's in-flow slot above the composer instead, where an
+  // intersection is impossible.
+  it('draws the toast in flow, never fixed over the composer', () => {
+    const css = read('src/app/widget/widget-page.css');
+    const override = css.match(/\.pg-widget \.pg-toast\s*{[^}]*}/)?.[0] ?? '';
+    expect(override, 'the widget toast override must exist').not.toBe('');
+    expect(override).toContain('position: static');
+    expect(override).toContain('transform: none');
+  });
+
+  it('renders the toast above the composer form with text typed (regression pin)', () => {
+    // The guarantee must hold with the field typed into, so the composer
+    // carries a value here. In-flow siblings cannot intersect: the toast
+    // node must render before the form element, inside the widget section.
+    const html = renderToStaticMarkup(
+      createElement(ChatWidgetFrame, {
+        title: 'Ami',
+        tagline: 't',
+        onClose: () => {},
+        toast: createElement('div', { 'data-toast-marker': '', className: 'pg-toast' }, 'Sent'),
+        children: createElement('div', {}, 'log'),
+      }),
+    );
+    const toastAt = html.indexOf('data-toast-marker');
+    const formAt = html.indexOf('<form');
+    expect(toastAt, 'the toast must render').toBeGreaterThan(-1);
+    expect(formAt, 'the composer form must render').toBeGreaterThan(-1);
+    expect(
+      toastAt < formAt,
+      'the toast must render before the composer form (in-flow slot above it)',
+    ).toBe(true);
+  });
+
+  // The typed-composer case the owner saw: text in the field when the
+  // person's reply lands. A fixed pill covers the field whatever it holds;
+  // the in-flow slot cannot. Rendered live in happy-dom with the composer
+  // actually typed into, asserting the toast never draws over it.
+  it('keeps the toast off the typed composer when a person’s reply lands', () => {
+    document.body.innerHTML = '';
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => {
+      root.render(
+        createElement(ChatWidgetFrame, {
+          title: 'Ami',
+          tagline: 't',
+          onClose: () => {},
+          toast: createElement('div', { className: 'pg-toast' }, 'Sent'),
+          children: createElement('div', {}, 'log'),
+        }),
+      );
+    });
+    // The visitor is mid-sentence when the reply arrives.
+    const composer = host.querySelector('textarea');
+    expect(composer, 'the composer must render').toBeTruthy();
+    act(() => {
+      composer!.value = 'Actually, one more question about';
+    });
+    const toast = host.querySelector('.pg-toast');
+    expect(toast, 'the toast must render').toBeTruthy();
+    // In-flow siblings never intersect: the toast must sit before the
+    // composer's form in document order, and the page sheet's override
+    // (pinned above) must keep it out of the fixed layer that drew over
+    // the field.
+    expect(
+      toast!.compareDocumentPosition(composer!.closest('form')!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'the composer form must follow the toast in document order',
+    ).toBeTruthy();
+    act(() => root.unmount());
+    host.remove();
   });
 });

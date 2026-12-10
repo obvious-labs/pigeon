@@ -57,6 +57,7 @@ import { gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { realVisitorEmail } from '@/core/shared/visitor-identity';
+import { firstNameOf } from '@/core/shared/names';
 import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
@@ -123,6 +124,12 @@ interface VisitorChatMessage {
   role: 'visitor' | 'ami' | 'person';
   body: string;
   createdAt: string;
+  /**
+   * The sender's first name on a person reply (the "Your reply to Viktor"
+   * pattern): the widget names the bubble, so a person's words are never
+   * attributed to Ami. Undefined for visitor and Ami messages.
+   */
+  senderName?: string;
 }
 
 /** What the send and the poll return: the thread and whose turn it is. */
@@ -773,6 +780,24 @@ export async function readVisitorChat(
   ]);
   const isHandedOff = hole?.nameKey === 'needs-a-human' || hole?.nameKey === 'needs_a_human';
   const owner = isHandedOff && hole?.ownerId ? await getUserById(db, hole.ownerId) : undefined;
+  // Each person reply names its own sender (the "Your reply to Viktor"
+  // pattern): the widget puts the name on the bubble, so a person's words
+  // are never attributed to Ami. The hole owner is the fallback — a reply
+  // sent before an owner change still reads a person, not a blank.
+  const senderIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.direction === 'outgoing' && row.sentByType === 'user')
+        .map((row) => row.sentByUserId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const senderRows = await Promise.all(senderIds.map((id) => getUserById(db, id)));
+  const senderNames = new Map(
+    senderRows
+      .filter((sender): sender is { id: string; name: string } => sender !== undefined)
+      .map((sender) => [sender.id, firstNameOf(sender.name)] as const),
+  );
   return {
     conversationId: conversationRow.id,
     phase: isHandedOff ? 'person' : 'ami',
@@ -788,6 +813,10 @@ export async function readVisitorChat(
             : ('ami' as const),
       body: row.body,
       createdAt: row.createdAt.toISOString(),
+      senderName:
+        row.direction === 'outgoing' && row.sentByType === 'user' && row.sentByUserId !== null
+          ? senderNames.get(row.sentByUserId)
+          : undefined,
     })),
   };
 }
