@@ -161,10 +161,12 @@ async function sortWithGateway(
   }
   const bounded = Math.max(0, Math.min(100, Math.round(confidence)));
   // The reason rides along when the model gave one; a model that omits it
-  // still sorts, and the panel falls back to the confidence line.
+  // still sorts, and the panel falls back to the confidence line. Q-5's
+  // backstop applies to the reason too: it is displayed words (the sort
+  // tester's why line), so no dash a model wrote anyway survives.
   const reason =
     typeof parsed?.reason === 'string' && parsed.reason.trim() !== ''
-      ? parsed.reason.trim().slice(0, 300)
+      ? stripDashes(parsed.reason.trim()).slice(0, 300)
       : undefined;
   return { pigeonholeId, confidence: bounded, reason };
 }
