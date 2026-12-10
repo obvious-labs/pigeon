@@ -218,7 +218,7 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/integrations/modes.ts` — `resolveAdapterMode`, `assertNotEmulatedOnDeployed`: mode dispatch and the deployed-environment guard.
 - `src/integrations/credentials.ts` / `errors.ts` / `faults.ts` — `assertCredentialsForMode`; `AdapterNotImplementedError`, `CredentialModeError`; `AdapterFaultError`.
 - `src/integrations/signed-state.ts` — `buildSignedState` / `verifySignedState`: the signed, expiring OAuth state the connector callbacks round-trip.
-- `src/core/connectors/crypto.ts` — `encryptCredential` / `decryptCredential` / `isEncryptedCredential` (AES-256-GCM, version tag `pgn1`): the shared cipher for stored connector credentials; not yet wired into connector storage.
+- `src/core/connectors/crypto.ts` — `encryptCredential` / `decryptCredential` / `isEncryptedCredential` (AES-256-GCM, version tag `pgn1`): the shared cipher for stored connector credentials; route reads and writes through `src/core/connectors/credentials.ts`, whose `ENCRYPT_ON_WRITE` flag is the single switch for encrypting new tokens.
 - `src/core/jobs/kicks.ts` — `runSendKick`, `runIntakeKicks`: ride the freshness-sensitive sweeps (send dispatch, flock landings) onto the requests that already exist; the daily crons are their safety net.
 - `src/emails/render.ts` — `renderEmail(template)`: a JSX template to its sendable form.
 - `src/core/conversations/format.ts` — message and row time formatters (`formatMessageTime`, `formatRowTime`, `formatMonthDay`, `formatSnoozedUntil`) that answer to an explicit `timeZone` (default `'UTC'` keeps the demo's deterministic clock), `displayCustomerName`, `channelLabel`.

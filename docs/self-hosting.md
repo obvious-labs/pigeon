@@ -41,10 +41,11 @@ at [resend.com/api-keys](https://resend.com/api-keys). A free Resend account
 is enough to start.
 
 **`CREDENTIAL_ENCRYPTION_KEYS`** is the key material for encrypting the
-access tokens of the services you connect. Credential encryption is being
-wired into connector storage; the key is already required at boot so that
-cutover needs nothing from you. Generate one in your terminal and paste the
-whole line, including the `1:` at the start:
+access tokens of the services you connect. Connector reads already decode
+encrypted tokens; new writes store plaintext until encryption-on-write is
+switched on. The key is required at boot so that cutover needs nothing from
+you. Generate one in your terminal and paste the whole line, including the
+`1:` at the start:
 
 ```bash
 echo "1:$(openssl rand -base64 32)"
@@ -143,7 +144,7 @@ so. `src/env.ts` is the source of truth, with a comment on every variable.
 | `DATABASE_URL` | **Added for you.** Postgres connection string (pooled). | Nothing to do: the Deploy button creates the Neon database and Vercel adds this | A local default outside Vercel |
 | `BETTER_AUTH_SECRET` | **Required.** Session signing secret. Generate with the command in [Gather three values](#1-gather-three-values). | Run `openssl rand -base64 32` in a terminal | Deployments refuse to boot |
 | `RESEND_API_KEY` | **Required.** Outbound email and magic-link sign-in. | [resend.com/api-keys](https://resend.com/api-keys) | Deployments refuse to boot |
-| `CREDENTIAL_ENCRYPTION_KEYS` | **Required.** The key material for encrypting stored connector credentials. One or more `id:key` entries separated by commas; the first encrypts, all of them decrypt. Encryption is not wired into connector storage yet, so tokens store as-is today; the key is required now so the cutover needs nothing from you. | Run `echo "1:$(openssl rand -base64 32)"` in a terminal | Deployments refuse to boot |
+| `CREDENTIAL_ENCRYPTION_KEYS` | **Required.** The key material for encrypting stored connector credentials. One or more `id:key` entries separated by commas; the first encrypts, all of them decrypt. Reads decode encrypted tokens; new writes store plaintext until encryption-on-write is switched on, so the key is required now and the cutover needs nothing from you. | Run `echo "1:$(openssl rand -base64 32)"` in a terminal | Deployments refuse to boot |
 | `AI_GATEWAY_API_KEY` | Ami's model calls through the Vercel AI Gateway. Unset, the gateway call falls back to Vercel OIDC per request. | Vercel dashboard, AI Gateway, API keys | OIDC fallback |
 | `AI_GATEWAY_MODEL` | Which model Ami uses. | A model id from the AI Gateway model list | `openai/gpt-4.1-mini` |
 | `APP_URL` | Public base URL sign-in links and OAuth redirects are built on. | Your own domain, for example `https://support.example.com` | Derived from your Vercel production domain |

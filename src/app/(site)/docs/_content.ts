@@ -3676,7 +3676,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " is the key material for encrypting the access tokens of the services you connect. Credential encryption is being wired into connector storage; the key is already required at boot so that cutover needs nothing from you. Generate one in your terminal and paste the whole line, including the "
+            "text": " is the key material for encrypting the access tokens of the services you connect. Connector reads already decode encrypted tokens; new writes store plaintext until encryption-on-write is switched on. The key is required at boot so that cutover needs nothing from you. Generate one in your terminal and paste the whole line, including the "
           },
           {
             "kind": "code",
@@ -4410,7 +4410,7 @@ export const DOCS_PAGES: DocsPage[] = [
               },
               {
                 "kind": "text",
-                "text": " entries separated by commas; the first encrypts, all of them decrypt. Encryption is not wired into connector storage yet, so tokens store as-is today; the key is required now so the cutover needs nothing from you."
+                "text": " entries separated by commas; the first encrypts, all of them decrypt. Reads decode encrypted tokens; new writes store plaintext until encryption-on-write is switched on, so the key is required now and the cutover needs nothing from you."
               }
             ],
             [
