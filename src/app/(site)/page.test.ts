@@ -135,13 +135,21 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     expect(banner).not.toMatch(/<a [^>]*href="https:\/\/obvious\.ai[^"]*"[^>]*aria-label/);
   });
 
-  it('carries no separate call to action, so the bar stays one line', () => {
-    // The request-features link is gone: the bar is the sentence alone, and
-    // it links to nothing on GitHub.
-    const banner = sliceBanner(html);
-    expect(banner).not.toContain('site-announce-cta');
-    expect(banner).not.toContain('Request features');
-    expect(banner).not.toContain('github.com');
+  it('asks for changes on GitHub only once the repository is public', async () => {
+    // The one call to action opens a new issue. While the repository is
+    // private it is not rendered, so no visitor is sent to a 404.
+    const privateBanner = sliceBanner(html);
+    expect(privateBanner).not.toContain('site-announce-cta');
+    expect(privateBanner).not.toContain('github.com');
+    setRepoIsPublicForTests('1');
+    try {
+      const banner = sliceBanner(await renderHomePage());
+      expect(banner).toMatch(
+        /<a [^>]*href="[^"]*\/issues\/new"[^>]*>Request changes on GitHub<\/a>/,
+      );
+    } finally {
+      setRepoIsPublicForTests(undefined);
+    }
   });
 
   it('shows the live interface, not screenshots, in the hero, Flocks and Ami sections', () => {
