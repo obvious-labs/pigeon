@@ -249,6 +249,17 @@ export async function markDraftSendFailed(
 }
 
 /**
+ * The refund executed (D-2): its charge is spent, so the draft stops
+ * carrying it — a Try again after a later send failure retries the send
+ * only and cannot refund twice. The approval and amount stay: the sent
+ * card's refund notice reads them, and the activity log carries the
+ * refund's own record.
+ */
+export async function markDraftRefunded(db: AnyDb, input: { draftId: string }): Promise<void> {
+  await db.update(amiDraft).set({ refundChargeId: null }).where(eq(amiDraft.id, input.draftId));
+}
+
+/**
  * How long a claimed send may stay in flight: the providers answer within
  * 10 seconds and what follows the answer is local writes, so a claim older
  * than this belongs to a dispatch that died.

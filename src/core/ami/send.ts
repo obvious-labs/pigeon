@@ -19,6 +19,7 @@ import {
   getFirstIncomingRoute,
   listDuePendingDrafts,
   markConversationTakenOver,
+  markDraftRefunded,
   markDraftSendFailed,
   markDraftSent,
   recordActivity,
@@ -30,6 +31,7 @@ import { getPigeonholeById } from '@/data-access/conversations';
 import { effectiveAutonomy } from './autonomy';
 import { getOrganizationRow } from '@/data-access/ami';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
+import type { RefundOutcome } from '@/integrations/stripe/types';
 import { DeadlineError, raceDeadline } from '@/integrations/deadline';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import type { SlackConnector } from '@/integrations/slack/types';
@@ -219,6 +221,76 @@ export async function dispatchDraft(
   // reply is the message row itself — the widget polls for it.
   const route = await getFirstIncomingRoute(db, input.organizationId, claimed.conversationId);
   const channel = route.channel;
+
+  // D-2: the refund executes BEFORE the send commits. In real mode a refund
+  // that ran after the send threw past the sweep and silently never
+  // happened — a false success on a money path. Here a failed refund (any
+  // code, including a thrown fault) rolls the draft to failed with the
+  // honest words and the reply is never sent; the person retries with the
+  // thread in view. No Stripe connection at all keeps the PR #61 behavior:
+  // the reply sends and the refund is recorded as not run.
+  let refundOutcome: RefundOutcome | undefined;
+  if (claimed.refundApproved && claimed.refundAmountCents && claimed.refundChargeId) {
+    if (!connectors.stripe) {
+      refundOutcome = { ok: false, code: 'unknown_charge', reason: 'no Stripe connection' };
+      // PR #61's contract: the reply still goes out and the not-run refund
+      // is recorded, never thrown.
+      await recordActivity(db, {
+        organizationId: input.organizationId,
+        conversationId: claimed.conversationId,
+        action: 'refunded',
+        actorType: 'user',
+        actorUserId: claimed.approvedById,
+        detail: 'Stripe did not refund: no Stripe connection',
+      });
+    } else {
+      try {
+        const refund = await connectors.stripe.createRefund({
+          chargeId: claimed.refundChargeId,
+          amountUsd: claimed.refundAmountCents / 100,
+          approvedBy: claimed.approvedById,
+        });
+        if (refund.ok) {
+          // The refund is spent: the draft stops carrying its charge so a
+          // Try again after a later send failure cannot refund twice. Its
+          // activity record lands now — the money moved, whatever the send
+          // does next.
+          await markDraftRefunded(db, { draftId: claimed.id });
+          await recordActivity(db, {
+            organizationId: input.organizationId,
+            conversationId: claimed.conversationId,
+            action: 'refunded',
+            actorType: 'user',
+            actorUserId: claimed.approvedById,
+            detail: `Refunded $${(claimed.refundAmountCents! / 100).toFixed(2)} in Stripe (${refund.refundId}).`,
+          });
+        }
+        refundOutcome = refund;
+      } catch (error) {
+        // A thrown fault (down, refused, revoked) is a refund failure with
+        // the fault's own words — the same honesty as an outcome refusal.
+        refundOutcome = {
+          ok: false,
+          code: 'refund_failed',
+          reason: error instanceof Error ? error.message : 'The refund did not settle.',
+        };
+      }
+      if (!refundOutcome.ok) {
+        const failureMessage = `Stripe did not refund: ${refundOutcome.reason}`;
+        await markDraftSendFailed(db, { draftId: claimed.id, failureMessage });
+        await recordActivity(db, {
+          organizationId: input.organizationId,
+          conversationId: claimed.conversationId,
+          action: 'refunded',
+          actorType: 'user',
+          actorUserId: claimed.approvedById,
+          detail: failureMessage,
+        });
+        return 'failed';
+      }
+    }
+  }
+
   let providerFailure: string | undefined;
   let externalThreadId: string | undefined;
   try {
@@ -328,29 +400,6 @@ export async function dispatchDraft(
     return 'lost_claim';
   }
 
-  // The refund runs after the reply is out (W-24), only on the person's
-  // tick (W-29), and never above the cap — approved at approve time.
-  // With no Stripe connection the refund did not run; that is recorded,
-  // never thrown — the reply is already out.
-  if (claimed.refundApproved && claimed.refundAmountCents && claimed.refundChargeId) {
-    const refund = connectors.stripe
-      ? await connectors.stripe.createRefund({
-          chargeId: claimed.refundChargeId,
-          amountUsd: claimed.refundAmountCents / 100,
-          approvedBy: claimed.approvedById,
-        })
-      : ({ ok: false, code: 'unknown_charge', reason: 'no Stripe connection' } as const);
-    await recordActivity(db, {
-      organizationId: input.organizationId,
-      conversationId: claimed.conversationId,
-      action: 'refunded',
-      actorType: 'user',
-      actorUserId: claimed.approvedById,
-      detail: refund.ok
-        ? `Refunded $${(claimed.refundAmountCents / 100).toFixed(2)} in Stripe (${refund.refundId}).`
-        : `Stripe did not refund: ${refund.reason}`,
-    });
-  }
   return 'sent';
 }
 

@@ -1481,6 +1481,146 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(refundEntry?.detail).toBe('Stripe did not refund: no Stripe connection');
     });
 
+    it('a refund failure blocks the send with honest words (D-2)', async () => {
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'A refund Stripe will refuse.',
+        refundAmountCents: 5800,
+        refundChargeId: 'ch-duplicate',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: draft.id,
+        approvedById: userId,
+        refundApproved: true,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+
+      // Stripe is down: the refund cannot settle, so the reply must not go
+      // out behind a money move that did not happen.
+      stripe.switches.failWith('down');
+      const outcome = await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+      expect(outcome).toBe('failed');
+      expect(gmail.outbox).toHaveLength(0);
+      const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+      expect(thread.every((row) => row.direction === 'incoming')).toBe(true);
+      const reread = (await db.select().from(amiDraft).where(eq(amiDraft.id, draft.id)))[0];
+      const row = must(reread, 'draft');
+      expect(row.status).toBe('failed');
+      expect(row.failureMessage).toBe('Stripe did not refund: Stripe is not responding right now.');
+      // The refund is still pending on the draft: the retry can run it.
+      expect(row.refundChargeId).toBe('ch-duplicate');
+      expect(stripe.refunds).toHaveLength(0);
+      const logged = await db
+        .select()
+        .from(activityLog)
+        .where(eq(activityLog.conversationId, conv.id));
+      expect(logged.find((entry) => entry.action === 'refunded')?.detail).toBe(
+        'Stripe did not refund: Stripe is not responding right now.',
+      );
+
+      // Try again (W-31): a healthy Stripe refunds first, then the reply
+      // goes out — one dispatch, refund before send.
+      stripe.switches.reset();
+      expect(
+        await retryFailedDraft(db, {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:01:00.000Z'),
+        }),
+      ).toBe('pending');
+      expect(
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: draft.id,
+            now: new Date('2026-12-09T10:01:11.000Z'),
+          },
+        ),
+      ).toBe('sent');
+      expect(stripe.refunds).toHaveLength(1);
+      expect(stripe.refunds[0]).toMatchObject({ chargeId: 'ch-duplicate', amountUsd: 58 });
+      expect(gmail.outbox).toHaveLength(1);
+    });
+
+    it('a refund that succeeded is never refunded twice by a later retry (D-2)', async () => {
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'The refund lands, then Gmail refuses.',
+        refundAmountCents: 5800,
+        refundChargeId: 'ch-duplicate',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: draft.id,
+        approvedById: userId,
+        refundApproved: true,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+
+      // The refund settles; the send fails after it.
+      gmail.switches.failWith('refused');
+      expect(
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: draft.id,
+            now: new Date('2026-12-09T10:00:11.000Z'),
+          },
+        ),
+      ).toBe('failed');
+      expect(stripe.refunds).toHaveLength(1);
+
+      // Try again: the send retries alone — the refund is spent, not
+      // repeated, and no refund is lost after a send failure.
+      gmail.switches.reset();
+      expect(
+        await retryFailedDraft(db, {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:01:00.000Z'),
+        }),
+      ).toBe('pending');
+      expect(
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: draft.id,
+            now: new Date('2026-12-09T10:01:11.000Z'),
+          },
+        ),
+      ).toBe('sent');
+      expect(stripe.refunds).toHaveLength(1);
+      expect(gmail.outbox).toHaveLength(1);
+      const logged = await db
+        .select()
+        .from(activityLog)
+        .where(eq(activityLog.conversationId, conv.id));
+      const refundEntries = logged.filter((entry) => entry.action === 'refunded');
+      expect(refundEntries).toHaveLength(1);
+      expect(must(refundEntries[0], 'refund entry').detail).toContain('Refunded $58.00 in Stripe');
+    });
+
     it('replies to a Slack-origin conversation through the Slack connector (C-11)', async () => {
       const conv = await seedConversation();
       await seedIncomingSlackMessage(conv.id);
