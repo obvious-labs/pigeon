@@ -238,6 +238,7 @@ export async function intakeEmail(
       organizationId,
       conversationId,
       messageText: event.body,
+      channel: 'gmail',
     });
   } catch (error) {
     console.error('flock auto-join failed.', error);

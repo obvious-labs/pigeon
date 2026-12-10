@@ -256,6 +256,7 @@ export async function sendVisitorMessage(
       organizationId: input.organizationId,
       conversationId: conversationRow.id,
       messageText: input.text,
+      channel: 'chat',
     });
   } catch (error) {
     console.error('flock auto-join failed.', error);

@@ -13,6 +13,7 @@ import { ChatWidgetFrame } from '@design/patterns/chat-widget/ChatWidgetFrame';
 import { buttonClass } from '@design/components/Button';
 import { Toast } from '@design/components/Toast';
 import type { VisitorRefusal } from '@/core/conversations/visitor';
+import { WIDGET_STARTERS } from '@/core/conversations/widget-starters';
 
 /** A chat message as the widget page receives it from the API. */
 interface ChatMessage {
@@ -44,11 +45,7 @@ export interface WidgetChatProps {
   organizationName?: string;
 }
 
-const STARTERS = [
-  'I have a question about billing',
-  'Something isn’t working',
-  'How do I get started?',
-];
+const STARTERS = WIDGET_STARTERS;
 
 /**
  * The tagline from the prototype's dark header: the workspace's name, then
