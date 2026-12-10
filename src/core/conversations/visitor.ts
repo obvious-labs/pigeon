@@ -38,6 +38,7 @@ import {
 } from '@/data-access/inbox';
 import { listPigeonholes } from '@/data-access/setup';
 import { getOrganization } from '@/data-access/workspace';
+import { sortDetailLine } from '@/core/ami/copy';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import { recordConversationStarted } from '@/core/billing/service';
 import { canAmiWork } from '@/core/billing/conversations';
@@ -360,7 +361,7 @@ async function startVisitorConversation(
         conversationId: created.id,
         action: 'sorted',
         actorType: 'ami',
-        detail: `Sorted into ${hole.id}, ${outcome.confidence}% sure.`,
+        detail: sortDetailLine(hole.name, outcome.confidence),
       });
     });
     created = { ...created, pigeonholeId: hole.id, sortConfidence: outcome.confidence };

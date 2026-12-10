@@ -3,10 +3,12 @@ import { Mascot } from '@design/components/Mascot';
 import { SlotLink } from '@design/components/slot-link';
 import { Stat } from '@design/components/Stat';
 import type { ActionResult } from '@/core/shared/action-result';
+import { runtimeTimeZone } from '@/core/shared/dates';
 import { AmiAutonomyCard } from './AmiAutonomyCard';
 import { AmiHeaderActions } from './AmiHeaderActions';
 import { AmiHouseRules } from './AmiHouseRules';
 import { AmiActivityFeed } from './AmiActivityFeed';
+import { onDutyLine } from './view';
 import type { AmiActivityPage, AmiActivityView } from './view';
 import './ami.css';
 
@@ -47,6 +49,13 @@ export interface AmiScreenProps {
   /** The person the paused header names (W-43); Ami's own pause never shows. */
   pausedBy: string;
   pausedAt: Date | null;
+  /**
+   * The moment Ami was released (the org's setupFinishedAt): the on-duty
+   * line's clock and day word derive from it in the workspace's zone
+   * (TZ-1), instead of the prototype's hardcoded "6:00 AM this morning".
+   * Null before setup releases Ami — the line then claims no clock.
+   */
+  onDutySince: Date | null;
   stats: AmiStatsView;
   activity: AmiActivityView[];
   /** Cursor to the next older log page; null when the first page is the log's end. */
@@ -83,6 +92,7 @@ export function AmiScreen({
   paused,
   pausedBy,
   pausedAt,
+  onDutySince,
   stats,
   activity,
   activityCursor,
@@ -111,7 +121,9 @@ export function AmiScreen({
               </span>
             ) : (
               <span className="ami-head-sub">
-                Your agent. On duty since 6:00 AM this morning, and not complaining.
+                {onDutySince
+                  ? onDutyLine(onDutySince, new Date())
+                  : 'Your agent. On duty now, and not complaining.'}
               </span>
             )}
           </div>
@@ -169,9 +181,13 @@ export function AmiScreen({
   );
 }
 
-/** The prototype's clock time for the paused header (`10:50 AM`). */
-function activityClock(at: Date): string {
-  return `${at.getUTCHours() % 12 || 12}:${String(at.getUTCMinutes()).padStart(2, '0')} ${
-    at.getUTCHours() < 12 ? 'AM' : 'PM'
-  }`;
+/** The prototype's clock time for the paused header (`10:50 AM`), read in
+ * the workspace's zone (TZ-1) like the activity log's clocks. */
+function activityClock(at: Date, timeZone: string = runtimeTimeZone()): string {
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone,
+  }).format(at);
 }

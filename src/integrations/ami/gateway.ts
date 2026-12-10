@@ -50,23 +50,33 @@ const GATEWAY_TIMEOUT_MS = 10_000;
  * and the answer pipeline records it as a fact (source "Pigeon docs") —
  * the owner's Dec 10 tracing rule for PR #249's hard-coded copy. The
  * fragment is checked case-insensitively against the dash-stripped draft.
+ *
+ * AF-1 (Dec 10 retest): every entry is worded from the app's real labels
+ * and topics, audited screen by screen — the old move step said "use
+ * Transfer" (a button the app does not have; it is Move) and sat where a
+ * Snooze answer belonged. gateway.test.ts's audit snapshot pins the
+ * list; changing an entry is a deliberate, reviewed diff.
  */
-const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
+export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
   {
-    step: 'Add a teammate: Settings > Team, enter their email, pick a role, send the invite.',
-    marker: 'settings > team',
+    step: 'Add a teammate: the Team page, enter their email, send the invite.',
+    marker: 'the team page',
   },
   {
-    step: 'Rename a pigeonhole: Sidebar, hover the pigeonhole, choose Rename, save the new name.',
-    marker: 'choose rename',
+    step: 'Rename a pigeonhole: Sidebar, choose Edit, open the pigeonhole, change its Name, save.',
+    marker: 'choose edit',
   },
   {
-    step: 'Pause or resume Ami: the Ami screen, the Pause button; Paused Ami still sorts but never drafts or sends.',
-    marker: 'the pause button',
+    step: 'Pause or resume Ami: the Ami screen, the Pause Ami button; Paused Ami still sorts but never drafts or sends.',
+    marker: 'the pause ami button',
   },
   {
-    step: 'Move a conversation: open it, use Transfer, pick the destination pigeonhole or person.',
-    marker: 'use transfer',
+    step: 'Snooze a conversation: open it, use Snooze, pick when it should come back.',
+    marker: 'use snooze',
+  },
+  {
+    step: 'Move a conversation: open it, use Move, pick the destination pigeonhole.',
+    marker: 'use move',
   },
   {
     step: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',

@@ -409,6 +409,27 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     ).toHaveLength(0);
   });
 
+  it('the sort line names the destination hole, never its raw id (#281)', async () => {
+    // The 11:20 PM retest: a sort line's detail read "Sorted into
+    // c658899f-…, 95% sure." — a UUID where the summary headline says the
+    // hole's name. The pipeline resolves the name from the workspace's own
+    // rows before the sort commits.
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    const feed = await listWorkspaceActivity(db, orgId);
+    const sorted = feed.find(
+      (row) => row.entry.conversationId === conv.id && row.entry.action === 'sorted',
+    );
+    expect(sorted?.entry.detail).toBe('Sorted into Billing, 95% sure.');
+    expect(sorted?.entry.detail).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+  });
+
   it('Ask Ami on a handoff drafts from the thread the person already answered (W-7)', async () => {
     const conv = await seedConversation({
       sortConfidence: 95,
