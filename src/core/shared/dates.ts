@@ -29,3 +29,35 @@ export function sameUtcDay(a: Date, b: Date): boolean {
 export function startOfUtcMonth(at: Date): Date {
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
 }
+
+/**
+ * Zone-aware day labels for the Flocks screens (U-16). Unlike the UTC
+ * primitives above, these resolve a date's weekday in an explicit
+ * IANA zone — the workspace's zone (the server runtime's on
+ * self-hosted deployments), so a label never names a day that has not
+ * happened where the person is. Formatting follows the repo's `en-US`
+ * Intl pattern (core/conversations/format.ts), parameterized by zone.
+ */
+
+/** The host runtime's IANA zone — the fallback "workspace" zone. */
+export function runtimeTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** Weekday long name ('Monday') for the calendar day `at` falls on in `timeZone`. */
+export function zoneDayName(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone }).format(at);
+}
+
+/** Weekday short name ('Mon') for the calendar day `at` falls on in `timeZone`. */
+export function zoneDayShort(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(at);
+}
+
+/** Whole calendar days from `at`'s zone day to `now`'s zone day (0 = same day). */
+export function zoneDaysBetween(at: Date, now: Date, timeZone: string): number {
+  // en-CA gives a sortable YYYY-MM-DD, which parses as a UTC midnight.
+  const day = (d: Date): number =>
+    Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(d)) / 86_400_000;
+  return Math.floor(day(now) - day(at));
+}
