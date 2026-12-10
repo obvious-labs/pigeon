@@ -85,6 +85,10 @@ describe('email intake (PGlite)', () => {
           name: 'How-to',
           nameKey: 'how-to',
           sortOrder: 0,
+          // The undo-window and approval tests approve an Ami draft for
+          // send; the Draft only refusal (AL-1) would rightly refuse it,
+          // so this hole runs at Ask first.
+          autonomy: 'ask_first',
         }),
         buildPigeonhole({
           organizationId: orgId,

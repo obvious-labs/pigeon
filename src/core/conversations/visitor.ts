@@ -53,6 +53,7 @@ import type { EmailConnector } from '@/integrations/email/types';
 import { gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import { resolveAdapterMode } from '@/integrations/modes';
+import { SYNTHETIC_EMAIL_DOMAIN } from '@/core/shared/visitor-identity';
 import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
@@ -65,8 +66,6 @@ import { findNeedsHumanHole } from './intake-handoff';
 const DEFAULT_HOLE_NAME_KEY = 'how-to';
 // The handed-off hole resolves through findNeedsHumanHole (both built-in
 // key spellings); the keys agent owns normalizing the writers (W-2).
-/** Marker email the visitor upsert starts from; a real address replaces it (C-9). */
-const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 /** The activity detail that marks C-9's email as already sent. */
 const FALLBACK_SENT_DETAIL = 'the team reply went out by email after the visitor left the chat';
 

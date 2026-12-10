@@ -8,8 +8,10 @@ import {
 import {
   createAmiDraft,
   claimDueDraftForDispatch,
+  failStaleSendingDrafts,
   getConversation,
   listFactsForDraft,
+  markDraftSent,
 } from '@/data-access/inbox';
 import { updateSubscription } from '@/data-access/billing';
 import {
@@ -23,6 +25,7 @@ import {
   undoDraftWithinWindow,
 } from './send';
 import { createAmiDouble } from '@/emulated/ami-double';
+import { AMI_COPY } from './copy';
 import { listWorkspaceActivity } from '@/data-access/ami';
 import { createGmailDouble } from '@/emulated/gmail-double';
 import { createSlackDouble } from '@/emulated/slack-double';
@@ -499,7 +502,16 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       const brokenOrgId = must(brokenOrgs[0], 'broken workspace').id;
       const brokenHoles = await db
         .insert(pigeonhole)
-        .values([buildPigeonhole({ organizationId: brokenOrgId, sortOrder: 0 })])
+        .values([
+          buildPigeonhole({
+            organizationId: brokenOrgId,
+            sortOrder: 0,
+            // AL-1: the schema default is draft_only, which now refuses the
+            // approve below — this test exercises dispatch isolation, so
+            // the hole asks first like the healthy workspace's.
+            autonomy: 'ask_first',
+          }),
+        ])
         .returning();
       const brokenHoleId = must(brokenHoles[0], 'broken hole').id;
       const brokenCustomers = await db
@@ -582,6 +594,133 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         await db.select().from(amiDraft).where(eq(amiDraft.id, brokenDraft.id)).limit(1)
       )[0];
       expect(must(brokenRead, 'broken draft').status).toBe('pending_send');
+    });
+
+    it('refuses an Ami send under Draft only; a person draft still approves (AL-1)', async () => {
+      // Draft only promises the person makes the send: the approve tap on
+      // Ami's draft is refused with draft_only, and nothing moves toward
+      // pending_send. A person's own reply draft is their send — it
+      // approves as before.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, holeId));
+
+      const amiDraftRow = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Ami’s draft under Draft only.',
+      });
+      const refused = await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: amiDraftRow.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      expect(refused).toBe('draft_only');
+      const refusedRead = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, amiDraftRow.id)).limit(1)
+      )[0];
+      expect(must(refusedRead, 'refused draft').status).toBe('draft');
+
+      // A person's own draft in the same Draft only hole is their send.
+      const personDraftRow = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'The person’s own reply.',
+        senderType: 'user',
+      });
+      const approved = await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: personDraftRow.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:01.000Z'),
+      });
+      expect(approved).toBe('pending');
+    });
+
+    it('a reply to an empty Talk-to-a-person handoff dispatches on chat (A-12, C-8)', async () => {
+      // visitor.ts creates the conversation before the visitor writes
+      // anything, so the thread holds no incoming message. The old
+      // gmail-default route refused the approved reply with "No Gmail
+      // thread to reply in."; the reply must go out on the chat channel —
+      // the message row the widget polls for — with no Gmail call at all.
+      const conv = await seedConversation({ sortConfidence: null });
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'A person will pick this up shortly.',
+      });
+      expect(
+        await approveDraftForSend(db, {
+          organizationId: orgId,
+          draftId: draft.id,
+          approvedById: userId,
+          refundApproved: false,
+          now: new Date('2026-12-09T10:00:00.000Z'),
+        }),
+      ).toBe('pending');
+      expect(
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          { organizationId: orgId, draftId: draft.id, now: new Date('2026-12-09T10:00:11.000Z') },
+        ),
+      ).toBe('sent');
+      const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+      const replies = thread.filter((row) => row.direction === 'outgoing');
+      expect(replies).toHaveLength(1);
+      expect(replies[0]?.channel).toBe('chat');
+      expect(replies[0]?.body).toBe('A person will pick this up shortly.');
+      // No Gmail thread was involved: the double saw no send.
+      expect(gmail.outbox).toHaveLength(0);
+    });
+
+    it('a pause after approval stops the queued send at dispatch (A-14, W-43)', async () => {
+      // The person approves inside the undo window, then pauses Ami before
+      // the window closes. The dispatch re-reads the pause — it cannot
+      // trust approve time — and the draft rolls to failed with the
+      // person's own words instead of going out behind the pause.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Approved, then paused.',
+        refundAmountCents: 5800,
+        refundChargeId: 'ch-duplicate',
+      });
+      await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: draft.id,
+        approvedById: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      await db
+        .update(organization)
+        .set({ amiPausedAt: new Date('2026-12-09T10:00:05.000Z') })
+        .where(eq(organization.id, orgId));
+
+      const outcome = await dispatchDraft(
+        db,
+        { stripe, gmail },
+        {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        },
+      );
+      expect(outcome).toBe('failed');
+      const reread = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, draft.id)).limit(1)
+      )[0];
+      expect(must(reread, 'draft').status).toBe('failed');
+      expect(must(reread, 'draft').failureMessage).toBe(AMI_COPY.pausedSendFailure);
+      const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+      expect(thread.some((row) => row.direction === 'outgoing')).toBe(false);
+      expect(stripe.refunds).toHaveLength(0);
     });
 
     it('approves into the undo window, dispatches once with the refund, and undo is refused after', async () => {
@@ -988,6 +1127,59 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(must(sendRows[0], 'sent row').draftApprovedByName).toBe('Wren Castellanos');
     });
 
+    it('a >60s send marked failed cannot double-send when it completes late (A-16, W-32)', async () => {
+      // Dispatch 1 claims and talks to a provider that takes over a minute.
+      // The stale-claim sweep fails the draft (W-31's honest failed state),
+      // the person hits Try again, and the retry's dispatch completes.
+      // When dispatch 1 finally finishes, its claim stamp no longer
+      // matches: it writes nothing to the thread — one reply, not two.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const reply = await sendComposerReply(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'The one true reply.',
+        senderId: userId,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      const draftId = must(reply, 'composer draft').draftId;
+      const firstClaim = must(
+        await claimDueDraftForDispatch(db, {
+          draftId,
+          now: new Date('2026-12-09T10:00:11.000Z'),
+        }),
+        'first claim',
+      );
+
+      // The sweep fails the slow claim; Try again re-queues and dispatches.
+      await failStaleSendingDrafts(db, {
+        now: new Date('2026-12-09T10:01:12.000Z'),
+        failureMessage:
+          'The send was interrupted before it could finish, so it may not have gone out.',
+      });
+      expect(
+        await retryFailedDraft(db, {
+          organizationId: orgId,
+          draftId,
+          now: new Date('2026-12-09T10:01:15.000Z'),
+        }),
+      ).toBe('pending');
+      expect(
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          { organizationId: orgId, draftId, now: new Date('2026-12-09T10:01:26.000Z') },
+        ),
+      ).toBe('sent');
+
+      // Dispatch 1's provider finally answers and it tries to complete
+      // with its own stale claim stamp: refused, nothing written.
+      expect(await markDraftSent(db, { draftId, claimedAt: firstClaim.sentAt! })).toBe(false);
+      const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+      expect(thread.filter((row) => row.direction === 'outgoing')).toHaveLength(1);
+      expect(thread.find((row) => row.direction === 'outgoing')?.body).toBe('The one true reply.');
+    });
+
     it('a refund without a person or over the cap never runs (W-29)', async () => {
       const conv = await seedConversation({ sortConfidence: null });
       await seedIncomingGmailMessage(conv.id);
@@ -1024,14 +1216,16 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         body: 'A big refund.',
         refundAmountCents: 30000,
       });
-      await expect(
-        approveDraftForSend(db, {
-          organizationId: orgId,
-          draftId: overDraft.id,
-          approvedById: userId,
-          refundApproved: true,
-        }),
-      ).rejects.toThrow(/over the connector cap/);
+      // Over the cap the approval itself is refused as an outcome the
+      // screen draws (A-15) — never the raw throw that used to 500 the
+      // approval edge (Q-4).
+      const refused = await approveDraftForSend(db, {
+        organizationId: orgId,
+        draftId: overDraft.id,
+        approvedById: userId,
+        refundApproved: true,
+      });
+      expect(refused).toBe('refund_over_cap');
       expect(stripe.refunds).toHaveLength(0);
     });
 

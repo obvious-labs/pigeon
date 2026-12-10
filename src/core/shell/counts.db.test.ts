@@ -12,6 +12,7 @@ import {
   conversation,
   customer,
   flock,
+  handoff,
   message,
   organization,
   pigeonhole,
@@ -131,6 +132,43 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
     ];
     await db.insert(message).values(amiMessages);
 
+    // A-13/AL-5: a handoff's holding line is a promise of a person, not an
+    // answer — it must not raise "answered alone today". The writer stamps
+    // the message and the handoff with two separate new Date() calls
+    // (visitor.ts fileHoldingReply), so the pairing is by the stored copy,
+    // with the timestamps deliberately different here.
+    const holdingConversations = await db
+      .insert(conversation)
+      .values(
+        buildConversation({
+          organizationId: busyOrgId,
+          pigeonholeId: busyHoleId,
+          customerId: busyCustomerId,
+          status: 'needs_you',
+        }),
+      )
+      .returning();
+    const holdingConversation = must(holdingConversations[0], 'holding conversation');
+    await db.insert(message).values({
+      id: 'msg-shell-holding',
+      organizationId: busyOrgId,
+      conversationId: holdingConversation.id,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Of course — I have passed this to the team.',
+      sentByType: 'ami',
+      createdAt: now,
+    });
+    await db.insert(handoff).values({
+      id: 'hnd-shell-holding',
+      conversationId: holdingConversation.id,
+      organizationId: busyOrgId,
+      theRule: 'Ami promised a person would follow up; a person owes the reply.',
+      theFacts: 'The subject.',
+      holdingReplySentAt: new Date(now.getTime() + 250),
+      holdingReplyBody: 'Of course — I have passed this to the team.',
+    });
+
     await db.insert(flock).values([
       {
         id: 'flock-shell-in-air',
@@ -207,13 +245,17 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
 
   test('the busy workspace reads exactly its own rows', async () => {
     const counts = await getShellCounts(harness.db, busyOrgId, now);
-    expect(counts.inboxOpen).toBe(2);
+    // Three open conversations: the drafted one, the sent one, and the
+    // holding-line handoff (A-13) — the last still needs a person.
+    expect(counts.inboxOpen).toBe(3);
     expect(counts.flocksInAir).toBe(1);
     expect(counts.amiDrafts).toBe(1);
     // CK-8: one saved connected row, six-connector denominator — the same
     // "1 of 6" the Connectors page shows, not "1 of 2" over the saved rows.
     expect(counts.connectorsConnected).toBe(1);
     expect(counts.connectorsTotal).toBe(6);
+    // The holding line is a promise of a person, not an answer (A-13):
+    // only the one real Ami send counts.
     expect(counts.amiAnsweredToday).toBe(1);
   });
 });

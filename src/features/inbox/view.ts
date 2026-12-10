@@ -5,7 +5,7 @@
  */
 import type { ConversationDetail, CustomerSummary } from '@/core/conversations/detail';
 import { AMI_COPY, factSourceLabel } from '@/core/ami/copy';
-import { draftSettingLine, amiMayDraft } from '@/core/ami/autonomy';
+import { draftSettingLine, amiMayDraft, parseAutonomyLevel } from '@/core/ami/autonomy';
 import {
   channelLabel,
   formatCustomerSince,
@@ -51,6 +51,7 @@ export function toQueueRowView(
   // heading. Omitted, the row falls back to its own hole's address (the
   // pre-D-1 spelling, kept for any caller that renders rows standalone).
   address?: { listKey: string; filter?: string },
+  timeZone = 'UTC',
 ): QueueRowView {
   const rowHref = address
     ? `/inbox/${address.listKey}/${row.id}` +
@@ -62,9 +63,10 @@ export function toQueueRowView(
       ? row.snoozedUntil
       : null;
   // The prototype's #inbox-snoozed row keeps the message snippet and turns
-  // the chip into the snooze's words: "Snoozed until tomorrow, 9:00 AM".
+  // the chip into the snooze's words: "Snoozed until tomorrow, 9:00 AM" —
+  // worded in the viewer's zone like the notice on the open thread.
   const chipLabel = snoozedUntil
-    ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now)}`
+    ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now, timeZone)}`
     : row.chip;
   // The handoff rows carry a second, solid chip saying why (W-34); it
   // renders next to the status chip on the row.
@@ -140,7 +142,9 @@ export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageV
  * stand beside these; the screen composes them from the same detail.
  */
 export type DraftCardView =
-  /** W-23: Ami's draft waits for approval. */
+  /** W-23: Ami's draft waits for approval. `draftOnly` (AL-1) marks a hole
+   * at Draft only: the approve tap cannot send Ami's draft there, so the
+   * card drops it and the person sends their own words instead. */
   | {
       kind: 'ready';
       heading: string;
@@ -149,6 +153,7 @@ export type DraftCardView =
       body: string;
       refundOffer: string | null;
       approveChecked: boolean;
+      draftOnly?: boolean;
     }
   /** W-28/W-33: the hole paused Ami — the header stays, the body becomes
    * the pause note, and the actions go. */
@@ -239,7 +244,15 @@ export function toDraftCardView(
     // W-39: a failed notice carries the connector's own reason.
     return draft.status === 'failed'
       ? { kind: 'failed', ...common, notSentWords: AMI_COPY.notSentWords(draft.failureMessage) }
-      : { kind: 'ready', ...common };
+      : {
+          kind: 'ready',
+          ...common,
+          // AL-1: a Draft only hole never sends Ami's words — the card
+          // says so by dropping the approve act (AnswerArea reads this).
+          draftOnly:
+            draft.senderType === 'ami' &&
+            parseAutonomyLevel(detail.pigeonhole.autonomy) === 'draft_only',
+        };
   }
   if (draft.status === 'pending_send' || draft.status === 'sending') {
     const undoSeconds = draft.undoDeadline

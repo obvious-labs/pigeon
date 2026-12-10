@@ -18,10 +18,24 @@ const activeDraftExists = sql`exists (
   where d.conversation_id = ${conversation.id} and d.status in ('draft', 'pending_send')
 )`;
 
-/** Any outgoing message — a reply, whoever sent it. */
+/** Any outgoing message except Ami's holding reply (A-13, W-14): the
+ * holding line promises a person, so a conversation whose only outgoing
+ * message is the holding reply still needs a person — it must not read
+ * as answered. The pairing is by the handoff's own stored copy
+ * (holdingReplyBody): the live writer stamps the message and the handoff
+ * with two separate `new Date()` calls (visitor.ts fileHoldingReply), so
+ * the timestamps never match in production — only the seed's do. The
+ * body is the identity the writer itself stores. */
 const outgoingExists = sql`exists (
   select 1 from message m
   where m.conversation_id = ${conversation.id} and m.direction = 'outgoing'
+    and not exists (
+      select 1 from handoff h
+      where h.conversation_id = ${conversation.id}
+        and h.holding_reply_body is not null
+        and h.holding_reply_body = m.body
+        and m.sent_by_type = 'ami'
+    )
 )`;
 
 /** Who sent the last outgoing message (W-15 chips): 'ami' or 'user'. */

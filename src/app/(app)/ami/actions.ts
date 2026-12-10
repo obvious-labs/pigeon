@@ -131,14 +131,18 @@ export async function setAutonomyAction(
     .object({ pigeonholeId: z.string().min(1), level: AutonomyLevelInput })
     .safeParse({ pigeonholeId, level });
   if (!parsed.success) {
-    throw new Error(`Unknown autonomy level: ${level}`);
+    // A-15: a refusal is words the card draws, never a raw throw — the
+    // thrown 500 left the pill press with no answer at all (Q-4).
+    return actionFail(
+      'That autonomy level is not one of the choices. Refresh the page and try again.',
+    );
   }
   // The log line names the hole; the caller passes its id and the name
   // comes from the workspace's own rows.
   const holes = await listPigeonholesWithOwners(db, organizationId);
   const hole = holes.find((h) => h.hole.id === pigeonholeId);
   if (!hole) {
-    throw new Error(`Unknown pigeonhole: ${pigeonholeId}`);
+    return actionFail('That pigeonhole is gone. Refresh the page and try again.');
   }
   await setPigeonholeAutonomy(db, {
     organizationId,

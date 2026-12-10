@@ -243,7 +243,6 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(result.ok && result.url.startsWith('/api/connectors/gmail/callback?state=')).toBe(
         true,
       );
-
       // The row is untouched — this is the acceptance proof for start.
       const after = await getSetupState(db, organization.id);
       expect(after?.organization.supportAddress).toBeNull();
@@ -258,6 +257,43 @@ describe('setup service over PGlite with the scripted doubles', () => {
         organizationId: organization.id,
         supportAddress: 'support@acme.example',
       });
+    });
+
+    /**
+     * AL-10: a consent trip begun from a replayed wizard must carry the
+     * replay marker in its signed state, so a refusal's return keeps the
+     * replay on the address. The flag rides startGmailConsent's input; the
+     * real start's consent URL embeds the same signed state the callback
+     * verifies, so decoding it proves the binding.
+     */
+    it('binds the replay marker into the state when the trip began from a replayed wizard (AL-10)', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const started = await startGmailConsent(db, {
+        env: REAL_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+        replay: true,
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      const state = new URL(started.url).searchParams.get('state')!;
+      expect(verifyGmailState(state, REAL_ENV.betterAuthSecret).replay).toBe(true);
+
+      // Without the flag the state stays marker-free (a first-run trip).
+      const firstRun = await startGmailConsent(db, {
+        env: REAL_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+      });
+      expect(firstRun.ok).toBe(true);
+      if (!firstRun.ok) return;
+      const firstState = new URL(firstRun.url).searchParams.get('state')!;
+      // The verified contract: no marker decodes as `undefined` (a legacy
+      // address-only state decodes identically), never a literal false.
+      expect(verifyGmailState(firstState, REAL_ENV.betterAuthSecret).replay).toBeUndefined();
     });
 
     it('records the connection with read-and-send scopes and stays on step 1', async () => {
@@ -476,6 +512,171 @@ describe('setup service over PGlite with the scripted doubles', () => {
         expect(stored?.accessTokenExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 3500 * 1000);
       } finally {
         fetchSpy.mockRestore();
+      }
+    });
+
+    /**
+     * AL-11 (Dec 10 audit): every handled refusal in completeGmailConsent
+     * writes exactly ONE warning — a stable reason code plus workspace id,
+     * never the address or any token — so a production failure like the
+     * owner's Dec 9 connect leaves a trace in the log.
+     */
+    it('writes one warning per handled refusal branch, with a reason code and workspace id and never the address', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const warned: string[] = [];
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+        warned.push(args.join(' '));
+      });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        googleTokenFetch({
+          access_token: 'at-1',
+          id_token: fakeIdToken('ops@workspace.example'),
+        }),
+      );
+      try {
+        // missing_code_or_state.
+        await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: undefined,
+          state: undefined,
+        });
+        // wrong_workspace (a state signed for another workspace).
+        await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            'another-org',
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-w',
+          ),
+        });
+        // not_configured (real mode, no Google credentials).
+        await completeGmailConsent(db, {
+          env: { ...EMULATED_ENV, appEnv: 'production' as const },
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            EMULATED_ENV.betterAuthSecret,
+            'nonce-nc',
+          ),
+        });
+        // account_mismatch (Google consented a different account).
+        await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-m',
+          ),
+        });
+        // state_expired (SignedStateError, its own code).
+        await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-e',
+          ),
+          now: Date.now() + 11 * 60 * 1000,
+        });
+        const lines = warned.filter((line) => line.startsWith('gmail consent refused:'));
+        const reasons = lines.map((line) => /reason=([a-z_]+)/.exec(line)?.[1]);
+        expect(reasons).toEqual([
+          'missing_code_or_state',
+          'wrong_workspace',
+          'not_configured',
+          'account_mismatch',
+          'state_expired',
+        ]);
+        for (const line of lines) {
+          expect(line).toContain(`org=${organization.id}`);
+          // Privacy (AL-11): the refusal sentences name addresses; the log
+          // line must never carry one, nor any token.
+          expect(line).not.toContain('support@acme.example');
+          expect(line).not.toContain('ops@workspace.example');
+          expect(line).not.toContain('at-1');
+        }
+        // Nothing was stored by any of the refusals.
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored).toBeUndefined();
+      } finally {
+        warnSpy.mockRestore();
+        fetchSpy.mockRestore();
+      }
+    });
+
+    /**
+     * AL-10 (Dec 10 audit): a failed consent trip returns to step 1 with
+     * the typed address in the field and the replay still on the URL — the
+     * owner's Dec 9 failure landed on an empty first-run step 1 instead.
+     */
+    it('returns the mismatch refusal to the replay with the typed address, and without the marker for a first-run trip', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        googleTokenFetch({
+          access_token: 'at-1',
+          id_token: fakeIdToken('ops@workspace.example'),
+        }),
+      );
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        // The replay trip: the return keeps replay=1 AND the typed address.
+        const replayResult = await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-r',
+            { replay: true },
+          ),
+        });
+        expect(replayResult.ok).toBe(false);
+        expect(replayResult.typedAddress).toBe('support@acme.example');
+        expect(replayResult.redirectTo).toContain('replay=1');
+        expect(replayResult.redirectTo).toContain('resumed=1');
+        expect(replayResult.redirectTo).toContain('step=1');
+        expect(replayResult.error).toContain('support@acme.example');
+
+        // The same refusal on a first-run trip returns to plain step 1,
+        // still with the typed address.
+        const plainResult = await completeGmailConsent(db, {
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'support@acme.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-p',
+          ),
+        });
+        expect(plainResult.ok).toBe(false);
+        expect(plainResult.typedAddress).toBe('support@acme.example');
+        expect(plainResult.redirectTo).not.toContain('replay=1');
+        expect(plainResult.redirectTo).toContain('step=1');
+      } finally {
+        fetchSpy.mockRestore();
+        warnSpy.mockRestore();
       }
     });
 

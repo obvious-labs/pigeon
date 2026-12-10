@@ -115,30 +115,44 @@ export const FILTER_EMPTY_WORDS: Record<
 /**
  * The snoozed conversation's notice under the thread (#inbox-snoozed):
  * "Snoozed until tomorrow, 9:00 AM / It comes back to Billing then, or
- * sooner if Malin writes again." The note uses the customer's first name.
+ * sooner if Malin writes again." The note uses the customer's first name;
+ * `customerName` null means a widget visitor with no real name, and the
+ * product's word for one ("the visitor") stands in — never the synthesized
+ * row label whose first word reads "Chat".
  */
 export function snoozedNotice(
   until: Date,
   now: Date,
   holeName: string,
-  customerName: string,
+  customerName: string | null,
+  timeZone = 'UTC',
 ): { title: string; words: string } {
-  const firstName = customerName.split(' ')[0] ?? customerName;
+  const who = visitorWordOrName(customerName);
   return {
-    title: `Snoozed until ${formatSnoozedUntil(until, now)}`,
-    words: `It comes back to ${holeName} then, or sooner if ${firstName} writes again.`,
+    title: `Snoozed until ${formatSnoozedUntil(until, now, timeZone)}`,
+    words: `It comes back to ${holeName} then, or sooner if ${who} writes again.`,
   };
+}
+
+/** The first name a notice uses; null reads as the product's word for an unnamed visitor. */
+function visitorWordOrName(customerName: string | null): string {
+  if (customerName === null) {
+    return 'the visitor';
+  }
+  return customerName.split(' ')[0] ?? customerName;
 }
 
 /**
  * The done conversation's notice under the thread (#inbox-done-reopen):
  * "Marked done / It opens again in the inbox if Agnes Bellweather writes
- * back." — the note uses the customer's full name.
+ * back." — the note uses the customer's full name; null means an unnamed
+ * widget visitor (see snoozedNotice).
  */
-export function doneNotice(customerName: string): { title: string; words: string } {
+export function doneNotice(customerName: string | null): { title: string; words: string } {
+  const who = customerName ?? 'the visitor';
   return {
     title: 'Marked done',
-    words: `It opens again in the inbox if ${customerName} writes back.`,
+    words: `It opens again in the inbox if ${who} writes back.`,
   };
 }
 

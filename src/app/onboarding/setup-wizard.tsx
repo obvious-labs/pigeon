@@ -47,6 +47,14 @@ export interface SetupWizardProps {
   /** The callback's sentence when the consent trip failed (?error=…). */
   consentError?: string;
   /**
+   * The typed support address the failed consent trip started with
+   * (?address=…, AL-10): step 1 re-fills the field with it so the person
+   * does not retype what they already said. The stored support address is
+   * preferred when one exists (it is the proven one); this is for the
+   * refusal returns where nothing was stored.
+   */
+  typedAddress?: string;
+  /**
    * The connected mailbox's own address, from the connector row (2026-12-09):
    * step 1 says which Google account actually consented, so a wrong-account
    * connect is visible the moment the step renders.
@@ -71,7 +79,7 @@ export interface SetupWizardProps {
 }
 
 export function SetupWizard(props: SetupWizardProps) {
-  const [address, setAddress] = useState(props.supportAddress);
+  const [address, setAddress] = useState(props.supportAddress || props.typedAddress || '');
   const [addressError, setAddressError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
   const [pastChoice, setPastChoice] = useState<PastMailChoice>(
@@ -303,7 +311,7 @@ export function SetupWizard(props: SetupWizardProps) {
               pastChoice={pastChoice}
               setPastChoice={setPastChoice}
               pending={pending}
-              onConnect={() => run(() => startConsentAction(address))}
+              onConnect={() => run(() => startConsentAction(address, props.replay))}
               onContinue={() => run(() => savePastMailChoiceAction(pastChoice))}
               onSkip={() => run(() => goToStepAction(2))}
             />

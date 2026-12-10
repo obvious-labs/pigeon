@@ -95,13 +95,25 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
   const resultLinks = matched ? (
     <>
       {results?.pigeonholes.map((hole) => (
-        <Link key={hole.href} className="pg-menu-item pg-find-result" href={hole.href}>
+        // An explicit name for each result (CK-11): a screen reader must
+        // never hear a bare "link" — the label carries the visible words.
+        <Link
+          key={hole.href}
+          className="pg-menu-item pg-find-result"
+          href={hole.href}
+          aria-label={`${hole.name}, Pigeonhole`}
+        >
           <span>{hole.name}</span>
           <span className="pg-find-detail">Pigeonhole</span>
         </Link>
       ))}
       {results?.conversations.map((hit) => (
-        <Link key={hit.href} className="pg-menu-item pg-find-result" href={hit.href}>
+        <Link
+          key={hit.href}
+          className="pg-menu-item pg-find-result"
+          href={hit.href}
+          aria-label={`${hit.subject}, ${hit.name}`}
+        >
           <span>{hit.subject}</span>
           <span className="pg-find-detail">{hit.name}</span>
         </Link>

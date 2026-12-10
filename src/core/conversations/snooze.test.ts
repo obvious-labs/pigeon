@@ -42,6 +42,31 @@ describe('snoozeOptions', () => {
     expect(snoozeChoice('tomorrow_morning', now)?.label).toBe('Tomorrow morning');
     expect(snoozeChoice('next_year', now)).toBeUndefined();
   });
+
+  // CK-5: "Later today" means the workspace's local today. Eastern reads
+  // 5:00 PM in New York — which in winter is a different UTC hour than the
+  // default zone's.
+  it('lands later today at 5 PM in the viewer zone (Eastern)', () => {
+    const now = new Date('2026-12-08T20:00:00Z'); // 3:00 PM EST
+    const options = snoozeOptions(now, 'America/New_York');
+    expect(options[0]?.until.toISOString()).toBe('2026-12-08T22:00:00.000Z');
+    expect(options[1]?.until.toISOString()).toBe('2026-12-09T14:00:00.000Z');
+    expect(options[2]?.until.toISOString()).toBe('2026-12-14T14:00:00.000Z');
+  });
+
+  it('reads the local calendar across the summer offset (DST)', () => {
+    const now = new Date('2026-07-08T20:00:00Z'); // 4:00 PM EDT
+    const options = snoozeOptions(now, 'America/New_York');
+    expect(options[0]?.until.toISOString()).toBe('2026-07-08T21:00:00.000Z'); // 5 PM EDT
+    expect(options[1]?.until.toISOString()).toBe('2026-07-09T13:00:00.000Z'); // 9 AM EDT
+  });
+
+  it('keeps later today honest when the local date is a day ahead of UTC', () => {
+    const now = new Date('2026-12-08T23:00:00Z'); // 8:00 AM Dec 9 in Tokyo
+    const options = snoozeOptions(now, 'Asia/Tokyo');
+    expect(options[0]?.until.toISOString()).toBe('2026-12-09T08:00:00.000Z'); // 5 PM JST Dec 9
+    expect(options[1]?.until.toISOString()).toBe('2026-12-10T00:00:00.000Z'); // 9 AM JST Dec 10
+  });
 });
 
 describe('FILTERS', () => {

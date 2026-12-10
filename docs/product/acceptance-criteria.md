@@ -25,14 +25,14 @@ The Bird Seed team is Wren Castellanos (Head of customers), Marisol Achterberg (
 
 *Why it matters:* A prospect gives the home page a minute. If it's slow, broken or vague, they never press "Start free", and nothing else in this file gets used.
 
-1. **P-1** Open the home page without signing in. It matches the home page in the visit prototype, word for word, with the heading "Every message finds its way home." and the buttons "Start free" and "Sign in".
+1. **P-1** Open the home page without signing in. It matches the home page in the visit prototype, word for word, with the heading "Every message finds its way home." and the buttons "Start free" and "Sign in", except where the open-source launch changes it: the eyebrow reads "The open-source shared inbox for software teams", the hero's second button is "Self-host it", the team section is replaced by an "Open source" section linking to the code and the docs, and the pricing section offers Hosted and Self-hosted, both free (P-7).
 2. **P-2** The home page loads in full even when the app's database and every connected service are down.
 3. **P-3** Signed in, the home page is the same page, except that the header offers "Open Pigeon", which goes to the inbox.
 4. **P-4** Open the changelog. It shows the published entries, newest first, as in the visit prototype. It is the same whether or not you are signed in. Nobody can edit it from the app.
 5. **P-5** On a phone (390 px wide) the home page and changelog read well, with a menu in place of the header links and no sideways scrolling.
 6. **P-6** Press "Start free". It goes to "Sign in to Pigeon", where a new person can create a workspace (track 2).
-7. **P-7** Press "Try Flock free for 14 days" in the pricing section. It goes to "Sign in to Pigeon" the same way, and the new workspace starts on the Flock trial (track 9).
-8. **P-8** "Privacy" and "Terms" in the website's footer open the privacy page ("Your data, plainly.") and the terms page ("The short version."), word for word as in the visit prototype, signed in or out. The plans and prices on the terms page match Billing's.
+7. **P-7** The pricing section shows two plans, both free, and no paid plan. Hosted is free, with 100 conversations a month handled by Ami on Pigeon's model and unlimited with the workspace's own AI key; "Start free" goes to "Sign in to Pigeon" (P-6). Self-hosted is free, deployed to your own Vercel account with your own AI key; "Read the self-hosting guide" opens the guide in Pigeon's public repository, as does "Self-host it" in the hero.
+8. **P-8** "Privacy" and "Terms" in the website's footer open the privacy page ("Your data, plainly.") and the terms page ("The short version."), word for word as in the visit prototype, signed in or out. The plans and prices on the terms page match the home page's pricing section (P-7), and Billing's once track 9 moves to the same plans.
 9. **P-9** A website address that doesn't exist shows "This page flew off." with "Go to the home page" and "See the changelog", in the website's own header and footer, as in the visit prototype.
 
 ---

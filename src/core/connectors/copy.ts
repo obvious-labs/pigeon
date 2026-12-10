@@ -40,6 +40,15 @@ export const NOT_CONNECTED_ASK: Record<ConnectorKind, string> = {
   github: 'Asks for: issues, pull requests',
 };
 
+/** The Gmail card's in-place address ask (AL-9): when the workspace skipped
+ * setup, the Connectors page asks for the support address itself, with
+ * setup step 1's exact words — the same field, the same button name — so
+ * connecting Gmail never dead-ends in a sentence pointing elsewhere. */
+export const GMAIL_DIALOG_TITLE = 'Connect Gmail';
+export const GMAIL_ADDRESS_LABEL = 'Support address';
+export const GMAIL_ADDRESS_HINT =
+  'Every email arrives here and replies go out from it. You can also add this in setup (account menu, then Replay setup).';
+
 /** The card's description, the same words connected or not (W-50). */
 export const CARD_DESCRIPTION: Record<ConnectorKind, string> = {
   gmail: 'Your support address. Every email arrives here and replies go out from it.',

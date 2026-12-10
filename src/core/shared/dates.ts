@@ -61,3 +61,93 @@ export function zoneDaysBetween(at: Date, now: Date, timeZone: string): number {
     Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(d)) / 86_400_000;
   return Math.floor(day(now) - day(at));
 }
+
+/**
+ * Calendar parts of an instant as they fall in a named IANA zone — the
+ * display-zone counterparts of the UTC primitives above. The snooze words
+ * and targets read these, so "Later today" means the workspace's local
+ * today, not UTC's. The default zone everywhere is 'UTC', which keeps the
+ * demo workspace's deterministic fake-clock behavior exactly as it was.
+ */
+export interface ZonedParts {
+  year: number;
+  /** 1-12. */
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  /** 0 (Sunday) through 6 (Saturday), as getUTCDay numbers them. */
+  weekday: number;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function zonedFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    weekday: 'short',
+    hourCycle: 'h23',
+  });
+}
+
+/** The calendar parts of `at` as they fall in `timeZone`. */
+export function zonedParts(at: Date, timeZone: string): ZonedParts {
+  const parts: Record<string, string> = {};
+  for (const part of zonedFormatter(timeZone).formatToParts(at)) {
+    if (part.type !== 'literal') {
+      parts[part.type] = part.value;
+    }
+  }
+  const weekday = WEEKDAYS.indexOf(parts.weekday ?? '');
+  if (weekday < 0 || parts.year === undefined || parts.month === undefined) {
+    throw new Error(`unknown time zone "${timeZone}"`);
+  }
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    weekday,
+  };
+}
+
+/** A calendar date key ('y-m-d') as `at` falls in `timeZone`. */
+export function zonedDateKey(at: Date, timeZone: string): string {
+  const parts = zonedParts(at, timeZone);
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
+/**
+ * The instant of a wall-clock time (year, month 1-12, day, hour, minute)
+ * in `timeZone`. Out-of-range fields normalize like Date.UTC (day 32 rolls
+ * into the next month), so callers add days by adding to `day`. A second
+ * pass resolves the offset across a DST edge: the first guess reads the
+ * zone's offset at the wrong instant, the second reads it at the corrected
+ * one, which lands within an hour of the wall clock on every side.
+ */
+export function zonedTime(
+  parts: { year: number; month: number; day: number; hour: number; minute: number },
+  timeZone: string,
+): Date {
+  const naive = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  const offsetAt = (at: Date): number => {
+    const observed = zonedParts(at, timeZone);
+    const observedNaive = Date.UTC(
+      observed.year,
+      observed.month - 1,
+      observed.day,
+      observed.hour,
+      observed.minute,
+    );
+    return observedNaive - at.getTime();
+  };
+  let timestamp = naive - offsetAt(new Date(naive));
+  timestamp = naive - offsetAt(new Date(timestamp));
+  return new Date(timestamp);
+}

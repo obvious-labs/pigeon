@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { Brand } from '@design/components/Brand';
 import { buttonClass } from '@design/components/Button';
+import { GITHUB_URL } from '../links';
 
 /**
  * The website header, drawn from visit.html's .site-header in both variants.
  * Home anchors its links to page sections; the document pages (changelog,
- * privacy, terms, 404) link back to the product. Signed in, every account
+ * privacy, terms, 404) link back to the product. Both link to the code on
+ * GitHub (the open-source launch, P-1). Signed in, every account
  * action collapses into one "Open Pigeon" button (P-3).
  *
  * The menu button and its sheet are the phone navigation (P-5): at 390 px the
@@ -32,13 +34,15 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
           { href: '#flocks', label: 'Flocks' },
           { href: '#ami', label: 'Meet Ami' },
           { href: '#connectors', label: 'Connectors' },
-          { href: '#team', label: 'Team' },
-          { href: '/changelog', label: 'Changelog' },
+          { href: '#open-source', label: 'Open source' },
           { href: '#pricing', label: 'Pricing' },
+          { href: '/changelog', label: 'Changelog' },
+          { href: GITHUB_URL, label: 'GitHub' },
         ]
       : [
           { href: '/', label: 'Product' },
           { href: '/changelog', label: 'Changelog', current: current === 'changelog' },
+          { href: GITHUB_URL, label: 'GitHub' },
         ];
 
   const account =

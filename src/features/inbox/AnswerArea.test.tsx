@@ -34,6 +34,7 @@ vi.mock('next/navigation', () => ({
 import { AnswerArea, personCanReply } from './AnswerArea';
 import type { AnswerAreaProps } from './AnswerArea';
 import type { DraftCardView } from './view';
+import { AMI_COPY } from '@/core/ami/copy';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
 
 const base: AnswerAreaProps = {
@@ -123,6 +124,50 @@ describe('the draft card action row (dialog directive, Dec 10 2026, todo_B9zKPdt
     expect(edit).toBeGreaterThan(-1);
     expect(takeOver).toBeGreaterThan(edit);
     expect(approve).toBeGreaterThan(takeOver);
+  });
+});
+
+describe('the Draft only draft card (AL-1)', () => {
+  const readyCard: AnswerAreaProps['card'] = {
+    kind: 'ready',
+    heading: 'Ami drafted a reply',
+    draftId: 'drf-1',
+    setting: 'Draft only · Pigeonhole',
+    body: 'Ami’s words, never sent by Ami here.',
+    refundOffer: null,
+    approveChecked: false,
+    draftOnly: true,
+  };
+
+  it('drops Approve and send and keeps Edit and Take over', () => {
+    const html = renderToStaticMarkup(
+      <AnswerArea {...base} handoff={false} loopIn={null} card={readyCard} paused={false} />,
+    );
+    expect(html).not.toContain('Approve and send');
+    expect(html).toContain('Edit draft');
+    expect(html).toContain('Take it from here');
+  });
+
+  it('keeps Approve and send on a card whose hole allows Ami to send', () => {
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        handoff={false}
+        loopIn={null}
+        card={{ ...readyCard, draftOnly: false }}
+        paused={false}
+      />,
+    );
+    expect(html).toContain('Approve and send');
+  });
+
+  it('says what the Draft only refusal means when the approve act is refused', () => {
+    // The notice renders from the draftOnlySend state, which run() sets
+    // from the approveDraftAction's 'draft_only' outcome — a static render
+    // cannot click, so the words are pinned at the copy source.
+    expect(AMI_COPY.draftOnlySendTitle).toBe('Draft only means you send it');
+    expect(AMI_COPY.draftOnlySendWords).toContain('send it yourself');
+    expect(AMI_COPY.draftOnlySendWords).toContain('take it from here');
   });
 });
 
