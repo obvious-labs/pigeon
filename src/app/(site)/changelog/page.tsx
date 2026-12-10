@@ -7,7 +7,7 @@ import { getDb } from '@/db';
 import { loadNestLeaderLine } from '@/core/connectors/page';
 
 export const metadata: Metadata = {
-  title: 'Pigeon changelog',
+  title: 'Changelog · Pigeon',
 };
 
 /** The vote counts the "Next up" line quotes are real (CK-3); a fresh read
