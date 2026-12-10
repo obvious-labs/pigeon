@@ -72,6 +72,41 @@ describe('AnswerArea on the handoff screen (W-37)', () => {
   });
 });
 
+describe('the evidence card (W-22, the Dec 10 Notion facts)', () => {
+  it('renders a fact with a source URL as a link and a fact without one as plain text', () => {
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        handoff={false}
+        loopIn={null}
+        evidence={{
+          title: 'What Ami checked',
+          rows: [
+            {
+              source: 'Notion',
+              text: 'page "Help: refund policy"',
+              sourceUrl: 'https://www.notion.so/birdseed/Help-refund-policy',
+            },
+            {
+              source: 'Pigeon docs',
+              text: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+              sourceUrl: 'https://github.com/obvious-labs/pigeon/tree/main/docs',
+            },
+            { source: 'Stripe', text: 'Two $29 charges.' },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('data-testid="evidence-card"');
+    expect(html).toContain('What Ami checked');
+    expect(html).toContain('href="https://www.notion.so/birdseed/Help-refund-policy"');
+    expect(html).toContain('href="https://github.com/obvious-labs/pigeon/tree/main/docs"');
+    expect(html).toContain('rel="noreferrer"');
+    // The unlinked fact renders as plain text, not an anchor.
+    expect(html).toContain('<dd>Two $29 charges.</dd>');
+  });
+});
+
 describe('the draft card action row (dialog directive, Dec 10 2026, todo_B9zKPdtC)', () => {
   const readyCard = {
     kind: 'ready',

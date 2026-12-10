@@ -44,15 +44,53 @@ const GATEWAY_TIMEOUT_MS = 10_000;
  * gives (the docs' own answers), so the model can answer instead of ask.
  * Notion lookups are deliberately out (the audit's note) — this constant
  * is the grounding, not a lookup.
+ *
+ * Each step carries a distinctive fragment (the words only that step
+ * says): when a draft's text contains one, the draft drew on that step,
+ * and the answer pipeline records it as a fact (source "Pigeon docs") —
+ * the owner's Dec 10 tracing rule for PR #249's hard-coded copy. The
+ * fragment is checked case-insensitively against the dash-stripped draft.
  */
+const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
+  {
+    step: 'Add a teammate: Settings > Team, enter their email, pick a role, send the invite.',
+    marker: 'settings > team',
+  },
+  {
+    step: 'Rename a pigeonhole: Sidebar, hover the pigeonhole, choose Rename, save the new name.',
+    marker: 'choose rename',
+  },
+  {
+    step: 'Pause or resume Ami: the Ami screen, the Pause button; Paused Ami still sorts but never drafts or sends.',
+    marker: 'the pause button',
+  },
+  {
+    step: 'Move a conversation: open it, use Transfer, pick the destination pigeonhole or person.',
+    marker: 'use transfer',
+  },
+  {
+    step: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+    marker: 'connectors in the sidebar',
+  },
+];
+
+/** The prompt paragraph: the steps as the model reads them. */
 const PRODUCT_HELP_WORDS = [
   'Product how-to you may answer from directly:',
-  '- Add a teammate: Settings > Team, enter their email, pick a role, send the invite.',
-  '- Rename a pigeonhole: Sidebar, hover the pigeonhole, choose Rename, save the new name.',
-  '- Pause or resume Ami: the Ami screen, the Pause button; Paused Ami still sorts but never drafts or sends.',
-  '- Move a conversation: open it, use Transfer, pick the destination pigeonhole or person.',
-  '- Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+  ...PRODUCT_HELP_STEPS.map(({ step }) => `- ${step}`),
 ].join('\n');
+
+/**
+ * Which product-help steps a draft drew on (the Dec 10 tracing rule):
+ * each step whose distinctive fragment the dash-stripped draft repeats.
+ * The draft outcome reports them; gateway.test.ts pins the detection.
+ */
+function usedProductHelpSteps(draftText: string): string[] {
+  const normalized = stripDashes(draftText).toLowerCase();
+  return PRODUCT_HELP_STEPS.filter(({ marker }) => normalized.includes(marker)).map(
+    ({ step }) => step,
+  );
+}
 
 /**
  * Q-5: the house voice never uses em or en dashes — a person writes the
@@ -168,7 +206,10 @@ async function draftWithGateway(
   }
   // Q-5's backstop: the prompt asks, this guarantees — no dash a model
   // wrote anyway ever reaches a person (AL-4).
-  return { text: stripDashes(parsed.text) };
+  const text = stripDashes(parsed.text);
+  // The Dec 10 tracing rule: report which hard-coded product-help steps
+  // the draft's words repeat, so the pipeline records them as facts.
+  return { text, productHelpSteps: usedProductHelpSteps(text) };
 }
 
 async function complete(

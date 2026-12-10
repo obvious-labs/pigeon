@@ -36,6 +36,7 @@ function recordingFetch(body: unknown): {
 async function draftWithModelReply(text: string): Promise<{
   body: string;
   prompt: string;
+  outcome: { text: string; productHelpSteps?: string[] };
 }> {
   const { fetchImpl, requests } = recordingFetch({
     choices: [{ message: { content: JSON.stringify({ text }) } }],
@@ -61,7 +62,7 @@ async function draftWithModelReply(text: string): Promise<{
     requestBody.messages.find((message) => message.role === 'system'),
     'system message',
   ).content as string;
-  return { body: outcome.text, prompt: systemPrompt };
+  return { body: outcome.text, prompt: systemPrompt, outcome };
 }
 
 describe('the gateway draft prompt (AL-4, Q-5)', () => {
@@ -79,6 +80,20 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
       'Sure — open Settings \u2014 Team \u2014 and add them – done',
     );
     expect(body).toBe('Sure - open Settings - Team - and add them - done');
+  });
+
+  it('a draft repeating a product-help step reports that step (the Dec 10 tracing rule)', async () => {
+    const { outcome } = await draftWithModelReply(
+      'Open Connectors in the sidebar, pick the connector, sign in and approve.',
+    );
+    expect(outcome.productHelpSteps).toEqual([
+      'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+    ]);
+  });
+
+  it('a draft that repeats no product-help step reports none', async () => {
+    const { outcome } = await draftWithModelReply('I will ask the team and write back soon.');
+    expect(outcome.productHelpSteps).toEqual([]);
   });
 
   it('stripDashes leaves plain text alone', () => {

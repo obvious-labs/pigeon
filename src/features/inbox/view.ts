@@ -189,16 +189,22 @@ export type DraftCardView =
 /** The evidence card's rows: what Ami checked, with the source's label (W-22). */
 export interface EvidenceView {
   title: string;
-  rows: { source: string; text: string }[];
+  rows: { source: string; text: string; sourceUrl?: string }[];
 }
 
-export function toEvidenceView(facts: { source: string; text: string }[]): EvidenceView | null {
+export function toEvidenceView(
+  facts: { source: string; text: string; sourceUrl?: string }[],
+): EvidenceView | null {
   if (facts.length === 0) {
     return null;
   }
   return {
     title: AMI_COPY.evidenceTitle,
-    rows: facts.map((fact) => ({ source: factSourceLabel(fact.source), text: fact.text })),
+    rows: facts.map((fact) => ({
+      source: factSourceLabel(fact.source),
+      text: fact.text,
+      ...(fact.sourceUrl ? { sourceUrl: fact.sourceUrl } : {}),
+    })),
   };
 }
 

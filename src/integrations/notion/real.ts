@@ -152,6 +152,7 @@ interface NotionSearchPageResponse {
   results?: Array<{
     object?: string;
     id?: string;
+    url?: string;
     last_edited_time?: string;
     properties?: { title?: { title?: Array<{ plain_text?: string }> } };
   }>;
@@ -205,6 +206,7 @@ export async function searchNotionPages(options: {
       pages.push({
         pageId: result.id,
         title,
+        ...(result.url ? { url: result.url } : {}),
         lastSyncedAt: result.last_edited_time ?? new Date().toISOString(),
       });
       if (pages.length >= maxPages) return pages;
