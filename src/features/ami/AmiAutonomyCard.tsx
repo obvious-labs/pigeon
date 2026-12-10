@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
+import type { ActionResult } from '@/core/shared/action-result';
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
 
@@ -16,7 +17,7 @@ export function AmiAutonomyCard({
   setAutonomy,
 }: {
   autonomy: { id: string; name: string; level: string }[];
-  setAutonomy: (pigeonholeId: string, level: string) => Promise<void>;
+  setAutonomy: (pigeonholeId: string, level: string) => Promise<ActionResult<null>>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();

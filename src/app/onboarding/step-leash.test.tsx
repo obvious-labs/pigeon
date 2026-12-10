@@ -38,18 +38,26 @@ describe('StepLeash on a replay (CK-2: the release must never quietly rewrite le
     expect(markup).toContain('Ask first');
   });
 
-  it('says plainly, before the click, what the release will set', () => {
-    // The chosen level rides the sentence: the default choice (Draft only)
-    // is already warned about the moment the step renders, before any click.
+  it("carries the build owner's exact words on the replayed warning (CK-2 retest)", () => {
+    // Her words, Dec 9 2026: no em dash, and no "every pigeonhole" half
+    // contradicting the keep half — the release moves only the holes still
+    // on their starting level.
     const markup = render({ replay: true, currentLevels: CURRENT });
-    expect(markup).toContain('This sets every pigeonhole to “Draft only”');
-    // The keep half, in the same sentence: tuned pigeonholes keep their level.
-    expect(markup).toContain('pigeonholes you tuned in Pigeonholes settings keep their level');
+    expect(markup).toContain('Pigeonholes still on their starting level move to Draft only.');
+    expect(markup).toContain('Ones you changed keep their level.');
   });
 
-  it('warns about the level actually chosen, not a fixed one', () => {
+  it('renders the warning card with no em dash anywhere (Q-5)', () => {
+    const markup = render({ replay: true, currentLevels: CURRENT });
+    expect(markup).not.toContain('—');
+  });
+
+  it('keeps the same fixed words whatever level is chosen', () => {
+    // The words no longer name the chosen level (her phrasing is fixed);
+    // the per-hole list above the warning carries today's state.
     const markup = render({ chosen: 'send', replay: true, currentLevels: CURRENT });
-    expect(markup).toContain('This sets every pigeonhole to “Send”');
+    expect(markup).toContain('Pigeonholes still on their starting level move to Draft only.');
+    expect(markup).toContain('Ones you changed keep their level.');
   });
 
   it('first-run renders neither the current levels nor the warning', () => {
@@ -57,6 +65,6 @@ describe('StepLeash on a replay (CK-2: the release must never quietly rewrite le
     // "keep the first-run behavior unchanged").
     const markup = render();
     expect(markup).not.toContain('Where your pigeonholes sit today');
-    expect(markup).not.toContain('This sets every pigeonhole to');
+    expect(markup).not.toContain('Pigeonholes still on their starting level');
   });
 });

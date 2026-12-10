@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 
+import { actionOk } from '@/core/shared/action-result';
 import { DEMO_PERSON } from './account';
 import { MenuSheet, PagesSheet } from './PhoneFrame';
 
@@ -62,13 +63,19 @@ describe('drawer menuitems sit inside a menu container (WCAG 1.3.1)', () => {
     name: 'Pages sheet',
     markup: () =>
       renderToStaticMarkup(
-        <PagesSheet counts={liveCounts} onResumeAmi={async () => {}} onClose={() => {}} />,
+        <PagesSheet
+          counts={liveCounts}
+          onResumeAmi={async () => actionOk(null)}
+          onClose={() => {}}
+        />,
       ),
   };
   const pagesDemo = {
     name: 'Pages sheet (demo counts)',
     markup: () =>
-      renderToStaticMarkup(<PagesSheet onResumeAmi={async () => {}} onClose={() => {}} />),
+      renderToStaticMarkup(
+        <PagesSheet onResumeAmi={async () => actionOk(null)} onClose={() => {}} />,
+      ),
   };
   const menuWithRename = {
     name: 'Menu sheet',

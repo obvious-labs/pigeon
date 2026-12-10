@@ -10,7 +10,12 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
-import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
+import {
+  actionFail,
+  actionInputFail,
+  actionOk,
+  type ActionResult,
+} from '@/core/shared/action-result';
 import {
   addHouseRule,
   AUTONOMY_LEVELS,
@@ -82,29 +87,43 @@ export async function addHouseRuleAction(text: string): Promise<ActionResult<nul
   return actionOk(null);
 }
 
-export async function removeHouseRuleAction(ruleId: string): Promise<void> {
+export async function removeHouseRuleAction(ruleId: string): Promise<ActionResult<null>> {
+  // Zod, not a cast (OD10-10): the id is a non-empty string before the
+  // domain sees it.
+  if (!z.string().min(1).safeParse(ruleId).success) {
+    return actionInputFail();
+  }
   const { db, organizationId, userId } = await writableContext();
   await removeHouseRule(db, { organizationId, userId: userId, ruleId });
   revalidatePath('/ami');
+  return actionOk(null);
 }
 
-export async function pauseAmiAction(): Promise<void> {
+export async function pauseAmiAction(): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await writableContext();
   await pauseAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
+  return actionOk(null);
 }
 
-export async function resumeAmiAction(): Promise<void> {
+export async function resumeAmiAction(): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await writableContext();
   await resumeAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
+  return actionOk(null);
 }
 
-export async function setAutonomyAction(pigeonholeId: string, level: string): Promise<void> {
+export async function setAutonomyAction(
+  pigeonholeId: string,
+  level: string,
+): Promise<ActionResult<null>> {
   const { db, organizationId, userId } = await writableContext();
   // Zod, not a cast (OD4-09): an unknown level never reaches the domain's
   // own guard.
-  if (!AutonomyLevelInput.safeParse(level).success) {
+  const parsed = z
+    .object({ pigeonholeId: z.string().min(1), level: AutonomyLevelInput })
+    .safeParse({ pigeonholeId, level });
+  if (!parsed.success) {
     throw new Error(`Unknown autonomy level: ${level}`);
   }
   // The log line names the hole; the caller passes its id and the name
@@ -116,11 +135,12 @@ export async function setAutonomyAction(pigeonholeId: string, level: string): Pr
   }
   await setPigeonholeAutonomy(db, {
     organizationId,
-    pigeonholeId,
+    pigeonholeId: parsed.data.pigeonholeId,
     pigeonholeName: hole.hole.name,
-    level,
+    level: parsed.data.level,
     userId: userId,
   });
   revalidatePath('/ami');
   revalidatePath('/pigeonhole-settings');
+  return actionOk(null);
 }

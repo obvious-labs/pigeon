@@ -21,3 +21,17 @@ export function actionOk<T>(
 export function actionFail(error: string): ActionResult<never> {
   return { ok: false, error };
 }
+
+/**
+ * The words a malformed action input comes back with (OD10-10): the edge's
+ * Zod schema refused the payload, so the client's dialog draws one honest
+ * sentence instead of a thrown 500. Unreachable from the app's own client —
+ * it is the contract a hand-forged request hits.
+ */
+/** The one refusal sentence for input that fails its Zod parse (OD10-10). */
+const ACTION_INPUT_ERROR = 'That request could not be read. Refresh the page and try again.';
+
+/** A refused action whose input failed its Zod schema. */
+export function actionInputFail(): ActionResult<never> {
+  return actionFail(ACTION_INPUT_ERROR);
+}
