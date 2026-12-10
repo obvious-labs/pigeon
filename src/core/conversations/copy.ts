@@ -8,15 +8,6 @@ import { formatSnoozedUntil } from './format';
 import { firstNameOf } from '@/core/shared/names';
 
 /**
- * The reply-time promise the chat's holding line makes (W-3), worded once:
- * the thread's line and the queue's promised-reply chip repeat the same
- * words, so a visitor's chat and the team's row can never disagree
- * (retest defect 4: the chip said "today" while the chat said "one
- * business day").
- */
-export const PERSON_REPLY_PROMISE = 'within one business day';
-
-/**
  * The queue's empty state for the hole-and-filter pairs the prototype does
  * not draw (#inbox-empty-queue draws only a pigeonhole on Needs you).
  */

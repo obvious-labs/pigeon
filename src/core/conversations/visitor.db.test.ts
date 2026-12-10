@@ -1218,7 +1218,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(row?.handoffReason).toBe('contract_question');
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     const drafts = await db.select().from(amiDraft);
     expect(drafts).toHaveLength(0);
