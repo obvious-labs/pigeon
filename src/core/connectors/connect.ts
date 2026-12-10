@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AnyDb } from '@/data-access/types';
 import {
+  addConnectorVote,
   deleteWidgetSites,
   getConnectorIdByKind,
   markConnectorNeedsAttention as markConnectorRowNeedsAttention,
@@ -39,6 +40,7 @@ import {
 import { DeadlineError } from '@/integrations/deadline';
 import { SignedStateError, buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import {
+  NEST_KEYS,
   NOTION_NOT_AVAILABLE_COPY,
   parseSiteList,
   parseStarterPrompts,
@@ -671,4 +673,21 @@ export async function saveStarterPrompts(
   }
   await setConnectorStarterPrompts(db, input.organizationId, parsed.prompts);
   return { ok: true, prompts: parsed.prompts };
+}
+
+/**
+ * Cast the signed-in person's one "I want this" vote for a nest connector
+ * (CK-3). The vote row is the only thing the counts on the nest and the
+ * changelog display. An unknown key is a programming error, so it throws
+ * rather than vanishing into a no-op; the database's unique index makes a
+ * double vote impossible either way.
+ */
+export async function castNestVote(
+  db: AnyDb,
+  input: { personId: string; connectorKey: string },
+): Promise<void> {
+  if (!(NEST_KEYS as readonly string[]).includes(input.connectorKey)) {
+    throw new Error(`Unknown nest connector: ${input.connectorKey}`);
+  }
+  await addConnectorVote(db, input);
 }

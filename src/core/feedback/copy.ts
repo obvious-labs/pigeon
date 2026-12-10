@@ -6,3 +6,6 @@
 
 /** The field error when a note is sent empty (Q-4's one line of what to do). */
 export const EMPTY_NOTE_ERROR = 'Write the note before sending.';
+
+/** The link to the makers' GitHub issue, once delivery landed (CK-14). */
+export const NOTE_ISSUE_LINK_LABEL = 'View on GitHub';
