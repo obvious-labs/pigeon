@@ -1262,6 +1262,42 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
       expect(stripe.refunds).toHaveLength(0);
     });
 
+    it('a take-over works on a failed draft and writes its log line (OD-14 defect 1)', async () => {
+      // The walk's dead-button finding: setDraftAside only accepted draft or
+      // pending_send, so a person taking over a failed draft got a silent
+      // 200 with no notice, no set-aside and no activity row. The take-over
+      // must work on the failed draft — set aside plus an empty composer is
+      // exactly what W-27 promises the control does.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Ami’s words, refused by Gmail.',
+        refundAmountCents: 5800,
+      });
+      // Roll the draft to the failed state the way a refused dispatch does.
+      await db.update(amiDraft).set({ status: 'sending' }).where(eq(amiDraft.id, draft.id));
+      await markDraftSendFailed(db, { draftId: draft.id, failureMessage: 'Gmail refused it.' });
+
+      expect(
+        await takeOverDraft(db, {
+          organizationId: orgId,
+          draftId: draft.id,
+          takenById: userId,
+        }),
+      ).toBe('taken');
+      const reread = (await db.select().from(amiDraft).where(eq(amiDraft.id, draft.id)))[0];
+      expect(must(reread, 'failed draft').status).toBe('set_aside');
+      // The honest outcome is visible in the log — the handoff line is
+      // written, never a silent success with nothing to show.
+      const log = await db
+        .select()
+        .from(activityLog)
+        .where(and(eq(activityLog.conversationId, conv.id), eq(activityLog.action, 'handed_off')));
+      expect(log).toHaveLength(1);
+    });
+
     it('a dispatch that died mid-flight stops reading Sent and reads failed instead (W-31)', async () => {
       const conv = await seedConversation({ sortConfidence: null });
       await seedIncomingGmailMessage(conv.id);

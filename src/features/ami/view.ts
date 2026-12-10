@@ -185,6 +185,12 @@ function headlineFromAction(row: {
       return `Assigned ${subject ?? 'a conversation'} to ${
         row.assigneeName ? firstName(row.assigneeName) : 'a teammate'
       }`;
+    case 'looped_in':
+      // The OD-14 walk (defect 4b): the headline's default let the raw verb
+      // through ("looped_in by Wren"). The row says what happened in the
+      // log's verb-first pattern — the loop-in act's own words, with the
+      // person rows' actor attribution.
+      return `Looped in ${subject ?? 'a conversation'}`;
     default:
       return row.entry.action;
   }

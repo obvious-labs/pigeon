@@ -508,8 +508,9 @@ export function AnswerArea({
               kind="reply"
               label={takenCard.composer.label}
               id={composerId}
-              // The take-over hands Ami's words INTO the composer — the
-              // field starts with the draft's text (Dec 10 directive).
+              // W-27 (OD-14 defect 2): the composer opens EMPTY — the
+              // person writes their own reply; the set-aside draft keeps
+              // Ami's words on its row.
               defaultValue={takenCard.composer.body}
               note={takenCard.composer.note}
               sendLabel="Send"
