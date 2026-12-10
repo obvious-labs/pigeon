@@ -526,21 +526,17 @@ img {
   border-bottom: var(--hairline) solid var(--line);
 }
 .site-announce-inner {
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
   text-align: center;
   padding-top: var(--space-2h);
   padding-bottom: var(--space-2h);
-
-  /* One line at every width. Where the sentence is wider than the screen it
-     scrolls sideways instead of wrapping, so the bar never grows taller. */
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.site-announce-inner::-webkit-scrollbar {
-  display: none;
+  display: flex;
 }
 .site-announce-sentence {
   margin: 0;
-  white-space: nowrap;
   color: var(--text-secondary);
   font-size: var(--text-md-plus);
   font-weight: var(--weight-medium);
@@ -559,6 +555,20 @@ img {
 .site-announce-inline:hover {
   color: var(--ink);
   text-decoration-thickness: 0.125rem;
+}
+/* The one call to action. Its label stays one line: the row wraps around it,
+   dropping the whole link under the sentence where the two do not fit. */
+.site-announce-cta {
+  color: var(--violet);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.site-announce-cta:hover {
+  color: var(--ink);
 }
 .site-hero {
   padding: clamp(32px, 4vw, 56px) 0 0;
@@ -620,6 +630,11 @@ img {
    size (1280 by 800), scaled down to the width it is given: tan(atan2()) turns
    the two lengths into the plain number scale() needs. On a phone the frame is
    390 wide instead, and the app lays itself out as it does on a phone. */
+@property --ui-box {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 .site-ui {
   --ui-w: 1280;
   --ui-h: 800;
@@ -658,7 +673,10 @@ img {
   width: calc(var(--ui-fw) * 1px);
   height: calc(var(--ui-fh) * 1px);
   transform-origin: 0 0;
-  transform: scale(tan(atan2(100cqw, calc(var(--ui-w) * 1px))))
+  /* The box's width as a real length: Safari 26 reads a bare 100cqw inside
+     atan2() as 100px. Screen.tsx also sets --ui-scale as a plain number. */
+  --ui-box: 100cqw;
+  transform: scale(var(--ui-scale, tan(atan2(var(--ui-box), calc(var(--ui-w) * 1px)))))
     translate(calc(var(--ui-x) * -1px), calc(var(--ui-y) * -1px));
   pointer-events: none;
   border: 0;
