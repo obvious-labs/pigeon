@@ -90,3 +90,13 @@ What follows are the lessons that keep applying to this repo.
   connect flow's existing upsert (`connect.ts`); the test walks paste → row →
   `createConnectorLookup` → facts with the key captured against every console sink and
   every response body, because a secret's leak surface is the whole path, not its writer.
+- **A composite popover body opts out of the popover's own focus contract, so the call site must carry it (menus package · D-25 to D-27 · todo_SDCe7bcK).**
+  The phone Menu sheet renders with `contentRole="none"` — its own menu runs and person card cannot sit
+  inside one `role="menu"` — which also stands down MenuPopover's focus-on-open effect. The sheet opened
+  with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every
+  other menu is a plain run. The fix belongs at the call site, and one frame late: the body's mount effect
+  runs before the popover's opener record (child effects fire first), so a synchronous focus would make
+  the popover record the sheet's first item as "where focus was" and return focus, on Escape, to a node it
+  then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the
+  item still focused. When a library component's convenience prop disables behavior the call site relies
+  on, the call site owns that behavior — and re-checks it against the record, not the assumption.

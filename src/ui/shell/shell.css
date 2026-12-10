@@ -409,12 +409,26 @@ body {
     color: var(--text-meta);
     flex: 0 0 auto;
     white-space: nowrap;
-    /* The prototype (answer.html .pg-phone-menu-count) and the design
-       system's sheet.css right-align the count with margin-left: auto;
-       the app's ad-hoc class lacked it, leaving counts hugging their
-       names. */
     margin-left: auto;
     text-align: right;
+  }
+
+  /* D-26: the Menu sheet's account card must line up with the items it
+     sits between — the sheet's own padding is the items' inset, the card
+     added none of its own, so its edge sat one step shallower. One inline
+     margin puts the card's edge on the items' text edge. `html` wins the
+     specificity tie against the design system's sheet.css rule. */
+  html .pg-phone-sheet .pg-me {
+    margin-inline: var(--space-3);
+  }
+
+  /* D-27: while a full-page sheet (Pages, Find) is open, the dock's
+     buttons otherwise stay painted below the sheet's lower edge. The
+     scrim covers them but does not hide them; a sheet is modal, so the
+     dock goes away with the page. The Menu sheet lives in the dock, so
+     only the sheets that don't render there hide it. */
+  .phone-dock--hidden {
+    display: none;
   }
 
   /* The account block inside the bottom Menu sheet now renders through

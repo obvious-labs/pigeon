@@ -1,0 +1,107 @@
+import { MenuItem, MenuLabel, MenuSublabel } from '@design/components/Menu';
+import type { ReactNode } from 'react';
+import type { ShellPerson } from './account';
+
+/**
+ * The one account-menu list (D-25): the desktop account menu and the phone
+ * Menu sheet draw the same items, in the same order, with the same words.
+ * Feedback (count 0, the prototype's bottom-menu-phone words) belongs to
+ * both surfaces, and "Rename workspace" is filed under the workspace run —
+ * it renames the workspace, not the account.
+ *
+ * The runs: everything through "Rename workspace" is the workspace run;
+ * "Sign out" is the account run. The desktop menu draws the runs flat under
+ * the person label (team.html/answer.html); the phone Menu sheet draws them
+ * under the WORKSPACE and ACCOUNT section labels with the person card above
+ * the account run (answer.html #bottom-menu-phone).
+ */
+export interface AccountMenuItem {
+  key: 'feedback' | 'team' | 'billing' | 'replay' | 'rename' | 'signout';
+  label: string;
+  href?: string;
+  count?: string;
+  action?: 'rename' | 'signout';
+}
+
+export const ACCOUNT_MENU_ITEMS: AccountMenuItem[] = [
+  { key: 'feedback', label: 'Feedback', href: '/feedback', count: '0' },
+  { key: 'team', label: 'Team', href: '/team' },
+  { key: 'billing', label: 'Billing', href: '/billing' },
+  { key: 'replay', label: 'Replay setup', href: '/onboarding?replay=1' },
+  { key: 'rename', label: 'Rename workspace', action: 'rename' },
+  { key: 'signout', label: 'Sign out', action: 'signout' },
+];
+
+/** The workspace run: everything through "Rename workspace". */
+export const WORKSPACE_MENU_ITEMS = ACCOUNT_MENU_ITEMS.filter((item) => item.action !== 'signout');
+
+/** The account run: "Sign out". */
+const ACCOUNT_RUN_ITEMS = ACCOUNT_MENU_ITEMS.filter((item) => item.action === 'signout');
+
+export interface AccountMenuActions {
+  /** Opens the rename dialog; absent in previews without the action. */
+  onRename?: () => void;
+  /** Destroys the session. */
+  onSignOut: () => Promise<void>;
+}
+
+function itemNode(item: AccountMenuItem, actions: AccountMenuActions): ReactNode {
+  const children =
+    item.count !== undefined ? (
+      <>
+        {item.label}
+        <span className="pg-phone-menu-count">{item.count}</span>
+      </>
+    ) : (
+      item.label
+    );
+  return (
+    <MenuItem
+      key={item.key}
+      href={item.href}
+      onClick={
+        item.action === 'rename'
+          ? actions.onRename
+          : item.action === 'signout'
+            ? () => actions.onSignOut()
+            : undefined
+      }
+    >
+      {children}
+    </MenuItem>
+  );
+}
+
+/** The workspace run's items, from the one list. */
+export function WorkspaceMenuItems(actions: AccountMenuActions): ReactNode {
+  return WORKSPACE_MENU_ITEMS.map((item) => itemNode(item, actions));
+}
+
+/** The account run's items, from the one list. */
+export function AccountRunItems(actions: AccountMenuActions): ReactNode {
+  return ACCOUNT_RUN_ITEMS.map((item) => itemNode(item, actions));
+}
+
+/**
+ * The desktop account menu's body: the person's name over their workspace,
+ * then the one list (D-25). Open/close, Escape, outside click, keyboard and
+ * focus return belong to the MenuPopover around it.
+ */
+export function AccountMenuBody({
+  person,
+  actions,
+}: {
+  person: ShellPerson;
+  actions: AccountMenuActions;
+}) {
+  return (
+    <>
+      <MenuLabel>
+        {person.name}
+        <MenuSublabel>{person.workspace}</MenuSublabel>
+      </MenuLabel>
+      {WorkspaceMenuItems(actions)}
+      {AccountRunItems(actions)}
+    </>
+  );
+}
