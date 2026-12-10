@@ -32,7 +32,7 @@ export interface QuestionGroup {
  * cannot drift from what the hosted deployment runs (R3): the page and the
  * structured data read the same resolved object.
  */
-export function modelQuestion(aiGatewayModel: string | undefined): Question {
+function modelQuestion(aiGatewayModel: string | undefined): Question {
   return {
     question: 'Which AI model does Ami use?',
     answer: `On Hosted, Ami runs on ${modelDisplayName(hostedModelId(aiGatewayModel))}, through the Vercel AI Gateway. Self-hosted, you choose the model.`,
