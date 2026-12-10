@@ -43,7 +43,7 @@ src/ui, design/system   presentational only; import no layer
 | `src/app/`             | Routes, pages, server actions, webhook and cron handlers. Thin.                                | `core` facades, `features`, `ui` |
 | `src/features/<area>/` | Components bound to data, plus their server actions                                            | `core`, `ui`                   |
 | `src/core/<area>/`     | The domain: services, policies, Zod schemas, and each area's `data.ts` facade                  | `data-access`, `integrations`  |
-| `src/data-access/`     | Queries. The only place Drizzle tables are imported.                                           | `db`                           |
+| `src/data-access/`     | Queries. Where Drizzle queries are written; core may import the schema's tables, but reaches the database only through this layer. | `db`                           |
 | `src/db/`              | Schema, migrations runner, client, and the seed                                                | Nothing but types from the layers above |
 | `src/integrations/`    | One adapter per provider. The only place a provider SDK or API is called.                      | `emulated` (in `index.ts` only) |
 | `src/emulated/`        | Scripted doubles for every provider and for Ami                                                | The integration contracts its doubles implement |
