@@ -5,6 +5,7 @@
  * tests can assert the prototype's words letter for letter.
  */
 import { formatSnoozedUntil } from './format';
+import { firstNameOf } from '@/core/shared/names';
 
 /**
  * The queue's empty state for the hole-and-filter pairs the prototype does
@@ -17,6 +18,16 @@ export const GENERIC_EMPTY_QUEUE = {
 
 /** The empty pigeonhole queue's heading, from #inbox-empty-queue. */
 export const EMPTY_QUEUE_TITLE = 'Nothing needs you here';
+
+/**
+ * An empty pigeonhole queue's sentence on the All filter (the Dec 10
+ * retest): with no filter applied there is no filter to fail to match, so
+ * the generic filter words would be false. The sentence names the hole,
+ * the way the sidebar's count words mark an empty one.
+ */
+export function emptyHoleQueueWords(holeName: string): string {
+  return `No mail in ${holeName} yet.`;
+}
 
 /**
  * The empty pigeonhole queue's sentence, from #inbox-empty-queue (Kind
@@ -129,6 +140,23 @@ export function doneNotice(customerName: string): { title: string; words: string
     title: 'Marked done',
     words: `It opens again in the inbox if ${customerName} writes back.`,
   };
+}
+
+/**
+ * The header's sort-attribution chip (the Dec 10 retest): when the newest
+ * routing act is a person's move, the chip credits them by first name —
+ * the activity log's naming — instead of leaving Ami's original sort
+ * confidence standing as the last word. Ami's own sort keeps the
+ * prototype's words; no sort and no move means no chip.
+ */
+export function sortAttributionChip(
+  sortConfidence: number | null,
+  movedByName: string | null,
+): string | null {
+  if (movedByName !== null) {
+    return `Moved by ${firstNameOf(movedByName)}`;
+  }
+  return sortConfidence === null ? null : `Sorted by Ami, ${sortConfidence}% sure`;
 }
 
 /**

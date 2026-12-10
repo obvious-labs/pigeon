@@ -8,6 +8,7 @@ import {
   NEEDS_A_HUMAN_QUEUE_SUB,
   promisedReplyChip,
   snoozedNotice,
+  sortAttributionChip,
 } from '@/core/conversations/copy';
 import { getConversationDetail } from '@/core/conversations/detail';
 import { listMembersWithUsers } from '@/core/team/data';
@@ -167,8 +168,10 @@ export default async function ConversationPage({ params }: ConversationPageProps
       conversation={{
         subject: detail.subject,
         holeName: detail.pigeonhole.name,
-        sortNote:
-          detail.sortConfidence === null ? null : `Sorted by Ami, ${detail.sortConfidence}% sure`,
+        sortNote: sortAttributionChip(
+          detail.sortConfidence,
+          detail.lastPersonMove?.movedByName ?? null,
+        ),
         assigneeName: assigneeChipOf(detail.assignedTo?.name ?? null),
         promisedChip: promisedReplyChip(detail.holdingReplySentAt, humanReply !== null),
         sentByChip: humanReply ? AMI_COPY.sentByChip(humanReply.who) : null,
