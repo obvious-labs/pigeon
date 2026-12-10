@@ -12,13 +12,14 @@ export const metadata: Metadata = {
 
 /**
  * The 404 for every unknown path (P-9). Next resolves unknown top-level
- * routes against this root not-found, not the route group's. A signed-in
- * visitor gets the app's frame with the app 404 (Q-8), never the marketing
- * 404: the (app) layout is the one place the shell's data is already
- * assembled, so it renders around the group's screen. Signed out, the
- * site's screen renders as before.
+ * routes against this root not-found, not the route group's. Both sessions
+ * see the same NotFound screen — the site 404's words and spacing (S-4):
+ * signed out it draws the document frame around it; signed in it draws
+ * inside the app shell, in the shell's PageShell. The (app) layout is the
+ * one place the shell's data is already assembled, so it renders around the
+ * group's screen.
  */
-export default async function NotFound() {
+export default async function NotFoundRoute() {
   const session = await readAuthSession();
   if (!session) {
     return <NotFoundScreen />;

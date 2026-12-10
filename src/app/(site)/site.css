@@ -560,6 +560,15 @@ img {
   flex-wrap: wrap;
   display: flex;
 }
+/* Below 480px the hero's buttons stack at full width (S-3), instead of two
+   different widths left-aligned on one row. Scoped to the hero: the open
+   source section's row keeps its natural widths. */
+@media (max-width: 479px) {
+  .site-hero .site-btn-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 .site-collage {
   flex: 1 1 520px;
   min-width: 0;

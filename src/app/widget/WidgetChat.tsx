@@ -14,6 +14,8 @@ import { buttonClass } from '@design/components/Button';
 import { Toast } from '@design/components/Toast';
 import type { VisitorRefusal } from '@/core/conversations/visitor';
 import { WIDGET_STARTERS } from '@/core/conversations/widget-starters';
+import { ACTION_FAILED } from '@/core/shared/error-words';
+import { runActionValue } from '@/core/shared/run-action';
 
 /** A chat message as the widget page receives it from the API. */
 interface ChatMessage {
@@ -77,10 +79,6 @@ const WAITING_NOTE = 'A person will answer here.';
 const EMAIL_PROMPT = 'If you leave your email, the answer can reach you after you close this page.';
 const EMAIL_PLACEHOLDER = 'you@company.example';
 const EMAIL_SAVE = 'Save my email';
-
-/** Ami's line when a send failed (Q-4): what happened, what was kept, the one action. */
-const ERROR_LINE =
-  'Your message did not go through. It is still in this chat. Try again in a moment.';
 
 /**
  * The reply toast (the checker's row H): when a person's reply arrives, a
@@ -153,6 +151,9 @@ export function WidgetChat({
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [emailSaved, setEmailSaved] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // woc_er5: a send or handoff that threw shows the one shared sentence
+  // beside the composer, not a fake Ami bubble in the trail.
+  const [actionFailed, setActionFailed] = useState(false);
   const lastPersonReplyRef = useRef<string | undefined>(undefined);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -316,28 +317,27 @@ export function WidgetChat({
       createdAt: new Date().toISOString(),
     };
     setMessages((current) => [...current, optimistic]);
-    try {
-      const state = await readBody(
+    // woc_er5: the shared runner turns an unexpected throw into the one
+    // beside-the-composer sentence — the visitor's words stay in the
+    // trail, and no fake Ami bubble carries the failure.
+    const result = await runActionValue(async () =>
+      readBody(
         await fetch(api('messages'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ visitorToken: visitorToken(), text }),
         }),
-      );
+      ),
+    );
+    if (result.ok) {
+      const state = result.data;
       setMessages(state.messages);
       setConversationId(state.conversationId);
       rememberConversationId(state.conversationId);
       setPhase(state.phase);
-    } catch {
-      setMessages((current) => [
-        ...current,
-        {
-          id: `err-${Date.now()}`,
-          role: 'ami',
-          body: ERROR_LINE,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+      setActionFailed(false);
+    } else {
+      setActionFailed(true);
       setPhase('empty');
     }
   };
@@ -348,28 +348,27 @@ export function WidgetChat({
     // opens the thread in Needs a human — "Choose Talk to a person at any
     // time" (customer.html).
     setPhase('sending');
-    try {
-      const state = await readBody(
+    // woc_er5: the same shared runner and the same beside-the-composer
+    // sentence as the send — the handoff's failure is not a fake Ami
+    // bubble either.
+    const result = await runActionValue(async () =>
+      readBody(
         await fetch(api('handoff'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ visitorToken: visitorToken(), conversationId }),
         }),
-      );
+      ),
+    );
+    if (result.ok) {
+      const state = result.data;
       setMessages(state.messages);
       setConversationId(state.conversationId);
       rememberConversationId(state.conversationId);
       setPhase('person');
-    } catch {
-      setMessages((current) => [
-        ...current,
-        {
-          id: `err-${Date.now()}`,
-          role: 'ami',
-          body: ERROR_LINE,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+      setActionFailed(false);
+    } else {
+      setActionFailed(true);
       setPhase('ami');
     }
   };
@@ -430,6 +429,11 @@ export function WidgetChat({
           <span className="pg-widget-note">{WAITING_NOTE}</span>
         ) : (
           <>
+            {actionFailed ? (
+              <span className="pg-widget-note" role="alert" data-testid="widget-action-failed">
+                <b>{ACTION_FAILED.title}</b> {ACTION_FAILED.words}
+              </span>
+            ) : null}
             {lastIsAmiAnswer ? (
               <button
                 className={buttonClass('secondary', 'sm')}

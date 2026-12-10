@@ -249,3 +249,48 @@ describe('every connector action refuses a locked-out seat (OD10-01)', () => {
     });
   }
 });
+
+/**
+ * Q-5 drift, found by the Stripe checker walk (reproduced twice on deployed
+ * main): submitting the Connect Stripe dialog with an empty field used to
+ * say "Paste the Stripe secret key" — but the dialog asks for a RESTRICTED
+ * key (label: "Restricted key", hint: "Use a key starting rk_test_") and
+ * refuses secret keys outright. The empty-field refusal must use the
+ * dialog's own words, in the house error pattern: what happened, nothing
+ * lost, the one thing to do.
+ */
+describe('the Connect Stripe empty-field refusal names the restricted key (Q-5)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
+    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+  });
+
+  const emptyFieldForm = (): FormData => {
+    const formData = new FormData();
+    formData.set('key', '');
+    return formData;
+  };
+
+  it('connectStripeAction refuses an empty field with the dialog\u2019s restricted-key words', async () => {
+    const result = await connectStripeAction(null, emptyFieldForm());
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      // The exact words, pinned: the field label's term (restricted key)
+      // and the helper hint's phrasing (starting rk_test_), never "secret key".
+      expect(result.error).toBe(
+        'Nothing was pasted yet. Nothing is saved. Paste a restricted key starting rk_test_, then try again.',
+      );
+    }
+  });
+
+  it('connectStripeAction refuses a missing field the same way', async () => {
+    const result = await connectStripeAction(null, new FormData());
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBe(
+        'Nothing was pasted yet. Nothing is saved. Paste a restricted key starting rk_test_, then try again.',
+      );
+    }
+  });
+});

@@ -60,6 +60,12 @@ body {
   min-width: 0;
 }
 
+.shell-page {
+  flex: 1;
+  flex-direction: column;
+  display: flex;
+}
+
 .side-head {
   justify-content: space-between;
   align-items: center;

@@ -22,7 +22,8 @@ import type { listOpenHunches } from '@/data-access/flocks';
 import { isAnonymousChatVisitorEmail } from '@/data-access/customers';
 import { listConversationIdentities } from '@/data-access/flocks';
 import { isWidgetStarterTap } from '@/core/conversations/widget-starters';
-import { fingerprintFromText, isHunchWorthy } from './fingerprint';
+import { fingerprintFromText, fingerprintsMatch, isHunchWorthy } from './fingerprint';
+import type { flockHunch } from '@/db/schema';
 
 /**
  * Whether one incoming message is written evidence — a person's own
@@ -247,10 +248,16 @@ export async function makeFlockFromHunch(
  * server-side refusal in makeFlockFromHunch stays as the backstop for a
  * hunch sampled by some other seam, but the refusal is never a UI state —
  * the visitor never sees a banner to click. The page hands in its open
- * hunches, newest first; the first one whose sample holds at least one
- * written message is the banner's hunch, so a tap-only hunch is skipped
- * and an older real hunch still surfaces in turn. A hunch with no sample
- * conversations counts as tap-only: nothing written, nothing to show.
+ * hunches, newest first; the first one whose sample still holds written
+ * evidence for its own fingerprint is the banner's hunch, so a tap-only
+ * hunch is skipped and an older real hunch still surfaces in turn.
+ *
+ * The evidence test is the hunch's own words, not any written message in
+ * the sampled conversations (the Dec 10 retest of #257): a conversation
+ * enters a sample through its tap and may later accumulate unrelated
+ * written chat — those later words must not vouch for a hunch they
+ * were never about. A hunch with no sample conversations counts as
+ * tap-only: nothing written, nothing to show.
  */
 export async function firstRenderableHunch(
   db: AnyDb,
@@ -258,14 +265,38 @@ export async function firstRenderableHunch(
   hunches: Awaited<ReturnType<typeof listOpenHunches>>,
 ): Promise<Awaited<ReturnType<typeof listOpenHunches>>[number] | null> {
   for (const hunch of hunches) {
-    const sampleMessages = await listIncomingMessagesInConversations(
-      db,
-      input.organizationId,
-      hunch.sampleConversationIds ?? [],
-    );
-    if (sampleMessages.some(isWrittenEvidence)) {
+    if (await hunchHasWrittenEvidenceForFingerprint(db, input.organizationId, hunch)) {
       return hunch;
     }
   }
   return null;
+}
+
+/**
+ * Whether a hunch's sample still holds at least one written message that
+ * matches the hunch's fingerprint — evidence for THIS problem, not merely
+ * words that happen to share a conversation with the sample. The render
+ * decision above and the production sweep (scripts/db) share it, so read
+ * and cleanup can never disagree about what a tap-only hunch is.
+ *
+ * A fingerprint is a set of content words; the stored row's separators
+ * are normalized (dash-joined legacy rows like "paste-images-invoices"
+ * are the same word set as "images invoices paste") so a legacy row's
+ * own written evidence still vouches for it.
+ */
+export async function hunchHasWrittenEvidenceForFingerprint(
+  db: AnyDb,
+  organizationId: string,
+  hunch: Pick<typeof flockHunch.$inferSelect, 'fingerprint' | 'sampleConversationIds'>,
+): Promise<boolean> {
+  const sampleMessages = await listIncomingMessagesInConversations(
+    db,
+    organizationId,
+    hunch.sampleConversationIds ?? [],
+  );
+  const storedFingerprint = hunch.fingerprint.replace(/-/g, ' ');
+  return sampleMessages.some(
+    (row) =>
+      isWrittenEvidence(row) && fingerprintsMatch(storedFingerprint, fingerprintFromText(row.body)),
+  );
 }

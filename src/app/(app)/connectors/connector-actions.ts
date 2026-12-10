@@ -166,7 +166,13 @@ export async function connectStripeAction(
   // Zod first (OD10-10): a pasted key is a non-empty string before the
   // service's own verification runs.
   if (!z.string().min(1).max(200).safeParse(key).success) {
-    return actionFail('Paste the Stripe secret key, then try again.');
+    // Q-5: the field asks for a restricted key (label "Restricted key", hint
+    // "Use a key starting rk_test_"), so the refusal uses the dialog's own
+    // words, in the house error pattern — what happened, nothing lost, the
+    // one thing to do.
+    return actionFail(
+      'Nothing was pasted yet. Nothing is saved. Paste a restricted key starting rk_test_, then try again.',
+    );
   }
   const result = await connectStripe(db, getEnv(), {
     organizationId,

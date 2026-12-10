@@ -119,6 +119,7 @@ What follows are the lessons that keep applying to this repo.
   then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the
   item still focused. When a library component's convenience prop disables behavior the call site relies
   on, the call site owns that behavior — and re-checks it against the record, not the assumption.
+
 - **A base64url segment cannot carry a literal `|` (AL-10 · todo_Ub1s2Vnm).** Appending a replay
   marker outside the encoded claim (`claim + '|replay'`) failed the signed-state verifier's
   alphabet check, so every replay-trip state died at verify time with nothing said. Encode the
@@ -162,3 +163,24 @@ What follows are the lessons that keep applying to this repo.
   panel through a mapper that did not filter it, and unknown facts rendered as placeholders because
   the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam
   decides plumbing vs. displayable once, and every consumer trusts that answer.
+- **A server-render crash is a client React #441 (S-1 · todo_nmZYkAdE).** The settings screen's recurring
+  minified #441 was never a client bug: the first-workspace create raced itself (two requests in the
+  sign-in's redirect chain each read no workspace, each picked the same first free slug), and the loser's
+  Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the
+  server message. The fix belongs at the create's transaction boundary — catch the unique violation,
+  re-read membership, resolve to the winner — and the regression test is a db test that commits a
+  concurrent winner between the loser's read and its insert. When a production-only minified error has
+  no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing
+  the client tree.
+- **The public marketing site is the one place that does not use the design
+  system (owner direction, PR #258 · todo_xPj7zDvr).** The sweep's drift
+  finding (S-2) read the site's hand-rolled buttons, cards and chips as a
+  refactor target, but the owner ruled the marketing pages may keep their own
+  `pg-*` rules and layout CSS — the site's fidelity bar is the prototype, not
+  the component library. Sweep fixes there still ship, as site CSS (the
+  hero's full-width button stack below 480px) and shared markup (one 404
+  screen both sessions draw). Check which fidelity bar governs a surface
+  before refactoring it; and when a shared screen must render outside its
+  layout (the 404 in the app shell), the component imports its own
+  stylesheets — layout CSS cannot reach a route Next renders without the
+  group layout.
