@@ -730,3 +730,7 @@ left, passed in that DOM order (which is the tab order — unchanged).
   order assertions plus a ds-work test on the tokens/CSS/story files), since
   the pattern is a caller convention, not enforced markup.
 
+### Learned by the real connector-lookup adapter (W-22 · todo_JIh9oJ6x, 2026-12-10)
+
+- **A refusal at the seam and a missing credential look identical in a log but not in a product.** The gateway model's `lookup` refused every provider on every answer — three stack-traced warnings per draft — while the connect flows had quietly stored nothing to look up with for Stripe (the paste flow validates the key but persists only `state`/`scopes`/`externalAccount`, never the key). The fix separates the two: `createConnectorLookup` (`src/integrations/ami/lookup.ts`) treats a missing credential as "no facts", silently, and reserves the throw for a connected provider whose call actually failed — so production stops spamming and keeps honest faults (decision 0025).
+- **A skip must say it is a skip, in the code and in a decision record.** Notion's lookup is a commented `case` pointing at decision 0025 — the owner's deliberate skip, honestly absent — so the next reader never confuses it with unimplemented work or "fixes" it into a fake. The Stripe leg ships wired and inert for the same reason: persisting the pasted key is a one-line connect-flow change outside the task's boundaries, recorded in 0025's revisit-when.

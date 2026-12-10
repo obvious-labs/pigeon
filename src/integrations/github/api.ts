@@ -33,6 +33,12 @@ function repoPath(repo: string): string {
   return repo.split('/').map(encodeURIComponent).join('/');
 }
 
+/** `https://api.github.com/repos/{owner}/{repo}` → `owner/repo`. */
+function repoOf(repositoryUrl: string | undefined): string {
+  const parts = (repositoryUrl ?? '').split('/repos/')[1];
+  return parts ?? '(unknown repo)';
+}
+
 /** One authenticated REST call, behind a deadline. */
 async function githubCall<T>(
   options: GithubApiOptions,
@@ -159,4 +165,52 @@ export function createGithubApiConnector(options: GithubApiOptions): GithubConne
   }
 
   return { getIssue, commentOnIssue, getPullRequest };
+}
+
+interface IssueSearchItem {
+  number?: number;
+  title?: string;
+  state?: string;
+  html_url?: string;
+  repository_url?: string;
+}
+
+interface IssueSearchResponse {
+  items?: IssueSearchItem[];
+}
+
+/** One issue hit from the search endpoint, in the connector's shape. */
+export interface GithubIssueHit {
+  repo: string;
+  number: number;
+  title: string;
+  state: 'open' | 'closed';
+  url: string;
+}
+
+/**
+ * The connector-lookup path's read (W-22): issue search across the
+ * repositories the installation covers. A query in, issue hits out — the
+ * same issues-only boundary `getIssue` keeps, and nothing here writes.
+ * A refused search throws so the caller reports the fault; it never
+ * returns a silent empty list for a transport failure.
+ */
+export async function searchInstallationIssues(
+  options: GithubApiOptions,
+  query: string,
+): Promise<GithubIssueHit[]> {
+  const result = await githubCall<IssueSearchResponse>(
+    options,
+    `/search/issues?q=${encodeURIComponent(`${query} is:issue`)}&per_page=3`,
+  );
+  if (!result.ok) {
+    throw new Error(`GitHub refused the issue search: ${result.message}`);
+  }
+  return (result.data.items ?? []).map((item) => ({
+    repo: repoOf(item.repository_url),
+    number: item.number ?? 0,
+    title: item.title ?? '',
+    state: item.state === 'closed' ? ('closed' as const) : ('open' as const),
+    url: item.html_url ?? '',
+  }));
 }
