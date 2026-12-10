@@ -52,6 +52,9 @@ describe('the docs route', () => {
 
       html = await renderDocsPage(['guides', 'adding-a-connector']);
       expect(html).toContain('Adding a connector');
+
+      html = await renderDocsPage(['reporting-a-bug']);
+      expect(html).toContain('Reporting a bug');
     });
 
     it('404s a slug no generated page carries', async () => {
@@ -69,6 +72,7 @@ describe('the docs route', () => {
         'architecture',
         'self-hosting',
         'guides/adding-a-connector',
+        'reporting-a-bug',
         'build-lessons',
       ]);
     });
@@ -208,6 +212,40 @@ describe('the docs route', () => {
       // The exact comment the launch walk caught, never again visible.
       const gettingStarted = await renderDocsPage(['getting-started']);
       expect(gettingStarted).not.toContain('TODO(open-source)');
+    });
+
+    it('renders the connector guide asking-first section and the code factory link (Q-5)', async () => {
+      // Repo links render only while the repository is public.
+      setRepoIsPublicForTests('1');
+      try {
+        const guide = await renderDocsPage(['guides', 'adding-a-connector']);
+        expect(guide).toContain('You may not need to build it yourself');
+        expect(guide).toContain('https://github.com/obvious-labs/pigeon/issues');
+        expect(guide).toContain('https://www.obvious.ai');
+        expect(guide).toContain('Obvious’ code factory');
+        expect(guide).toContain('https://join.slack.com/t/pigeon-sev1138/shared_invite/zt-4hqsuck2e-ghvdCD5bSdgm6JJaKeuT~A');
+        expect(guide).toContain('Join the Pigeon Slack');
+        expect(guide).toContain('The path every connector call takes');
+      } finally {
+        setRepoIsPublicForTests(undefined);
+      }
+    });
+
+    it('renders the bug-reporting page with what to include and how a fix lands', async () => {
+      setRepoIsPublicForTests('1');
+      try {
+        const bugPage = await renderDocsPage(['reporting-a-bug']);
+        expect(bugPage).toContain('What you expected');
+        expect(bugPage).toContain('What happened instead');
+        expect(bugPage).toContain('Steps to reproduce');
+        expect(bugPage).toContain('https://github.com/obvious-labs/pigeon/issues');
+        expect(bugPage).toContain('https://www.obvious.ai');
+        expect(bugPage).toContain('auto-build');
+        expect(bugPage).toContain('https://join.slack.com/t/pigeon-sev1138/shared_invite/zt-4hqsuck2e-ghvdCD5bSdgm6JJaKeuT~A');
+        expect(bugPage).toContain('Join the Pigeon Slack community');
+      } finally {
+        setRepoIsPublicForTests(undefined);
+      }
     });
 
     it('renders doc prose apostrophes curly (D4: Q-10)', async () => {

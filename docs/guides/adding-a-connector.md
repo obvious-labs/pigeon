@@ -10,6 +10,22 @@ version: **the provider's API is called only from `src/integrations/<provider>/`
 and every adapter has an emulated double so tests and local dev never touch the
 real service.**
 
+## You may not need to build it yourself
+
+The easiest path can be to ask instead of build. Open an issue in the
+[Pigeon repository](https://github.com/obvious-labs/pigeon/issues) describing
+the connector: what it should read and write, and how a workspace connects to
+it. Obvious’ code factory ([obvious.ai](https://www.obvious.ai)) picks the
+issue up and auto-builds the connector, usually within a couple of hours. An
+admin reviews the result and approves it to main; pull the latest and the
+connector appears on your Connectors page. Not sure what to ask for, or want
+to talk it through first? [Join the Pigeon Slack
+community](https://join.slack.com/t/pigeon-sev1138/shared_invite/zt-4hqsuck2e-ghvdCD5bSdgm6JJaKeuT~A)
+and start there.
+
+Everything below stays the path for anyone who wants to build a connector by
+hand.
+
 ## Before you write code
 
 Open an issue describing the connector:
@@ -26,6 +42,22 @@ A new provider usually also deserves a decision record in `docs/decisions/`.
 See 0019 (Notion) for the size and shape.
 
 ## The pieces
+
+The path every connector call takes, from the outside in:
+
+1. The provider's service sits outside Pigeon: Gmail (with Resend carrying
+   outgoing mail), Slack, the chat widget, Stripe and Notion for context, and
+   GitHub for issue tracking. Sentry and Linear are not built yet.
+2. Everything crosses one ingress at the edge: signed OAuth callbacks,
+   HMAC-verified webhooks, the one-minute Gmail `historyId` sync, and the chat
+   widget's origin allow-list.
+3. Below the edge, the adapter layer in `src/integrations/<provider>/` holds
+   the per-workspace token and runs under the environment mode guard
+   (`emulated`, `dev`, `prod`).
+4. Core consumes the adapter: the inbox and Ami, and the flocks and Return
+   flight flows that use it.
+
+Decision records 0008, 0018 and 0019 own the details of each tier.
 
 For a provider called `acme`:
 

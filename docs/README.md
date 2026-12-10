@@ -12,6 +12,8 @@
 ## Guides
 
 - [Adding a connector](guides/adding-a-connector.md)
+- [Reporting a bug](reporting-a-bug.md): file a bug in the GitHub issues and
+  how a fix reaches your workspace.
 - [Self-hosting](self-hosting.md)
 
 ## Reference
