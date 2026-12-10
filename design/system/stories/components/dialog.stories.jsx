@@ -1,5 +1,6 @@
 import { Dialog, DialogScrim } from '../../components/Dialog';
 import { Button } from '../../components/Button';
+import { Field } from '../../components/Field';
 
 export default {
   title: 'Components/Dialog',
@@ -18,8 +19,10 @@ export const Confirm = {
         describedBy="bl-cancel-line"
         actions={
           <>
-            <Button>Cancel Flock</Button>
+            {/* Build-owner directive (Dec 10 2026): primary rightmost, cancel
+                and secondary to its left — DOM order, which is tab order. */}
             <Button tone="quiet">Keep Flock</Button>
+            <Button>Cancel Flock</Button>
           </>
         }
       >
@@ -44,6 +47,54 @@ export const PhoneFind = {
       <DialogScrim />
       <Dialog title="Find" titleHidden>
         <input className="pg-input" aria-label="Find" type="search" />
+      </Dialog>
+    </>
+  ),
+};
+
+const FORM_GROUP_GAP = { gap: 'var(--form-gap-group)' }; // 24px, group to group
+
+export const FormDialog = {
+  name: 'Form dialog, full-width fields and the action-row rule',
+  render: () => (
+    <>
+      <DialogScrim />
+      <Dialog
+        title="New pigeonhole"
+        actions={
+          <>
+            <Button tone="quiet">Cancel</Button>
+            <Button>Add pigeonhole</Button>
+          </>
+        }
+      >
+        {/* The build-owner directive (Dec 10 2026): fields span the dialog's
+            full content width; stacked groups sit 24px apart
+            (--form-gap-group), label 8px above its control and helper text
+            6px under it. A field that needs the card width opts out with
+            the Field narrow prop. */}
+        <div style={{ ...FORM_GROUP_GAP, display: 'flex', flexDirection: 'column' }}>
+          <Field
+            label="Name"
+            id="ds-form-name"
+            hint="A word or two your team already says, like Billing."
+          >
+            <input
+              id="ds-form-name"
+              className="pg-input"
+              placeholder="Billing"
+              aria-describedby="ds-form-name-hint"
+            />
+          </Field>
+          <Field label="Goes to" id="ds-form-goes-to">
+            <select id="ds-form-goes-to" className="pg-select">
+              <option>Wren Hood</option>
+              <option>Ami</option>
+              <option>Everyone</option>
+              <option>Nobody</option>
+            </select>
+          </Field>
+        </div>
       </Dialog>
     </>
   ),

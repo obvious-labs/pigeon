@@ -17,13 +17,22 @@ export interface FieldProps {
   hint?: ReactNode;
   /** What went wrong and what to do; replaces the hint's job when present. */
   error?: string;
+  /**
+   * The narrow exception to the dialog's full-width default (build-owner
+   * directive, Dec 10 2026): inside a dialog a field that genuinely needs
+   * the prototypes' 360px card width opts out with this. Outside dialogs
+   * it changes nothing — card fields are already 360px.
+   */
+  narrow?: boolean;
   /** The control itself: an .pg-input, textarea or Select. */
   children: ReactNode;
 }
 
 /** Class string mirrors the prototypes' .pg-field markup exactly. */
-export function fieldClass(size: FieldSize = 'md'): string {
-  return size === 'sm' ? 'pg-field pg-field--sm' : 'pg-field';
+export function fieldClass(size: FieldSize = 'md', narrow = false): string {
+  const parts = size === 'sm' ? ['pg-field pg-field--sm'] : ['pg-field'];
+  if (narrow) parts.push('pg-field--narrow');
+  return parts.join(' ');
 }
 
 export function Field({
@@ -33,10 +42,11 @@ export function Field({
   size = 'md',
   hint,
   error,
+  narrow = false,
   children,
 }: FieldProps) {
   return (
-    <div className={fieldClass(size)}>
+    <div className={fieldClass(size, narrow)}>
       <label htmlFor={id}>{label}</label>
       {children}
       {state === 'error' && error ? (

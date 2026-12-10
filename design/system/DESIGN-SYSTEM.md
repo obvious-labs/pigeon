@@ -165,3 +165,49 @@ usage, never invented.
   the same style as `--tracking-label` on 12px text; use the token.
 - **`2px outset` borders** on 25 elements are unstyled UA button outlines
   in email templates, not a design decision.
+- **Dialog form width, stacked-form gaps and action-row order:** the
+  prototypes draw 360px fields, eyeballed gaps and primary-left confirm
+  rows; the Dec 10 2026 build-owner directive supersedes them in app code —
+  see "Dialog forms and action rows" above. Screens conforming to the
+  directive are not drift.
+
+## Dialog forms and action rows
+
+**Build-owner directive, Dec 10 2026 (todo_B9zKPdtC, owner's words in chat):
+these three rules outrank the prototypes.** The prototypes draw 360px fields,
+primary-left confirm rows and eyeballed gaps; where they disagree with this
+section, this section wins. The design-fidelity sweep (woc_fidelity1) must not
+flag a screen as prototype drift for conforming to these rules.
+
+1. **Form controls span the dialog's full content width.** A `.pg-field`
+   inside a `.pg-dialog` stretches to the dialog's inner width — Name,
+   Description, selects, all of it. The narrow exception is explicit: pass
+   the Field `narrow` prop (`.pg-field--narrow`) on a surface that genuinely
+   needs the prototypes' 360px card width. Implemented in `dialog.css`
+   (`.pg-dialog .pg-field:not(.pg-field--narrow)`).
+2. **Stacked-form spacing is tokened, not eyeballed.** Three relationships,
+   named in `tokens.css` pointing at the base scale — no parallel scale:
+   - **Label to its control:** `--form-gap-label-control` (`--space-2`, 8px).
+   - **Control to its helper text** (hint or error): `--form-gap-control-hint`
+     (`--space-1h`, 6px) — helper text hugs its control.
+   - **Group to group, and helper text to the next group heading:**
+     `--form-gap-group` (`--space-6`, 24px). A group is a field plus its
+     helper lines, or a titled block of them; the gap between two groups is
+     the same 24px wherever it is measured from, so helper text never gains
+     extra space after it.
+3. **In every dialog and action row the primary action sits rightmost,**
+   with cancel and secondary actions to its left. Callers pass the buttons in
+   that DOM order, which is also the tab order — Cancel is reached first,
+   exactly as the pre-directive rows tabbed. Action rows right-align:
+   `.pg-dialog-actions` for dialogs and `.pg-draft-actions` for the draft
+   card (which the prototypes drew left-aligned — superseded) set
+   `justify-content: flex-end`, so a wrapped row keeps the primary on its
+   line's right. The order lives in the caller, and the Storybook story
+   `Components/Form dialog, full-width fields and the action-row rule`
+   shows both rules together.
+
+Adopted so far: the rename-workspace dialog, the settings page's rename
+form, the flock update composer, the draft card's Edit/Take over/Approve
+rows (AnswerArea), the design system's Confirm story. The pigeonhole
+create/edit dialog adopts with its owning package (see docs/BUILD-NOTES.md).
+

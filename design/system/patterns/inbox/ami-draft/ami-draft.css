@@ -53,4 +53,8 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+  /* The Dec 10 2026 directive outranks the prototypes' left-aligned row:
+     the primary action sits rightmost, on its own line's right when the
+     row wraps. */
+  justify-content: flex-end;
 }

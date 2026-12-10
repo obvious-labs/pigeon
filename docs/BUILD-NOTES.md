@@ -661,7 +661,57 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 ### Learned by the pigeonhole settings hardening (A-2/A-11/A-18/W-2 · todo_lYZXWLLp, 2026-12-09)
 
 - **A settings edit must not rewrite the key other code looks a row up by.** The pigeonhole edit re-slugged the display name into `nameKey`, so a description-only edit of "Needs a human" produced `needsahuman` and moved the queue URL out from under every open conversation (A-2, W-45). The key is now immutable after create — create slugs it once and the edit never writes it. The same class of gap showed next to it: reserved holes accepted real autonomy levels (A-11) and destinations could point at another workspace's member (A-18); both are now refused in the domain with the product's own words, and the handoff regression (`handoff-keys.db.test.ts`) walks the production write path to prove `needs-a-human` still resolves.
+
 ### Learned by the Slack connect landing fix (todo_AzcD52ot, 2026-12-10)
 
 - **Learned: a callback that degrades every refusal to one generic flag makes the failure invisible twice over.** Dec 10's production Slack bounce ("took me back to the page, no logs, nothing connected") could not be diagnosed from the outside: the callback discarded `completeSlackConnect`'s specific reason, logged nothing, and the flag banner had no idea which step failed. The GitHub callback had already solved this class (run 4's lesson: a structured `github_connect_failed` log line plus `&reason=<code>` in the redirect) — the Slack callback now mirrors it exactly: `slack_connect_failed` log, per-step codes (`declined`, `session_ended`, `state_expired`, `state_forged`/`state_malformed`, `wrong_workspace`, `exchange_failed`, `not_configured`), and `slackConnectFlagWords(reason)` in `copy.ts` turning each code into the woc_er6/woc_er7 sentence on the `/connectors` landing. Slack's own decline (`error=access_denied` on the return trip) is intercepted at the route as a decision, not a fault, and a session that dies mid-trip redirects to `/sign-in?next=/connectors?connect=slack-failed&reason=session_ended` so re-signing in continues the flow instead of stranding the person in the inbox. Env evidence for that run: `SLACK_CLIENT_ID`/`SLACK_CLIENT_SECRET` are set on production+preview, and the deployed `APP_URL` is `https://trypigeon.app` (proven by the public site's launcher snippet, which loads `https://trypigeon.app/widget.js` from `buildWidgetSnippet(\`${appUrl}/widget.js\`, …)`) — so the authorize URL carries the right-shaped `redirect_uri`, and the failing step lived Slack-side at the app's registered Redirect URL (person-configured, the W-56 GitHub app's wrong-host class; Slack validates `redirect_uri` only for a signed-in session, so it cannot be probed pre-login).
+
+### The dialog form directive (build owner, Dec 10 2026 · todo_B9zKPdtC)
+
+**Standing directive, outranks the prototypes** (noted in DESIGN-SYSTEM.md →
+"Dialog forms and action rows", so the fidelity sweep woc_fidelity1 does not
+re-flag conforming screens): (1) form controls inside a dialog span the
+dialog's full content width, `.pg-field--narrow` being the explicit opt-out;
+(2) stacked-form gaps are the named `--form-gap-*` tokens in tokens.css —
+label→control 8px (`--space-2`), control→helper text 6px (`--space-1h`),
+group→group and helper→next-heading 24px (`--space-6`); (3) in every dialog
+and action row the primary action sits rightmost, cancel/secondary to its
+left, passed in that DOM order (which is the tab order — unchanged).
+
+- **Adopted in this PR:** `RenameWorkspaceDialog` (Cancel now left of Save
+  name), the settings page's own rename form (`WorkspaceSettingsScreen` —
+  found only on the live walk; it is a separate surface from the account
+  menu's dialog and had Save name before Cancel), the flock update
+  composer's dialog (`UpdateComposer` — Send the update was left of
+  Cancel), the draft card's action rows in `AnswerArea` (Save and Approve
+  rightmost, Edit/Take over/Try again/Cancel to their left), the design
+  system's `Confirm` dialog story, and the full-width default itself —
+  `dialog.css` scopes `.pg-dialog .pg-field:not(.pg-field--narrow)`, so
+  *every* dialog that renders `.pg-field` (including surfaces owned by
+  other packages) gets full-width controls without touching those files.
+- **For the pigeonhole-settings package (todo_lYZXWLLp) to adopt** — its
+  surfaces were out of this task's boundaries, so these changes are its to
+  make. PR #184 (the settings hardening) merged on Dec 10 without adopting
+  them — `PigeonholeDialog.tsx` still renders Add/Save pigeonhole left of
+  Cancel — so the list below is still live for that surface's owner: in
+  `src/features/ami/PigeonholeDialog.tsx`, the actions fragment
+  must pass `Cancel` (tone quiet) first and `Add pigeonhole`/`Save
+  pigeonhole` last (today the primary is leftmost, the screenshot's own
+  finding); in `src/features/ami/pigeonhole-settings.css`,
+  `.pigeonhole-settings-dialog` should sit its stacked groups at
+  `var(--form-gap-group)` (24px) instead of the current `gap:
+  var(--space-4)` (16px), and the Description sorting note belongs to the
+  field's helper line (6px, `--form-gap-control-hint`) rather than a full
+  row gap. The audit then re-scanned every `tone="quiet"` row in the app
+  (setup wizard's secondary Back-to-the-inbox and quiet Sign out have no
+  primary; New note already keeps Cancel first) — every remaining dialog
+  and action row conforms: billing (Cancel Flock, Receipt), connectors
+  (Manage, Disconnect, Stripe, GitHub) and New note.
+- **Learned:** the 360px cap lived on `.pg-field` in field.css, not on any
+  dialog rule — a scoped override in `dialog.css`
+  (`.pg-dialog .pg-field:not(.pg-field--narrow)`) fixes every dialog at once
+  and keeps card forms (invite, tune's sm fields) exactly as the prototypes
+  draw them. Pin the rule where it is testable statically (render-to-markup
+  order assertions plus a ds-work test on the tokens/CSS/story files), since
+  the pattern is a caller convention, not enforced markup.
 

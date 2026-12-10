@@ -71,9 +71,6 @@ export function WorkspaceSettingsScreen({ currentName, rename }: WorkspaceSettin
           />
         </Field>
         <div className="workspace-settings-actions">
-          <Button onClick={() => void save()} disabled={form.saveDisabled}>
-            Save name
-          </Button>
           <Button
             tone="quiet"
             onClick={() => {
@@ -82,6 +79,9 @@ export function WorkspaceSettingsScreen({ currentName, rename }: WorkspaceSettin
             }}
           >
             Cancel
+          </Button>
+          <Button onClick={() => void save()} disabled={form.saveDisabled}>
+            Save name
           </Button>
         </div>
       </Card>
