@@ -6,11 +6,16 @@ Thanks for helping. This page covers how a change gets from your machine to
 
 ## Before you start
 
+Pigeon is fully open source, not open core, under the AGPL-3.0: you can run,
+read and change it freely, and anything you contribute stays under that
+license.
+
 - **Bugs:** open an issue with what you did, what you expected, and what
   happened. Screenshots help for anything visual.
 - **Small fixes** (typos, clear bugs, missing tests): open a PR directly.
-- **Features and behavior changes:** open an issue first. Pigeon's behavior is
-  pinned by [`acceptance-criteria.md`](acceptance-criteria.md) and the
+- **Features and behavior changes:** open an issue first. A pull request with
+  no linked issue may be closed. Pigeon's behavior is pinned by
+  [`acceptance-criteria.md`](acceptance-criteria.md) and the
   prototypes in `design/prototypes/`, so a change to what a screen does or says
   needs agreement before code.
 - **Security problems:** don't open an issue. Follow [SECURITY.md](SECURITY.md).
@@ -110,7 +115,10 @@ You're welcome to work with Claude Code, Cursor, Codex, or any other agent.
 the vendored skills in `.claude/skills/` cover the Vercel and Next.js APIs.
 
 You're responsible for every line you submit, whoever wrote it. Read the diff
-before you open the PR, and say in the description if an agent wrote most of it.
+before you open the PR, and say in the description if an agent wrote most of
+it. You must understand the change and have seen it working locally. Pull
+request text describes the code only: no customer names, contact details or
+support links.
 
 ## Code of conduct
 
@@ -121,7 +129,9 @@ Everyone taking part is expected to follow the
 
 Contributions are inbound = outbound: by submitting a contribution you agree
 it is licensed under the project's license (AGPL-3.0), and no rights beyond
-that are claimed. There is no CLA and nothing to sign beyond the DCO.
+that are claimed. There is no CLA and nothing to sign beyond the DCO. Pigeon
+is fully open source, not open core: you can run, read and change it freely
+under those terms.
 
 Every commit must carry a DCO sign-off — a
 

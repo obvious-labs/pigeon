@@ -5479,6 +5479,30 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "heading",
         "level": 2,
+        "text": "Storage",
+        "id": "storage"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Everything Pigeon keeps lives in your Postgres database, and nothing is stored outside it. What grows over time: message text, Ami’s drafts, the activity log, and the Notion page titles the changelog surfaces. There is no attachment storage and no object store. Storage is whatever your "
+          },
+          {
+            "kind": "link",
+            "href": "https://neon.com/pricing",
+            "text": "Neon plan"
+          },
+          {
+            "kind": "text",
+            "text": " gives you."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 2,
         "text": "Upgrading",
         "id": "upgrading"
       },

@@ -1267,6 +1267,81 @@ img {
   font-size: 15px;
   line-height: 1.5;
 }
+
+/* The Questions section (the owner's Dec 10 spec): the Good to know facts
+in the mono label style, then the disclosures, grouped by topic. */
+.site-gtk-list {
+  gap: var(--space-3) var(--space-8);
+  flex-wrap: wrap;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.site-gtk-fact {
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.site-questions-groups {
+  gap: var(--space-9);
+  flex-direction: column;
+  display: flex;
+}
+
+.site-questions-topic {
+  margin-bottom: var(--space-5);
+}
+
+.site-question {
+  border-top: var(--hairline) solid var(--line);
+}
+
+.site-question-summary {
+  padding: var(--space-5) 0;
+  cursor: pointer;
+  font-size: var(--text-md-plus);
+  font-weight: 500;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.site-question-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The closed disclosure's affordance: a plus that becomes a minus when
+the question opens. Pure CSS, so no JavaScript is needed to open one. */
+.site-question-summary::before {
+  content: '+';
+  color: var(--green);
+  font-family: var(--font-mono);
+  flex: none;
+}
+
+.site-question[open] .site-question-summary::before {
+  content: '\2212';
+}
+
+.site-question-summary:focus-visible {
+  outline: var(--border-strong);
+  outline-offset: 2px;
+}
+
+.site-question-answer {
+  color: var(--text-secondary);
+  max-width: 60ch;
+  padding: 0 0 var(--space-5);
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
 .site-footer {
   position: relative;
   background: var(--ink);
