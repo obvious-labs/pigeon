@@ -151,6 +151,34 @@ export function slackConnectFlagWords(reason: string | undefined): string {
   return (reason && words[reason]) || connectIncompleteWords('Slack');
 }
 
+/** The GitHub dialog's second path (GH-2, todo_ziCJWgKI): the way in when the
+ * organization already has the app installed and the install page only
+ * offers a stateless Configure link. */
+export const GITHUB_EXISTING_LABEL = 'Use an existing installation';
+export const GITHUB_EXISTING_NOTE =
+  'The app is already installed on your organization? Authorize with GitHub and Pigeon will find the installation.';
+
+/**
+ * The github-failed landing's words (GH-2, todo_ziCJWgKI, Dec 10): the
+ * already-installed dead end kept the page silently Not connected, so every
+ * return shape the callback now refuses gets its own designed sentence —
+ * what happened, what was kept honestly, the one thing to do (Q-5). The
+ * fallback is the same generic sentence the other connectors land on.
+ */
+export function githubConnectFlagWords(reason: string | undefined): string {
+  const words: Record<string, string> = {
+    no_usable_installation:
+      'GitHub authorized your account, but it can reach no installation of this app. Nothing was connected. Install the app on your organization, then connect again.',
+    ambiguous_installation:
+      'Your GitHub account can reach more than one installation of this app, so the one for this workspace cannot be chosen automatically. Nothing was connected. Sign in to GitHub as the organization’s administrator and connect again.',
+    unverified_return:
+      'GitHub sent you back without the authorization proof Pigeon requires, so nothing was verified. Nothing was connected. Start the connection again from GitHub’s card.',
+    installation_not_listed:
+      'GitHub did not authorize your account for that installation. Nothing was connected. Connect from an account the installation grants access, or ask its administrator.',
+  };
+  return (reason && words[reason]) || connectIncompleteWords('GitHub');
+}
+
 /** The "Still in the nest" section (W-50). The vote counts are real votes
  * (connector_vote, one per signed-in person per connector) read by the page
  * loader and the changelog — never constants. CK-3. */

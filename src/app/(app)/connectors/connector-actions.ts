@@ -31,6 +31,7 @@ import {
   saveStarterPrompts,
   saveWidgetSites,
   startGithubConnect,
+  startGithubExistingConnect,
   startNotionConnect,
   startSlackConnect,
 } from '@/core/connectors/connect';
@@ -215,6 +216,19 @@ export async function connectNotionAction(): Promise<ActionResult<ConnectPayload
 export async function connectGithubAction(): Promise<ActionResult<ConnectPayload>> {
   const { organizationId } = await writableContext();
   const start = startGithubConnect(getEnv(), organizationId);
+  if (start.mode === 'unconfigured') return actionFail(start.reason);
+  return actionOk({}, { url: start.url });
+}
+
+/**
+ * GH-2 (todo_ziCJWgKI, Dec 10): Connect GitHub when the organization
+ * already has the app installed — GitHub's install page never returns for
+ * that org, so the Connect dialog also offers the plain user-authorization
+ * trip, whose callback picks the installation from GET /user/installations.
+ */
+export async function connectGithubExistingAction(): Promise<ActionResult<ConnectPayload>> {
+  const { organizationId } = await writableContext();
+  const start = startGithubExistingConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return actionFail(start.reason);
   return actionOk({}, { url: start.url });
 }

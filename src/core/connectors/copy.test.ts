@@ -13,6 +13,7 @@ import {
   GOOGLE_UNVERIFIED_PRIVACY_LABEL,
   GOOGLE_UNVERIFIED_SAFE,
   GOOGLE_UNVERIFIED_WARNING,
+  githubConnectFlagWords,
   needsAttentionLine,
   normalizeSiteOrigin,
   NEST_ITEMS,
@@ -27,6 +28,7 @@ import {
   WIDGET_PROMPTS_TOO_MANY,
   WIDGET_SITES_LEAD,
 } from './copy';
+import { connectIncompleteWords } from '@/core/shared/error-words';
 
 describe('connector copy (W-50)', () => {
   it('names all six connectors with a not-connected ask line each', () => {
@@ -207,6 +209,40 @@ describe('slackConnectFlagWords (the slack-failed landing, Dec 10)', () => {
       'Slack could not be connected just now. Nothing was connected. Try again from its card.';
     expect(slackConnectFlagWords(undefined)).toBe(generic);
     expect(slackConnectFlagWords('unexpected')).toBe(generic);
+  });
+});
+
+describe('githubConnectFlagWords (the github-failed landing, GH-2)', () => {
+  it('says the designed words for every reason code the callback redirects with', () => {
+    for (const code of [
+      'no_usable_installation',
+      'ambiguous_installation',
+      'unverified_return',
+      'installation_not_listed',
+    ]) {
+      const words = githubConnectFlagWords(code);
+      expect(words.length).toBeGreaterThan(0);
+      // Q-5's pattern: what happened, what was kept honestly, one thing to do.
+      expect(words).toContain('Nothing was connected.');
+    }
+  });
+
+  it('falls back to the honest generic sentence for an unknown or absent code', () => {
+    expect(githubConnectFlagWords(undefined)).toBe(connectIncompleteWords('GitHub'));
+    expect(githubConnectFlagWords('some_new_code')).toBe(connectIncompleteWords('GitHub'));
+  });
+
+  it('keeps the copy rules: American English, no em dashes, curly apostrophes', () => {
+    for (const code of [
+      'no_usable_installation',
+      'ambiguous_installation',
+      'unverified_return',
+      'installation_not_listed',
+    ]) {
+      const words = githubConnectFlagWords(code);
+      expect(words).not.toContain('—');
+      expect(words).not.toMatch(/[a-z]'[a-z]/);
+    }
   });
 });
 
