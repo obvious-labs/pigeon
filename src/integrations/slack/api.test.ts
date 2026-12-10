@@ -61,7 +61,9 @@ describe('the real Slack reply adapter (OD12-4)', () => {
   });
 
   it('surfaces Slack\u2019s error as an honest failure that names Slack, never a fabricated success', async () => {
-    const { fetch } = scriptedFetch([{ status: 200, body: { ok: false, error: 'channel_not_found' } }]);
+    const { fetch } = scriptedFetch([
+      { status: 200, body: { ok: false, error: 'channel_not_found' } },
+    ]);
     const connector = createSlackApiConnector({ botToken: 'xoxb-live-token', fetchImpl: fetch });
 
     const result = await connector.postReply(REPLY);
