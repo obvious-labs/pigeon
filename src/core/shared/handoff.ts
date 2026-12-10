@@ -23,7 +23,7 @@ export type HandoffReason =
  * on these conversations.
  */
 export const HANDOFF_RULE_WORDS =
-  'Never draft or answer questions about prices, contracts, or legal matters — hand those to a person.';
+  'Never draft or answer questions about prices, contracts, or legal matters. Hand those to a person.';
 
 /**
  * The message text the guard inspects: a conversation's subject plus the

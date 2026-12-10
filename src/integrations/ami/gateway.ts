@@ -157,6 +157,22 @@ export function stripDashes(text: string): string {
 }
 
 /**
+ * The drafting honesty rule (todo_SC8xJem0, the Dec 10 retest): on a
+ * Draft-only thread a draft once said "let me check with the team and get
+ * back to you". A person approves and sends that draft under their own
+ * name, and nothing tracks a promise written into it — no chip, no
+ * reminder, no assignment. The tracked-promise machinery (the holding
+ * line's "a person will follow up" and its "Promised a follow-up" chip)
+ * is for Ami's own holding replies, not drafts, and stays untouched. The
+ * rule rides the draft prompt only: sorting decides where a message goes,
+ * and the rule says nothing about that. gateway.test.ts pins the words.
+ */
+export const DRAFT_HONESTY_WORDS =
+  'When you do not know the answer, say so plainly in the draft or hand the question to a ' +
+  'person. Never promise a future follow-up you will not send: a person sends this draft ' +
+  'under their own name, and nothing tracks a promise written into it.';
+
+/**
  * Q-10: the house voice sets curly apostrophes and quote pairs (’ “ ”) —
  * the template copy already reads that way (PR #279); the model's output
  * does not. The prompt asks; this deterministic pass guarantees. Only prose
@@ -311,6 +327,9 @@ async function draftWithGateway(
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
         `${HANDOFF_RULE_WORDS}\n` +
+        // todo_SC8xJem0: drafts never promise a follow-up the approving
+        // person would have to keep. The rule governs what a draft may say.
+        `${DRAFT_HONESTY_WORDS}\n` +
         // Q-5: the dash ban rides the prompt, for the models that obey.
         `${NO_DASH_RULE_WORDS}\n` +
         'Answer with JSON only: {"text": string}.',

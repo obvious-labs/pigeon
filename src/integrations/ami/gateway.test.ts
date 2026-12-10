@@ -17,7 +17,14 @@ vi.mock('@vercel/oidc', () => ({
   },
 }));
 
-import { createGatewayAmiModel, PRODUCT_HELP_STEPS, stripDashes, typographicPass } from './gateway';
+import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
+import {
+  createGatewayAmiModel,
+  DRAFT_HONESTY_WORDS,
+  PRODUCT_HELP_STEPS,
+  stripDashes,
+  typographicPass,
+} from './gateway';
 
 function must<T>(value: T | undefined | null, what: string): T {
   if (value === undefined || value === null) {
@@ -155,6 +162,62 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
   it('stripDashes leaves plain text alone', () => {
     expect(stripDashes('plain - text')).toBe('plain - text');
     expect(stripDashes('already clean')).toBe('already clean');
+  });
+});
+
+/**
+ * The Dec 10 owner retest (todo_SC8xJem0): the W-29 rule sentence rendered
+ * with an em dash (Q-5), and a Draft-only draft once said "let me check with
+ * the team and get back to you" — a follow-up no chip, reminder or
+ * assignment tracks, sent under the approving person's name. Both pins hold
+ * the words exactly: changing either is a deliberate, reviewed diff.
+ */
+describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
+  it('the handoff rule sentence is the owner-directed copy, word for word (snapshot)', () => {
+    expect(HANDOFF_RULE_WORDS).toBe(
+      'Never draft or answer questions about prices, contracts, or legal matters. ' +
+        'Hand those to a person.',
+    );
+  });
+
+  it('the draft prompt carries the drafting honesty rule, word for word (snapshot)', async () => {
+    const { prompt } = await draftWithModelReply('Open Settings > Team and add them.');
+    expect(prompt).toContain(DRAFT_HONESTY_WORDS);
+  });
+
+  it('the new copy is Q-5 clean: no em or en dashes, no straight apostrophes', () => {
+    const words = `${HANDOFF_RULE_WORDS}\n${DRAFT_HONESTY_WORDS}`;
+    expect(words).not.toMatch(/[\u2013\u2014]/);
+    expect(words).not.toContain("'");
+  });
+
+  it('the drafting honesty rule governs drafts only: the sort prompt carries the handoff rule without it', async () => {
+    // The honesty rule is about what a draft may say; sorting decides where
+    // a message goes. The sort prompt keeps the handoff rule, not this one.
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [
+        { message: { content: JSON.stringify({ pigeonholeId: 'hole-1', confidence: 90 }) } },
+      ],
+    });
+    const ami = createGatewayAmiModel(
+      {
+        apiKey: 'test-key',
+        model: 'test-model',
+        pigeonholes: [{ id: 'hole-1', name: 'How-to', description: 'questions' }],
+        fetchImpl,
+      },
+      'development',
+    );
+    await ami.sort({ conversationId: 'cnv-1', text: 'How much does this cost?' });
+    const requestBody = JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
+      messages: { role: string; content: string }[];
+    };
+    const systemPrompt = must(
+      requestBody.messages.find((message) => message.role === 'system'),
+      'system message',
+    ).content as string;
+    expect(systemPrompt).toContain('Never draft or answer questions about prices');
+    expect(systemPrompt).not.toContain('Never promise a future follow-up');
   });
 });
 
