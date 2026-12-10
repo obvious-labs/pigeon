@@ -447,8 +447,42 @@ describe('toDraftCardView across the answer states', () => {
       composer: {
         label: 'Your reply to Nell',
         note: 'Sends from Wren, not from Ami.',
+        // The take-over hands Ami's words INTO the composer (build-owner
+        // directive, Dec 10 live bug): the text is never silently erased.
+        body: 'Set aside.',
       },
     });
+  });
+
+  it('marks a failed Ami draft in a Draft only hole so the card offers Send, not Try again (AL-1)', () => {
+    // Try again re-enters the send path as Ami — a Draft only hole refuses
+    // that at the server (retryFailedDraft), so the card must not offer it.
+    const view = toDraftCardView(
+      answerDetail({
+        pigeonhole: {
+          id: 'hole-urgent',
+          name: 'Urgent',
+          color: 'red',
+          autonomy: 'draft_only',
+          confidenceThreshold: 60,
+        },
+        draft: {
+          id: 'dft-6',
+          body: 'The reply Gmail refused.',
+          status: 'failed',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: false,
+          undoDeadline: null,
+          failureMessage: 'Gmail did not accept it',
+          refundChargeId: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('failed');
+    expect(view).toMatchObject({ draftId: 'dft-6', draftOnly: true });
   });
 
   it('shows the paused card with the setting and no actions (W-28)', () => {
