@@ -11,10 +11,6 @@ import { CONNECTOR_KINDS, type ConnectorKind } from '@/core/shared/enums';
 export { CONNECTOR_KINDS };
 export type { ConnectorKind };
 
-export function isConnectorKind(value: string): value is ConnectorKind {
-  return (CONNECTOR_KINDS as readonly string[]).includes(value);
-}
-
 export const CONNECTOR_NAMES: Record<ConnectorKind, string> = {
   gmail: 'Gmail',
   slack: 'Slack',

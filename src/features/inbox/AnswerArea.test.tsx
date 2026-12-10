@@ -14,15 +14,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 // The actions module pulls Next.js and the database in; the component
 // only receives them as click handlers, so the test stubs every action.
 vi.mock('./actions', () => ({
-  approveDraftAction: async () => 'ok' as const,
-  askAmiAction: async () => 'ok' as const,
-  editDraftAction: async () => 'ok' as const,
-  loopInTeammateAction: async () => 'ok' as const,
-  moveConversationAction: async () => 'ok' as const,
-  retryDraftAction: async () => 'ok' as const,
-  sendReplyAction: async () => 'ok' as const,
-  takeOverAction: async () => 'ok' as const,
-  undoDraftAction: async () => 'ok' as const,
+  approveDraftAction: async () => ({ ok: true, data: 'ok' as const }),
+  askAmiAction: async () => ({ ok: true, data: 'ok' as const }),
+  editDraftAction: async () => ({ ok: true, data: 'ok' as const }),
+  loopInTeammateAction: async () => ({ ok: true, data: 'ok' as const }),
+  moveConversationAction: async () => ({ ok: true, data: 'ok' as const }),
+  retryDraftAction: async () => ({ ok: true, data: 'ok' as const }),
+  sendReplyAction: async () => ({ ok: true, data: 'ok' as const }),
+  takeOverAction: async () => ({ ok: true, data: 'ok' as const }),
+  undoDraftAction: async () => ({ ok: true, data: 'ok' as const }),
 }));
 
 // The countdown's post-dispatch refresh reads the app router (OD10-09);

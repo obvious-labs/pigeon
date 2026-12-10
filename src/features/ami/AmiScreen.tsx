@@ -60,11 +60,11 @@ export interface AmiScreenProps {
   connectors: AmiConnectorView[];
   rules: AmiRuleView[];
   /** The app edge's server actions, passed down so features import no app code. */
-  onPause: () => Promise<void>;
-  onResume: () => Promise<void>;
-  setAutonomy: (pigeonholeId: string, level: string) => Promise<void>;
+  onPause: () => Promise<ActionResult<null>>;
+  onResume: () => Promise<ActionResult<null>>;
+  setAutonomy: (pigeonholeId: string, level: string) => Promise<ActionResult<null>>;
   addRule: (text: string) => Promise<ActionResult<null>>;
-  removeRule: (ruleId: string) => Promise<void>;
+  removeRule: (ruleId: string) => Promise<ActionResult<null>>;
 }
 
 /** The connector kind's display name, as the prototypes capitalize it. */
