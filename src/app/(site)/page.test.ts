@@ -150,4 +150,35 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
       setRepoIsPublicForTests(undefined);
     }
   });
+
+  it('renders the named marketing strings with curly apostrophes (launch-walk D4: Q-10)', () => {
+    // Q-10: no straight U+0027 may reach the page as visible copy.
+    expect(html).toContain('It’s pigeonholed');
+    expect(html).toContain('You don’t lift a wing.');
+    expect(html).toContain('Ami’s work is unlimited');
+    expect(html).toContain('it’s hurting');
+    expect(html).toContain('We’ll let you know when it’s fixed.');
+    expect(html).toContain('Ami’s autonomy');
+    expect(html).toContain('Ami’s work. We');
+    expect(html).toContain('Can’t export since yesterday');
+    for (const straight of [
+      "It's pigeonholed",
+      "don't lift a wing",
+      "Ami's work",
+      "it's hurting",
+      "We'll let you know",
+      "Ami's autonomy",
+      "Can't export",
+    ]) {
+      expect(html).not.toContain(straight);
+    }
+  });
+
+  it('carries no straight apostrophe in any rendered text node (Q-10 class fix)', () => {
+    // Strip tags and entities, then look for a raw U+0027 between letters —
+    // the class-level version of the row above, so a future copy edit cannot
+    // quietly reintroduce a straight apostrophe.
+    const text = html.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;|&#\d+;/g, ' ');
+    expect(text.match(/[A-Za-z]'[A-Za-z]/) ?? []).toEqual([]);
+  });
 });

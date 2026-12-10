@@ -66,7 +66,7 @@ const HOW_STEPS = [
   },
   {
     number: '02',
-    title: "It's pigeonholed",
+    title: 'It’s pigeonholed',
     body: 'Every message is sorted on arrival. Nobody files anything by hand, ever again.',
   },
   {
@@ -77,14 +77,14 @@ const HOW_STEPS = [
   {
     number: '04',
     title: 'Return flight',
-    body: "When the fix ships, everyone who asked hears about it. You don't lift a wing.",
+    body: 'When the fix ships, everyone who asked hears about it. You don’t lift a wing.',
   },
 ] as const;
 
 const FLOCK_STRIPS = [
   'Maria: "Export button does nothing??"',
   'Tobias: "CSV download broken on my Mac"',
-  'Aiko: "Can\'t export since yesterday"',
+  'Aiko: "Can’t export since yesterday"',
 ] as const;
 
 const BULLETS = [
@@ -102,7 +102,7 @@ const OPEN_SOURCE_POINTS = [
   },
   {
     title: 'Your key, your model',
-    line: "Bring your own AI key and Ami's work is unlimited. Your messages go to the provider you chose, under your agreement with them.",
+    line: 'Bring your own AI key and Ami’s work is unlimited. Your messages go to the provider you chose, under your agreement with them.',
   },
   {
     title: 'Your Vercel, if you like',
@@ -252,7 +252,7 @@ export default async function HomePage() {
             <div className="site-head">
               <p className="site-eyebrow">The flight path</p>
               <h2 className="site-h2">
-                From &quot;it&apos;s broken&quot; to &quot;it&apos;s fixed&quot;, in four flaps.
+                From &quot;it&rsquo;s broken&quot; to &quot;it&rsquo;s fixed&quot;, in four flaps.
               </h2>
             </div>
             <div className="site-how-steps">
@@ -275,7 +275,7 @@ export default async function HomePage() {
               </h2>
               <p className="site-sub site-sub--on-ink">
                 When many people write in about the same thing, Pigeon gathers them into a flock.
-                Your team sees the problem and how many people it&apos;s hurting, with the issue
+                Your team sees the problem and how many people it&rsquo;s hurting, with the issue
                 already linked.
               </p>
               <ul className="site-bullets">
@@ -444,7 +444,7 @@ export default async function HomePage() {
             <div className="site-return-copy">
               <p className="site-eyebrow site-eyebrow--panel">Return flight</p>
               <h2 className="site-h2 site-h2--panel">
-                &quot;We&apos;ll let you know when it&apos;s fixed.&quot; And then you do.
+                &quot;We&rsquo;ll let you know when it&rsquo;s fixed.&quot; And then you do.
               </h2>
               <p className="site-sub site-sub--panel">
                 The promise every support team makes and almost nobody keeps. When the linked issue
@@ -487,7 +487,7 @@ export default async function HomePage() {
               <p className="site-eyebrow">Open source</p>
               <h2 className="site-h2">Out in the open. No secrets in the coop.</h2>
               <p className="site-sub site-sub--wide">
-                Pigeon handles your customers&apos; messages, so you should be able to read every
+                Pigeon handles your customers&rsquo; messages, so you should be able to read every
                 line of it. The whole product is open source, built in public, and yours to run.
               </p>
             </div>
@@ -573,7 +573,7 @@ export default async function HomePage() {
               </div>
             </div>
             <p className="site-pricing-note">
-              With your own AI key, your model provider bills you directly for Ami&apos;s work. We
+              With your own AI key, your model provider bills you directly for Ami&rsquo;s work. We
               never mark it up.
             </p>
           </div>

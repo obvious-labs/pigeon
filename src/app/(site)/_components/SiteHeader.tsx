@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Brand } from '@design/components/Brand';
 import { buttonClass } from '@design/components/Button';
 import { GITHUB_URL, repoIsPublic } from '../links';
@@ -26,6 +26,32 @@ export interface SiteHeaderProps {
 
 export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderProps) {
   const [open, setOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // The close paths mirror design/system/components/Menu.tsx: while the
+  // sheet is open, Escape or a pointer-down outside the nav closes it, and
+  // every close path returns focus to the Menu button.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (navRef.current?.contains(event.target as Node) === false) setOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [open]);
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) menuButtonRef.current?.focus();
+    wasOpenRef.current = open;
+  }, [open]);
 
   // The repo is private until launch: the GitHub link renders only once
   // NEXT_PUBLIC_REPO_IS_PUBLIC is set (src/env.ts), so no visitor sees a 404.
@@ -65,7 +91,7 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
   return (
     <div className="site-header">
       <header>
-        <nav aria-label="Main" data-open={open ? 'true' : undefined}>
+        <nav aria-label="Main" ref={navRef} data-open={open ? 'true' : undefined}>
           <Brand surface="on-paper" href={variant === 'home' ? '#top' : '/'} />
           <div className="site-header-links">
             {links.map((link) => (
@@ -81,6 +107,7 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
           </div>
           <button
             type="button"
+            ref={menuButtonRef}
             className="pg-btn pg-btn--secondary site-header-menu"
             aria-expanded={open}
             onClick={() => setOpen(!open)}

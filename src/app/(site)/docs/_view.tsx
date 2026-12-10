@@ -73,13 +73,13 @@ function DocsBlockView({ block }: { block: DocsBlock }) {
     }
     case 'code':
       return (
-        <pre className="docs-pre">
+        <pre className="docs-pre" tabIndex={0}>
           <code>{block.text}</code>
         </pre>
       );
     case 'table':
       return (
-        <table className="docs-table">
+        <table className="docs-table" tabIndex={0}>
           <thead>
             <tr>
               {block.head.map((cell, index) => (
@@ -105,17 +105,22 @@ function DocsBlockView({ block }: { block: DocsBlock }) {
 
 function SpansView(span: InlineSpan, index: number) {
   switch (span.kind) {
-    case 'link':
+    case 'link': {
       // While the repository is private, a mid-sentence GitHub link renders
       // as plain text: the label stays, the 404 goes.
       if (isRepoLink(span.href) && !repoIsPublic()) {
         return <span key={index}>{span.text}</span>;
       }
+      // Links inside prose carry a dotted underline plus the color shift:
+      // color alone cannot distinguish a link from the sentence around it
+      // (axe's link-in-text-block), and the dotted underline matches the
+      // site's inline-link affordance (site-announce-inline).
       return (
         <a className="docs-link" href={span.href} key={index}>
           {span.text}
         </a>
       );
+    }
     case 'code':
       return <code className="docs-code" key={index}>{span.text}</code>;
     case 'text':

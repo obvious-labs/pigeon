@@ -1524,6 +1524,12 @@ img {
   margin: 0;
   overflow-x: auto;
   padding: var(--space-3);
+  /* Keyboard-scrollable (axe's scrollable-region-focusable): the focus ring
+     is the affordance, as with every focusable region on the site. */
+}
+.docs-pre:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 .docs-pre code {
   font-family: var(--font-mono);
@@ -1536,6 +1542,24 @@ img {
   overflow-x: auto;
   font-size: var(--text-md);
   width: 100%;
+  /* Keyboard-scrollable (axe's scrollable-region-focusable). */
+}
+.docs-table:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.docs-link {
+  /* In-prose link affordance beyond color alone (axe's
+     link-in-text-block): a dotted underline at offset, as the site's
+     inline links draw it (site-announce-inline). */
+  color: var(--ink);
+  text-decoration: underline dotted;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: 0.18em;
+}
+.docs-link:hover {
+  color: var(--violet);
+  text-decoration-thickness: 0.125rem;
 }
 .docs-table th,
 .docs-table td {
@@ -1568,6 +1592,11 @@ img {
 @media (max-width: 899px) {
   .docs-layout {
     flex-direction: column;
+    /* stretch, not the row layout's flex-start: in a column, flex-start
+       makes .docs-body shrink-to-fit its max-content (--content-max-copy,
+       620px) instead of the container width, so the article overflowed and
+       .cl-page's overflow-x hid the right edge at phone widths. */
+    align-items: stretch;
     gap: var(--space-6);
   }
   .docs-sidebar {

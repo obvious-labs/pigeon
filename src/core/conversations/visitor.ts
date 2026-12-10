@@ -349,13 +349,29 @@ async function startVisitorConversation(
   try {
     const outcome = await ami.sort({ conversationId: created.id, text: input.text });
     const hole = await resolveSortedHole(db, input.organizationId, outcome.pigeonholeId);
-    // The sort and its stamp commit together; the row already exists, so
-    // a failure here leaves the chat filed and unsorted (W-33's shape).
-    await setConversationSort(db, {
-      organizationId: input.organizationId,
-      conversationId: created.id,
-      pigeonholeId: hole.id,
-      sortConfidence: outcome.confidence,
+    // The sort, its stamp and its log line commit together; the row
+    // already exists, so a failure here leaves the chat filed and
+    // unsorted (W-33's shape — the same guarantee the answer pipeline's
+    // sort carries). The line is what makes a classifier question
+    // ("did the model sort here?") answerable from the log: without it
+    // a chat sort leaves no record of its destination hole, and a later
+    // handoff reads as if the sort itself chose it (Dec 10 production
+    // test: the Needs-a-human row carried a How-to sort's stamp and the
+    // log held only the handoff line).
+    await db.transaction(async (tx) => {
+      await setConversationSort(tx, {
+        organizationId: input.organizationId,
+        conversationId: created.id,
+        pigeonholeId: hole.id,
+        sortConfidence: outcome.confidence,
+      });
+      await recordActivity(tx, {
+        organizationId: input.organizationId,
+        conversationId: created.id,
+        action: 'sorted',
+        actorType: 'ami',
+        detail: `Sorted into ${hole.id}, ${outcome.confidence}% sure.`,
+      });
     });
     created = { ...created, pigeonholeId: hole.id, sortConfidence: outcome.confidence };
     return { row: created, sortFailed: false };
