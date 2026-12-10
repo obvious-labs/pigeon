@@ -136,7 +136,7 @@ export interface ConversationDetail {
   /** The conversation's newest draft, any state, or null when none (W-23). */
   draft: DraftDetail | null;
   /** What Ami checked on the latest draft, for the evidence card (W-22). */
-  facts: { source: string; text: string }[];
+  facts: { source: string; text: string; sourceUrl?: string }[];
   customer: CustomerSummary;
   /** The customer panel's Earlier rows: the customer's other conversations. */
   earlier: CustomerEarlierConversation[];
@@ -297,7 +297,11 @@ export async function getConversationDetail(
             : null,
         }
       : null,
-    facts: facts.map((fact) => ({ source: fact.source, text: fact.text })),
+    facts: facts.map((fact) => ({
+      source: fact.source,
+      text: fact.text,
+      ...(fact.sourceUrl ? { sourceUrl: fact.sourceUrl } : {}),
+    })),
     customer: {
       id: customerRow.id,
       name: displayCustomerName(customerRow.name),

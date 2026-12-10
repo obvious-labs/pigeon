@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
 
-import { createConnectorLookup, githubIssueFacts, stripeChargeFacts } from './lookup';
+import {
+  createConnectorLookup,
+  githubIssueFacts,
+  notionPageFacts,
+  stripeChargeFacts,
+} from './lookup';
 
 /**
  * The real connector-lookup adapter (W-22, todo_JIh9oJ6x). Offline by the
@@ -45,13 +50,11 @@ describe('createConnectorLookup: a not-connected or skipped provider', () => {
     expect(requests).toEqual([]);
   });
 
-  it('skips Notion on purpose (decision 0025): no call, no facts, no warning', async () => {
+  it('answers no facts for a not-connected Notion: no call, no facts, no warning', async () => {
     const { fetchImpl, requests } = recordingFetch(() => {
-      throw new Error('a skipped provider must never reach its API');
+      throw new Error('a not-connected provider must never reach its API');
     });
     const lookup = createConnectorLookup({ fetchImpl });
-    // Notion's lookup is honestly absent, not emulated: no scripted pages,
-    // no outbound call, no log line. The owner reverses it in decision 0025.
     await expect(lookup({ provider: 'notion', query: 'refund policy' })).resolves.toEqual([]);
     expect(requests).toEqual([]);
   });
@@ -181,5 +184,87 @@ describe('the Stripe leg (W-54, charge reads only)', () => {
     await expect(
       stripeChargeFacts({ key: 'rk_test_key', query: 'refund policy', fetchImpl }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('the Notion leg (W-55, read-only page search; the Dec 10 skip reversal)', () => {
+  it('searches the synced pages and returns each title match as a fact with its page URL', async () => {
+    const { fetchImpl, requests } = recordingFetch((url) => {
+      expect(url).toBe('https://api.notion.com/v1/search');
+      return {
+        status: 200,
+        body: {
+          results: [
+            {
+              object: 'page',
+              id: 'page-refunds',
+              url: 'https://www.notion.so/birdseed/Help-refund-policy-page-refunds',
+              last_edited_time: '2026-12-09T10:00:00.000Z',
+              properties: {
+                title: { title: [{ plain_text: 'Help: refund policy' }] },
+              },
+            },
+            {
+              object: 'page',
+              id: 'page-import',
+              url: 'https://www.notion.so/birdseed/Internal-notes-import-page-import',
+              last_edited_time: '2026-12-08T10:00:00.000Z',
+              properties: {
+                title: { title: [{ plain_text: 'Internal notes: import guide' }] },
+              },
+            },
+          ],
+        },
+      };
+    });
+    const facts = await createConnectorLookup({
+      notionToken: 'ntn_test_token',
+      fetchImpl,
+    })({ provider: 'notion', query: 'refund the order' });
+    expect(facts).toEqual([
+      {
+        provider: 'notion',
+        summary: 'page "Help: refund policy"',
+        sourceUrl: 'https://www.notion.so/birdseed/Help-refund-policy-page-refunds',
+      },
+    ]);
+    // The read-only shape: one search POST with the token, the query passed through.
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.init.method).toBe('POST');
+    expect(requests[0]?.init.headers).toMatchObject({
+      authorization: 'Bearer ntn_test_token',
+    });
+    expect(JSON.parse(requests[0]?.init.body as string)).toMatchObject({
+      query: 'refund the order',
+      filter: { property: 'object', value: 'page' },
+    });
+  });
+
+  it('answers no facts when no synced page title matches the query', async () => {
+    const { fetchImpl } = recordingFetch(() => ({
+      status: 200,
+      body: {
+        results: [
+          {
+            object: 'page',
+            id: 'page-import',
+            properties: { title: { title: [{ plain_text: 'Internal notes: import guide' }] } },
+          },
+        ],
+      },
+    }));
+    await expect(
+      notionPageFacts({ token: 'ntn_test_token', query: 'refund policy', fetchImpl }),
+    ).resolves.toEqual([]);
+  });
+
+  it('throws when Notion refuses the search, so the fault is reported', async () => {
+    const { fetchImpl } = recordingFetch(() => ({
+      status: 401,
+      body: { message: 'unauthorized' },
+    }));
+    await expect(
+      notionPageFacts({ token: 'ntn_test_token', query: 'refund policy', fetchImpl }),
+    ).rejects.toThrow(/Notion refused the page search/);
   });
 });

@@ -299,7 +299,15 @@ export function AnswerArea({
             {evidence.rows.map((row) => (
               <div key={row.text}>
                 <dt>{row.source}</dt>
-                <dd>{row.text}</dd>
+                <dd>
+                  {row.sourceUrl ? (
+                    <a href={row.sourceUrl} target="_blank" rel="noreferrer">
+                      {row.text}
+                    </a>
+                  ) : (
+                    row.text
+                  )}
+                </dd>
               </div>
             ))}
           </dl>

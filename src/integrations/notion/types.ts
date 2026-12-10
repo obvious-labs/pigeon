@@ -6,6 +6,8 @@
 export interface NotionPage {
   pageId: string;
   title: string;
+  /** The page's own Notion URL, when the search response carried one. */
+  url?: string;
   lastSyncedAt: string;
 }
 

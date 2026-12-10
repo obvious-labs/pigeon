@@ -4,6 +4,7 @@ import {
   answerConversation,
   answerUnsortedConversations,
   answerUnsortedEverywhere,
+  PIGEON_DOCS_URL,
 } from './answer';
 import {
   createAmiDraft,
@@ -206,6 +207,43 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(facts[0]).toMatchObject({
       source: 'stripe',
       text: 'Stripe shows two charges of $58.00 on November 3.',
+    });
+  });
+
+  it('a draft drawing on the product-help paragraph records it as a Pigeon docs fact (the Dec 10 tracing rule)', async () => {
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    // The gateway adapter reports the steps its hard-coded paragraph put
+    // in the draft (usedProductHelpSteps); a stub model stands in for it
+    // here — the adapter's own detection is pinned in gateway.test.ts.
+    const productHelpOutcome = {
+      text: 'Open Connectors in the sidebar, pick the connector, sign in and approve.',
+      productHelpSteps: [
+        'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+      ],
+    };
+    const stub = {
+      ...ami,
+      draft: async () => productHelpOutcome,
+    };
+    const result = await answerConversation(db, stub, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    const draft = (await db.select().from(amiDraft).where(eq(amiDraft.conversationId, conv.id)))[0];
+    const facts = await listFactsForDraft(db, {
+      organizationId: orgId,
+      draftId: must(draft, 'draft').id,
+    });
+    // The double's scripted Stripe fact rides along; the product-help step
+    // is recorded beside it as its own fact.
+    expect(facts).toHaveLength(2);
+    expect(facts[1]).toMatchObject({
+      source: 'pigeon-docs',
+      text: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+      sourceUrl: PIGEON_DOCS_URL,
     });
   });
 

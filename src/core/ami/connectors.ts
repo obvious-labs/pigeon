@@ -109,9 +109,9 @@ export async function amiLiveConnectorsForOrganization(
  * double answers its own scripted facts — and a not-connected connector
  * contributes no credential, which the adapter reads as "no facts",
  * silently (2026-12-10: the gateway model's refusal used to log three
- * stack-traced warnings per answer on production). Notion is not wired
- * here on purpose (decision 0025's skip); the adapter answers its
- * requests with no facts.
+ * stack-traced warnings per answer on production). Notion rides the OAuth
+ * token its callback stored (the owner's Dec 10 reversal of decision
+ * 0025's skip); a workspace without one answers its requests no facts.
  */
 async function workspaceConnectorLookup(
   db: AnyDb,
@@ -120,9 +120,10 @@ async function workspaceConnectorLookup(
   const env = getEnv();
   const mode = resolveAdapterMode(env);
   if (mode === 'emulated') return undefined;
-  const [stripeRow, githubRow] = await Promise.all([
+  const [stripeRow, githubRow, notionRow] = await Promise.all([
     getConnector(db, { organizationId, kind: 'stripe' }),
     getConnector(db, { organizationId, kind: 'github' }),
+    getConnector(db, { organizationId, kind: 'notion' }),
   ]);
   return createConnectorLookup({
     // The paste flow persists the restricted key on the row (decision
@@ -141,6 +142,10 @@ async function workspaceConnectorLookup(
             privateKey: env.githubPrivateKey,
           }
         : undefined,
+    // The owner's Dec 10 reversal of decision 0025's skip: the OAuth
+    // token the Notion callback stored drives the lookup's page search.
+    notionToken:
+      notionRow?.state === 'connected' ? (notionRow.accessToken ?? undefined) : undefined,
   });
 }
 
