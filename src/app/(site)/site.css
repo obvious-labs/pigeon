@@ -493,13 +493,24 @@ img {
    sticky: it scrolls away with the page and never pins itself to the viewport.
    The header is in normal flow too, so nothing has to be made room for, and the
    fixed menu sheet (z-index 40) still covers the bar completely while it is in
-   view. */
+   view.
+
+   The bar reads as one line wherever one line fits: a single centred row with
+   the sentence and the call to action vertically centred against each other,
+   separated by the column gap. The call to action never breaks its label, so
+   when the pair cannot share a row the flex line wraps as a unit and the whole
+   call to action drops beneath the sentence, still centred and still one line.
+   At phone width the sentence wraps to two lines above it, which is the
+   accepted stack. Nothing here is breakpoint-specific: the pair fits when the
+   sentence's own text plus the call to action plus the gap fit the frame, so
+   the row yields at whatever width that stops being true. */
 .site-announce {
   background: var(--ink);
   border-bottom: var(--hairline) solid var(--dark-line);
 }
 .site-announce-inner {
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: var(--space-1h) var(--space-4);
@@ -536,6 +547,11 @@ img {
   text-decoration: underline;
   text-underline-offset: 0.18em;
   padding: var(--space-1h) 0;
+
+  /* Never split the label: it stays one line of text, and the flex line wraps
+     around it instead, dropping the whole call to action under the sentence. */
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .site-announce-cta:hover {
   color: var(--ground);
