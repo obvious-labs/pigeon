@@ -45,12 +45,15 @@ export const MODEL_DOWN = {
 } as const;
 
 /**
- * Step 2's setup read failed (the /onboarding 504 fix, T7): the read runs
- * on demand and retries on the next mount, so the one thing to do is reload
- * the step. Nothing was stored, so nothing was lost.
+ * The one beside-the-control action failure (woc_er5): an unexpected throw
+ * from a server action (or any async call a screen runs) lands here, never
+ * at the page boundary. The words follow the error wording pattern
+ * (woc_er7): what happened, what was kept, the one thing to do.
  */
-export const SETUP_READ_FAILED =
-  'The read did not run. Nothing was stored. Reload this step to try again.';
+export const ACTION_FAILED = {
+  title: 'That didn’t go through',
+  words: 'Nothing was changed. Try again.',
+} as const;
 
 /**
  * Step 2's read hit its budget: a timeout leaves the messages Ami already
@@ -60,14 +63,6 @@ export const SETUP_READ_FAILED =
 export function setupReadPartialWords(sorted: number, total: number): string {
   return `The read stopped early: ${sorted} of ${total} messages were sorted. The tallies below are the ones Ami finished. Reload this step to try again.`;
 }
-
-/**
- * Step 1's past-mail preview could not read the mailbox. The step can
- * still continue, so the words say what was kept and drop the ask (the
- * Continue button is already on the card).
- */
-export const MAIL_PREVIEW_FAILED =
-  'Your recent messages could not be read just now. Nothing was stored, and you can still continue.';
 
 /**
  * A connector's callback did not complete (missing state or code, or the
@@ -85,13 +80,6 @@ export function connectIncompleteWords(provider: string): string {
  */
 export const CONNECT_WRONG_WORKSPACE =
   'That connection was started in a different workspace. Nothing was connected. Start the connection from this workspace.';
-
-/**
- * The pigeonhole settings' try-the-sorting panel could not reach Ami. It
- * is a preview, so the honest cost is nothing: nothing was changed.
- */
-export const SORT_TRY_FAILED =
-  'Ami could not sort that just now. Nothing was changed. Try again in a moment.';
 
 /**
  * A sign-in that ends while the composer is open (woc_er6): the send

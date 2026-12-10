@@ -3,7 +3,7 @@ import { DocPage } from '../_components/DocPage';
 import { GITHUB_URL, repoIsPublic } from '../links';
 
 export const metadata: Metadata = {
-  title: 'Pigeon terms',
+  title: 'Terms · Pigeon',
 };
 
 /**

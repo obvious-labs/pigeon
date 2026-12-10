@@ -1,4 +1,5 @@
 import { formatPreviewTime, type RecentMailPreviewRow } from '@/core/setup/preview';
+import { ACTION_FAILED } from '@/core/shared/error-words';
 
 /**
  * The step-1 past-mail preview's list (the hardcoded-samples defect,
@@ -21,9 +22,9 @@ export type MailPreviewState =
 
 export const MAIL_PREVIEW_LOOKING = 'Looking for your recent messages.';
 export const MAIL_PREVIEW_EMPTY = 'No recent messages in this mailbox yet.';
-/** woc_er7's pattern: what happened, what was kept, and the step stays usable. */
-export const MAIL_PREVIEW_FAILED =
-  'Your recent messages could not be read just now. Nothing was stored, and you can still continue.';
+// woc_er5: the failed state draws the one shared action-failure sentence
+// (the hand-built copy is gone); the step stays usable either way.
+export const MAIL_PREVIEW_FAILED = ACTION_FAILED;
 
 export function RecentMailPreview({ state }: { state: MailPreviewState }) {
   if (state.phase === 'ready' && state.rows.length === 0) {
@@ -61,7 +62,9 @@ export function RecentMailPreview({ state }: { state: MailPreviewState }) {
       {state.phase === 'failed' && (
         <li className="ob-sample" role="status">
           <span className="ob-sample-words">
-            <span>{MAIL_PREVIEW_FAILED}</span>
+            <span>
+              <b>{MAIL_PREVIEW_FAILED.title}</b> {MAIL_PREVIEW_FAILED.words}
+            </span>
           </span>
         </li>
       )}

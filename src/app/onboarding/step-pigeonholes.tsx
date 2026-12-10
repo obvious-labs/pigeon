@@ -4,7 +4,8 @@ import { Button } from '@design/components/Button';
 import { runSetupReadAction } from './actions';
 import { StepEyebrow } from './setup-wizard';
 import type { SortRead } from '@/core/setup/service';
-import { SETUP_READ_FAILED, setupReadPartialWords } from '@/core/shared/error-words';
+import { setupReadPartialWords } from '@/core/shared/error-words';
+import { runAction } from '@/core/shared/run-action';
 
 interface StepPigeonholesProps {
   read: SortRead | null;
@@ -30,7 +31,10 @@ export function StepPigeonholes(props: StepPigeonholesProps) {
     if (!props.connected || read || readError) return;
     let cancelled = false;
     setReading(true);
-    runSetupReadAction()
+    // woc_er5: the shared runner turns an unexpected throw into the one
+    // beside-the-control sentence; the action's own refusal words ride
+    // the envelope through.
+    runAction(() => runSetupReadAction())
       .then((result) => {
         if (cancelled) return;
         if (result.ok) setRead(result.read);
@@ -38,9 +42,6 @@ export function StepPigeonholes(props: StepPigeonholesProps) {
           setReadError(result.error);
           setNotConnected(result.notConnected === true);
         }
-      })
-      .catch(() => {
-        if (!cancelled) setReadError(SETUP_READ_FAILED);
       })
       .finally(() => {
         if (!cancelled) setReading(false);

@@ -68,7 +68,8 @@ describe('RecentMailPreview', () => {
 
   it('says honestly when the read failed', () => {
     const html = markup({ phase: 'failed' });
-    expect(html).toContain(MAIL_PREVIEW_FAILED);
+    expect(html).toContain(MAIL_PREVIEW_FAILED.title);
+    expect(html).toContain(MAIL_PREVIEW_FAILED.words);
     expect(html).not.toContain('Nell Abara');
   });
 
