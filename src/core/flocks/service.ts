@@ -153,6 +153,7 @@ export {
   clusterHunches,
   dismissHunchForever,
   makeFlockFromHunch,
+  firstRenderableHunch,
   hunchSampleIsAllKnownIdentities,
 } from './hunches';
 export { sendFlockUpdate } from './updates';
