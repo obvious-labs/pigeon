@@ -1037,6 +1037,14 @@ img {
   font-size: var(--text-md);
   line-height: 1.55;
 }
+/* The OD-11 deploy button's copy in the open-source section: the two
+   under-button paragraphs, at the docs' copy width. */
+.site-open-deploy {
+  gap: var(--space-2);
+  max-width: var(--content-max-copy);
+  display: flex;
+  flex-direction: column;
+}
 .site-pricing-cards {
   gap: var(--space-5);
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -1514,6 +1522,17 @@ img {
   max-width: var(--content-max-copy);
   font-size: var(--text-md-plus);
   line-height: 1.65;
+}
+/* The docs' one image shape so far: the OD-11 deploy badge at the top of
+   the self-hosting guide. Block so the badge sits on its own line. */
+.docs-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.docs-img-link {
+  display: inline-block;
+  line-height: 0;
 }
 .docs-list {
   color: var(--text-secondary);

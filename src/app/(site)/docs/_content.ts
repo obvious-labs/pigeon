@@ -8,7 +8,8 @@
 export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
   | { kind: 'code'; text: string; bold?: boolean }
-  | { kind: 'link'; href: string; text: string };
+  | { kind: 'link'; href: string; text: string }
+  | { kind: 'image'; src: string; alt: string; href?: string };
 
 export type DocsBlock =
   | { kind: 'heading'; level: number; text: string; id: string }
@@ -3436,6 +3437,35 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "image",
+            "src": "https://vercel.com/button",
+            "alt": "Deploy with Vercel",
+            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CAI_GATEWAY_API_KEY%2CAI_GATEWAY_MODEL%2CAPP_URL%2CBETTER_AUTH_TRUSTED_ORIGINS%2CCRON_SECRET%2CEMAIL_FROM%2CFEEDBACK_ISSUE_REPO%2CGITHUB_APP_CLIENT_ID%2CGITHUB_APP_CLIENT_SECRET%2CGITHUB_APP_ID%2CGITHUB_APP_SLUG%2CGITHUB_PRIVATE_KEY%2CGOOGLE_OAUTH_CLIENT_ID%2CGOOGLE_OAUTH_CLIENT_SECRET%2CNOTION_OAUTH_CLIENT_ID%2CNOTION_OAUTH_CLIENT_SECRET%2CSLACK_CLIENT_ID%2CSLACK_CLIENT_SECRET%2CSLACK_FEEDBACK_WEBHOOK_URL%2CSLACK_SIGNING_SECRET%2CSLACK_SIGNUP_WEBHOOK_URL%2CSTRIPE_SECRET_KEY%2CSTRIPE_WEBHOOK_SECRET"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The button clones Pigeon into your GitHub account, creates a Neon Postgres database, and runs the migrations in the build. You fill in the two required variables during the flow, and a few minutes later your own Pigeon is live on your own Vercel account. Sign in at your domain with a magic link to finish setup."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "It runs on Vercel’s Hobby plan: the frequent work happens when a message arrives, and one daily catch-up cron keeps everything current. No Pro plan required."
+          }
+        ]
+      },
+      {
         "kind": "heading",
         "level": 2,
         "text": "What you need",
@@ -3514,7 +3544,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Magic-link sign-in, outbound email, inbound email"
+                "text": "Magic-link sign-in, outbound email"
               }
             ],
             [
@@ -3560,7 +3590,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Yes, or Ami can’t sort or draft"
+                "text": "Optional: Ami falls back to Vercel OIDC"
               }
             ]
           ],
@@ -3664,7 +3694,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and import it as a Vercel project. "
+              "text": " and import it as a Vercel project — the Deploy button above does both in one flow. "
             },
             {
               "kind": "code",
@@ -3710,7 +3740,16 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " below for Production (and Preview, if you use preview deploys)."
+              "text": " below for Production (and Preview, if you use preview deploys). The Deploy button pre-creates all of them; only the two marked "
+            },
+            {
+              "kind": "text",
+              "text": "boot",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " are required."
             }
           ],
           [
@@ -3721,7 +3760,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Then register the webhooks (next section)."
+              "text": " Then register the callbacks and webhooks (next sections)."
             }
           ],
           [
@@ -3781,7 +3820,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " is the source of truth: every variable is validated there, with a comment. Preview and production refuse to boot without the two marked "
+            "text": " is the source of truth: every variable is validated there, with a comment — one row per variable below. Preview and production refuse to boot without the two marked "
           },
           {
             "kind": "text",
@@ -3790,7 +3829,23 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " (DB-2); Google OAuth is optional — unset, the sign-in screen hides its button and the omission is logged once at startup."
+            "text": " (DB-2); Google OAuth is optional — unset, the sign-in screen hides its button and the omission is logged once at startup. The deploy button’s pre-created list is generated by "
+          },
+          {
+            "kind": "code",
+            "text": "deployButtonUrl()"
+          },
+          {
+            "kind": "text",
+            "text": " in "
+          },
+          {
+            "kind": "code",
+            "text": "src/core/shared/deploy-button.ts"
+          },
+          {
+            "kind": "text",
+            "text": " and tested against this contract, so it cannot drift from it."
           }
         ]
       },
@@ -3806,7 +3861,19 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Purpose"
+              "text": "Required?"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "What it does"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Default"
             }
           ]
         ],
@@ -3821,7 +3888,165 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Postgres connection string (pooled). Can’t be localhost in production."
+                "text": "Yes (Neon injects it)"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Postgres connection string (pooled). Cannot be localhost in production."
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "postgres://localhost:5432/pigeon-ci"
+              },
+              {
+                "kind": "text",
+                "text": " outside Vercel"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "BETTER_AUTH_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Boot",
+                "bold": true
+              },
+              {
+                "kind": "text",
+                "text": " (preview and production refuse to boot without it)"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Session signing secret. Generate with "
+              },
+              {
+                "kind": "code",
+                "text": "openssl rand -base64 32"
+              },
+              {
+                "kind": "text",
+                "text": "."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "—"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "RESEND_API_KEY"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Boot",
+                "bold": true
+              },
+              {
+                "kind": "text",
+                "text": " (preview and production refuse to boot without it)"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Outbound email and magic-link sign-in."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "—"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "AI_GATEWAY_API_KEY"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami’s model calls through the Vercel AI Gateway. Unset, the gateway call falls back to Vercel OIDC per request (DB-6)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "OIDC fallback"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "AI_GATEWAY_MODEL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Which model Ami uses."
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "openai/gpt-4.1-mini"
+              },
+              {
+                "kind": "text",
+                "text": " ("
+              },
+              {
+                "kind": "code",
+                "text": "DEFAULT_GATEWAY_MODEL"
+              },
+              {
+                "kind": "text",
+                "text": " in "
+              },
+              {
+                "kind": "code",
+                "text": "src/integrations/ami/gateway.ts"
+              },
+              {
+                "kind": "text",
+                "text": ")"
               }
             ]
           ],
@@ -3835,7 +4060,27 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Public base URL. Derived from Vercel’s URLs when unset."
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Public base URL sign-in links and OAuth redirects are built on (DB-4)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Derived: production prefers "
+              },
+              {
+                "kind": "code",
+                "text": "VERCEL_PROJECT_PRODUCTION_URL"
+              },
+              {
+                "kind": "text",
+                "text": ", then branch and deployment URLs"
               }
             ]
           ],
@@ -3843,97 +4088,25 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
-                "text": "BETTER_AUTH_SECRET"
-              },
-              {
-                "kind": "text",
-                "text": " "
-              },
-              {
-                "kind": "text",
-                "text": "boot",
-                "bold": true
+                "text": "BETTER_AUTH_TRUSTED_ORIGINS"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Session signing secret: "
-              },
-              {
-                "kind": "code",
-                "text": "openssl rand -base64 32"
-              },
-              {
-                "kind": "text",
-                "text": "."
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
-                "text": "RESEND_API_KEY"
-              },
-              {
-                "kind": "text",
-                "text": " "
-              },
-              {
-                "kind": "text",
-                "text": "boot",
-                "bold": true
+                "text": "Optional"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Outbound email and magic links."
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
-                "text": "EMAIL_FROM"
+                "text": "Extra origins the auth server trusts, comma separated (for hosts a deployment serves but code cannot name)."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Sender identity on every outbound email (DB-1). Unset, the hosted address is used."
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
-                "text": "GOOGLE_OAUTH_CLIENT_ID"
-              },
-              {
-                "kind": "text",
-                "text": " / "
-              },
-              {
-                "kind": "code",
-                "text": "_SECRET"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Optional (DB-2): Google sign-in. Unset, the Continue with Google button hides. Redirect URI: "
-              },
-              {
-                "kind": "code",
-                "text": "<APP_URL>/api/auth/callback/google"
-              },
-              {
-                "kind": "text",
-                "text": "."
+                "text": "None"
               }
             ]
           ],
@@ -3947,6 +4120,12 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
                 "text": "Bearer token for "
               },
               {
@@ -3955,7 +4134,13 @@ export const DOCS_PAGES: DocsPage[] = [
               },
               {
                 "kind": "text",
-                "text": ". Unset, every job refuses to run (503)."
+                "text": " and the Sync now action."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: every job refuses to run"
               }
             ]
           ],
@@ -3963,21 +4148,33 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
-                "text": "AI_GATEWAY_API_KEY"
-              },
-              {
-                "kind": "text",
-                "text": ", "
-              },
-              {
-                "kind": "code",
-                "text": "AI_GATEWAY_MODEL"
+                "text": "EMAIL_FROM"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Ami’s model, through the Vercel AI Gateway."
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The one sender identity on every outbound email (DB-1): a bare address or a named sender like "
+              },
+              {
+                "kind": "code",
+                "text": "Pigeon <hello@trypigeon.app>"
+              },
+              {
+                "kind": "text",
+                "text": "."
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "Pigeon <hello@trypigeon.app>"
               }
             ]
           ],
@@ -3985,21 +4182,267 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
-                "text": "EMAIL_INTAKE_WEBHOOK_SECRET"
+                "text": "FEEDBACK_ISSUE_REPO"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Verifies inbound email (Standard Webhooks "
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The "
               },
               {
                 "kind": "code",
-                "text": "whsec_…"
+                "text": "owner/repo"
               },
               {
                 "kind": "text",
-                "text": "). Unset, intake refuses everything."
+                "text": " the feedback delivery files GitHub issues on."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: the GitHub half of the delivery is skipped — the destination is never guessed"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_CLIENT_ID"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Proves the installing user during GitHub connect (audit finding 3)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: GitHub connect refuses"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_CLIENT_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pair with the client id above."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: GitHub connect refuses"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_ID"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The GitHub App Pigeon acts as."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: the GitHub connector is unavailable"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_SLUG"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The App’s slug, for the install URL on the Connectors page (W-56)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "—"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_PRIVATE_KEY"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The App’s private key (escaped newlines are normalized)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "—"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GOOGLE_OAUTH_CLIENT_ID"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Google sign-in and the Gmail connector (DB-2)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: Continue with Google hides, one boot log line"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GOOGLE_OAUTH_CLIENT_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pair with the client id above."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: same as above"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "NOTION_OAUTH_CLIENT_ID"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Notion connector OAuth (W-55, decision 0019)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: Connect Notion refuses with the decision 0017 words"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "NOTION_OAUTH_CLIENT_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pair with the client id above."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: same as above"
               }
             ]
           ],
@@ -4008,11 +4451,29 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "code",
                 "text": "SLACK_CLIENT_ID"
-              },
+              }
+            ],
+            [
               {
                 "kind": "text",
-                "text": ", "
-              },
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Slack connector OAuth (W-53)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: Connect Slack is unavailable"
+              }
+            ]
+          ],
+          [
+            [
               {
                 "kind": "code",
                 "text": "SLACK_CLIENT_SECRET"
@@ -4021,7 +4482,45 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Slack connector OAuth."
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pair with the client id above."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: same as above"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "SLACK_FEEDBACK_WEBHOOK_URL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Incoming webhook that posts feedback notes to your team’s Slack."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: skipped"
               }
             ]
           ],
@@ -4035,7 +4534,19 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Verifies Slack events. Production refuses Slack events without it."
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Verifies Slack event callbacks (C-11)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: production refuses the events route"
               }
             ]
           ],
@@ -4043,73 +4554,25 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
-                "text": "GITHUB_APP_ID"
-              },
-              {
-                "kind": "text",
-                "text": ", "
-              },
-              {
-                "kind": "code",
-                "text": "GITHUB_PRIVATE_KEY"
-              },
-              {
-                "kind": "text",
-                "text": ", "
-              },
-              {
-                "kind": "code",
-                "text": "GITHUB_APP_SLUG"
+                "text": "SLACK_SIGNUP_WEBHOOK_URL"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "The GitHub App Pigeon acts as."
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
-                "text": "GITHUB_APP_CLIENT_ID"
-              },
-              {
-                "kind": "text",
-                "text": ", "
-              },
-              {
-                "kind": "code",
-                "text": "GITHUB_APP_CLIENT_SECRET"
+                "text": "Optional"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Proves the installing user during GitHub connect. Unset, GitHub connect refuses."
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
-                "text": "NOTION_OAUTH_CLIENT_ID"
-              },
-              {
-                "kind": "text",
-                "text": ", "
-              },
-              {
-                "kind": "code",
-                "text": "NOTION_OAUTH_CLIENT_SECRET"
+                "text": "Incoming webhook that posts to your team’s Slack when someone signs up."
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Notion connector OAuth."
+                "text": "Unset: skipped"
               }
             ]
           ],
@@ -4118,14 +4581,12 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "code",
                 "text": "STRIPE_SECRET_KEY"
-              },
+              }
+            ],
+            [
               {
                 "kind": "text",
-                "text": ", "
-              },
-              {
-                "kind": "code",
-                "text": "STRIPE_WEBHOOK_SECRET"
+                "text": "Optional"
               }
             ],
             [
@@ -4148,7 +4609,13 @@ export const DOCS_PAGES: DocsPage[] = [
               },
               {
                 "kind": "text",
-                "text": " is refused."
+                "text": " is refused everywhere (decision 0006)."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: the billing screens refuse"
               }
             ]
           ],
@@ -4156,27 +4623,25 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "code",
-                "text": "SLACK_SIGNUP_WEBHOOK_URL"
+                "text": "STRIPE_WEBHOOK_SECRET"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Optional: posts to your team’s Slack when someone signs up."
-              }
-            ]
-          ],
-          [
-            [
-              {
-                "kind": "code",
-                "text": "SLACK_FEEDBACK_WEBHOOK_URL"
+                "text": "Optional"
               }
             ],
             [
               {
                 "kind": "text",
-                "text": "Optional: posts feedback notes to your team’s Slack."
+                "text": "Verifies Stripe webhook deliveries."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: the route refuses to run"
               }
             ]
           ]
@@ -4221,6 +4686,209 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Two variables a fork must not set.",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " "
+          },
+          {
+            "kind": "code",
+            "text": "SITE_WIDGET_KEY"
+          },
+          {
+            "kind": "text",
+            "text": " switches a production deployment into hosted mode (the widget launcher and the marketing landing page), and "
+          },
+          {
+            "kind": "code",
+            "text": "NEXT_PUBLIC_REPO_IS_PUBLIC"
+          },
+          {
+            "kind": "text",
+            "text": " gates GitHub links and the deploy button itself. Hosted sets both; your fork sets neither. Local development is its own environment ("
+          },
+          {
+            "kind": "code",
+            "text": "ALLOW_TEST_SIGNIN"
+          },
+          {
+            "kind": "text",
+            "text": " and the other dev-only variables are documented in "
+          },
+          {
+            "kind": "code",
+            "text": ".env.example"
+          },
+          {
+            "kind": "text",
+            "text": ")."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 3,
+        "text": "Callback URLs",
+        "id": "callback-urls"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Register each connector’s callback with the provider against "
+          },
+          {
+            "kind": "text",
+            "text": "your",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " domain ("
+          },
+          {
+            "kind": "code",
+            "text": "<APP_URL>"
+          },
+          {
+            "kind": "text",
+            "text": " below is your deployment’s base URL):"
+          }
+        ]
+      },
+      {
+        "kind": "table",
+        "head": [
+          [
+            {
+              "kind": "text",
+              "text": "Connector"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Callback URL"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Register it at"
+            }
+          ]
+        ],
+        "rows": [
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Google sign-in"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "<APP_URL>/api/auth/callback/google"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Google Cloud console, your OAuth client’s Authorized redirect URIs"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Gmail connector"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "<APP_URL>/api/connectors/gmail/callback"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Google Cloud console, same client"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Slack connector"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "<APP_URL>/api/connectors/slack/callback"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Slack app settings, OAuth & Permissions → Redirect URLs"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "GitHub App"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "<APP_URL>/api/connectors/github/callback"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "GitHub App settings → Callback URL"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "text",
+                "text": "Notion"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "<APP_URL>/api/connectors/notion/callback"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Notion integration settings → Redirect URIs"
+              }
+            ]
+          ]
+        ]
+      },
+      {
         "kind": "heading",
         "level": 3,
         "text": "Webhooks",
@@ -4249,30 +4917,6 @@ export const DOCS_PAGES: DocsPage[] = [
           ]
         ],
         "rows": [
-          [
-            [
-              {
-                "kind": "text",
-                "text": "Inbound email"
-              }
-            ],
-            [
-              {
-                "kind": "code",
-                "text": "/api/integrations/email/events"
-              }
-            ],
-            [
-              {
-                "kind": "text",
-                "text": "Your email provider’s inbound route, signed with "
-              },
-              {
-                "kind": "code",
-                "text": "EMAIL_INTAKE_WEBHOOK_SECRET"
-              }
-            ]
-          ],
           [
             [
               {
@@ -4328,15 +4972,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "OAuth callbacks to register with each provider are under "
-          },
-          {
-            "kind": "code",
-            "text": "/api/connectors/<provider>/callback"
-          },
-          {
-            "kind": "text",
-            "text": " (Gmail, Slack, Notion, GitHub)."
+            "text": "Inbound email needs no webhook: the Gmail sync is the only inbound path (decision 0025)."
           }
         ]
       },

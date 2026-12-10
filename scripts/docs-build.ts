@@ -23,6 +23,7 @@ import {
   inlineText,
   parseBlocks,
   resolveRelativeLink,
+  spanText,
   type InlineSpan,
 } from './docs-parser';
 
@@ -76,9 +77,7 @@ function parseReadmeSidebar(readme: string): SidebarSectionData[] {
         );
         if (!link) continue;
         const after = spans.slice(spans.indexOf(link) + 1);
-        const summary = inlineText(after.map((s) => s.text).join(''))
-          .replace(/^:\s*/, '')
-          .trim();
+        const summary = inlineText(after.map(spanText).join('')).replace(/^:\s*/, '').trim();
         if (link.href === '/docs' || link.href.startsWith('/docs/')) {
           // parseInlineSpans already resolved this link to a site page.
           const slug = link.href === '/docs' ? [] : link.href.replace(/^\/docs\//, '').split('/');
@@ -242,7 +241,8 @@ async function main() {
   const types = `export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
   | { kind: 'code'; text: string; bold?: boolean }
-  | { kind: 'link'; href: string; text: string };
+  | { kind: 'link'; href: string; text: string }
+  | { kind: 'image'; src: string; alt: string; href?: string };
 
 export type DocsBlock =
   | { kind: 'heading'; level: number; text: string; id: string }

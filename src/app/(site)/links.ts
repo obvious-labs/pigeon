@@ -1,4 +1,5 @@
 import { repoIsPublic } from '../../env';
+import { PUBLIC_REPO_URL } from '../../core/shared/deploy-button';
 
 export { repoIsPublic };
 
@@ -8,8 +9,10 @@ export { repoIsPublic };
  * the open-source launch; GitHub links are gated on repoIsPublic()
  * (NEXT_PUBLIC_REPO_IS_PUBLIC, see src/env.ts) so a signed-out visitor
  * never links a 404, and launch day is a config flip, not an edit.
+ * The URL itself lives in src/core/shared/deploy-button.ts (the deploy
+ * button cannot import site code), re-homed here under its site name.
  */
-export const GITHUB_URL = 'https://github.com/obvious-labs/pigeon';
+export const GITHUB_URL = PUBLIC_REPO_URL;
 
 /** The docs index on this site, rendered from docs/README.md. */
 export const DOCS_URL = '/docs';

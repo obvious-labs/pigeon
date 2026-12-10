@@ -8,11 +8,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { GITHUB_URL } from '../src/app/(site)/links';
-import { parseBlocks, type InlineSpan } from './docs-parser';
+import { parseBlocks, spanText, type InlineSpan } from './docs-parser';
 
 const docsDir = path.resolve(import.meta.dirname, '../docs');
 
-const textOf = (spans: InlineSpan[]) => spans.map((s) => s.text).join('');
+const textOf = (spans: InlineSpan[]) => spans.map(spanText).join('');
 
 describe('parseBlocks list items', () => {
   it('parses a link on a soft-wrapped continuation line (architecture regression)', () => {
@@ -119,8 +119,8 @@ describe('parseBlocks emphasis boundaries', () => {
     const item = list.items[0]!;
     const first = item[0]!;
     expect(first).toMatchObject({ kind: 'text', bold: true });
-    expect(first.text.startsWith('A person-directed action')).toBe(true);
-    expect(first.text.endsWith('steps.')).toBe(true);
+    expect(spanText(first).startsWith('A person-directed action')).toBe(true);
+    expect(spanText(first).endsWith('steps.')).toBe(true);
     // No literal asterisks survive anywhere in the item.
     expect(item.some((s) => s.kind === 'text' && s.text.includes('**'))).toBe(false);
     expect(item.some((s) => s.kind === 'text' && !s.bold && s.text.includes('Ask Ami'))).toBe(true);
@@ -211,7 +211,7 @@ describe('parseBlocks code spans containing asterisks (DOC-3)', () => {
     expect(para.spans).toContainEqual({ kind: 'text', text: 'plain', italic: true });
     expect(para.spans).toContainEqual({ kind: 'text', text: 'emphasized ', italic: true });
     expect(para.spans).toContainEqual({ kind: 'text', text: ' tail', italic: true });
-    const joined = para.spans.map((s) => s.text).join('');
+    const joined = para.spans.map(spanText).join('');
     // The chip's asterisks survive verbatim — no emphasis pass stripped them.
     expect(joined).toContain('{/* … */}');
     expect(para.spans.some((s) => s.kind === 'text' && s.text.includes('*'))).toBe(false);
@@ -227,6 +227,35 @@ describe('parseBlocks code spans containing asterisks (DOC-3)', () => {
     expect(
       para.spans.some((s) => s.kind === 'text' && (s.text.includes('*') || s.text.includes('`'))),
     ).toBe(false);
+  });
+});
+
+describe('parseBlocks images (OD-11 deploy badge)', () => {
+  it('parses an image into an image span, not literal markdown', () => {
+    const blocks = parseBlocks('![Deploy with Vercel](https://vercel.com/button)\n', docsDir);
+    const para = blocks.find((b) => b.kind === 'paragraph');
+    expect(para?.kind).toBe('paragraph');
+    if (para?.kind !== 'paragraph') return;
+    expect(para.spans).toEqual([
+      { kind: 'image', src: 'https://vercel.com/button', alt: 'Deploy with Vercel' },
+    ]);
+  });
+
+  it('parses a linked image with its outer href (the badge shape)', () => {
+    const blocks = parseBlocks(
+      '[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone)',
+      docsDir,
+    );
+    const para = blocks.find((b) => b.kind === 'paragraph');
+    if (para?.kind !== 'paragraph') return;
+    expect(para.spans).toEqual([
+      {
+        kind: 'image',
+        src: 'https://vercel.com/button',
+        alt: 'Deploy with Vercel',
+        href: 'https://vercel.com/new/clone',
+      },
+    ]);
   });
 });
 
