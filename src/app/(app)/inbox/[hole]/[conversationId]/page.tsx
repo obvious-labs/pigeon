@@ -10,6 +10,7 @@ import {
   snoozedNotice,
   sortAttributionChip,
 } from '@/core/conversations/copy';
+import { replyAddresseeOf } from '@/core/conversations/format';
 import { getConversationDetail } from '@/core/conversations/detail';
 import { listMembersWithUsers } from '@/core/team/data';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
@@ -135,7 +136,9 @@ export default async function ConversationPage({ params }: ConversationPageProps
     // pause alone, decides which prototype's states this screen draws.
     handoff: detail.handoff !== null,
     moveTargets,
-    customerFirstName: firstNameOf(detail.customer.name),
+    // W-5: the composer labels the addressee truthfully — a person's first
+    // name, the chat visitor's whole name.
+    replyAddressee: replyAddresseeOf(detail.customer.name),
     personFirstName: firstNameOf(personName),
     holeName: detail.pigeonhole.name,
     humanReply,

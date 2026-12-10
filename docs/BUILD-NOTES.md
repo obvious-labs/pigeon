@@ -218,6 +218,11 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - The landing check (K-9) treats the linked issue's stored status `shipped` as the merged-PR signal: the GitHub connector can read a known pull request but cannot discover the PR linked to an issue, so the status write is the seam. The five-minute cron (`/api/cron/flock-landings`, declared in `scripts/vercel/config.ts`) sweeps every workspace's open flocks with a linked issue and lands the shipped ones; landing is idempotent (a landed flock is skipped) and per-person dedupe holds because each conversation joins a flock at most once.
 - **How a checker simulates a PR merge to land a flock on demand**: link the flock to a GitHub issue on the Flocks detail page (the double knows `birdseed/app` #212; linking arms Return flight), then `curl -s -X POST https://trypigeon.app/api/cron/flock-merge-simulation -H "Authorization: Bearer $CRON_SECRET" -H 'content-type: application/json' -d '{"flockId":"<flock id from the detail page URL>"}'`. The route marks the linked issue shipped — exactly what a merged pull request writes — and immediately runs the landing check for that flock's workspace, returning `{ok:true, landed:[…], notes, failed}`; `notes` is the personal notes delivered, `failed` the partial-delivery count. It refuses with 404 `not_found`/`no_issue`/`not_open` when the flock id is wrong, has no linked issue, or already landed — a checker sees the mistake instead of a silent no-op. The same `CRON_SECRET` bearer as the scheduled jobs guards it; a wrong secret returns 401, an unset server secret 503. Locally, run the server with `CRON_SECRET` set and curl `http://localhost:3000` the same way. Without the simulation, the five-minute cron lands the flock on its own once the issue status is shipped.
 
+### Learned by the handoff screens and honest counting package (W-6, W-8, W-5 inbox half, todo_irsVw2dN, 2026-12-10)
+
+- **A handoff's holding reply is a handoff, not an answer (W-8) — and the bodies pair it, not the timestamps.** Both answered-alone tallies (`getAmiDayStats` in `src/data-access/ami.ts` and `countAmiSentSince` in `src/data-access/drafts.ts`, which the shell's `getShellCounts` calls) now exclude an unapproved Ami message whose body equals the conversation's handoff note `holding_reply_body`: the seed and the pipeline both pair the bodies exactly, while the note and the message are written in separate statements whose timestamps can drift, so a timestamp join would silently drop matches. On a fresh Bird Seed the count reads 32, not 38 — the seed's 6 handoffs each sent one holding reply, and every one of them had been masquerading as an answer. The tune-surface fix owns the shell count's anchor day (`amiStatsAnchorDay`); this change touches only what that query counts, so the two compose.
+- **"Sent by" chips must name the person who sent the reply (U-21), and a chat visitor is not a first name (W-5).** The row chip hard-coded Wren and the composer hard-coded the addressee's first name, so Imani's replies read "Sent by Wren" and a widget thread's composer read "Your reply to Chat". The queue query now carries the last outgoing sender's `user.name` through `QueueRowRaw.lastOutgoingSenderName` (a missing user row — `message.sent_by_user_id` is ON DELETE SET NULL — falls back to "Sent by a teammate"), and `replyAddresseeOf` in `src/core/conversations/format.ts` gives a person their first name but keeps a "Chat visitor …" name whole for the composer label.
+
 ### Learned by the replay-and-signin fix package (todo_fgHCVdo9, 2026-12-09)
 
 - **Why Replay's "Release Ami" looked dead on a finished workspace.** The wizard gated the "All set" release screen on `finished && !replay` (setup-wizard.tsx). On a finished workspace, Replay already had `finished: true`, so clicking "Release Ami" ran `releaseAction` to success — the server action fired and revalidated — but the re-render replayed the same step-4 view. No advance, no error: a dead end that violates Q-8. The fix makes the action navigate whole-page to `/onboarding?released=1`, and a shared pure decision (`src/app/onboarding/wizard-view.ts`, `isDoneScreen`) renders the release screen for a finished workspace when `?released=1`. A replay cannot infer the release from `finished`, which was already true when the replay began — hence the URL flag, which is also reload-safe.
@@ -556,6 +561,12 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 - **Better Auth writes the magic-link verification record before `sendMagicLink` runs, so a declined send still leaves a record — but a record is not a sent email.** The screen's old code treated error and success identically (`setScreen('sent')` both ways), so a Resend decline or adapter throw announced "Check your email". The honest split now lives in one pure function, `nextScreenAfterSend(error)` in `sign-in-screen.tsx`: any error → the failure card, null → the success copy — the routing decision, not just the markup, is what the regression test reads.
 - **woc_er7's pattern applied — what happened, nothing lost, one thing to do:** "We couldn't send the link / The email to {email} failed to send, so nothing went out. Nothing was lost — send the link again." Try again returns to the form with the email still in the field (one-tap retry), and Continue with Google stays on the card as the second way in. The unknown-address path is unchanged by design: Better Auth creates the verification record for any address (the user is made on verify), so unknown addresses land on the same success screen whenever the send goes out — the same copy a seeded address sees.
 
+### Learned by the billing webhook state-machine fixes (todo_CZiUmUHh, 2026-12-09)
+
+- **The trial-with-card workspace is a state machine, not a flag: every Stripe event that changes `status` needs a handler, and every local teardown needs its billing half.** `customer.subscription.updated` is now applied (idempotently, through the same event record as every webhook): an `active` subscription converts a `flock_trial` row to paid Flock, a `trialing`/`canceled` subscription leaves the row alone, and an update naming a subscription id the row does not track is confirmed, not applied. The downgrade path (`downgradeToFledgling`) now cancels through the adapter *before* clearing `stripeSubscriptionId` locally — the old code nulled the id and let Stripe keep billing. `invoice.payment_failed` records the invoice at `amount_due` (not `amount_paid`'s 0), opens the 14-day window anchored to the event's own day (a late-delivered or replayed event cannot shift it), and sends the owner email; a later successful retry settles the same open row instead of inserting a second one. `$0` invoices record a row but never send a receipt. `retryPayment` treats `StripeCardError` declines as an outcome (`{ paid: false, invoice }`), not a crash. A Stripe Link payment method — no card digits of its own — now records honestly as "Link" instead of silently swallowing the completed checkout (the T9 re-walk defect); payment method types Pigeon cannot show fail loudly, naming the type.
+- **Webhook idempotency lives in one transaction:** `applyBillingEvent` inserts the `billing_event` row and applies the event in the same transaction (schema table + migration `drizzle/0020_bitter_gladiator`), so a replayed id is a no-op and an event that throws mid-apply leaves no record to poison Stripe's retry. `checkout.session.completed` rides the same path — its session is read back through the adapter and applied as a billing event, and the trialing status rides along so a trial checkout does not land as paid Flock.
+- **The seat-sync hook shipped as main's `updateQuantity`, not mine:** PR #178 (team/seats) landed the same B-6 wiring mid-flight — `recordJoinedSeat` moves the local count in the accept transaction and `billing.updateQuantity` syncs Stripe after it, called from `acceptInvitation` in `src/core/team/service.ts`. My duplicate `updateSeatQuantity`/`syncSeatCountOnJoin` seam was dropped in the rebase; the adapter contract keeps one quantity method. Lesson: when two agents own halves of one audit finding, the handoff note in BUILD-NOTES is what prevents a second seam — this one arrived after both were written.
+
 ### Learned by the team/seats audit fix (T-1, T-2, B-4, B-6, B-7, B-10 · todo_nIjobSMZ, 2026-12-09)
 
 - **A transaction's typed failure must survive the boundary it crosses.** The accept-time seat re-check returned `over_seats` from inside `db.transaction`, but the post-transaction guard collapsed every `!ok` result into `used` — a B-4 regression test caught the refusal lying about itself (the invitee is told the link was used when really the workspace is full). When an inner step returns a discriminated outcome, the outer dispatcher must name it, not funnel it into the nearest failure shape.
@@ -609,6 +620,10 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 ### Learned by the person-phase fix (widget handoff package · todo_LIO3GPfX, 2026-12-10)
 
 - **A phase promise made in the widget is only kept if the queue, the chip and the pipeline all read it the same way.** The widget can say "A person will answer here." while the conversation still sits in its sorted hole ("Sent by Ami", absent from the Needs you count, sortable by the catch-up pipeline) — the promise lives in UI copy, the state in five other places. The fix threads one fact (handed off, last outgoing is Ami) through all of them: the visitor handoff moves non-paused leashed chats into Needs a human, the Needs you predicate counts a handed-off thread owed a person's reply, the status chip derives Needs you from the same inputs, the catch-up answerer skips the Needs a human hole outright (Trypigeon runs it at Draft only, which is how Ami drafted for a handoff that had no words), and the widget goes quiet once a person has replied — the person-phase rule must bind after a person's reply, not only at the handoff. A conversation's owner of record is the queue, never the string the visitor last saw.
+
+### Learned by the Dec 10 audit copy fixes (AL-8/K-2 · todo_VaTqulQU, 2026-12-10)
+
+- **A layout's plain title is not a safe default — it composes through the root template.** The (site) layout's plain `title: 'Pigeon'` met the `%s · Pigeon` template (PR #193) and the home tab read "Pigeon · Pigeon". The default for pages that set no title must be `{ title: { absolute: 'Pigeon' } }` — the same shape as the #210 404 fix; a plain title anywhere but a leaf page risks the doubled brand. On the onboarding replay warning, a pinned sentence that names a level must stay parameterized (`levelLabel(props.chosen)`): pinning the exact words of one render hard-codes that render's choice, and the test then guards the wrong sentence (the #213 regression).
 
 ### Learned by the ER-1 copy and 404-title fix (ER-1/Q-5 · todo_5YPLquJe, 2026-12-10)
 
@@ -664,7 +679,61 @@ Decisions live in `docs/decisions/` (one record per area; the spec links there, 
 ### Learned by the pigeonhole settings hardening (A-2/A-11/A-18/W-2 · todo_lYZXWLLp, 2026-12-09)
 
 - **A settings edit must not rewrite the key other code looks a row up by.** The pigeonhole edit re-slugged the display name into `nameKey`, so a description-only edit of "Needs a human" produced `needsahuman` and moved the queue URL out from under every open conversation (A-2, W-45). The key is now immutable after create — create slugs it once and the edit never writes it. The same class of gap showed next to it: reserved holes accepted real autonomy levels (A-11) and destinations could point at another workspace's member (A-18); both are now refused in the domain with the product's own words, and the handoff regression (`handoff-keys.db.test.ts`) walks the production write path to prove `needs-a-human` still resolves.
+
 ### Learned by the Slack connect landing fix (todo_AzcD52ot, 2026-12-10)
 
 - **Learned: a callback that degrades every refusal to one generic flag makes the failure invisible twice over.** Dec 10's production Slack bounce ("took me back to the page, no logs, nothing connected") could not be diagnosed from the outside: the callback discarded `completeSlackConnect`'s specific reason, logged nothing, and the flag banner had no idea which step failed. The GitHub callback had already solved this class (run 4's lesson: a structured `github_connect_failed` log line plus `&reason=<code>` in the redirect) — the Slack callback now mirrors it exactly: `slack_connect_failed` log, per-step codes (`declined`, `session_ended`, `state_expired`, `state_forged`/`state_malformed`, `wrong_workspace`, `exchange_failed`, `not_configured`), and `slackConnectFlagWords(reason)` in `copy.ts` turning each code into the woc_er6/woc_er7 sentence on the `/connectors` landing. Slack's own decline (`error=access_denied` on the return trip) is intercepted at the route as a decision, not a fault, and a session that dies mid-trip redirects to `/sign-in?next=/connectors?connect=slack-failed&reason=session_ended` so re-signing in continues the flow instead of stranding the person in the inbox. Env evidence for that run: `SLACK_CLIENT_ID`/`SLACK_CLIENT_SECRET` are set on production+preview, and the deployed `APP_URL` is `https://trypigeon.app` (proven by the public site's launcher snippet, which loads `https://trypigeon.app/widget.js` from `buildWidgetSnippet(\`${appUrl}/widget.js\`, …)`) — so the authorize URL carries the right-shaped `redirect_uri`, and the failing step lived Slack-side at the app's registered Redirect URL (person-configured, the W-56 GitHub app's wrong-host class; Slack validates `redirect_uri` only for a signed-in session, so it cannot be probed pre-login).
 
+### The dialog form directive (build owner, Dec 10 2026 · todo_B9zKPdtC)
+
+**Standing directive, outranks the prototypes** (noted in DESIGN-SYSTEM.md →
+"Dialog forms and action rows", so the fidelity sweep woc_fidelity1 does not
+re-flag conforming screens): (1) form controls inside a dialog span the
+dialog's full content width, `.pg-field--narrow` being the explicit opt-out;
+(2) stacked-form gaps are the named `--form-gap-*` tokens in tokens.css —
+label→control 8px (`--space-2`), control→helper text 6px (`--space-1h`),
+group→group and helper→next-heading 24px (`--space-6`); (3) in every dialog
+and action row the primary action sits rightmost, cancel/secondary to its
+left, passed in that DOM order (which is the tab order — unchanged).
+
+- **Adopted in this PR:** `RenameWorkspaceDialog` (Cancel now left of Save
+  name), the settings page's own rename form (`WorkspaceSettingsScreen` —
+  found only on the live walk; it is a separate surface from the account
+  menu's dialog and had Save name before Cancel), the flock update
+  composer's dialog (`UpdateComposer` — Send the update was left of
+  Cancel), the draft card's action rows in `AnswerArea` (Save and Approve
+  rightmost, Edit/Take over/Try again/Cancel to their left), the design
+  system's `Confirm` dialog story, and the full-width default itself —
+  `dialog.css` scopes `.pg-dialog .pg-field:not(.pg-field--narrow)`, so
+  *every* dialog that renders `.pg-field` (including surfaces owned by
+  other packages) gets full-width controls without touching those files.
+- **For the pigeonhole-settings package (todo_lYZXWLLp) to adopt** — its
+  surfaces were out of this task's boundaries, so these changes are its to
+  make. PR #184 (the settings hardening) merged on Dec 10 without adopting
+  them — `PigeonholeDialog.tsx` still renders Add/Save pigeonhole left of
+  Cancel — so the list below is still live for that surface's owner: in
+  `src/features/ami/PigeonholeDialog.tsx`, the actions fragment
+  must pass `Cancel` (tone quiet) first and `Add pigeonhole`/`Save
+  pigeonhole` last (today the primary is leftmost, the screenshot's own
+  finding); in `src/features/ami/pigeonhole-settings.css`,
+  `.pigeonhole-settings-dialog` should sit its stacked groups at
+  `var(--form-gap-group)` (24px) instead of the current `gap:
+  var(--space-4)` (16px), and the Description sorting note belongs to the
+  field's helper line (6px, `--form-gap-control-hint`) rather than a full
+  row gap. The audit then re-scanned every `tone="quiet"` row in the app
+  (setup wizard's secondary Back-to-the-inbox and quiet Sign out have no
+  primary; New note already keeps Cancel first) — every remaining dialog
+  and action row conforms: billing (Cancel Flock, Receipt), connectors
+  (Manage, Disconnect, Stripe, GitHub) and New note.
+- **Learned:** the 360px cap lived on `.pg-field` in field.css, not on any
+  dialog rule — a scoped override in `dialog.css`
+  (`.pg-dialog .pg-field:not(.pg-field--narrow)`) fixes every dialog at once
+  and keeps card forms (invite, tune's sm fields) exactly as the prototypes
+  draw them. Pin the rule where it is testable statically (render-to-markup
+  order assertions plus a ds-work test on the tokens/CSS/story files), since
+  the pattern is a caller convention, not enforced markup.
+
+### Learned by the real connector-lookup adapter (W-22 · todo_JIh9oJ6x, 2026-12-10)
+
+- **A refusal at the seam and a missing credential look identical in a log but not in a product.** The gateway model's `lookup` refused every provider on every answer — three stack-traced warnings per draft — while the connect flows had quietly stored nothing to look up with for Stripe (the paste flow validates the key but persists only `state`/`scopes`/`externalAccount`, never the key). The fix separates the two: `createConnectorLookup` (`src/integrations/ami/lookup.ts`) treats a missing credential as "no facts", silently, and reserves the throw for a connected provider whose call actually failed — so production stops spamming and keeps honest faults (decision 0025).
+- **A skip must say it is a skip, in the code and in a decision record.** Notion's lookup is a commented `case` pointing at decision 0025 — the owner's deliberate skip, honestly absent — so the next reader never confuses it with unimplemented work or "fixes" it into a fake. The Stripe leg ships wired and inert for the same reason: persisting the pasted key is a one-line connect-flow change outside the task's boundaries, recorded in 0025's revisit-when.

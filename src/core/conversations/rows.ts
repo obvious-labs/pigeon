@@ -6,16 +6,24 @@
  */
 import type { QueueRowRaw } from '@/data-access/queue';
 import { AMI_COPY } from '@/core/ami/copy';
+import { firstNameOf } from '@/core/shared/names';
 
 import { displayCustomerName } from './format';
 
-/** The status chips of W-15, as the prototypes render them. */
-export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | 'Sent by Wren';
+/**
+ * The status chips of W-15, as the prototypes render them. A person's
+ * reply chips "Sent by" plus the sender's own first name (U-21): the
+ * seed's Wren stays "Sent by Wren", and Imani's reply reads "Sent by
+ * Imani" — the row never pins a name the thread does not carry.
+ */
+export type StatusChip = 'Ami drafted' | 'Needs you' | 'Sent by Ami' | `Sent by ${string}`;
 
 /** The inputs a chip is derived from (see the module comment). */
 export interface StatusInputs {
   hasActiveDraft: boolean;
   lastOutgoingSender: 'ami' | 'user' | null;
+  /** The sender's name, when the last outgoing reply was a person's (U-21). */
+  lastOutgoingSenderName?: string | null;
   /**
    * The thread sits handed to a person — in the Needs a human hole, or
    * carrying a step-back reason — and their reply is not the last word.
@@ -35,7 +43,12 @@ export function deriveStatusChip(input: StatusInputs): StatusChip {
     return 'Ami drafted';
   }
   if (input.lastOutgoingSender === 'user') {
-    return 'Sent by Wren';
+    // U-21: the chip names the person who actually sent the reply. A
+    // person row whose user record is gone (message.sent_by_user_id is
+    // ON DELETE SET NULL) stays truthful with the generic words.
+    return input.lastOutgoingSenderName
+      ? `Sent by ${firstNameOf(input.lastOutgoingSenderName)}`
+      : 'Sent by a teammate';
   }
   if (input.lastOutgoingSender === 'ami' && input.handedOff) {
     return 'Needs you';
@@ -100,6 +113,7 @@ export function toConversationRow(raw: QueueRowRaw, handoffPigeonholeId?: string
     chip: deriveStatusChip({
       hasActiveDraft: raw.hasActiveDraft,
       lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
+      lastOutgoingSenderName: raw.lastOutgoingSenderName,
       handedOff:
         raw.conversation.handoffReason !== null ||
         (handoffPigeonholeId !== undefined &&

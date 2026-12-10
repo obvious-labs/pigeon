@@ -1,9 +1,14 @@
 /* Field — authored from design/system/tokens.css, matching the prototype's
    .pg-field rules (connect.css, tune.css). Raw values live only in
-   tokens.css where a token exists; 16px/15px input text has no token. */
+   tokens.css where a token exists; 16px/15px input text has no token.
+
+   Stacked-form spacing and dialog width follow the build-owner directive of
+   Dec 10 2026 (DESIGN-SYSTEM.md, "Dialog forms and action rows"): the label
+   sits 8px above its control and helper text 6px under it (the named
+   --form-gap-* tokens), and inside a dialog the field spans the dialog's
+   full content width unless it opts out with .pg-field--narrow. */
 
 .pg-field {
-  gap: var(--space-2);
   flex-direction: column;
   max-width: 360px;
   display: flex;
@@ -12,6 +17,7 @@
 .pg-field label {
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
+  margin-bottom: var(--form-gap-label-control);
 }
 
 .pg-field .pg-input {
@@ -22,6 +28,20 @@
 .pg-field--sm .pg-input {
   min-height: var(--control-height);
   font-size: 15px; /* --text-md-plus */
+}
+
+/* Helper text (hint or error) hugs its control tighter than the label does. */
+.pg-field-error,
+.pg-field-hint {
+  margin-top: var(--form-gap-control-hint);
+}
+
+/* The narrow exception (build-owner directive, Dec 10 2026): inside a
+   dialog a field spans the dialog's full content width by default; one
+   that genuinely needs the prototypes' card width opts out with this
+   class (the Field narrow prop). */
+.pg-field--narrow {
+  max-width: 360px;
 }
 
 .pg-field-error {

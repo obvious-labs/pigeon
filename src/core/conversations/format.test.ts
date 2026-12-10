@@ -8,6 +8,7 @@ import {
   formatMessageTime,
   formatRowTime,
   formatSnoozedUntil,
+  replyAddresseeOf,
 } from './format';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
@@ -73,6 +74,16 @@ describe('displayCustomerName', () => {
   it('passes every real name through unchanged', () => {
     expect(displayCustomerName('Nell Abara')).toBe('Nell Abara');
     expect(displayCustomerName('Mail Customer')).toBe('Mail Customer');
+  });
+});
+
+describe('replyAddresseeOf (W-5)', () => {
+  it('gives a person their first name, as the composer label words it', () => {
+    expect(replyAddresseeOf('Viktor Elmgren')).toBe('Viktor');
+  });
+
+  it('keeps the chat visitor\'s whole name — "Chat" is not a first name', () => {
+    expect(replyAddresseeOf('Chat visitor 1a2b3c4d')).toBe('Chat visitor 1a2b3c4d');
   });
 });
 

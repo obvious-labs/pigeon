@@ -1,6 +1,7 @@
 import { type AdapterMode } from '../modes';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createGatewayAmiModel } from './gateway';
+import type { ConnectorLookup } from './lookup';
 import type { AmiModel } from './types';
 
 /**
@@ -8,6 +9,14 @@ import type { AmiModel } from './types';
  * production deploy. The emulated model is the scripted double from
  * src/emulated; the real model calls the Vercel AI Gateway (decision
  * 0005), with the gateway key and model id passed in from validated env.
+ *
+ * `lookup` is the real connector-lookup adapter (W-22, todo_JIh9oJ6x):
+ * the workspace's connected credentials gathered by the caller, replacing
+ * the gateway model's refusal. The gateway model only classifies and
+ * drafts; fact-gathering rides the caller, which knows the workspace's
+ * connected tools — the same division the emulated double keeps (its
+ * lookup answers the configured scripted facts). Real modes without one
+ * keep the gateway model's honest refusal.
  */
 export function createAmiModel(
   mode: AdapterMode,
@@ -16,6 +25,7 @@ export function createAmiModel(
     apiKey?: string;
     model?: string;
     pigeonholes?: { id: string; name: string; description: string }[];
+    lookup?: ConnectorLookup;
   },
 ): AmiModel {
   if (mode === 'emulated') {
@@ -36,7 +46,7 @@ export function createAmiModel(
         'Set them in this environment, or run setup in emulated mode.',
     );
   }
-  return createGatewayAmiModel(
+  const model = createGatewayAmiModel(
     {
       apiKey: options.apiKey,
       model: options.model,
@@ -44,4 +54,6 @@ export function createAmiModel(
     },
     mode,
   );
+  if (!options.lookup) return model;
+  return { ...model, lookup: options.lookup };
 }

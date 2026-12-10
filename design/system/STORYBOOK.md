@@ -127,7 +127,7 @@ Props: `kind` (bug, billing, how-to, feature-request, urgent, shooed).
 
 *component.* A labelled text input, on forms and settings pages.
 
-**Rules.** The label sits above the input. An error replaces the hint with one line that says what to do.
+**Rules.** The label sits above the input. An error replaces the hint with one line that says what to do. Build-owner directive (Dec 10 2026): inside a dialog the field spans the dialog's full content width — the `narrow` prop (`.pg-field--narrow`) is the explicit opt-out; the stacked gaps are the `--form-gap-*` tokens.
 
 **When to use something else.** When the answer is one of a few known options, use radios, a select or a segmented control.
 
@@ -289,7 +289,7 @@ Props: `pressed` (boolean).
 
 *component.* A confirm, a form or Find, centered over the page.
 
-**Rules.** Destructive actions live in a dialog that says what will happen. One filled button per dialog.
+**Rules.** Destructive actions live in a dialog that says what will happen. One filled button per dialog. Build-owner directive (Dec 10 2026, outranks the prototypes): form controls span the dialog's full content width (`Field narrow` opts out); stacked-form gaps are the `--form-gap-*` tokens (label→control 8px, control→helper 6px, group→group 24px); the primary action sits rightmost in the action row, cancel/secondary to its left, passed in that DOM order — tab order unchanged.
 
 **When to use something else.** For long forms, use a page. For information that doesn't block, use a notice or a toast. On a phone, a sheet often fits better.
 
@@ -316,8 +316,9 @@ Built from: Button (seen in the samples). Import them; don't restyle them here.
 
 | Export | Shows | Args | Prototype | Size |
 | --- | --- | --- | --- | --- |
-| `Confirm` | Confirm cancel, with the destructive action |  | `billing.html#billing-cancel` | 520×237 |
+| `Confirm` | Confirm cancel, with the destructive action |  | `billing.html#billing-cancel` (action order per the Dec 10 directive) | 520×237 |
 | `PhoneFind` | Find on the phone |  | `answer.html#find-phone` | 390×94 (phone) |
+| `FormDialog` | Form dialog, full-width fields and the action-row rule |  | build-owner directive, Dec 10 2026 | 520×content |
 
 ## Components/Sheet
 

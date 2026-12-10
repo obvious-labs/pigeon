@@ -7,6 +7,7 @@ import { getEnv } from '@/env';
 import { getConnector, listPigeonholes } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import { createAmiModel } from '@/integrations/ami';
+import { createConnectorLookup, type ConnectorLookup } from '@/integrations/ami/lookup';
 import { createGmailConnector } from '@/integrations/gmail';
 import { createSlackConnector } from '@/integrations/slack';
 import { createStripeConnector } from '@/integrations/stripe';
@@ -102,6 +103,46 @@ export async function amiLiveConnectorsForOrganization(
 }
 
 /**
+ * The workspace's real connector lookup (W-22, todo_JIh9oJ6x): the
+ * credentials the connect flows stored, gathered into the lookup adapter
+ * the answer pipeline asks per provider. Emulated mode needs none — the
+ * double answers its own scripted facts — and a not-connected connector
+ * contributes no credential, which the adapter reads as "no facts",
+ * silently (2026-12-10: the gateway model's refusal used to log three
+ * stack-traced warnings per answer on production). Notion is not wired
+ * here on purpose (decision 0025's skip); the adapter answers its
+ * requests with no facts.
+ */
+async function workspaceConnectorLookup(
+  db: AnyDb,
+  organizationId: string,
+): Promise<ConnectorLookup | undefined> {
+  const env = getEnv();
+  const mode = resolveAdapterMode(env);
+  if (mode === 'emulated') return undefined;
+  const [stripeRow, githubRow] = await Promise.all([
+    getConnector(db, { organizationId, kind: 'stripe' }),
+    getConnector(db, { organizationId, kind: 'github' }),
+  ]);
+  return createConnectorLookup({
+    // The paste flow does not persist the Stripe restricted key yet
+    // (2026-12-10), so this leg stays a silent skip until it does.
+    stripeKey: stripeRow?.state === 'connected' ? (stripeRow.accessToken ?? undefined) : undefined,
+    github:
+      githubRow?.state === 'connected' &&
+      githubRow.accessToken &&
+      env.githubAppId &&
+      env.githubPrivateKey
+        ? {
+            installationId: githubRow.accessToken,
+            appId: env.githubAppId,
+            privateKey: env.githubPrivateKey,
+          }
+        : undefined,
+  });
+}
+
+/**
  * The Ami model the edges answer with (decision 0005: mode dispatch).
  * The model sorts into a workspace's real pigeonholes, so the factory
  * loads them here — the bare `createAmiModel(mode)` call this replaces
@@ -124,6 +165,7 @@ export async function amiModel(
       name: hole.name,
       description: hole.description,
     })),
+    lookup: await workspaceConnectorLookup(db, organizationId),
   });
 }
 
@@ -149,5 +191,6 @@ export async function amiModelForWorkspace(
       name: hole.name,
       description: hole.description,
     })),
+    lookup: await workspaceConnectorLookup(db, organizationId),
   });
 }

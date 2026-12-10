@@ -19,6 +19,7 @@ import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
 import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
+import type { BillingAdapter } from '@/integrations/billing/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { renderEmail } from '@/emails/render';
 import { TrialEndingEmail } from '@/emails/pigeon';
@@ -135,17 +136,20 @@ export interface RetryExpiryResult {
 /**
  * The payment-retry expiry (W-74): when the 14-day retry window closes
  * without a successful payment, the workspace goes back to Fledgling —
- * nothing deleted, the card kept for "Start Flock again".
+ * nothing deleted, the card kept for "Start Flock again". The adapter
+ * rides along so each downgrade also cancels the subscription at Stripe
+ * (B-1): the local row alone stopped meaning Stripe stopped billing.
  */
 export async function expirePaymentRetries(
   db: AnyDb,
+  billing: BillingAdapter,
   now: Date = new Date(),
 ): Promise<RetryExpiryResult> {
   const rows = await listFlockSubscriptionsInRetry(db);
   const downgraded: string[] = [];
   for (const row of rows) {
     if (!hasRetryWindowClosed(snapshotOf(row), now)) continue;
-    const decision = await downgradeToFledgling(db, row.organizationId);
+    const decision = await downgradeToFledgling(db, billing, row.organizationId);
     if (decision.ok) downgraded.push(row.organizationId);
   }
   // W-75: a cancelled Flock whose paid-through day has passed goes back to
@@ -156,17 +160,20 @@ export async function expirePaymentRetries(
   const cancelled = await listCancelledFlockSubscriptions(db);
   for (const row of cancelled) {
     if (!hasCancellationRunOut(snapshotOf(row), now)) continue;
-    const decision = await downgradeToFledgling(db, row.organizationId);
+    const decision = await downgradeToFledgling(db, billing, row.organizationId);
     if (decision.ok) downgraded.push(row.organizationId);
   }
   // Expired Flock trials downgrade in the same daily run (W-71): the trial
   // that ended without a card moves to Fledgling here, so no page keeps
   // saying "0 days left in the Flock trial" after the trial is over. The
-  // trial-reminders path only emails; this run owns the state change.
+  // trial-reminders path only emails; this run owns the state change. The
+  // same downgrade cancels a trial-with-card subscription Stripe had
+  // already converted to active (B-1's webhook half keeps the row on paid
+  // Flock instead — the two fixes meet here).
   const trials = await listFlockTrialSubscriptions(db);
   for (const row of trials) {
     if (!isTrialExpired(snapshotOf(row), now)) continue;
-    const decision = await downgradeToFledgling(db, row.organizationId);
+    const decision = await downgradeToFledgling(db, billing, row.organizationId);
     if (decision.ok) downgraded.push(row.organizationId);
   }
   return { downgraded };

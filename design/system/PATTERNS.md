@@ -511,7 +511,7 @@ WC
 
 Sits at the very foot of the sidebar, on ink.
 
-Accessibility: aria-label with the name and "account menu"; aria-expanded when open.
+Accessibility: the accessible name is the visible words (initials, name, role) — no aria-label override (WCAG 2.5.3, label-content-name-mismatch); aria-haspopup="menu"; aria-expanded when open.
 
 Root classes: `pg-me pg-me-trigger`.
 

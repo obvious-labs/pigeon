@@ -44,7 +44,7 @@ const base: AnswerAreaProps = {
   paused: true,
   handoff: true,
   moveTargets: [],
-  customerFirstName: 'Viktor',
+  replyAddressee: 'Viktor',
   personFirstName: 'Wren',
   holeName: 'Needs a human',
   humanReply: null,
@@ -99,6 +99,30 @@ describe('the answer surface after a person has replied (defect 9)', () => {
     );
     expect(html).toContain('Write the reply');
     expect(html).not.toContain('<textarea');
+  });
+});
+
+describe('the draft card action row (dialog directive, Dec 10 2026, todo_B9zKPdtC)', () => {
+  const readyCard = {
+    kind: 'ready',
+    heading: 'Renewal terms',
+    draftId: 'dft-viktor-1',
+    setting: 'Ready for your review',
+    body: 'Hi Viktor — the terms are attached.',
+    refundOffer: null,
+    approveChecked: false,
+  } as const;
+
+  it('keeps the primary Approve and send rightmost of the secondary actions', () => {
+    const html = renderToStaticMarkup(
+      <AnswerArea {...base} paused={false} handoff={false} card={readyCard} loopIn={null} />,
+    );
+    const edit = html.indexOf('>Edit draft<');
+    const takeOver = html.indexOf('>Take it from here<');
+    const approve = html.indexOf('>Approve and send<');
+    expect(edit).toBeGreaterThan(-1);
+    expect(takeOver).toBeGreaterThan(edit);
+    expect(approve).toBeGreaterThan(takeOver);
   });
 });
 

@@ -210,12 +210,29 @@ describe('conversation queues and sidebar (seeded PGlite)', () => {
           body: 'Wren replied',
         }),
       );
+      // U-21: the chip names whoever actually sent it, not the hole owner.
+      const imanis = await db
+        .insert(user)
+        .values([buildUser({ name: 'Imani Okafor' })])
+        .returning();
+      const sentByImani = await seedConversation({ subject: 'sent by imani' });
+      await db.insert(message).values(
+        buildMessage({
+          conversationId: sentByImani.id,
+          organizationId: orgId,
+          direction: 'outgoing',
+          sentByType: 'user',
+          sentByUserId: must(imanis[0], 'Imani').id,
+          body: 'Imani replied',
+        }),
+      );
 
       const chips = new Map((await listInboxRows(db, orgId)).map((r) => [r.subject, r.chip]));
       expect(chips.get('untouched')).toBe('Needs you');
       expect(chips.get('drafted')).toBe('Ami drafted');
       expect(chips.get('sent by ami')).toBe('Sent by Ami');
       expect(chips.get('sent by wren')).toBe('Sent by Wren');
+      expect(chips.get('sent by imani')).toBe('Sent by Imani');
     });
 
     it('a conversation with no message shows an empty start', async () => {
