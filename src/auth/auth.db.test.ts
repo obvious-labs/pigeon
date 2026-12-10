@@ -1,6 +1,9 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createAuth, SIGN_IN_LINK_TTL_SECONDS } from '@/auth';
+import { insertMagicLinkVerification } from '@/data-access/setup';
 import { createEmailDouble } from '@/emulated/email-double';
 import { testDb } from '@/testing/testDb';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
@@ -55,6 +58,10 @@ function signInUrlFrom(emailHtml: string, emailText: string): string {
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`Nothing in the outbox for ${what}`);
   return value;
+}
+
+function hashMagicLinkToken(token: string): string {
+  return createHash('sha256').update(token, 'utf8').digest('base64url');
 }
 
 describe('magic-link sign-in (W-2, W-3)', () => {
@@ -169,13 +176,58 @@ describe('magic-link sign-in (W-2, W-3)', () => {
     const token = verifyUrl.searchParams.get('token');
     if (token === null) throw new Error('The sign-in link carried no token');
     const rows = await testDbSync.db.select().from(schema.verification);
-    // The magic-link plugin stores the raw token in the row's identifier
-    // ("magic-link:<token>") and the email it belongs to in value.
-    const record = rows.find((row) => row.identifier.endsWith(token));
+    const expectedIdentifier = `magic-link:${hashMagicLinkToken(token)}`;
+    // The magic-link plugin hashes the token before storing the verification
+    // identifier ("magic-link:<sha256-base64url>") so the raw token never lands
+    // in the verification table.
+    expect(rows.some((row) => row.identifier.includes(token))).toBe(false);
+    const record = rows.find((row) => row.identifier === expectedIdentifier);
     expect(record).toBeDefined();
     const ttlSeconds = (Number(must(record, 'the verification row').expiresAt) - Date.now()) / 1000;
     expect(ttlSeconds).toBeGreaterThan(SIGN_IN_LINK_TTL_SECONDS - 30);
     expect(ttlSeconds).toBeLessThanOrEqual(SIGN_IN_LINK_TTL_SECONDS);
+  });
+
+  it('verifies a test-sign-in magic-link row stored with a hashed identifier end to end', async () => {
+    const { db } = testDbSync;
+    const { auth } = createTestAuth();
+    const token = randomBytes(24).toString('hex');
+    const email = 'test-sign-in-hashed@birdseed.example';
+
+    await insertMagicLinkVerification(db, {
+      token,
+      email,
+      name: 'test-sign-in-hashed',
+      expiresAt: new Date(Date.now() + SIGN_IN_LINK_TTL_SECONDS * 1000),
+    });
+
+    const expectedIdentifier = `magic-link:${hashMagicLinkToken(token)}`;
+    const storedRows = await db
+      .select()
+      .from(schema.verification)
+      .where(eq(schema.verification.identifier, expectedIdentifier));
+    expect(storedRows).toHaveLength(1);
+    expect(storedRows[0]?.identifier).not.toContain(token);
+
+    const verifyUrl = new URL('/api/auth/magic-link/verify', BASE_URL);
+    verifyUrl.searchParams.set('token', token);
+    verifyUrl.searchParams.set('callbackURL', '/onboarding');
+    verifyUrl.searchParams.set('errorCallbackURL', '/sign-in');
+
+    const response = await auth.handler(
+      new Request(verifyUrl, { redirect: 'manual', headers: { origin: BASE_URL } }),
+    );
+    expect(response.status).toBe(302);
+    const landed = new URL(response.headers.get('location') ?? '');
+    expect(landed.pathname).toBe('/onboarding');
+    expect(response.headers.get('set-cookie')).toContain('session_token');
+
+    // Verification row is consumed on first use.
+    const remaining = await db
+      .select()
+      .from(schema.verification)
+      .where(eq(schema.verification.identifier, expectedIdentifier));
+    expect(remaining).toHaveLength(0);
   });
 
   it('creates the user with a name derived from the address, never blank (W-60, W-79, T2)', async () => {
@@ -238,5 +290,65 @@ describe('Google sign-in (W-4)', () => {
       post('/api/auth/sign-in/social', { provider: 'google', callbackURL: '/inbox/all' }),
     );
     expect(response.ok).toBe(false);
+  });
+
+  it('strips OAuth and ID tokens when creating or updating a Google account row', async () => {
+    const { db } = testDbSync;
+    const person = buildUser({ email: 'google-identity@birdseed.example' });
+    await db.insert(schema.user).values(person);
+
+    const { auth } = createTestAuth(undefined, {
+      clientId: 'test-google-client-id',
+      clientSecret: 'test-google-client-secret',
+    });
+    const ctx = await auth.$context;
+
+    const created = await ctx.internalAdapter.createAccount({
+      userId: person.id,
+      providerId: 'google',
+      accountId: 'google-sub-12345',
+      scope: 'openid email profile',
+      accessToken: 'ya29.test-access-token',
+      refreshToken: '1//test-refresh-token',
+      idToken: 'eyJhbGciOiJSUzI1NiJ9.test-id-token',
+      accessTokenExpiresAt: new Date(Date.now() + 3600_000),
+      refreshTokenExpiresAt: new Date(Date.now() + 86400_000),
+    });
+
+    const [createdRow] = await db
+      .select()
+      .from(schema.account)
+      .where(eq(schema.account.id, created.id));
+    expect(createdRow).toBeDefined();
+    expect(createdRow?.providerId).toBe('google');
+    expect(createdRow?.accountId).toBe('google-sub-12345');
+    expect(createdRow?.userId).toBe(person.id);
+    expect(createdRow?.scope).toBe('openid email profile');
+    expect(createdRow?.accessToken).toBeNull();
+    expect(createdRow?.refreshToken).toBeNull();
+    expect(createdRow?.idToken).toBeNull();
+    expect(createdRow?.accessTokenExpiresAt).toBeNull();
+    expect(createdRow?.refreshTokenExpiresAt).toBeNull();
+
+    await ctx.internalAdapter.updateAccount(created.id, {
+      accessToken: 'ya29.updated-access-token',
+      refreshToken: '1//updated-refresh-token',
+      idToken: 'eyJhbGciOiJSUzI1NiJ9.updated-id-token',
+      accessTokenExpiresAt: new Date(Date.now() + 7200_000),
+      refreshTokenExpiresAt: new Date(Date.now() + 172800_000),
+    });
+
+    const [updatedRow] = await db
+      .select()
+      .from(schema.account)
+      .where(eq(schema.account.id, created.id));
+    expect(updatedRow).toBeDefined();
+    expect(updatedRow?.providerId).toBe('google');
+    expect(updatedRow?.accountId).toBe('google-sub-12345');
+    expect(updatedRow?.accessToken).toBeNull();
+    expect(updatedRow?.refreshToken).toBeNull();
+    expect(updatedRow?.idToken).toBeNull();
+    expect(updatedRow?.accessTokenExpiresAt).toBeNull();
+    expect(updatedRow?.refreshTokenExpiresAt).toBeNull();
   });
 });
