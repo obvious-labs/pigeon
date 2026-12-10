@@ -127,9 +127,9 @@ export function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
 /**
  * Left-to-right inline pass. Bold and italic bodies recurse, so code spans
  * nested inside emphasis parse into a chip instead of rendering literal
- * backticks (task todo_0YGxRgo0, defect D1), and a bold body containing a
+ * backticks, and a bold body containing a
  * nested `*italic*` run parses into nested spans instead of leaking its
- * markers and mis-pairing as italic (task todo_JpOdykbn, defect D3); a code
+ * markers and mis-pairing as italic; a code
  * span inside emphasis carries the emphasis's bold so a chip inside a bold
  * lead-in stays strong.
  */
@@ -235,7 +235,7 @@ export function parseBlocks(markdown: string, fileDir: string): ParsedBlock[] {
         // Gather the opener line and every soft-wrapped continuation into one
         // string, then run the inline pass once over the whole item: markers
         // that cross the wrap (bold, code, links) parse instead of rendering
-        // literally (task todo_0YGxRgo0, defect D2).
+        // literally.
         const itemLines = [lines[i]!.replace(/^[-*]\s|^\d+\.\s/, '')];
         i += 1;
         while (i < lines.length && /^\s{2,}\S/.test(lines[i]!)) {

@@ -1,5 +1,5 @@
 /**
- * The starter-tap flock cleanup CLI (Dec 10 retest of #220, todo_raGWGBlU).
+ * The starter-tap flock cleanup CLI (Dec 10 retest of #220).
  *
  * What it does: finds every in-the-air flock whose members wrote nothing
  * — every incoming message in every member conversation is a tapped

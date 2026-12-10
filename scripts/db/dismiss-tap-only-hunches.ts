@@ -1,5 +1,5 @@
 /**
- * The tap-only hunch cleanup CLI (Dec 10 retest of #257, todo_0Sr4GDtC).
+ * The tap-only hunch cleanup CLI (Dec 10 retest of #257).
  *
  * What it does: finds every OPEN hunch whose sample still holds no
  * written evidence for the hunch's own fingerprint — every incoming

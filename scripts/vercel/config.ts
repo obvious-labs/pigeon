@@ -55,7 +55,7 @@ export const vercelConfig: VercelConfig = {
   // route that checks CRON_SECRET and calls one core function, so a
   // checker can run the same job on demand off the clock.
   //
-  // Hobby ceiling (DB-3, OD-11 decision D-04): Vercel Hobby runs a cron
+  // Hobby ceiling: Vercel Hobby runs a cron
   // at most once a day, so every entry below is daily or slower. The
   // freshness-sensitive sweeps ride the intake and approval requests
   // through the kicks (src/core/jobs/kicks.ts) instead of the clock:
@@ -76,9 +76,9 @@ export const vercelConfig: VercelConfig = {
     // over conversations left unsorted by a model failure — sorted, and
     // drafted per autonomy, without a person touching them.
     { path: '/api/cron/ami-catch-up', schedule: '20 5 * * *' },
-    // The Gmail history-sync poll (OD-5, D3): daily, plus the Sync now
+    // The Gmail history-sync poll: daily, plus the Sync now
     // action on the Connectors page — mail imports on demand and once a
-    // day (DB-3). The poll is also the safety net that recovers a
+    // day. The poll is also the safety net that recovers a
     // missed webhook delivery from the stored cursor.
     { path: '/api/cron/gmail-sync', schedule: '40 5 * * *' },
   ],
