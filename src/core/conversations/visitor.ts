@@ -11,6 +11,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { chatSubjectFromText } from './subject';
 import {
   addMessage,
   createConversation,
@@ -53,7 +54,7 @@ import type { EmailConnector } from '@/integrations/email/types';
 import { gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import { resolveAdapterMode } from '@/integrations/modes';
-import { SYNTHETIC_EMAIL_DOMAIN } from '@/core/shared/visitor-identity';
+import { realVisitorEmail } from '@/core/shared/visitor-identity';
 import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
@@ -200,11 +201,6 @@ async function resolveSortedHole(
   return fallback;
 }
 
-function firstLine(text: string): string {
-  const line = text.trim().split('\n')[0] ?? '';
-  return line.length > 60 ? `${line.slice(0, 57)}...` : line;
-}
-
 /**
  * A visitor message sent from the widget: the first message files the chat
  * (A-8: the conversation row is stored BEFORE Ami sorts it, so a model
@@ -317,7 +313,7 @@ async function startVisitorConversation(
     organizationId: input.organizationId,
     pigeonholeId: fallback.id,
     customerId: customerRow.id,
-    subject: firstLine(input.text),
+    subject: chatSubjectFromText(input.text),
     status: 'needs_you',
     visitorToken: input.visitorToken,
   });
@@ -743,14 +739,6 @@ export async function attachVisitorEmail(
   });
 }
 
-/** The visitor's real address, or null while they gave none (C-9). */
-function realEmail(email: string | null): string | null {
-  if (!email || email.endsWith(SYNTHETIC_EMAIL_DOMAIN)) {
-    return null;
-  }
-  return email;
-}
-
 /**
  * The connectors the chat fallback may send through (E-2). Both optional:
  * an omitted Gmail is built per workspace at call time; an omitted email
@@ -814,7 +802,7 @@ export async function emailFallbackIfClosed(
       return { sent: false };
     }
     const customerRow = await getCustomer(tx, input.organizationId, conversationRow.customerId);
-    const address = realEmail(customerRow?.email ?? null);
+    const address = realVisitorEmail(customerRow?.email ?? null);
     if (!address) {
       return { sent: false };
     }

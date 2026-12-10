@@ -9,6 +9,8 @@ import type { ConversationRow } from '@/core/conversations/rows';
 
 import {
   assigneeChipOf,
+  chatRowLines,
+  customerFactRows,
   loopInLogTime,
   toDraftCardView,
   toEvidenceView,
@@ -29,6 +31,7 @@ const baseRow: ConversationRow = {
   reasonChip: null,
   chip: 'Needs you',
   snoozedUntil: null,
+  fromChat: false,
 };
 
 describe('toQueueRowView with a snoozed row (#inbox-snoozed)', () => {
@@ -503,5 +506,87 @@ describe('loopInLogTime (W-38, OD4-05)', () => {
     // drew "9:00 PM", the UTC rule draws "2:00 AM".
     expect(loopInLogTime(new Date('2026-12-08T02:00:00Z'))).toBe('2:00 AM');
     expect(loopInLogTime(new Date('2026-12-08T14:05:00Z'))).toBe('2:05 PM');
+  });
+});
+
+describe('customerFactRows (D-17, the Dec 9 sweep)', () => {
+  // A chat visitor with nothing known beyond the conversation count —
+  // previously the panel filled with "Not checked yet"/"None yet" rows.
+  const unknownVisitor = {
+    id: 'cus-1',
+    name: 'Imani Brooks',
+    email: null,
+    company: null,
+    plan: null,
+    seats: null,
+    lastRating: null,
+    connectedAccounts: [],
+    customerSince: null,
+    conversationCount: 3,
+  };
+
+  it('shows only the conversation count when plan, since and rating are unknown', () => {
+    expect(customerFactRows(unknownVisitor)).toEqual([{ label: 'Conversations', value: '3' }]);
+  });
+
+  it('keeps a Stripe-known plan on the panel', () => {
+    expect(customerFactRows({ ...unknownVisitor, plan: 'Studio', seats: 2 })).toEqual([
+      { label: 'Plan', value: 'Studio, 2 seats' },
+      { label: 'Conversations', value: '3' },
+    ]);
+  });
+
+  it('keeps a known customer-since and rating on the panel', () => {
+    const rows = customerFactRows({
+      ...unknownVisitor,
+      customerSince: new Date('2026-10-01T00:00:00Z'),
+      lastRating: 'Great',
+    });
+    expect(rows.map((row) => row.label)).toEqual([
+      'Conversations',
+      'Customer since',
+      'Last rating',
+    ]);
+  });
+});
+
+describe('chatRowLines (D-11, the Dec 9 sweep)', () => {
+  it('shows a chat row\u2019s first message once \u2014 as the subject, snippet empty', () => {
+    expect(
+      chatRowLines({
+        subject: 'How do I pause Ami for a day? [Pigeon test, Draft only le\u2026',
+        messageStart: 'How do I pause Ami for a day? [Pigeon test, Draft only le\u2026',
+        fromChat: true,
+      }),
+    ).toEqual({
+      subject: 'How do I pause Ami for a day? [Pigeon test, Draft only le\u2026',
+      snippet: '',
+    });
+  });
+
+  it('keeps the subject-over-snippet shape on an email row', () => {
+    expect(
+      chatRowLines({
+        subject: 'Pausing our plan for the summer',
+        messageStart: 'We close the studio in July.',
+        fromChat: false,
+      }),
+    ).toEqual({
+      subject: 'Pausing our plan for the summer',
+      snippet: 'We close the studio in July.',
+    });
+  });
+
+  it('treats a pre-D-15 chat row as a chat by its duplicated words, not the flag alone', () => {
+    // Rows stored before D-15's longer subject carry a subject cut at the
+    // old 60 chars; the equality check catches a chat whose stored subject
+    // still equals the message start, whatever the flag says.
+    expect(
+      chatRowLines({
+        subject: 'Same words',
+        messageStart: 'Same words',
+        fromChat: false,
+      }),
+    ).toEqual({ subject: 'Same words', snippet: '' });
   });
 });

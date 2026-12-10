@@ -23,6 +23,7 @@ import {
   type CustomerEarlierConversation,
 } from '@/data-access/inbox';
 import { displayCustomerName } from './format';
+import { realVisitorEmail } from '@/core/shared/visitor-identity';
 
 /** One message of the thread, oldest first (W-16). @public — the thread views render these messages. */
 export interface ThreadMessage {
@@ -305,7 +306,10 @@ export async function getConversationDetail(
     customer: {
       id: customerRow.id,
       name: displayCustomerName(customerRow.name),
-      email: customerRow.email,
+      // D-16: the synthetic visitor address (C-9's marker) is internal
+      // plumbing — the panel shows the visitor's real saved email, or
+      // nothing (the screen words 'No email yet').
+      email: realVisitorEmail(customerRow.email),
       company: customerRow.company,
       plan: customerRow.plan,
       seats: customerRow.seats,

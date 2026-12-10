@@ -13,3 +13,8 @@ export const SYNTHETIC_EMAIL_DOMAIN = '@chat.pigeon.invalid';
 export function isSyntheticVisitorEmail(email: string | null | undefined): boolean {
   return email !== null && email !== undefined && email.endsWith(SYNTHETIC_EMAIL_DOMAIN);
 }
+
+/** The visitor's real address, or null while they gave none (C-9, D-16). */
+export function realVisitorEmail(email: string | null | undefined): string | null {
+  return isSyntheticVisitorEmail(email) ? null : (email ?? null);
+}

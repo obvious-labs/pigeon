@@ -53,6 +53,10 @@
 
 .pg-menu-item[aria-current='page'] {
   background: var(--raised);
+  /* The current row paints dark, so its text pairs with it: ground on
+     raised (8.9:1). Without this the row inherited ink on raised —
+     1.33:1, the axe serious finding on the phone Pages sheet. */
+  color: var(--ground);
   font-weight: var(--weight-semibold);
 }
 
