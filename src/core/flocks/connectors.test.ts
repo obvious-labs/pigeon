@@ -27,6 +27,10 @@ describe('flockLandingsConnectors', () => {
     mockedEnv.mockReturnValue({
       appEnv: 'production',
       resendApiKey: 're_live_abc123',
+      // Production demands the SMTP credentials (decision 0024), so the
+      // mocked env carries them or the email connector would refuse to build.
+      smtpUser: 'pigeon@trypigeon.app',
+      smtpPass: 'app-password',
     } as ReturnType<typeof getEnv>);
 
     const wiring = flockLandingsConnectors({} as AnyDb);

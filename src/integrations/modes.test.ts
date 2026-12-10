@@ -42,6 +42,9 @@ describe('resolveAdapterMode', () => {
           RESEND_API_KEY: 're_abc123',
           GOOGLE_OAUTH_CLIENT_ID: 'id',
           GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+          // Production demands the SMTP credentials at boot (decision 0024).
+          SMTP_USER: 'pigeon@trypigeon.app',
+          SMTP_PASS: 'app-password',
         }),
       ),
     ).toBe('production');

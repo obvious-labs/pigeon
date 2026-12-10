@@ -1,3 +1,7 @@
+### Learned by the SMTP outbound switch (todo_2QYbajej, 2026-12-09)
+
+- **Google rewrites the From address unless the authenticated Workspace account owns it.** The SMTP adapter passes the templates' From through untouched (Q-10), but a From address or alias the authenticating Workspace account does not own is not an error — Google silently rewrites it, so the sent mail's sender no longer matches the prototype and nothing in the send response says so. The ownership rule (From must be the account's own address or one of its aliases) lives in decision 0024's consequences; verifying it needs a real send, which CI's mocked transport cannot do.
+
 ### Learned by P1 NOW — gates & contracts (todo_Ox7Qyl6V, 2026-12-09)
 
 - **Drizzle migration numbers are a shared race.** Two branches generating migrations on the same base both claim `0020_*.sql` + the same `meta/0020_snapshot.json` slot; the first to merge wins and the loser must renumber (SQL file, `meta/<n>_snapshot.json`, and the journal entry) with `prevId` repointed at the winner's snapshot id. Mine landed as `0021_furry_ben_urich`. Same race hit the decisions directory: the spec's planned "decision 0020" was taken by OD-9, so the verification record landed as 0023.

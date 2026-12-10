@@ -21,6 +21,16 @@ const envSchema = z.object({
   databaseUrl: z.string().min(1),
   betterAuthSecret: z.string().min(1).optional(),
   resendApiKey: z.string().min(1).optional(),
+  /**
+   * Outbound SMTP (decision 0024): production-only, replacing the Resend
+   * outbound path. Host and port default to smtp.gmail.com:587 STARTTLS in
+   * the adapter; the Workspace app password has no default and no test
+   * tier, so env.ts refuses it outside production and demands it in it.
+   */
+  smtpHost: z.string().min(1).optional(),
+  smtpPort: z.coerce.number().int().min(1).max(65535).optional(),
+  smtpUser: z.string().min(1).optional(),
+  smtpPass: z.string().min(1).optional(),
   googleClientId: z.string().min(1).optional(),
   googleClientSecret: z.string().min(1).optional(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
@@ -143,6 +153,13 @@ function deriveAppEnv(raw: Record<string, string | undefined>): AppEnv {
 export function parseEnv(raw: Record<string, string | undefined>): Env {
   const appEnv = deriveAppEnv(raw);
 
+  /**
+   * The workspace's secret store injects its names with a SECRET_ prefix,
+   * so both spellings are accepted and the plain one wins.
+   */
+  const smtpUser = raw.SMTP_USER ?? raw.SECRET_SMTP_USER;
+  const smtpPass = raw.SMTP_PASS ?? raw.SECRET_SMTP_PASS;
+
   if (appEnv === 'production') {
     if (raw.DATABASE_URL === undefined || raw.DATABASE_URL === '') {
       throw new EnvError('DATABASE_URL is required in production');
@@ -170,6 +187,14 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
           );
         }
       }
+    }
+    // Decision 0024: the Workspace SMTP app password is a production
+    // credential with no test tier, so outside production it is refused at
+    // boot — the env-level twin of the adapter's own mode guard.
+    if (smtpUser !== undefined || smtpPass !== undefined) {
+      throw new EnvError(
+        `SMTP_USER/SMTP_PASS are production credentials (decision 0024) and are refused while APP_ENV is ${appEnv}`,
+      );
     }
   }
 
@@ -202,6 +227,23 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     }
   }
 
+  /**
+   * Production signs in for real, and SMTP (decision 0024) is its only
+   * outbound path, so production demands the Workspace credentials at boot.
+   * RESEND_API_KEY stays in the deployed list above: intake still needs it
+   * until the email-path package removes the legacy inbound path.
+   */
+  if (appEnv === 'production') {
+    for (const [name, value] of [
+      ['SMTP_USER', smtpUser],
+      ['SMTP_PASS', smtpPass],
+    ] as const) {
+      if (value === undefined || value === '') {
+        throw new EnvError(`${name} is required when APP_ENV is production (decision 0024)`);
+      }
+    }
+  }
+
   const parsed = envSchema.safeParse({
     appEnv,
     appUrl,
@@ -209,6 +251,10 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     databaseUrl,
     betterAuthSecret: raw.BETTER_AUTH_SECRET,
     resendApiKey: raw.RESEND_API_KEY,
+    smtpHost: raw.SMTP_HOST ?? raw.SECRET_SMTP_HOST,
+    smtpPort: raw.SMTP_PORT ?? raw.SECRET_SMTP_PORT,
+    smtpUser,
+    smtpPass,
     googleClientId: raw.GOOGLE_OAUTH_CLIENT_ID,
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
     slackSignupWebhookUrl: raw.SLACK_SIGNUP_WEBHOOK_URL,

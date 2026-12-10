@@ -38,8 +38,16 @@ describe('parseEnv', () => {
     };
     expect(parseEnv({ ...preview, ...deployed }).appEnv).toBe('preview');
     expect(
-      parseEnv({ VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon', ...deployed })
-        .appEnv,
+      parseEnv({
+        VERCEL_ENV: 'production',
+        DATABASE_URL: 'postgres://db/pigeon',
+        ...deployed,
+        // Production now also demands the SMTP credentials (decision 0024);
+        // preview must not carry them, so they join the production spread
+        // only and the preview assertion above stays a refusal-free parse.
+        SMTP_USER: 'pigeon@trypigeon.app',
+        SMTP_PASS: 'app-password',
+      }).appEnv,
     ).toBe('production');
   });
 
@@ -97,5 +105,41 @@ describe('parseEnv', () => {
   it('demands none of them in ci or sandbox', () => {
     expect(() => parseEnv({})).not.toThrow();
     expect(() => parseEnv({ SANDBOX_MARKER: 'abc123' })).not.toThrow();
+  });
+
+  it('refuses the SMTP credentials outside production, in either spelling', () => {
+    const plain = { SMTP_USER: 'pigeon@trypigeon.app', SMTP_PASS: 'app-password' };
+    const injected = { SECRET_SMTP_USER: 'pigeon@trypigeon.app', SECRET_SMTP_PASS: 'app-password' };
+    for (const raw of [plain, injected]) {
+      expect(() => parseEnv(raw)).toThrow(/production credentials \(decision 0024\)/);
+      const deployedPreview = {
+        VERCEL_ENV: 'preview',
+        BETTER_AUTH_SECRET: 's3cret',
+        RESEND_API_KEY: 're_abc123',
+        GOOGLE_OAUTH_CLIENT_ID: 'id',
+        GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+      };
+      expect(() => parseEnv({ ...deployedPreview, ...raw })).toThrow(EnvError);
+    }
+  });
+
+  it('demands the SMTP credentials in production, and parses host and port', () => {
+    const base = {
+      VERCEL_ENV: 'production',
+      DATABASE_URL: 'postgres://db/pigeon',
+      BETTER_AUTH_SECRET: 's3cret',
+      RESEND_API_KEY: 're_abc123',
+      GOOGLE_OAUTH_CLIENT_ID: 'id',
+      GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+    };
+    expect(() => parseEnv(base)).toThrow(/SMTP_USER is required/);
+    const parsed = parseEnv({
+      ...base,
+      SMTP_USER: 'pigeon@trypigeon.app',
+      SMTP_PASS: 'app-password',
+      SMTP_PORT: '587',
+    });
+    expect(parsed.smtpUser).toBe('pigeon@trypigeon.app');
+    expect(parsed.smtpPort).toBe(587);
   });
 });
