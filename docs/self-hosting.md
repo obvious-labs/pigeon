@@ -13,7 +13,7 @@ nothing else, and a few minutes later your own Pigeon is live on your own
 Vercel account, on the free Hobby plan: the frequent work happens when a
 message arrives, and one daily catch-up cron keeps everything current.
 
-[![Deploy with Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)%20in%20Project%20Settings%20when%20you%20connect%20each%20service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)
 
 ### Before you click: what to gather
 
@@ -112,6 +112,7 @@ this contract, so it cannot drift from it.
 | `GITHUB_PRIVATE_KEY` | Optional | The App's private key (escaped newlines are normalized). | none |
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional | Google sign-in and the Gmail connector. | Unset: Continue with Google hides, one boot log line |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Optional | Pair with the client id above. | Unset: same as above |
+| `GOOGLE_OAUTH_VERIFIED` | Optional | Set to `1` once Google approves OAuth verification of Pigeon's own client. It hides the "unverified app" warning on the hosted Connect Gmail card. Self-hosted forks use their own Google client and never set it. | Unset: the warning shows when the hosted client is in use |
 | `NOTION_OAUTH_CLIENT_ID` | Optional | Notion connector OAuth (W-55, decision 0019). | Unset: Connect Notion refuses with the decision 0017 words |
 | `NOTION_OAUTH_CLIENT_SECRET` | Optional | Pair with the client id above. | Unset: same as above |
 | `SLACK_CLIENT_ID` | Optional | Slack connector OAuth (W-53). | Unset: Connect Slack is unavailable |

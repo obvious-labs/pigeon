@@ -1,6 +1,6 @@
 # Pigeon
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CAI_GATEWAY_API_KEY%2CAI_GATEWAY_MODEL%2CAPP_URL%2CBETTER_AUTH_TRUSTED_ORIGINS%2CCRON_SECRET%2CEMAIL_FROM%2CFEEDBACK_ISSUE_REPO%2CGITHUB_APP_CLIENT_ID%2CGITHUB_APP_CLIENT_SECRET%2CGITHUB_APP_ID%2CGITHUB_APP_SLUG%2CGITHUB_PRIVATE_KEY%2CGOOGLE_OAUTH_CLIENT_ID%2CGOOGLE_OAUTH_CLIENT_SECRET%2CNOTION_OAUTH_CLIENT_ID%2CNOTION_OAUTH_CLIENT_SECRET%2CSLACK_CLIENT_ID%2CSLACK_CLIENT_SECRET%2CSLACK_FEEDBACK_WEBHOOK_URL%2CSLACK_SIGNING_SECRET%2CSLACK_SIGNUP_WEBHOOK_URL%2CSTRIPE_SECRET_KEY%2CSTRIPE_WEBHOOK_SECRET)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)
 
 **A shared inbox for software companies.** Email, Slack, and a chat widget
 land in one inbox. Ami, Pigeon's AI, sorts each conversation into a

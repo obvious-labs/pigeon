@@ -3455,13 +3455,10 @@ export const DOCS_PAGES: DocsPage[] = [
         "kind": "paragraph",
         "spans": [
           {
-            "kind": "link",
-            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables",
-            "text": "![Deploy with Vercel"
-          },
-          {
-            "kind": "text",
-            "text": "%20in%20Project%20Settings%20when%20you%20connect%20each%20service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)"
+            "kind": "image",
+            "src": "https://vercel.com/button",
+            "alt": "Deploy with Vercel",
+            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables"
           }
         ]
       },
@@ -4548,6 +4545,40 @@ export const DOCS_PAGES: DocsPage[] = [
               {
                 "kind": "text",
                 "text": "Unset: same as above"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "kind": "code",
+                "text": "GOOGLE_OAUTH_VERIFIED"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Set to "
+              },
+              {
+                "kind": "code",
+                "text": "1"
+              },
+              {
+                "kind": "text",
+                "text": " once Google approves OAuth verification of Pigeon’s own client. It hides the \"unverified app\" warning on the hosted Connect Gmail card. Self-hosted forks use their own Google client and never set it."
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Unset: the warning shows when the hosted client is in use"
               }
             ]
           ],
