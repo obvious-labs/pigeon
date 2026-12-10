@@ -295,7 +295,7 @@ const MANAGE_READS: Record<ConnectorKind, readonly string[]> = {
   ],
   chat_widget: ['What a visitor types in the chat'],
   stripe: ["A customer's charges, plan, seats and invoices"],
-  notion: ['The pages you share with Pigeon: titles, text and addresses'],
+  notion: ['The titles of the pages you share with Pigeon. Ami never reads page contents.'],
   github: [
     'Issues in one repository: number, title, state, assignees and address',
     'Pull requests in that repository: number, title, branch, state and reviewer',
