@@ -98,8 +98,11 @@ decides which lane it takes.
    Vercel Hobby the sweep rides the requests that already exist (intake,
    an approval, the composer send: the kicks, `src/core/jobs/kicks.ts`),
    and the daily `ami-catch-up` cron is the safety net.
-5. **Flocks.** `src/core/flocks/` fingerprints problems across customers, raises
-   hunches, and, when a linked pull request merges, `flock-landings` sends Return flight.
+5. **Flocks.** As new mail arrives, `src/core/flocks/` fingerprints problems
+   across customers, joins the message to a flock, and raises hunches. When a
+   linked pull request merges, the flock lands on the next intake beat or in
+   the daily `flock-landings` job: Pigeon comments once on the linked GitHub
+   issue and sends Return flight.
 
 ## Before a reply reaches a customer
 
@@ -149,7 +152,7 @@ work rides the intake and approval requests through the kicks
 | `ami-dispatch`            | on demand    | Sends approved drafts whose undo window has closed (no schedule; checkers trigger it) |
 | `ami-catch-up`            | daily        | Re-runs Ami over messages left unsorted by a failure, and dispatches sends a quiet day left pending |
 | `gmail-sync`              | daily        | Pulls new mail from connected Gmail accounts (plus Sync now, on demand) |
-| `flock-landings`          | daily        | Lands flocks whose linked PR merged; sends Return flight |
+| `flock-landings`          | daily        | Safety net for landing flocks whose linked PR merged (landing also rides the intake beat): comments once on the linked issue, sends Return flight |
 | `billing-trial-reminders` | daily        | Emails workspaces three days before the trial ends    |
 | `billing-retry-expiry`    | daily        | Closes 14-day payment-retry windows                   |
 | `billing-monthly-reset`   | monthly      | Resets the monthly conversation count                 |

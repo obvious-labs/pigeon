@@ -45,15 +45,16 @@ Open an issue describing the connector:
 
 The path every connector call takes, from the outside in:
 
-1. The provider's service sits outside Pigeon: Gmail (with Resend carrying
-   outgoing mail), Slack, the chat widget, Stripe and Notion for context, and
-   GitHub for issue tracking. Sentry and Linear are not built yet.
+1. The provider's service sits outside Pigeon: Gmail (a workspace's replies
+   go out through its own connected Gmail account), Slack, the chat widget,
+   Stripe and Notion for context, and GitHub for issue tracking. Sentry and
+   Linear are not built yet.
 2. Everything crosses one ingress at the edge: signed OAuth callbacks,
-   HMAC-verified webhooks, the one-minute Gmail `historyId` sync, and the chat
-   widget's origin allow-list.
+   HMAC-verified webhooks, the daily Gmail sync (plus Sync now, on demand),
+   and the chat widget's origin allow-list.
 3. Below the edge, the adapter layer in `src/integrations/<provider>/` holds
    the per-workspace token and runs under the environment mode guard
-   (`emulated`, `dev`, `prod`).
+   (`emulated`, `development`, `production`).
 4. Core consumes the adapter: the inbox and Ami, and the flocks and Return
    flight flows that use it.
 

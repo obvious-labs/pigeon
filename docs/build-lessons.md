@@ -211,9 +211,9 @@ What follows are the lessons that keep applying to this repo.
   warns once per process about the omission (never per request), and the
   sign-in screen takes `googleEnabled` from the page. If you add a third
   optional provider, follow the same three pieces: env field optional, one
-  line in `providerOmissionWarnings`, prop from the page. Note: the join
-  screen's "Join with Google" anchor still renders without the flag, same
-  treatment there is follow-up work.
+  line in `providerOmissionWarnings`, prop from the page. The join screen
+  got the same treatment in #307: without the flag, its "Join with Google"
+  anchor and the or divider hide, exactly as the sign-in screen's do.
 - **The pipeline's beat is the request, not the clock.** Vercel Hobby allows a
   cron at most once a day, so every freshness-sensitive sweep (send dispatch,
   flock landings) rides `after()` off the requests that already exist: intake

@@ -2787,7 +2787,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " "
+              "text": " As new mail arrives, "
             },
             {
               "kind": "code",
@@ -2795,7 +2795,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " fingerprints problems across customers, raises hunches, and, when a linked pull request merges, "
+              "text": " fingerprints problems across customers, joins the message to a flock, and raises hunches. When a linked pull request merges, the flock lands on the next intake beat or in the daily "
             },
             {
               "kind": "code",
@@ -2803,7 +2803,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " sends Return flight."
+              "text": " job: Pigeon comments once on the linked GitHub issue and sends Return flight."
             }
           ]
         ]
@@ -3206,7 +3206,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "Lands flocks whose linked PR merged; sends Return flight"
+                "text": "Safety net for landing flocks whose linked PR merged (landing also rides the intake beat): comments once on the linked issue, sends Return flight"
               }
             ]
           ],
@@ -3676,7 +3676,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " encrypts the access tokens of the services you connect, so they are not readable in the database. Generate one in your terminal and paste the whole line, including the "
+            "text": " is the key material for encrypting the access tokens of the services you connect. Credential encryption is being wired into connector storage; the key is already required at boot so that cutover needs nothing from you. Generate one in your terminal and paste the whole line, including the "
           },
           {
             "kind": "code",
@@ -4402,7 +4402,7 @@ export const DOCS_PAGES: DocsPage[] = [
               },
               {
                 "kind": "text",
-                "text": " Encrypts stored connector tokens. One or more "
+                "text": " The key material for encrypting stored connector credentials. One or more "
               },
               {
                 "kind": "code",
@@ -4410,7 +4410,7 @@ export const DOCS_PAGES: DocsPage[] = [
               },
               {
                 "kind": "text",
-                "text": " entries separated by commas; the first encrypts, all of them decrypt."
+                "text": " entries separated by commas; the first encrypts, all of them decrypt. Encryption is not wired into connector storage yet, so tokens store as-is today; the key is required now so the cutover needs nothing from you."
               }
             ],
             [
@@ -5410,6 +5410,39 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The Slack app does not have to be assembled by hand: "
+          },
+          {
+            "kind": "code",
+            "text": "scripts/slack-app-manifest.json"
+          },
+          {
+            "kind": "text",
+            "text": " is an app manifest Slack’s \"create app from a manifest\" flow accepts, and "
+          },
+          {
+            "kind": "code",
+            "text": "pnpm slack:probe"
+          },
+          {
+            "kind": "text",
+            "text": " checks that your events endpoint answers Slack’s challenge. The manifest ships with "
+          },
+          {
+            "kind": "code",
+            "text": "trypigeon.app"
+          },
+          {
+            "kind": "text",
+            "text": " written into its callback and events URLs; replace both with your own domain before you create the app."
+          }
+        ]
+      },
+      {
         "kind": "heading",
         "level": 2,
         "text": "Upgrading",
@@ -5698,21 +5731,13 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "The provider’s service sits outside Pigeon: Gmail (with Resend carrying outgoing mail), Slack, the chat widget, Stripe and Notion for context, and GitHub for issue tracking. Sentry and Linear are not built yet."
+              "text": "The provider’s service sits outside Pigeon: Gmail (a workspace’s replies go out through its own connected Gmail account), Slack, the chat widget, Stripe and Notion for context, and GitHub for issue tracking. Sentry and Linear are not built yet."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Everything crosses one ingress at the edge: signed OAuth callbacks, HMAC-verified webhooks, the one-minute Gmail "
-            },
-            {
-              "kind": "code",
-              "text": "historyId"
-            },
-            {
-              "kind": "text",
-              "text": " sync, and the chat widget’s origin allow-list."
+              "text": "Everything crosses one ingress at the edge: signed OAuth callbacks, HMAC-verified webhooks, the daily Gmail sync (plus Sync now, on demand), and the chat widget’s origin allow-list."
             }
           ],
           [
@@ -5738,7 +5763,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "code",
-              "text": "dev"
+              "text": "development"
             },
             {
               "kind": "text",
@@ -5746,7 +5771,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "code",
-              "text": "prod"
+              "text": "production"
             },
             {
               "kind": "text",
@@ -7766,7 +7791,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", prop from the page. Note: the join screen’s \"Join with Google\" anchor still renders without the flag, same treatment there is follow-up work."
+              "text": ", prop from the page. The join screen got the same treatment in #307: without the flag, its \"Join with Google\" anchor and the or divider hide, exactly as the sign-in screen’s do."
             }
           ],
           [
