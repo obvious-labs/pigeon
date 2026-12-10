@@ -23,7 +23,9 @@ vi.mock('next/navigation', () => ({
 import { FindController } from './FindController';
 
 const FIND_RESPONSE = {
-  conversations: [{ href: '/inbox/billing/cnv-1', subject: 'I was charged twice', name: 'Billing' }],
+  conversations: [
+    { href: '/inbox/billing/cnv-1', subject: 'I was charged twice', name: 'Billing' },
+  ],
   pigeonholes: [],
 };
 
@@ -117,9 +119,7 @@ describe('FindController remembers the last executed query (#355)', () => {
       throw new Error('the find field is missing');
     }
     act(() => {
-      input.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      );
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
     expect(sessionStorage.getItem('pg-find-last-query')).toBe(null);
     expect(input.value).toBe('');
