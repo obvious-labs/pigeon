@@ -7,7 +7,7 @@
 
 export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; bold?: boolean }
   | { kind: 'link'; href: string; text: string };
 
 export type DocsBlock =
@@ -179,11 +179,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": run Pigeon locally with the Bird Seed"
-            },
-            {
-              "kind": "text",
-              "text": " demo workspace, no accounts needed."
+              "text": ": run Pigeon locally with the Bird Seed demo workspace, no accounts needed."
             }
           ],
           [
@@ -194,11 +190,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": the layers, how a message flows, adapter"
-            },
-            {
-              "kind": "text",
-              "text": " modes, and background jobs."
+              "text": ": the layers, how a message flows, adapter modes, and background jobs."
             }
           ],
           [
@@ -217,11 +209,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", tests, migrations,"
-            },
-            {
-              "kind": "text",
-              "text": " and PRs."
+              "text": ", tests, migrations, and PRs."
             }
           ]
         ]
@@ -270,15 +258,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": what v1 promises, by"
-            },
-            {
-              "kind": "text",
-              "text": " persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the"
-            },
-            {
-              "kind": "text",
-              "text": " code and the decision records."
+              "text": ": what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code and the decision records."
             }
           ],
           [
@@ -289,11 +269,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": why the stack and key behaviors are the way"
-            },
-            {
-              "kind": "text",
-              "text": " they are. Read the relevant one before proposing to change it."
+              "text": ": why the stack and key behaviors are the way they are. Read the relevant one before proposing to change it."
             }
           ],
           [
@@ -304,11 +280,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": tokens, components, patterns,"
-            },
-            {
-              "kind": "text",
-              "text": " and the prototypes they came from."
+              "text": ": tokens, components, patterns, and the prototypes they came from."
             }
           ],
           [
@@ -319,11 +291,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": the doubles for every"
-            },
-            {
-              "kind": "text",
-              "text": " provider and for Ami, and their fault switches."
+              "text": ": the doubles for every provider and for Ami, and their fault switches."
             }
           ],
           [
@@ -334,11 +302,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": the working rules, utility index, and patterns,"
-            },
-            {
-              "kind": "text",
-              "text": " written for AI coding agents and useful to people too."
+              "text": ": the working rules, utility index, and patterns, written for AI coding agents and useful to people too."
             }
           ],
           [
@@ -349,15 +313,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": what was learned during the v1 build"
-            },
-            {
-              "kind": "text",
-              "text": " that still applies; the full build diary is archived at the git tag"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": ": what was learned during the v1 build that still applies; the full build diary is archived at the git tag "
             },
             {
               "kind": "code",
@@ -1602,17 +1558,18 @@ export const DOCS_PAGES: DocsPage[] = [
         "items": [
           [
             {
-              "kind": "text",
-              "text": "`EnvError: Live credential … is set while APP_ENV is sandbox`.",
+              "kind": "code",
+              "text": "EnvError: Live credential … is set while APP_ENV is sandbox",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " A key"
+              "text": ".",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " starting with "
+              "text": " A key starting with "
             },
             {
               "kind": "code",
@@ -1636,11 +1593,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " is in your environment."
-            },
-            {
-              "kind": "text",
-              "text": " Pigeon refuses live credentials outside production; use test keys or none."
+              "text": " is in your environment. Pigeon refuses live credentials outside production; use test keys or none."
             }
           ],
           [
@@ -1659,11 +1612,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " is in"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " is in "
             },
             {
               "kind": "code",
@@ -1687,11 +1636,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " isn’t set"
-            },
-            {
-              "kind": "text",
-              "text": " in your shell."
+              "text": " isn’t set in your shell."
             }
           ],
           [
@@ -1710,11 +1655,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " is unset. The routes refuse to"
-            },
-            {
-              "kind": "text",
-              "text": " run rather than run unauthenticated."
+              "text": " is unset. The routes refuse to run rather than run unauthenticated."
             }
           ],
           [
@@ -1733,15 +1674,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ". Some"
-            },
-            {
-              "kind": "text",
-              "text": " \"today\" counts read 0 on any date other than December 8, 2026, because the"
-            },
-            {
-              "kind": "text",
-              "text": " seed’s dates are fixed."
+              "text": ". Some \"today\" counts read 0 on any date other than December 8, 2026, because the seed’s dates are fixed."
             }
           ]
         ]
@@ -2407,31 +2340,43 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Logic lives in `core`.",
+              "text": "Logic lives in ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "core",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " A route parses input, calls one core function, and"
+              "text": ".",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " shapes the response. Nothing else."
+              "text": " A route parses input, calls one core function, and shapes the response. Nothing else."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Every query takes `organizationId` and filters on it.",
+              "text": "Every query takes ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "organizationId",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " Tenancy is enforced"
+              "text": " and filters on it.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " by construction in "
+              "text": " Tenancy is enforced by construction in "
             },
             {
               "kind": "code",
@@ -2445,16 +2390,17 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Pages reach data through `src/core/<area>/data.ts`",
+              "text": "Pages reach data through ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "src/core/<area>/data.ts",
               "bold": true
             },
             {
               "kind": "text",
-              "text": ", never by importing"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": ", never by importing "
             },
             {
               "kind": "code",
@@ -2462,11 +2408,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " directly. API routes are the one edge that opens the database"
-            },
-            {
-              "kind": "text",
-              "text": " handle ("
+              "text": " directly. API routes are the one edge that opens the database handle ("
             },
             {
               "kind": "code",
@@ -2479,17 +2421,18 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             {
-              "kind": "text",
-              "text": "`core` never imports a double.",
+              "kind": "code",
+              "text": "core",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " Which implementation runs is decided in"
+              "text": " never imports a double.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " each integration’s "
+              "text": " Which implementation runs is decided in each integration’s "
             },
             {
               "kind": "code",
@@ -2520,11 +2463,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A message arrives through one of four doors:"
-            },
-            {
-              "kind": "text",
-              "text": " - Email: the inbound webhook at "
+              "text": " A message arrives through one of four doors: - Email: the inbound webhook at "
             },
             {
               "kind": "code",
@@ -2532,11 +2471,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", or the"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": ", or the "
             },
             {
               "kind": "code",
@@ -2544,11 +2479,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " cron polling a connected Gmail account."
-            },
-            {
-              "kind": "text",
-              "text": " - Slack: the events route at "
+              "text": " cron polling a connected Gmail account. - Slack: the events route at "
             },
             {
               "kind": "code",
@@ -2556,11 +2487,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "."
-            },
-            {
-              "kind": "text",
-              "text": " - Chat widget: "
+              "text": ". - Chat widget: "
             },
             {
               "kind": "code",
@@ -2618,23 +2545,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " builds the workspace’s"
-            },
-            {
-              "kind": "text",
-              "text": " model from its current rules and runs the answer pipeline: sort into a"
-            },
-            {
-              "kind": "text",
-              "text": " pigeonhole with a confidence, and draft if the pigeonhole’s autonomy and"
-            },
-            {
-              "kind": "text",
-              "text": " the confidence allow it. If the model fails, the message stays filed as"
-            },
-            {
-              "kind": "text",
-              "text": " \"Needs you\" and the "
+              "text": " builds the workspace’s model from its current rules and runs the answer pipeline: sort into a pigeonhole with a confidence, and draft if the pigeonhole’s autonomy and the confidence allow it. If the model fails, the message stays filed as \"Needs you\" and the "
             },
             {
               "kind": "code",
@@ -2642,11 +2553,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " cron retries later. Intake never fails"
-            },
-            {
-              "kind": "text",
-              "text": " because Ami did."
+              "text": " cron retries later. Intake never fails because Ami did."
             }
           ],
           [
@@ -2665,15 +2572,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") shows the draft."
-            },
-            {
-              "kind": "text",
-              "text": " Approve, edit, take over, or hand off. Screens stay current by polling a"
-            },
-            {
-              "kind": "text",
-              "text": " revision number ("
+              "text": ") shows the draft. Approve, edit, take over, or hand off. Screens stay current by polling a revision number ("
             },
             {
               "kind": "code",
@@ -2692,11 +2591,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " An approved draft waits out its undo window,"
-            },
-            {
-              "kind": "text",
-              "text": " then the "
+              "text": " An approved draft waits out its undo window, then the "
             },
             {
               "kind": "code",
@@ -2723,11 +2618,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " fingerprints problems across customers, raises"
-            },
-            {
-              "kind": "text",
-              "text": " hunches, and, when a linked pull request merges, "
+              "text": " fingerprints problems across customers, raises hunches, and, when a linked pull request merges, "
             },
             {
               "kind": "code",
@@ -3168,11 +3059,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", generated by"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": ", generated by "
             },
             {
               "kind": "code",
@@ -3194,11 +3081,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Migrations run during each deploy’s build, before the new code goes live, so"
-            },
-            {
-              "kind": "text",
-              "text": " every change is expand-then-contract (see "
+              "text": "Migrations run during each deploy’s build, before the new code goes live, so every change is expand-then-contract (see "
             },
             {
               "kind": "link",
@@ -3213,11 +3096,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Tests run against PGlite (Postgres compiled to WebAssembly), one fresh"
-            },
-            {
-              "kind": "text",
-              "text": " database per test file, so there is no shared state and no network."
+              "text": "Tests run against PGlite (Postgres compiled to WebAssembly), one fresh database per test file, so there is no shared state and no network."
             }
           ]
         ]
@@ -3757,11 +3636,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " already"
-            },
-            {
-              "kind": "text",
-              "text": " sets the build command ("
+              "text": " already sets the build command ("
             },
             {
               "kind": "code",
@@ -3769,11 +3644,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "), the function"
-            },
-            {
-              "kind": "text",
-              "text": " timeouts, and the cron schedules."
+              "text": "), the function timeouts, and the cron schedules."
             }
           ],
           [
@@ -3784,11 +3655,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Install Neon from the Vercel Marketplace, which injects"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " Install Neon from the Vercel Marketplace, which injects "
             },
             {
               "kind": "code",
@@ -3796,11 +3663,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " per environment. Migrations run on every deploy, before the"
-            },
-            {
-              "kind": "text",
-              "text": " build, so the first deploy creates the schema."
+              "text": " per environment. Migrations run on every deploy, before the build, so the first deploy creates the schema."
             }
           ],
           [
@@ -3811,11 +3674,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " below for Production (and Preview, if you"
-            },
-            {
-              "kind": "text",
-              "text": " use preview deploys)."
+              "text": " below for Production (and Preview, if you use preview deploys)."
             }
           ],
           [
@@ -3837,11 +3696,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " at your domain with a magic link or Google. A first sign-in walks"
-            },
-            {
-              "kind": "text",
-              "text": " the setup that creates a workspace."
+              "text": " at your domain with a magic link or Google. A first sign-in walks the setup that creates a workspace."
             }
           ]
         ]
@@ -4506,11 +4361,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (they’re ignored on Vercel"
-            },
-            {
-              "kind": "text",
-              "text": " deployments, but not on a host where "
+              "text": " (they’re ignored on Vercel deployments, but not on a host where "
             },
             {
               "kind": "code",
@@ -4574,7 +4425,17 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": "the provider’s API is called only from `src/integrations/<provider>/`, and every adapter has an emulated double so tests and local dev never touch the real service.",
+            "text": "the provider’s API is called only from ",
+            "bold": true
+          },
+          {
+            "kind": "code",
+            "text": "src/integrations/<provider>/",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": ", and every adapter has an emulated double so tests and local dev never touch the real service.",
             "bold": true
           }
         ]
@@ -4606,15 +4467,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Narrow is better. Notion is read-only,"
-            },
-            {
-              "kind": "text",
-              "text": " and its type has no write method at all. Stripe refunds require a named"
-            },
-            {
-              "kind": "text",
-              "text": " person to approve and are capped."
+              "text": " Narrow is better. Notion is read-only, and its type has no write method at all. Stripe refunds require a named person to approve and are capped."
             }
           ],
           [
@@ -4647,11 +4500,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " on the card, connected and disconnected,"
-            },
-            {
-              "kind": "text",
-              "text": " and on failure. Copy is part of the product: match the existing cards’ tone."
+              "text": " on the card, connected and disconnected, and on failure. Copy is part of the product: match the existing cards’ tone."
             }
           ]
         ]
@@ -4970,11 +4819,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " from"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " from "
             },
             {
               "kind": "code",
@@ -4996,11 +4841,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " option so the tests can run offline against canned"
-            },
-            {
-              "kind": "text",
-              "text": " responses."
+              "text": " option so the tests can run offline against canned responses."
             }
           ],
           [
@@ -5030,11 +4871,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ","
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": ", "
             },
             {
               "kind": "code",
@@ -5152,19 +4989,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " as"
-            },
-            {
-              "kind": "text",
-              "text": " text typed over that tuple, so no migration is needed for the kind itself."
-            },
-            {
-              "kind": "text",
-              "text": " If you need new columns, follow the migration rules in"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " as text typed over that tuple, so no migration is needed for the kind itself. If you need new columns, follow the migration rules in "
             },
             {
               "kind": "link",
@@ -5187,11 +5012,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and the card copy in"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " and the card copy in "
             },
             {
               "kind": "code",
@@ -5218,11 +5039,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " and "
             },
             {
               "kind": "code",
@@ -5238,11 +5055,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "). The callback route"
-            },
-            {
-              "kind": "text",
-              "text": " resolves the workspace with "
+              "text": "). The callback route resolves the workspace with "
             },
             {
               "kind": "code",
@@ -5250,11 +5063,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", calls one core"
-            },
-            {
-              "kind": "text",
-              "text": " function, and redirects back to "
+              "text": ", calls one core function, and redirects back to "
             },
             {
               "kind": "code",
@@ -5273,11 +5082,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " from the provider: verify the signature first"
-            },
-            {
-              "kind": "text",
-              "text": " ("
+              "text": " from the provider: verify the signature first ("
             },
             {
               "kind": "code",
@@ -5293,11 +5098,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "), then apply the"
-            },
-            {
-              "kind": "text",
-              "text": " change in one transaction with the event record."
+              "text": "), then apply the change in one transaction with the event record."
             }
           ]
         ]
@@ -5368,11 +5169,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " for connect, disconnect, and reconnect, using"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " for connect, disconnect, and reconnect, using "
             },
             {
               "kind": "code",
@@ -5522,11 +5319,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " painted the"
-            },
-            {
-              "kind": "text",
-              "text": " aria-current menu row "
+              "text": " painted the aria-current menu row "
             },
             {
               "kind": "code",
@@ -5542,11 +5335,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " — 1.34:1, axe serious on the"
-            },
-            {
-              "kind": "text",
-              "text": " phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside "
+              "text": " — 1.34:1, axe serious on the phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside "
             },
             {
               "kind": "code",
@@ -5554,15 +5343,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (the design-system Sheet’s class), a class the app’s Pages sheet never renders, so the fix belongs on the"
-            },
-            {
-              "kind": "text",
-              "text": " source rule, and a contrast test now pins the token pair. When a rule sets a background, pair the"
-            },
-            {
-              "kind": "text",
-              "text": " foreground in that rule — not in a narrower scope that only some renderers inherit."
+              "text": " (the design-system Sheet’s class), a class the app’s Pages sheet never renders, so the fix belongs on the source rule, and a contrast test now pins the token pair. When a rule sets a background, pair the foreground in that rule — not in a narrower scope that only some renderers inherit."
             }
           ],
           [
@@ -5573,11 +5354,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A collapse that only"
-            },
-            {
-              "kind": "text",
-              "text": " applies at "
+              "text": " A collapse that only applies at "
             },
             {
               "kind": "code",
@@ -5585,15 +5362,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " must be ported with its media query, not"
-            },
-            {
-              "kind": "text",
-              "text": " unconditionally — flattening it once defeated the shared 44px touch target at"
-            },
-            {
-              "kind": "text",
-              "text": " every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
+              "text": " must be ported with its media query, not unconditionally — flattening it once defeated the shared 44px touch target at every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
             }
           ],
           [
@@ -5612,11 +5381,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ","
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": ", "
             },
             {
               "kind": "code",
@@ -5632,34 +5397,28 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", so layouts built on them collapse in the"
-            },
-            {
-              "kind": "text",
-              "text": " inbox even when previews and Storybook render fine."
+              "text": ", so layouts built on them collapse in the inbox even when previews and Storybook render fine."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Never run `pnpm db:reset` against the production database.",
+              "text": "Never run ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "pnpm db:reset",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " It truncates every"
+              "text": " against the production database.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " table, and the shared Neon carries other live workspaces. Demo reseeds are"
-            },
-            {
-              "kind": "text",
-              "text": " workspace-scoped, and re-run right before a demo walk: live intake re-drifts the"
-            },
-            {
-              "kind": "text",
-              "text": " demo within minutes."
+              "text": " It truncates every table, and the shared Neon carries other live workspaces. Demo reseeds are workspace-scoped, and re-run right before a demo walk: live intake re-drifts the demo within minutes."
             }
           ],
           [
@@ -5670,19 +5429,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (inbox counts, pigeonhole"
-            },
-            {
-              "kind": "text",
-              "text": " counts, daily numbers, invoice dates). Change nothing in the seed without"
-            },
-            {
-              "kind": "text",
-              "text": " checking every count it feeds. The activity log is append-only with who and"
-            },
-            {
-              "kind": "text",
-              "text": " what; treat any UPDATE or DELETE on it as a defect."
+              "text": " (inbox counts, pigeonhole counts, daily numbers, invoice dates). Change nothing in the seed without checking every count it feeds. The activity log is append-only with who and what; treat any UPDATE or DELETE on it as a defect."
             }
           ],
           [
@@ -5693,21 +5440,23 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " no em dashes and no banned words (\"ticket\", \"tag\", \"label\","
-            },
-            {
-              "kind": "text",
-              "text": " \"chatbot\", \"AI assistant\", \"undefined\") in visible text. The prototypes embed"
-            },
-            {
-              "kind": "text",
-              "text": " the ban list themselves; grep hits on those arrays are not violations."
+              "text": " no em dashes and no banned words (\"ticket\", \"tag\", \"label\", \"chatbot\", \"AI assistant\", \"undefined\") in visible text. The prototypes embed the ban list themselves; grep hits on those arrays are not violations."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "ESLint `no-restricted-imports` groups are gitignore matchers:",
+              "text": "ESLint ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "no-restricted-imports",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " groups are gitignore matchers:",
               "bold": true
             },
             {
@@ -5736,11 +5485,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " bans nested paths; negation inside one group object"
-            },
-            {
-              "kind": "text",
-              "text": " ("
+              "text": " bans nested paths; negation inside one group object ("
             },
             {
               "kind": "code",
@@ -5748,11 +5493,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") carves out exceptions; extglobs"
-            },
-            {
-              "kind": "text",
-              "text": " ("
+              "text": ") carves out exceptions; extglobs ("
             },
             {
               "kind": "code",
@@ -5766,27 +5507,12 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "**A person-directed action must not borrow the intake pipeline’s verdict"
+              "text": "A person-directed action must not borrow the intake pipeline’s verdict steps.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " steps.** \"Ask Ami for a starting point\" ran the full answer pipeline and"
-            },
-            {
-              "kind": "text",
-              "text": " re-sorted the conversation it was asked about (95% → 78%); gate sort,"
-            },
-            {
-              "kind": "text",
-              "text": " re-route and counter side effects behind the mode, and persist the"
-            },
-            {
-              "kind": "text",
-              "text": " distinction a row renderer needs at the write site (the holding line rides"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " \"Ask Ami for a starting point\" ran the full answer pipeline and re-sorted the conversation it was asked about (95% → 78%); gate sort, re-route and counter side effects behind the mode, and persist the distinction a row renderer needs at the write site (the holding line rides "
             },
             {
               "kind": "code",
@@ -5794,35 +5520,29 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", so the queue can say \"Ami stepped back\" instead"
-            },
-            {
-              "kind": "text",
-              "text": " of \"Sent by Ami\")."
+              "text": ", so the queue can say \"Ami stepped back\" instead of \"Sent by Ami\")."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**Verification mechanisms (test sign-in, clock override, fault switches) are"
+              "text": "Verification mechanisms (test sign-in, clock override, fault switches) are off-production only",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " off-production only**, with stated boundaries the deploy-parity check proves"
-            },
-            {
-              "kind": "text",
-              "text": " (decision 0010)."
+              "text": ", with stated boundaries the deploy-parity check proves (decision 0010)."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**Never put an unbounded lock-taking statement ahead of a streamed boundary’s"
+              "text": "Never put an unbounded lock-taking statement ahead of a streamed boundary’s first byte.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " first byte.** An unbounded "
+              "text": " An unbounded "
             },
             {
               "kind": "code",
@@ -5830,45 +5550,28 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " UPDATE before the detail"
-            },
-            {
-              "kind": "text",
-              "text": " page’s first chunk is how the pane reached a forever-Loading state; flush"
-            },
-            {
-              "kind": "text",
-              "text": " under a short budget that logs and proceeds, and keep unbounded catch-up on"
-            },
-            {
-              "kind": "text",
-              "text": " the scheduled sweep."
+              "text": " UPDATE before the detail page’s first chunk is how the pane reached a forever-Loading state; flush under a short budget that logs and proceeds, and keep unbounded catch-up on the scheduled sweep."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**A catch’s "
+              "text": "A catch’s ",
+              "bold": true
             },
             {
               "kind": "code",
-              "text": "error instanceof Error ? error.message : <sentence>"
+              "text": "error instanceof Error ? error.message : <sentence>",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " ternary is"
+              "text": " ternary is a leak, not a guard",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " a leak, not a guard** — it only covers the non-Error branch, so provider"
-            },
-            {
-              "kind": "text",
-              "text": " status lines sail through to query params. The failure sentence is a named"
-            },
-            {
-              "kind": "text",
-              "text": " constant in "
+              "text": " — it only covers the non-Error branch, so provider status lines sail through to query params. The failure sentence is a named constant in "
             },
             {
               "kind": "code",
@@ -5876,11 +5579,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", the catch always takes it, and the"
-            },
-            {
-              "kind": "text",
-              "text": " raw error goes to "
+              "text": ", the catch always takes it, and the raw error goes to "
             },
             {
               "kind": "code",
@@ -5899,15 +5598,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A clustering pass that upserted and returned on its first threshold hit"
-            },
-            {
-              "kind": "text",
-              "text": " always matched the already-live hunch, so no second distinct problem could"
-            },
-            {
-              "kind": "text",
-              "text": " ever raise one."
+              "text": " A clustering pass that upserted and returned on its first threshold hit always matched the already-live hunch, so no second distinct problem could ever raise one."
             }
           ],
           [
@@ -5918,11 +5609,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Two branches generating"
-            },
-            {
-              "kind": "text",
-              "text": " migrations from the same base both claim the next "
+              "text": " Two branches generating migrations from the same base both claim the next "
             },
             {
               "kind": "code",
@@ -5930,15 +5617,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " slot; the"
-            },
-            {
-              "kind": "text",
-              "text": " first to merge wins and the loser must renumber the SQL file, its"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " slot; the first to merge wins and the loser must renumber the SQL file, its "
             },
             {
               "kind": "code",
@@ -5954,21 +5633,18 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " at the"
-            },
-            {
-              "kind": "text",
-              "text": " winner’s snapshot."
+              "text": " at the winner’s snapshot."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**On a Node-20 machine the repo’s Vitest default reporter crashes when"
+              "text": "On a Node-20 machine the repo’s Vitest default reporter crashes when printing failures",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " printing failures** ("
+              "text": " ("
             },
             {
               "kind": "code",
@@ -5976,11 +5652,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") — the run is fine,"
-            },
-            {
-              "kind": "text",
-              "text": " only the formatter dies; "
+              "text": ") — the run is fine, only the formatter dies; "
             },
             {
               "kind": "code",
@@ -5988,17 +5660,23 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " shows the real"
-            },
-            {
-              "kind": "text",
-              "text": " details. The repo pins Node 24; CI runs 24."
+              "text": " shows the real details. The repo pins Node 24; CI runs 24."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Some runtimes’ `FormData` constructor rejects entry iterables",
+              "text": "Some runtimes’ ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "FormData",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " constructor rejects entry iterables",
               "bold": true
             },
             {
@@ -6011,11 +5689,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " throws) — build test form data with"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " throws) — build test form data with "
             },
             {
               "kind": "code",
@@ -6055,15 +5729,8 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "* Above the root"
-            },
-            {
-              "kind": "text",
-              "text": " element the braces parse as an object literal followed by a second expression"
-            },
-            {
-              "kind": "text",
-              "text": " (\"Expected "
+              "text": " Above the root element the braces parse as an object literal followed by a second expression (\"Expected ",
+              "italic": true
             },
             {
               "kind": "code",
@@ -6071,7 +5738,8 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " or "
+              "text": " or ",
+              "italic": true
             },
             {
               "kind": "code",
@@ -6079,7 +5747,8 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " but found "
+              "text": " but found ",
+              "italic": true
             },
             {
               "kind": "code",
@@ -6087,11 +5756,8 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "\"); a comment that explains a whole"
-            },
-            {
-              "kind": "text",
-              "text": " element belongs above "
+              "text": "\"); a comment that explains a whole element belongs above ",
+              "italic": true
             },
             {
               "kind": "code",
@@ -6099,7 +5765,8 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " as plain "
+              "text": " as plain ",
+              "italic": true
             },
             {
               "kind": "code",
@@ -6107,57 +5774,50 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " lines, and "
+              "text": " lines, and `{/",
+              "italic": true
+            },
+            {
+              "kind": "text",
+              "text": " … "
+            },
+            {
+              "kind": "text",
+              "text": "/}",
+              "italic": true
             },
             {
               "kind": "code",
-              "text": "{/* … */}"
+              "text": " belongs between children. The same trap in reverse: a raw "
             },
             {
               "kind": "text",
-              "text": " belongs"
-            },
-            {
-              "kind": "text",
-              "text": " between children. The same trap in reverse: a raw "
+              "text": "//",
+              "italic": true
             },
             {
               "kind": "code",
-              "text": "//"
+              "text": " line inside JSX needs conversion to "
             },
             {
               "kind": "text",
-              "text": " line inside JSX needs"
+              "text": "{/",
+              "italic": true
             },
             {
               "kind": "text",
-              "text": " conversion to "
-            },
-            {
-              "kind": "code",
-              "text": "{/* … */}"
-            },
-            {
-              "kind": "text",
-              "text": " when moved across the root."
+              "text": " … */}` when moved across the root."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**A connector built \"per workspace\" must still check that the workspace"
+              "text": "A connector built \"per workspace\" must still check that the workspace connected anything.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " connected anything.** In emulated mode the scripted double answers every call,"
-            },
-            {
-              "kind": "text",
-              "text": " so a builder that hands it out unconditionally makes \"no Gmail connected\""
-            },
-            {
-              "kind": "text",
-              "text": " untestable and the honest fallback unreachable. "
+              "text": " In emulated mode the scripted double answers every call, so a builder that hands it out unconditionally makes \"no Gmail connected\" untestable and the honest fallback unreachable. "
             },
             {
               "kind": "code",
@@ -6173,19 +5833,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " when the workspace holds"
-            },
-            {
-              "kind": "text",
-              "text": " no connected Gmail — in every mode — so callers fall to their next channel"
-            },
-            {
-              "kind": "text",
-              "text": " instead of riding a connection that does not exist. Related: a sender address"
-            },
-            {
-              "kind": "text",
-              "text": " invented from the workspace name ("
+              "text": " when the workspace holds no connected Gmail — in every mode — so callers fall to their next channel instead of riding a connection that does not exist. Related: a sender address invented from the workspace name ("
             },
             {
               "kind": "code",
@@ -6193,19 +5841,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") is not a fallback,"
-            },
-            {
-              "kind": "text",
-              "text": " it is a refusal wearing a costume — Resend rejects the domain outright. When a"
-            },
-            {
-              "kind": "text",
-              "text": " fallback chain ends, end it: return \"nothing sent,\" write no marker, and let"
-            },
-            {
-              "kind": "text",
-              "text": " the next call try again."
+              "text": ") is not a fallback, it is a refusal wearing a costume — Resend rejects the domain outright. When a fallback chain ends, end it: return \"nothing sent,\" write no marker, and let the next call try again."
             }
           ],
           [
@@ -6216,11 +5852,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The reply-send alert led with whatever the provider adapter returned — the checker caught"
-            },
-            {
-              "kind": "text",
-              "text": " \"Gmail has no thread 0dffa1e2-…\" on screen. "
+              "text": " The reply-send alert led with whatever the provider adapter returned — the checker caught \"Gmail has no thread 0dffa1e2-…\" on screen. "
             },
             {
               "kind": "code",
@@ -6228,15 +5860,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " now refuses any reason"
-            },
-            {
-              "kind": "text",
-              "text": " carrying an internal id and falls back to the designed sentence; and a record line that"
-            },
-            {
-              "kind": "text",
-              "text": " reports a count must know whether that count is zero: "
+              "text": " now refuses any reason carrying an internal id and falls back to the designed sentence; and a record line that reports a count must know whether that count is zero: "
             },
             {
               "kind": "code",
@@ -6244,19 +5868,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " said \"Sent to"
-            },
-            {
-              "kind": "text",
-              "text": " all 0\" for a failed update because the same line template serves every tally. Copy that"
-            },
-            {
-              "kind": "text",
-              "text": " counts things needs its zero case worded separately — the honest failure words"
-            },
-            {
-              "kind": "text",
-              "text": " ("
+              "text": " said \"Sent to all 0\" for a failed update because the same line template serves every tally. Copy that counts things needs its zero case worded separately — the honest failure words ("
             },
             {
               "kind": "code",
@@ -6264,25 +5876,18 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") and the count words are not two tones of one message, they are"
-            },
-            {
-              "kind": "text",
-              "text": " two messages."
+              "text": ") and the count words are not two tones of one message, they are two messages."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**A reference selector that assumes a different nesting is dead code, not a"
+              "text": "A reference selector that assumes a different nesting is dead code, not a safety net.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " safety net.** The sweep’s missing list padding (D-4) traced to the reference’s"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " The sweep’s missing list padding (D-4) traced to the reference’s "
             },
             {
               "kind": "code",
@@ -6290,11 +5895,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " rule never matching production’s"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " rule never matching production’s "
             },
             {
               "kind": "code",
@@ -6310,15 +5911,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " override masking the miss. Port the rule to the real nesting (scope"
-            },
-            {
-              "kind": "text",
-              "text": " desktop/phone explicitly), then pin the nesting-to-rule contract in a static"
-            },
-            {
-              "kind": "text",
-              "text": " CSS test, so the next restructure cannot silently strand a reference rule."
+              "text": " override masking the miss. Port the rule to the real nesting (scope desktop/phone explicitly), then pin the nesting-to-rule contract in a static CSS test, so the next restructure cannot silently strand a reference rule."
             }
           ],
           [
@@ -6329,11 +5922,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it"
-            },
-            {
-              "kind": "text",
-              "text": " away — the row’s "
+              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it away — the row’s "
             },
             {
               "kind": "code",
@@ -6341,19 +5930,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " stayed null, and the real-mode lookup the very next merge"
-            },
-            {
-              "kind": "text",
-              "text": " built read exactly that column, so the Stripe leg stayed a silent skip on every workspace"
-            },
-            {
-              "kind": "text",
-              "text": " that had connected Stripe (decision 0025’s revisit-when). The fix is one field on the"
-            },
-            {
-              "kind": "text",
-              "text": " connect flow’s existing upsert ("
+              "text": " stayed null, and the real-mode lookup the very next merge built read exactly that column, so the Stripe leg stayed a silent skip on every workspace that had connected Stripe (decision 0025’s revisit-when). The fix is one field on the connect flow’s existing upsert ("
             },
             {
               "kind": "code",
@@ -6361,11 +5938,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": "); the test walks paste → row →"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": "); the test walks paste → row → "
             },
             {
               "kind": "code",
@@ -6373,11 +5946,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " → facts with the key captured against every console sink and"
-            },
-            {
-              "kind": "text",
-              "text": " every response body, because a secret’s leak surface is the whole path, not its writer."
+              "text": " → facts with the key captured against every console sink and every response body, because a secret’s leak surface is the whole path, not its writer."
             }
           ],
           [
@@ -6396,11 +5965,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " — its own menu runs and person card cannot sit"
-            },
-            {
-              "kind": "text",
-              "text": " inside one "
+              "text": " — its own menu runs and person card cannot sit inside one "
             },
             {
               "kind": "code",
@@ -6408,35 +5973,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " — which also stands down MenuPopover’s focus-on-open effect. The sheet opened"
-            },
-            {
-              "kind": "text",
-              "text": " with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every"
-            },
-            {
-              "kind": "text",
-              "text": " other menu is a plain run. The fix belongs at the call site, and one frame late: the body’s mount effect"
-            },
-            {
-              "kind": "text",
-              "text": " runs before the popover’s opener record (child effects fire first), so a synchronous focus would make"
-            },
-            {
-              "kind": "text",
-              "text": " the popover record the sheet’s first item as \"where focus was\" and return focus, on Escape, to a node it"
-            },
-            {
-              "kind": "text",
-              "text": " then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the"
-            },
-            {
-              "kind": "text",
-              "text": " item still focused. When a library component’s convenience prop disables behavior the call site relies"
-            },
-            {
-              "kind": "text",
-              "text": " on, the call site owns that behavior — and re-checks it against the record, not the assumption."
+              "text": " — which also stands down MenuPopover’s focus-on-open effect. The sheet opened with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every other menu is a plain run. The fix belongs at the call site, and one frame late: the body’s mount effect runs before the popover’s opener record (child effects fire first), so a synchronous focus would make the popover record the sheet’s first item as \"where focus was\" and return focus, on Escape, to a node it then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the item still focused. When a library component’s convenience prop disables behavior the call site relies on, the call site owns that behavior — and re-checks it against the record, not the assumption."
             }
           ]
         ]
@@ -6448,16 +5985,22 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A base64url segment cannot carry a literal `|` (AL-10 · todo_Ub1s2Vnm).",
+              "text": "A base64url segment cannot carry a literal ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "|",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " Appending a replay"
+              "text": " (AL-10 · todo_Ub1s2Vnm).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " marker outside the encoded claim ("
+              "text": " Appending a replay marker outside the encoded claim ("
             },
             {
               "kind": "code",
@@ -6465,33 +6008,18 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") failed the signed-state verifier’s"
-            },
-            {
-              "kind": "text",
-              "text": " alphabet check, so every replay-trip state died at verify time with nothing said. Encode the"
-            },
-            {
-              "kind": "text",
-              "text": " marker inside the base64url payload and strip it after decoding; legacy address-only states"
-            },
-            {
-              "kind": "text",
-              "text": " still decode unchanged."
+              "text": ") failed the signed-state verifier’s alphabet check, so every replay-trip state died at verify time with nothing said. Encode the marker inside the base64url payload and strip it after decoding; legacy address-only states still decode unchanged."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**The page’s \"Connected\" and the sync’s workspace selection must read one predicate"
+              "text": "The page’s \"Connected\" and the sync’s workspace selection must read one predicate (item 4 · todo_Ub1s2Vnm).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " (item 4 · todo_Ub1s2Vnm).** Both read the connector table, but the sync selects connected"
-            },
-            {
-              "kind": "text",
-              "text": " Gmail rows WITH an access token while the card rendered any "
+              "text": " Both read the connector table, but the sync selects connected Gmail rows WITH an access token while the card rendered any "
             },
             {
               "kind": "code",
@@ -6499,11 +6027,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " row — one"
-            },
-            {
-              "kind": "text",
-              "text": " tokenless-but-stamped row is the \"disconnected while working\" lie. "
+              "text": " row — one tokenless-but-stamped row is the \"disconnected while working\" lie. "
             },
             {
               "kind": "code",
@@ -6519,37 +6043,28 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") now drives the cards and both counts: deployed mode"
-            },
-            {
-              "kind": "text",
-              "text": " demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing —"
-            },
-            {
-              "kind": "text",
-              "text": " emulated CI rows and the demo reseed’s display row are legitimately tokenless."
+              "text": ") now drives the cards and both counts: deployed mode demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing — emulated CI rows and the demo reseed’s display row are legitimately tokenless."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**The OD10-10 contract test walks every "
+              "text": "The OD10-10 contract test walks every ",
+              "bold": true
             },
             {
               "kind": "code",
-              "text": "'use server'"
+              "text": "'use server'",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " export with the TS compiler API"
+              "text": " export with the TS compiler API (OD10-10 · todo_Ub1s2Vnm).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " (OD10-10 · todo_Ub1s2Vnm).** A new form-action taking FormData must reference a Zod schema"
-            },
-            {
-              "kind": "text",
-              "text": " ("
+              "text": " A new form-action taking FormData must reference a Zod schema ("
             },
             {
               "kind": "code",
@@ -6573,11 +6088,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") in its body or the whole suite fails. Reuse the edge’s"
-            },
-            {
-              "kind": "text",
-              "text": " existing schema — the address dialog parses with the same "
+              "text": ") in its body or the whole suite fails. Reuse the edge’s existing schema — the address dialog parses with the same "
             },
             {
               "kind": "code",
@@ -6585,11 +6096,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " setup"
-            },
-            {
-              "kind": "text",
-              "text": " step 1 uses — rather than a hand-rolled predicate."
+              "text": " setup step 1 uses — rather than a hand-rolled predicate."
             }
           ],
           [
@@ -6600,11 +6107,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The New pigeonhole dialog drew the Autonomy segmented control and its save called"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " The New pigeonhole dialog drew the Autonomy segmented control and its save called "
             },
             {
               "kind": "code",
@@ -6612,11 +6115,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " without the level, the server action accepted no autonomy field, and the"
-            },
-            {
-              "kind": "text",
-              "text": " domain hardcoded "
+              "text": " without the level, the server action accepted no autonomy field, and the domain hardcoded "
             },
             {
               "kind": "code",
@@ -6624,15 +6123,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " — three layers each assuming another carried"
-            },
-            {
-              "kind": "text",
-              "text": " the picker’s value, so every new hole landed at Draft only however it was picked. The"
-            },
-            {
-              "kind": "text",
-              "text": " edit path worked because its save passed "
+              "text": " — three layers each assuming another carried the picker’s value, so every new hole landed at Draft only however it was picked. The edit path worked because its save passed "
             },
             {
               "kind": "code",
@@ -6640,11 +6131,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " end to end; create now does the same"
-            },
-            {
-              "kind": "text",
-              "text": " (dialog → action → domain, the level validated against "
+              "text": " end to end; create now does the same (dialog → action → domain, the level validated against "
             },
             {
               "kind": "code",
@@ -6652,21 +6139,33 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " at the edge)."
-            },
-            {
-              "kind": "text",
-              "text": " When a form control misbehaves, diff its submit payload against a sibling that works"
-            },
-            {
-              "kind": "text",
-              "text": " before theorizing about state."
+              "text": " at the edge). When a form control misbehaves, diff its submit payload against a sibling that works before theorizing about state."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "A native `<dialog>`’s Escape never reaches React’s `onCancel` (todo_sQCeAbVK).",
+              "text": "A native ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "<dialog>",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": "’s Escape never reaches React’s ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "onCancel",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " (todo_sQCeAbVK).",
               "bold": true
             },
             {
@@ -6679,19 +6178,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " event does not bubble, so React’s delegated prop silently"
-            },
-            {
-              "kind": "text",
-              "text": " never fires and the browser closes the element behind React’s back — the scrim"
-            },
-            {
-              "kind": "text",
-              "text": " stayed mounted, intercepting every click, and a deep-link param survived a"
-            },
-            {
-              "kind": "text",
-              "text": " reload. Listen for "
+              "text": " event does not bubble, so React’s delegated prop silently never fires and the browser closes the element behind React’s back — the scrim stayed mounted, intercepting every click, and a deep-link param survived a reload. Listen for "
             },
             {
               "kind": "code",
@@ -6707,15 +6194,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") and"
-            },
-            {
-              "kind": "text",
-              "text": " hand the gesture to the close owner; and check that a dialog call site"
-            },
-            {
-              "kind": "text",
-              "text": " actually passes its "
+              "text": ") and hand the gesture to the close owner; and check that a dialog call site actually passes its "
             },
             {
               "kind": "code",
@@ -6723,11 +6202,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " — the pigeonhole dialog rendered the component"
-            },
-            {
-              "kind": "text",
-              "text": " without it, so even a correctly owned Escape had nothing to call."
+              "text": " — the pigeonhole dialog rendered the component without it, so even a correctly owned Escape had nothing to call."
             }
           ],
           [
@@ -6738,15 +6213,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A chat has no subject line, so the stored subject is derived from the first message — and every place"
-            },
-            {
-              "kind": "text",
-              "text": " that derived it at a different width showed the same words twice or cut mid-thought. The durable fix"
-            },
-            {
-              "kind": "text",
-              "text": " is one derivation ("
+              "text": " A chat has no subject line, so the stored subject is derived from the first message — and every place that derived it at a different width showed the same words twice or cut mid-thought. The durable fix is one derivation ("
             },
             {
               "kind": "code",
@@ -6754,27 +6221,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", first line to 120 chars) used at write time, with each"
-            },
-            {
-              "kind": "text",
-              "text": " display layer cutting its own view (the list clamps two lines, the H1 wraps) — never a second cut"
-            },
-            {
-              "kind": "text",
-              "text": " stored anywhere. The same shape drove the other finds: a synthetic visitor address reaching the"
-            },
-            {
-              "kind": "text",
-              "text": " panel through a mapper that did not filter it, and unknown facts rendered as placeholders because"
-            },
-            {
-              "kind": "text",
-              "text": " the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam"
-            },
-            {
-              "kind": "text",
-              "text": " decides plumbing vs. displayable once, and every consumer trusts that answer."
+              "text": ", first line to 120 chars) used at write time, with each display layer cutting its own view (the list clamps two lines, the H1 wraps) — never a second cut stored anywhere. The same shape drove the other finds: a synthetic visitor address reaching the panel through a mapper that did not filter it, and unknown facts rendered as placeholders because the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam decides plumbing vs. displayable once, and every consumer trusts that answer."
             }
           ],
           [
@@ -6785,61 +6232,18 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The settings screen’s recurring"
-            },
-            {
-              "kind": "text",
-              "text": " minified #441 was never a client bug: the first-workspace create raced itself (two requests in the"
-            },
-            {
-              "kind": "text",
-              "text": " sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s"
-            },
-            {
-              "kind": "text",
-              "text": " Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the"
-            },
-            {
-              "kind": "text",
-              "text": " server message. The fix belongs at the create’s transaction boundary — catch the unique violation,"
-            },
-            {
-              "kind": "text",
-              "text": " re-read membership, resolve to the winner — and the regression test is a db test that commits a"
-            },
-            {
-              "kind": "text",
-              "text": " concurrent winner between the loser’s read and its insert. When a production-only minified error has"
-            },
-            {
-              "kind": "text",
-              "text": " no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing"
-            },
-            {
-              "kind": "text",
-              "text": " the client tree."
+              "text": " The settings screen’s recurring minified #441 was never a client bug: the first-workspace create raced itself (two requests in the sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the server message. The fix belongs at the create’s transaction boundary — catch the unique violation, re-read membership, resolve to the winner — and the regression test is a db test that commits a concurrent winner between the loser’s read and its insert. When a production-only minified error has no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing the client tree."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**The public marketing site is the one place that does not use the design"
+              "text": "The public marketing site is the one place that does not use the design system (owner direction, PR #258 · todo_xPj7zDvr).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " system (owner direction, PR #258 · todo_xPj7zDvr).** The sweep’s drift"
-            },
-            {
-              "kind": "text",
-              "text": " finding (S-2) read the site’s hand-rolled buttons, cards and chips as a"
-            },
-            {
-              "kind": "text",
-              "text": " refactor target, but the owner ruled the marketing pages may keep their own"
-            },
-            {
-              "kind": "text",
-              "text": " "
+              "text": " The sweep’s drift finding (S-2) read the site’s hand-rolled buttons, cards and chips as a refactor target, but the owner ruled the marketing pages may keep their own "
             },
             {
               "kind": "code",
@@ -6847,35 +6251,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " rules and layout CSS — the site’s fidelity bar is the prototype, not"
-            },
-            {
-              "kind": "text",
-              "text": " the component library. Sweep fixes there still ship, as site CSS (the"
-            },
-            {
-              "kind": "text",
-              "text": " hero’s full-width button stack below 480px) and shared markup (one 404"
-            },
-            {
-              "kind": "text",
-              "text": " screen both sessions draw). Check which fidelity bar governs a surface"
-            },
-            {
-              "kind": "text",
-              "text": " before refactoring it; and when a shared screen must render outside its"
-            },
-            {
-              "kind": "text",
-              "text": " layout (the 404 in the app shell), the component imports its own"
-            },
-            {
-              "kind": "text",
-              "text": " stylesheets — layout CSS cannot reach a route Next renders without the"
-            },
-            {
-              "kind": "text",
-              "text": " group layout."
+              "text": " rules and layout CSS — the site’s fidelity bar is the prototype, not the component library. Sweep fixes there still ship, as site CSS (the hero’s full-width button stack below 480px) and shared markup (one 404 screen both sessions draw). Check which fidelity bar governs a surface before refactoring it; and when a shared screen must render outside its layout (the 404 in the app shell), the component imports its own stylesheets — layout CSS cannot reach a route Next renders without the group layout."
             }
           ]
         ]
