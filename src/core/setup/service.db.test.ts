@@ -32,8 +32,8 @@ import { getOrganizationBySupportAddress } from '@/data-access/email-intake';
 import { buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
-import { user } from '@/db/schema';
-import { organization } from '@/db/schema';
+import { organization, pigeonhole, user } from '@/db/schema';
+import { seedAutonomyFor } from './builtin-pigeonholes';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createGmailDouble } from '@/emulated/gmail-double';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
@@ -850,6 +850,69 @@ describe('setup service over PGlite with the scripted doubles', () => {
       const after = await getSetupState(db, organization.id);
       expect(after?.finished).toBe(true);
       expect(after && isSetupIncomplete(after)).toBe(false);
+    });
+
+    it('rewrites the untuned holes still on their starting level (CK-2)', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      // Billing ships on Ask first; a release with Draft only as the
+      // starting autonomy moves the untouched hole.
+      const holes = await listPigeonholes(db, organization.id);
+      const billing = holes.find((hole) => hole.nameKey === 'billing')!;
+      expect(billing.autonomy).toBe(seedAutonomyFor('billing'));
+      expect(billing.tuned).toBe(false);
+
+      await releaseAmi(db, organization.id, { startingAutonomy: 'draft_only' });
+
+      const after = await listPigeonholes(db, organization.id);
+      expect(after.find((hole) => hole.id === billing.id)?.autonomy).toBe('draft_only');
+    });
+
+    it('a tuned hole keeps its level on a replay, even deliberately back on its starting level (CK-2 retest)', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const holes = await listPigeonholes(db, organization.id);
+      const billing = holes.find((hole) => hole.nameKey === 'billing')!;
+      // The defect this pins: the team changed Billing in Pigeonholes
+      // settings, then chose its starting level again on purpose. The
+      // seed-default read alone cannot tell that from a hole never touched.
+      await db
+        .update(pigeonhole)
+        .set({ autonomy: 'send', tuned: true })
+        .where(eq(pigeonhole.id, billing.id));
+      await db
+        .update(pigeonhole)
+        .set({ autonomy: seedAutonomyFor('billing') })
+        .where(eq(pigeonhole.id, billing.id));
+
+      await releaseAmi(db, organization.id, { startingAutonomy: 'draft_only' });
+
+      const after = await listPigeonholes(db, organization.id);
+      expect(after.find((hole) => hole.id === billing.id)?.autonomy).toBe(
+        seedAutonomyFor('billing'),
+      );
+      expect(after.find((hole) => hole.id === billing.id)?.tuned).toBe(true);
+    });
+
+    it('a legacy row with no tuned flag behaves as today (CK-2 retest)', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const holes = await listPigeonholes(db, organization.id);
+      const urgent = holes.find((hole) => hole.nameKey === 'urgent')!;
+      // A pre-flag row tuned away from its seed (tuned reads false because
+      // the column did not exist) keeps its level — today's rule, unchanged.
+      await db.update(pigeonhole).set({ autonomy: 'send' }).where(eq(pigeonhole.id, urgent.id));
+
+      await releaseAmi(db, organization.id, { startingAutonomy: 'draft_only' });
+
+      const after = await listPigeonholes(db, organization.id);
+      expect(after.find((hole) => hole.id === urgent.id)?.autonomy).toBe('send');
     });
   });
 

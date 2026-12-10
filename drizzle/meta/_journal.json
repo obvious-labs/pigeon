@@ -171,6 +171,13 @@
       "breakpoints": true
     },
     {
+      "idx": 24,
+      "version": "7",
+      "when": 1796863384905,
+      "tag": "0024_lush_miss_america",
+      "breakpoints": true
+    },
+    {
       "idx": 25,
       "version": "7",
       "when": 1796865000000,

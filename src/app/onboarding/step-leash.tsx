@@ -81,13 +81,14 @@ export function StepLeash(props: StepLeashProps) {
             ))}
           </ul>
           {/* The plain warning the finding asked for, before the click.
-              Truthful about what the release actually does (Q-5): the
-              release rewrites every pigeonhole still on its starting level;
-              the holes a team tuned in Pigeonholes settings keep their
-              level. The list above is what “today” means, row by row. */}
+              Truthful about what the release actually does (Q-5), in the
+              build owner's own words (CK-2 retest, 2026-12-09): the release
+              moves the holes still on their starting level; the ones the
+              team changed in Pigeonholes settings keep their level. The
+              list above is what “today” means, row by row. */}
           <p className="ob-release-warn" role="note">
-            This sets every pigeonhole to “{levelLabel(props.chosen)}” — pigeonholes you tuned in
-            Pigeonholes settings keep their level.
+            Pigeonholes still on their starting level move to Draft only. Ones you changed keep
+            their level.
           </p>
         </div>
       )}
