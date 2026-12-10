@@ -1592,6 +1592,11 @@ img {
 @media (max-width: 899px) {
   .docs-layout {
     flex-direction: column;
+    /* stretch, not the row layout's flex-start: in a column, flex-start
+       makes .docs-body shrink-to-fit its max-content (--content-max-copy,
+       620px) instead of the container width, so the article overflowed and
+       .cl-page's overflow-x hid the right edge at phone widths. */
+    align-items: stretch;
     gap: var(--space-6);
   }
   .docs-sidebar {
