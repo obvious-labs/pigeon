@@ -14,13 +14,13 @@ import { needsAttentionLine } from './copy';
 import { armConnectorFault, resetConnectorFault } from '@/core/connectors/connector-faults';
 import { loadConnectorsPageData, loadNestLeaderLine } from './page';
 import type { AnyDb } from '@/data-access/types';
-import { buildConnectorsView } from './view';
+import { buildConnectorsView, stateChip } from './view';
 import { addConnectorVote } from '@/data-access/connectors';
 import { countConnectors } from '@/data-access/setup';
 import { intakeSlackMessage } from '@/core/conversations/slack-intake';
 import { createConnectorLookup } from '@/integrations/ami/lookup';
 import { and, eq } from 'drizzle-orm';
-import { connector, organization, pigeonhole, slackChannel, user } from '@/db/schema';
+import { connector, conversation, organization, pigeonhole, slackChannel, user } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
 import { buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
@@ -403,6 +403,121 @@ describe('connectors page (W-50..W-59)', () => {
       .from(slackChannel)
       .where(eq(slackChannel.organizationId, orgId));
     expect(channels).toHaveLength(0);
+  });
+
+  it('the Slack card reads the connector record: disconnect drops the count and keeps past conversations, reconnect restores (OD12-5)', async () => {
+    // The record-driven-state walk: the card's words come from the connector
+    // row, never from seed data. Disconnect → Not connected, count drops,
+    // past conversations stay; reconnect restores the Connected state.
+    const org = await db.db.insert(organization).values(buildOrganization()).returning();
+    const orgId = org[0]!.id;
+    await db.db
+      .insert(pigeonhole)
+      .values(buildPigeonhole({ organizationId: orgId, sortOrder: 0 }))
+      .returning();
+
+    // A connected Slack row holding a (test) bot token — the shape a real
+    // OAuth finish writes — and the channel map entry intake routes on.
+    await db.db.insert(connector).values({
+      id: 'cnx-od12-state',
+      organizationId: orgId,
+      kind: 'slack',
+      state: 'connected',
+      scopes: 'read, post',
+      externalAccount: 'Bird Seed HQ',
+      accessToken: 'xoxb-od12-test-token',
+      connectedById: userId,
+      createdAt: new Date('2026-12-10T06:00:00.000Z'),
+    });
+    await db.db.insert(slackChannel).values({
+      id: 'slc-od12-state',
+      organizationId: orgId,
+      connectorId: 'cnx-od12-state',
+      channelId: 'C-od12-state',
+      name: 'od12-state',
+      company: 'Fieldnote Studio',
+    });
+
+    // A past conversation arrived through the channel before the walk.
+    const past = await intakeSlackMessage(db.db, {
+      channelId: 'C-od12-state',
+      threadId: '1779000000.000100',
+      author: 'Nell Abara',
+      text: 'od12-state: how do I reset my password?',
+      sentAt: '1779000000.000100',
+    });
+    expect(past).toMatchObject({ ok: true, created: true });
+
+    const connectedData = await loadConnectorsPageData(db.db, orgId, userId);
+    const connectedView = buildConnectorsView(connectedData);
+    const connectedCard = connectedView.groups
+      .flatMap((group) => group.cards)
+      .find((card) => card.kind === 'slack');
+    expect(connectedCard?.state).toBe('connected');
+    expect(connectedView.countConnected).toBe(1);
+
+    // DB probe: the state the card renders is the row's, not a seed's.
+    const probeBefore = (
+      await db.db
+        .select()
+        .from(connector)
+        .where(and(eq(connector.organizationId, orgId), eq(connector.kind, 'slack')))
+    )[0]!;
+    expect(probeBefore).toMatchObject({
+      state: 'connected',
+      externalAccount: 'Bird Seed HQ',
+      accessToken: 'xoxb-od12-test-token',
+    });
+
+    await disconnectConnector(db.db, { organizationId: orgId, kind: 'slack' });
+
+    const disconnectedData = await loadConnectorsPageData(db.db, orgId, userId);
+    const disconnectedView = buildConnectorsView(disconnectedData);
+    const disconnectedCard = disconnectedView.groups
+      .flatMap((group) => group.cards)
+      .find((card) => card.kind === 'slack');
+    // The exact words: Not connected, in the neutral tone.
+    expect(disconnectedCard?.state).toBe('not_connected');
+    expect(stateChip(disconnectedCard!.state)).toEqual({ label: 'Not connected', tone: 'neutral' });
+    // The count drops with the card.
+    expect(disconnectedView.countConnected).toBe(0);
+    // Past conversations stay.
+    const conversationsAfterDisconnect = await db.db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.organizationId, orgId));
+    expect(conversationsAfterDisconnect).toHaveLength(1);
+
+    const probeAfter = (
+      await db.db
+        .select()
+        .from(connector)
+        .where(and(eq(connector.organizationId, orgId), eq(connector.kind, 'slack')))
+    )[0]!;
+    expect(probeAfter.state).toBe('not_connected');
+    expect(probeAfter.accessToken).toBeNull();
+
+    // Reconnecting restores the connected state from a fresh record.
+    const reconnected = await completeSlackConnect(db.db, EMULATED_ENV, {
+      organizationId: orgId,
+      state: 'emulated',
+      code: 'emulated',
+      connectedById: userId,
+      redirectUri: 'https://app.example/api/connectors/slack/callback',
+    });
+    expect(reconnected.ok).toBe(true);
+    const restoredData = await loadConnectorsPageData(db.db, orgId, userId);
+    const restoredView = buildConnectorsView(restoredData);
+    const restoredCard = restoredView.groups
+      .flatMap((group) => group.cards)
+      .find((card) => card.kind === 'slack');
+    expect(restoredCard?.state).toBe('connected');
+    expect(restoredView.countConnected).toBe(1);
+    const conversationsAfterReconnect = await db.db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.organizationId, orgId));
+    expect(conversationsAfterReconnect).toHaveLength(1);
   });
 
   it('a revoked provider shows needs attention (W-59)', async () => {
