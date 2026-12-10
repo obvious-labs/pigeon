@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { hasSessionHeaders } from '@/auth/session';
+import { deployButtonUrl } from '@/core/shared/deploy-button';
 import { getEnv, selfHostedLanding } from '@/env';
 import { buttonClass } from '@design/components/Button';
 import { chipClass } from '@design/components/Chip';
@@ -511,7 +512,12 @@ export default async function HomePage() {
             </div>
             <div className="site-btn-row">
               {repoIsPublic() && (
-                <a className={buttonClass('primary', 'lg')} href={GITHUB_URL}>
+                <a className={buttonClass('primary', 'lg')} href={deployButtonUrl()}>
+                  Deploy with Vercel
+                </a>
+              )}
+              {repoIsPublic() && (
+                <a className={buttonClass('secondary', 'lg')} href={GITHUB_URL}>
                   View on GitHub
                 </a>
               )}
@@ -519,6 +525,20 @@ export default async function HomePage() {
                 Read the docs
               </a>
             </div>
+            {repoIsPublic() && (
+              <div className="site-open-deploy">
+                <p className="site-open-line">
+                  Deploy does the setup for you: it clones Pigeon into your GitHub account, creates
+                  a Neon Postgres database, and runs the migrations. A few minutes later your own
+                  Pigeon is live on your own Vercel account.
+                </p>
+                <p className="site-open-line">
+                  It runs on Vercel&rsquo;s Hobby plan: the frequent work happens when a message
+                  arrives, and one daily catch-up cron keeps everything current. No Pro plan
+                  required.
+                </p>
+              </div>
+            )}
           </div>
         </section>
         <section className="site-section site-section--flush-top site-pricing" id="pricing">

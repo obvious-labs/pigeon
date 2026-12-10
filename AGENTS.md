@@ -196,6 +196,7 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/core/shared/time.ts` — `DAY_MS`: one day in milliseconds, no magic numbers.
 - `src/core/shared/enums.ts` — the value domains as `as const` tuples (`PLAN_IDS`, `CONNECTOR_KINDS`, the status sets); schema columns `$type` over them and every consumer derives from the tuple.
 - `src/core/shared/action-result.ts` — `ActionResult<T>` via `actionOk`/`actionFail`: the one envelope every mutating server action returns.
+- `src/core/shared/deploy-button.ts` — `deployButtonUrl()`: the Vercel deploy-button URL (OD-11); its test pins every `env=` key to `src/env.ts`, so the button cannot drift from the env contract.
 - `src/data-access/scoping.ts` — `scopedById(table, organizationId, id)` + `requireScopedRow` (`RowNotFoundError`): the org-scoped one-row lookup; `inQueue`, `draftConversationJoin`, `memberUserJoin`: the shared queue predicate and joins.
 - `src/data-access/workspace.ts` — `getWorkspaceIdForUser`, `getOrganization`, `getOrganizationOwner`: the one organization lookup.
 - `src/auth/session.ts` — `requireAuthSession()` (redirects when signed out), `readAuthSession()` (null), `hasSessionHeaders()`: cookie-presence check.

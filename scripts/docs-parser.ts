@@ -16,7 +16,8 @@ const docsDir = path.join(repoRoot, 'docs');
 export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
   | { kind: 'code'; text: string; bold?: boolean }
-  | { kind: 'link'; href: string; text: string };
+  | { kind: 'link'; href: string; text: string }
+  | { kind: 'image'; src: string; alt: string; href?: string };
 
 export type ParsedBlock =
   | { kind: 'heading'; level: number; text: string; id: string }
@@ -88,13 +89,20 @@ export function resolveRelativeLink(href: string, fileDir: string): string {
 type Emphasis = { bold?: boolean; italic?: boolean };
 
 /**
- * Inline markers, tried in this order at each position: links first (a label
- * may hold code ticks), then code, then bold before italic (so `**` never
- * parses as two italics). A bold body may hold lone asterisks — a nested
- * `*italic*` run — but never another `**`, so two separate bold runs in one
- * line never pair across the gap between them.
+ * Inline markers, tried in this order at each position: images before links
+ * (a linked badge `[![alt](src)](href)` would otherwise mis-parse as a link
+ * with a literal `![alt` label — OD-11), then links (a label may hold code
+ * ticks), then code, then bold before italic (so `**` never parses as two
+ * italics). A bold body may hold lone asterisks — a nested `*italic*` run —
+ * but never another `**`, so two separate bold runs in one line never pair
+ * across the gap between them.
  */
-const MARKER_PATTERNS: Array<{ re: RegExp; kind: 'link' | 'code' | 'bold' | 'italic' }> = [
+const MARKER_PATTERNS: Array<{
+  re: RegExp;
+  kind: 'image' | 'linkedimage' | 'link' | 'code' | 'bold' | 'italic';
+}> = [
+  { re: /!\[([^\]]*)\]\(([^)]+)\)/y, kind: 'image' },
+  { re: /\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)/y, kind: 'linkedimage' },
   { re: /\[([^\]]+)\]\(([^)]+)\)/y, kind: 'link' },
   { re: /`([^`]+)`/y, kind: 'code' },
   { re: /\*\*((?:[^*]|\*(?!\*))+)\*\*/y, kind: 'bold' },
@@ -102,6 +110,8 @@ const MARKER_PATTERNS: Array<{ re: RegExp; kind: 'link' | 'code' | 'bold' | 'ita
 ];
 
 type MarkerMatch =
+  | { kind: 'image'; end: number; alt: string; src: string }
+  | { kind: 'linkedimage'; end: number; alt: string; src: string; href: string }
   | { kind: 'link'; end: number; label: string; href: string }
   | { kind: 'code'; end: number; body: string }
   | { kind: 'bold'; end: number; body: string }
@@ -113,6 +123,9 @@ function matchMarkerAt(text: string, at: number): MarkerMatch | null {
     re.lastIndex = at;
     const match = re.exec(text);
     if (match === null) continue;
+    if (kind === 'image') return { kind, end: re.lastIndex, alt: match[1]!, src: match[2]! };
+    if (kind === 'linkedimage')
+      return { kind, end: re.lastIndex, alt: match[1]!, src: match[2]!, href: match[3]! };
     return kind === 'link'
       ? { kind, end: re.lastIndex, label: match[1]!, href: match[2]! }
       : { kind, end: re.lastIndex, body: match[1]! };
@@ -143,7 +156,15 @@ function parseInline(text: string, fileDir: string, emphasis: Emphasis): InlineS
       continue;
     }
     if (i > last) spans.push(styledText(text.slice(last, i), emphasis));
-    if (marker.kind === 'link') {
+    if (marker.kind === 'image' || marker.kind === 'linkedimage') {
+      const span: InlineSpan = {
+        kind: 'image',
+        src: resolveRelativeLink(marker.src, fileDir),
+        alt: inlineText(marker.alt),
+      };
+      if (marker.kind === 'linkedimage') span.href = resolveRelativeLink(marker.href, fileDir);
+      spans.push(span);
+    } else if (marker.kind === 'link') {
       spans.push({
         kind: 'link',
         href: resolveRelativeLink(marker.href, fileDir),
@@ -218,7 +239,7 @@ export function parseBlocks(markdown: string, fileDir: string): ParsedBlock[] {
         const cells = lines[i]!.split('|')
           .slice(1, -1)
           .map((c) => parseInlineSpans(c.trim(), fileDir));
-        const cellText = (spans: InlineSpan[]) => spans.map((s) => s.text).join('');
+        const cellText = (spans: InlineSpan[]) => spans.map(spanText).join('');
         if (!cells.every((c) => /^-{3,}$/.test(cellText(c)) || cellText(c) === ''))
           rows.push(cells);
         i += 1;
@@ -280,6 +301,11 @@ export function extractTitle(blocks: ParsedBlock[]): string {
   if (h1 && h1.kind === 'heading') return h1.text;
   const para = blocks.find((b) => b.kind === 'paragraph');
   return para && para.kind === 'paragraph'
-    ? inlineText(para.spans.map((s) => s.text).join(''))
+    ? inlineText(para.spans.map(spanText).join(''))
     : '(untitled)';
+}
+
+/** A span's flat text contribution; an image contributes its alt. */
+export function spanText(span: InlineSpan): string {
+  return span.kind === 'image' ? span.alt : span.text;
 }

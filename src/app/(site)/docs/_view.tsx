@@ -121,6 +121,19 @@ function SpansView(span: InlineSpan, index: number) {
         </a>
       );
     }
+    case 'image': {
+      // The OD-11 deploy badge and any future doc image. A linked image
+      // (the badge's shape) wraps the img in its anchor; the img itself
+      // needs no alt-bearing link text beyond the alt attribute.
+      const img = <img className="docs-img" src={span.src} alt={span.alt} key={index} />;
+      return span.href ? (
+        <a className="docs-img-link" href={span.href} key={index}>
+          {img}
+        </a>
+      ) : (
+        img
+      );
+    }
     case 'code':
       return (
         <code
