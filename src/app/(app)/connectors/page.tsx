@@ -31,6 +31,7 @@ import {
   SLACK_DECLINED_COPY,
   needsAttentionLine,
   slackConnectFlagWords,
+  githubConnectFlagWords,
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
 import { buildConnectorsView, showGoogleUnverifiedAlert, stateChip } from '@/core/connectors/view';
@@ -52,6 +53,7 @@ const CONNECT_FLAGS: Record<string, string> = {
   'slack-failed': connectIncompleteWords('Slack'),
   'slack-connected': 'Slack is connected.',
   'github-failed': connectIncompleteWords('GitHub'),
+  'github-connected': 'GitHub is connected.',
   'notion-failed': connectIncompleteWords('Notion'),
   // todo_Z9fgFlHU: the Gmail callback returns Connectors-page trips here —
   // the success flag completes the same pattern the Slack callback uses.
@@ -94,7 +96,9 @@ export default async function ConnectorsPage({
   const flagWords =
     connect === 'slack-failed' && flag
       ? slackConnectFlagWords(typeof reason === 'string' ? reason : undefined)
-      : flag;
+      : connect === 'github-failed' && flag
+        ? githubConnectFlagWords(typeof reason === 'string' ? reason : undefined)
+        : flag;
   // Q-4: the widget snippet's origin must be the deployment the widget is
   // actually served from (server-derived), never the browser's location —
   // a stale tab or proxy port could otherwise write a wrong src into the

@@ -26,6 +26,8 @@ import {
   disconnectTitle,
   GITHUB_CONTINUE_LABEL,
   GITHUB_DIALOG_TITLE,
+  GITHUB_EXISTING_LABEL,
+  GITHUB_EXISTING_NOTE,
   GITHUB_WILL_ASK,
   GITHUB_WILL_ASK_TITLE,
   GMAIL_ADDRESS_HINT,
@@ -70,6 +72,7 @@ import {
   connectGmailAction,
   connectGmailWithAddressAction,
   connectGithubAction,
+  connectGithubExistingAction,
   connectNotionAction,
   connectSlackAction,
   disconnectAction,
@@ -232,6 +235,7 @@ export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appU
         <GithubDialog
           onClose={() => setOpen(null)}
           onContinue={() => connect(connectGithubAction, () => setOpen(null))}
+          onUseExisting={() => connect(connectGithubExistingAction, () => setOpen(null))}
         />
       ) : null}
     </div>
@@ -461,8 +465,19 @@ function StripeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** W-56: the GitHub permission dialog, then the install page. */
-function GithubDialog({ onClose, onContinue }: { onClose: () => void; onContinue: () => void }) {
+/** W-56: the GitHub permission dialog, then the install page. GH-2
+ * (todo_ziCJWgKI, Dec 10): the dialog also offers the existing-installation
+ * path — for an org that already has the app installed, GitHub's install
+ * page never returns, so the authorization trip is the way in. */
+function GithubDialog({
+  onClose,
+  onContinue,
+  onUseExisting,
+}: {
+  onClose: () => void;
+  onContinue: () => void;
+  onUseExisting: () => void;
+}) {
   return (
     <Dialog
       title={GITHUB_DIALOG_TITLE}
@@ -483,6 +498,10 @@ function GithubDialog({ onClose, onContinue }: { onClose: () => void; onContinue
             <li key={line}>{line}</li>
           ))}
         </ul>
+        <p className="ob-connector-note">{GITHUB_EXISTING_NOTE}</p>
+        <Button tone="secondary" onClick={onUseExisting}>
+          {GITHUB_EXISTING_LABEL}
+        </Button>
       </div>
     </Dialog>
   );

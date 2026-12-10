@@ -62,7 +62,7 @@ function githubFetch(options: {
         installations: options.userInstallations.map((id) => ({ id })),
       });
     }
-    if (path === `/app/installations/${INSTALLATION_ID}/access_tokens`) {
+    if (/^\/app\/installations\/[^/]+\/access_tokens$/.test(path)) {
       if (options.mintOk === false) {
         return Response.json({ message: 'boom' }, { status: 403 });
       }
@@ -184,7 +184,10 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
   });
 
   it('names a missing installation_id before anything else runs', async () => {
-    const response = await GET(callbackRequest({ code: 'the-code', state: 'whatever' }));
+    // GH-2: state + code with no installation_id is now the existing-
+    // installation trip's shape, so a bare hit carries only a code — no
+    // installation_id and no state of ours — and is refused by name.
+    const response = await GET(callbackRequest({ code: 'the-code' }));
     expect(response.headers.get('location')).toBe(
       'https://trypigeon.app/connectors?connect=github-failed&reason=missing_installation_id',
     );
@@ -205,6 +208,63 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
     );
     expect(response.headers.get('location')).toBe(
       'https://trypigeon.app/connectors?connect=github-failed&reason=installation_token_mint_failed',
+    );
+    expect(await connectorRow(organizationId)).toBeNull();
+  });
+
+  // GH-2 (todo_ziCJWgKI, Dec 10): the org that already has the app installed
+  // never comes back through installations/new — the "Use an existing
+  // installation" trip returns code + state with NO installation_id, and the
+  // callback picks the installation from GET /user/installations.
+  it('connects the existing-installation return that carries code and state but no installation_id', async () => {
+    vi.stubGlobal('fetch', githubFetch({ userInstallations: [190755418] }));
+    const response = await GET(
+      callbackRequest({ code: 'the-code', state: signedState(organizationId, 'nonce-4') }),
+    );
+    expect(response.headers.get('location')).toBe(
+      'https://trypigeon.app/connectors?connect=github-connected',
+    );
+    const row = await connectorRow(organizationId);
+    expect(row?.state).toBe('connected');
+    expect(row?.accessToken).toBe('190755418');
+  });
+
+  it('says no usable installation when the authorized user can reach none', async () => {
+    vi.stubGlobal('fetch', githubFetch({ userInstallations: [] }));
+    const response = await GET(
+      callbackRequest({ code: 'the-code', state: signedState(organizationId, 'nonce-5') }),
+    );
+    expect(response.headers.get('location')).toBe(
+      'https://trypigeon.app/connectors?connect=github-failed&reason=no_usable_installation',
+    );
+    expect(await connectorRow(organizationId)).toBeNull();
+  });
+
+  // The update-shaped authorization return (GH-2): GitHub re-prompts the
+  // authorization when someone with an existing installation changes its
+  // access, and the callback comes back with installation_id + code but no
+  // state of ours. The user-authorization code plus the /user/installations
+  // check are the proof; the session names the workspace.
+  it('connects the update-shaped authorization return that carries installation_id and code without state', async () => {
+    vi.stubGlobal('fetch', githubFetch({ userInstallations: [Number(INSTALLATION_ID)] }));
+    const response = await GET(
+      callbackRequest({ code: 'the-code', installation_id: INSTALLATION_ID }),
+    );
+    expect(response.headers.get('location')).toBe(
+      'https://trypigeon.app/connectors?connect=github-connected',
+    );
+    const row = await connectorRow(organizationId);
+    expect(row?.state).toBe('connected');
+    expect(row?.accessToken).toBe(INSTALLATION_ID);
+  });
+
+  it('refuses a settings return that carries no authorization proof', async () => {
+    vi.stubGlobal('fetch', githubFetch({ userInstallations: [Number(INSTALLATION_ID)] }));
+    const response = await GET(
+      callbackRequest({ installation_id: INSTALLATION_ID, setup_action: 'update' }),
+    );
+    expect(response.headers.get('location')).toBe(
+      'https://trypigeon.app/connectors?connect=github-failed&reason=unverified_return',
     );
     expect(await connectorRow(organizationId)).toBeNull();
   });

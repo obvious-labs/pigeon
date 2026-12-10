@@ -41,7 +41,13 @@ import {
 } from '@/integrations/slack/real';
 import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
-import { accessibleGithubInstallation, exchangeGithubUserCode } from '@/integrations/github/oauth';
+import {
+  accessibleGithubInstallation,
+  buildGithubUserAuthUrl,
+  exchangeGithubUserCode,
+  listUserInstallations,
+  type GithubUserInstallation,
+} from '@/integrations/github/oauth';
 import { DeadlineError } from '@/integrations/deadline';
 import { SignedStateError, buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import {
@@ -493,6 +499,128 @@ export function startGithubConnect(
 }
 
 /**
+ * The user-authorization exchange, the proof step every callback return
+ * shape shares (GH-2, todo_ziCJWgKI): a user code the signed-in person just
+ * consented with. Its absence is the one thing a forged or stateless return
+ * can never supply.
+ */
+async function exchangeGithubProof(
+  env: Pick<Env, 'githubAppClientId' | 'githubAppClientSecret'>,
+  code: string,
+  fetchImpl?: typeof fetch,
+): Promise<{ ok: true; userToken: string } | ConnectFailure> {
+  if (!env.githubAppClientId || !env.githubAppClientSecret) {
+    return {
+      ok: false,
+      code: 'not_configured_oauth_client',
+      reason: 'GitHub is not configured for this deployment yet.',
+    };
+  }
+  try {
+    const { userToken } = await exchangeGithubUserCode(
+      { clientId: env.githubAppClientId, clientSecret: env.githubAppClientSecret },
+      { code, fetchImpl },
+    );
+    return { ok: true, userToken };
+  } catch (error) {
+    if (error instanceof DeadlineError) {
+      return { ok: false, code: 'user_code_exchange_timeout', reason: error.message };
+    }
+    return {
+      ok: false,
+      code: 'user_code_exchange_failed',
+      reason: error instanceof Error ? error.message : 'GitHub refused the user authorization.',
+    };
+  }
+}
+
+/**
+ * The tail every return shape shares once the user token exists: prove the
+ * person can access the installation (GET /user/installations — the real
+ * gate; minting a token succeeds for every installation of Pigeon's app),
+ * mint, and record the connection with the account GitHub actually named
+ * (GH-1, todo_OYwI6hF9).
+ */
+async function recordGithubConnection(
+  db: AnyDb,
+  env: Pick<Env, 'githubAppId' | 'githubPrivateKey'>,
+  input: {
+    organizationId: string;
+    installationId: string;
+    userToken: string;
+    connectedById: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<{ ok: true; accountLogin: string | null } | ConnectFailure> {
+  // The mint needs the app's credentials; every caller gates them too, but
+  // the helper owns its own proof since Env types them optional.
+  if (!env.githubAppId || !env.githubPrivateKey) {
+    return {
+      ok: false,
+      code: 'not_configured_app',
+      reason: 'GitHub is not configured for this deployment yet.',
+    };
+  }
+  let accountLogin: string | null = null;
+  try {
+    const access = await accessibleGithubInstallation({
+      userToken: input.userToken,
+      installationId: input.installationId,
+      fetchImpl: input.fetchImpl,
+    });
+    if (!access.accessible) {
+      return {
+        ok: false,
+        code: 'installation_not_listed',
+        reason:
+          'GitHub did not authorize your account for that installation. Install the app yourself, or ask its administrator to connect this workspace.',
+      };
+    }
+    accountLogin = access.accountLogin;
+  } catch (error) {
+    if (error instanceof DeadlineError) {
+      return { ok: false, code: 'installation_check_timeout', reason: error.message };
+    }
+    return {
+      ok: false,
+      code: 'installation_check_failed',
+      reason: error instanceof Error ? error.message : 'GitHub refused the installation check.',
+    };
+  }
+  try {
+    await guardConnectorFault(db, input.organizationId, 'github');
+    await mintInstallationToken(
+      { appId: env.githubAppId, privateKey: env.githubPrivateKey },
+      { installationId: input.installationId, fetchImpl: input.fetchImpl },
+    );
+  } catch (error) {
+    if (error instanceof AdapterFaultError) {
+      return { ok: false, code: 'fault_armed', reason: error.message };
+    }
+    if (error instanceof DeadlineError) {
+      return { ok: false, code: 'installation_token_mint_timeout', reason: error.message };
+    }
+    return {
+      ok: false,
+      code: 'installation_token_mint_failed',
+      reason: error instanceof Error ? error.message : 'GitHub refused the connection.',
+    };
+  }
+  await upsertConnectedConnector(db, input.organizationId, 'github', {
+    state: 'connected',
+    scopes: 'issues, pull requests',
+    // The installation's real account login — what GitHub named at connect
+    // time. When GitHub's response somehow carries no login, the honest
+    // fallback names the installation itself, never a fictional repo.
+    externalAccount:
+      accountLogin === null ? `GitHub installation ${input.installationId}` : accountLogin,
+    accessToken: input.installationId,
+    connectedById: input.connectedById,
+  });
+  return { ok: true, accountLogin };
+}
+
+/**
  * The callback's finish (W-56), after the red team audit's finding 3
  * (2026-12-09): verify the signed state, prove the signed-in user can access
  * the installation through a user-authorization code (the real gate —
@@ -561,57 +689,113 @@ export async function completeGithubConnect(
     }
     throw error;
   }
-  if (!env.githubAppClientId || !env.githubAppClientSecret) {
+  const proof = await exchangeGithubProof(env, input.code, input.fetchImpl);
+  if (!proof.ok) return proof;
+  const recorded = await recordGithubConnection(db, env, {
+    organizationId: input.organizationId,
+    installationId: input.installationId,
+    userToken: proof.userToken,
+    connectedById: input.connectedById,
+    fetchImpl: input.fetchImpl,
+  });
+  if (!recorded.ok) return recorded;
+  return { ok: true };
+}
+
+/**
+ * GH-2 (todo_ziCJWgKI, Dec 10): the "Use an existing installation" start.
+ * When the organization already has the app installed, GitHub's install
+ * page offers only a stateless Configure link — the installations/new trip
+ * can never return, and the connect dead-ends at Not connected (the build
+ * owner's Dec 10 production report). This path runs the plain
+ * user-authorization trip instead: /login/oauth/authorize with Pigeon's
+ * signed state, back through the same callback, which picks the
+ * installation from GET /user/installations. It needs no app-settings
+ * change beyond the callback URL the install flow already requires.
+ */
+export function startGithubExistingConnect(
+  env: Pick<Env, 'appUrl' | 'betterAuthSecret' | 'githubAppClientId' | 'githubAppClientSecret'>,
+  organizationId: string,
+  nonce?: string,
+): { mode: 'redirect'; url: string } | { mode: 'unconfigured'; reason: string } {
+  if (!env.githubAppClientId || !env.githubAppClientSecret || !env.betterAuthSecret) {
+    return { mode: 'unconfigured', reason: 'GitHub is not configured for this deployment yet.' };
+  }
+  return {
+    mode: 'redirect',
+    url: buildGithubUserAuthUrl(
+      env.githubAppClientId,
+      `${env.appUrl}/api/connectors/github/callback`,
+      buildSignedState(organizationId, env.betterAuthSecret, nonce),
+    ),
+  };
+}
+
+/**
+ * The existing-installation trip's finish (GH-2): verify the signed state
+ * exactly like the install trip, exchange the user code, and pick the
+ * installation from GET /user/installations. One installation is the one;
+ * none or several are refused honestly — the flow never guesses which
+ * installation belongs to this workspace. The single installation still
+ * goes through the shared access check and token mint.
+ */
+export async function completeGithubExistingConnect(
+  db: AnyDb,
+  env: Pick<
+    Env,
+    | 'betterAuthSecret'
+    | 'githubAppId'
+    | 'githubPrivateKey'
+    | 'githubAppClientId'
+    | 'githubAppClientSecret'
+  >,
+  input: {
+    organizationId: string;
+    connectedById: string;
+    state: string | undefined;
+    code: string | undefined;
+    /** For tests: a fixed clock and an offline transport. */
+    now?: number;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<{ ok: true } | ConnectFailure> {
+  if (!env.betterAuthSecret || !env.githubAppId || !env.githubPrivateKey) {
     return {
       ok: false,
-      code: 'not_configured_oauth_client',
+      code: 'not_configured_app',
       reason: 'GitHub is not configured for this deployment yet.',
     };
   }
-  let userToken: string;
-  try {
-    ({ userToken } = await exchangeGithubUserCode(
-      { clientId: env.githubAppClientId, clientSecret: env.githubAppClientSecret },
-      { code: input.code, fetchImpl: input.fetchImpl },
-    ));
-  } catch (error) {
-    if (error instanceof DeadlineError) {
-      return {
-        ok: false,
-        code: 'user_code_exchange_timeout',
-        reason: error.message,
-      };
-    }
+  if (!input.state || !input.code) {
     return {
       ok: false,
-      code: 'user_code_exchange_failed',
-      reason: error instanceof Error ? error.message : 'GitHub refused the user authorization.',
+      code: 'missing_proof',
+      reason: 'GitHub did not complete the connection proof. Start the connection again.',
     };
   }
-  // Set once GitHub names the installation's account; the row write below
-  // reads it after the guarded blocks.
-  let accountLogin: string | null = null;
   try {
-    // GH-1 (todo_OYwI6hF9): the check also returns the installation's real
-    // account login, so the row records the account GitHub actually named —
-    // the connect flow never stamps the demo draw's birdseed/app onto a
-    // real connection again. (The OAuth mechanism itself is untouched;
-    // this is the card's account line, read from the response we already
-    // hold.)
-    const access = await accessibleGithubInstallation({
-      userToken,
-      installationId: input.installationId,
-      fetchImpl: input.fetchImpl,
-    });
-    if (!access.accessible) {
+    const state = verifySignedState(input.state, env.betterAuthSecret, input.now);
+    if (state.organizationId !== input.organizationId) {
       return {
         ok: false,
-        code: 'installation_not_listed',
-        reason:
-          'GitHub did not authorize your account for that installation. Install the app yourself, or ask its administrator to connect this workspace.',
+        code: 'state_workspace_mismatch',
+        reason: CONNECT_WRONG_WORKSPACE,
       };
     }
-    accountLogin = access.accountLogin;
+  } catch (error) {
+    if (error instanceof SignedStateError) {
+      return { ok: false, code: error.code, reason: error.message };
+    }
+    throw error;
+  }
+  const proof = await exchangeGithubProof(env, input.code, input.fetchImpl);
+  if (!proof.ok) return proof;
+  let installations: GithubUserInstallation[];
+  try {
+    installations = await listUserInstallations({
+      userToken: proof.userToken,
+      fetchImpl: input.fetchImpl,
+    });
   } catch (error) {
     if (error instanceof DeadlineError) {
       return { ok: false, code: 'installation_check_timeout', reason: error.message };
@@ -622,36 +806,86 @@ export async function completeGithubConnect(
       reason: error instanceof Error ? error.message : 'GitHub refused the installation check.',
     };
   }
-  try {
-    await guardConnectorFault(db, input.organizationId, 'github');
-    await mintInstallationToken(
-      { appId: env.githubAppId, privateKey: env.githubPrivateKey },
-      { installationId: input.installationId, fetchImpl: input.fetchImpl },
-    );
-  } catch (error) {
-    if (error instanceof AdapterFaultError) {
-      return { ok: false, code: 'fault_armed', reason: error.message };
-    }
-    if (error instanceof DeadlineError) {
-      return { ok: false, code: 'installation_token_mint_timeout', reason: error.message };
-    }
+  if (installations.length === 0) {
     return {
       ok: false,
-      code: 'installation_token_mint_failed',
-      reason: error instanceof Error ? error.message : 'GitHub refused the connection.',
+      code: 'no_usable_installation',
+      reason:
+        'GitHub authorized your account, but it can reach no installation of this app. Install the app on your organization, then connect again.',
     };
   }
-  await upsertConnectedConnector(db, input.organizationId, 'github', {
-    state: 'connected',
-    scopes: 'issues, pull requests',
-    // The installation's real account login — what GitHub named at connect
-    // time. When GitHub's response somehow carries no login, the honest
-    // fallback names the installation itself, never a fictional repo.
-    externalAccount:
-      accountLogin === null ? `GitHub installation ${input.installationId}` : accountLogin,
-    accessToken: input.installationId,
+  if (installations.length > 1) {
+    return {
+      ok: false,
+      code: 'ambiguous_installation',
+      reason:
+        'Your GitHub account can reach more than one installation of this app, so the one for this workspace cannot be chosen automatically. Sign in to GitHub as the organization’s administrator and connect again.',
+    };
+  }
+  const recorded = await recordGithubConnection(db, env, {
+    organizationId: input.organizationId,
+    installationId: String(installations[0]!.id),
+    userToken: proof.userToken,
     connectedById: input.connectedById,
+    fetchImpl: input.fetchImpl,
   });
+  if (!recorded.ok) return recorded;
+  return { ok: true };
+}
+
+/**
+ * GH-2: the update-shaped authorization return. When someone with an
+ * existing installation changes its access, GitHub re-prompts the
+ * authorization and returns installation_id + code — but no state of ours
+ * (there is no state to echo on a trip the person did not start from
+ * Pigeon). The workspace comes from the signed-in session; the
+ * user-authorization code plus the /user/installations check are the
+ * proof. A return without the code is refused: it cannot be verified, and
+ * the Connectors page says so (the unverified_return words).
+ */
+export async function completeGithubConnectUpdate(
+  db: AnyDb,
+  env: Pick<
+    Env,
+    | 'betterAuthSecret'
+    | 'githubAppId'
+    | 'githubPrivateKey'
+    | 'githubAppClientId'
+    | 'githubAppClientSecret'
+  >,
+  input: {
+    organizationId: string;
+    installationId: string;
+    connectedById: string;
+    code: string | undefined;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<{ ok: true } | ConnectFailure> {
+  if (!env.betterAuthSecret || !env.githubAppId || !env.githubPrivateKey) {
+    return {
+      ok: false,
+      code: 'not_configured_app',
+      reason: 'GitHub is not configured for this deployment yet.',
+    };
+  }
+  if (!input.code) {
+    return {
+      ok: false,
+      code: 'unverified_return',
+      reason:
+        'GitHub sent you back without the authorization proof Pigeon requires, so nothing was verified. Start the connection again from GitHub’s card.',
+    };
+  }
+  const proof = await exchangeGithubProof(env, input.code, input.fetchImpl);
+  if (!proof.ok) return proof;
+  const recorded = await recordGithubConnection(db, env, {
+    organizationId: input.organizationId,
+    installationId: input.installationId,
+    userToken: proof.userToken,
+    connectedById: input.connectedById,
+    fetchImpl: input.fetchImpl,
+  });
+  if (!recorded.ok) return recorded;
   return { ok: true };
 }
 
