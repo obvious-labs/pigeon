@@ -24,6 +24,7 @@ export function createFeedbackDelivery(
   return createRealFeedbackDelivery({
     githubAppId: getEnv().githubAppId,
     githubPrivateKey: getEnv().githubPrivateKey,
+    githubIssueRepo: getEnv().feedbackIssueRepo,
     slackWebhookUrl: getEnv().slackFeedbackWebhookUrl,
   });
 }
@@ -31,6 +32,8 @@ export function createFeedbackDelivery(
 export interface RealFeedbackDeliveryOptions {
   githubAppId?: string;
   githubPrivateKey?: string;
+  /** The `owner/repo` feedback issues land on (FEEDBACK_ISSUE_REPO). */
+  githubIssueRepo?: string;
   slackWebhookUrl?: string;
 }
 
@@ -44,6 +47,7 @@ export function createRealFeedbackDelivery(options: RealFeedbackDeliveryOptions)
   const createIssue = createGithubFeedbackIssueCreator({
     appId: options.githubAppId,
     privateKey: options.githubPrivateKey,
+    repo: options.githubIssueRepo,
   });
   const postMessage = createSlackFeedbackPoster({ webhookUrl: options.slackWebhookUrl });
 

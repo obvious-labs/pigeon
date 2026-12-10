@@ -75,6 +75,22 @@ const envSchema = z.object({
   notionClientSecret: z.string().min(1).optional(),
   /** Optional #feedback-bugs incoming webhook for the feedback delivery. */
   slackFeedbackWebhookUrl: z.string().url().optional(),
+  /**
+   * Optional `owner/repo` the feedback delivery files issues on
+   * (todo_UrUPmVH0). Unset, the GitHub half of the delivery is skipped —
+   * the destination is never guessed, so a public deployment cannot turn
+   * user feedback into public issues. Hosted sets it to a private repo.
+   */
+  feedbackIssueRepo: z
+    .string()
+    .regex(/^[^/\s]+\/[^/\s]+$/, 'FEEDBACK_ISSUE_REPO must be `owner/repo`')
+    .optional(),
+  /**
+   * Optional key for the dogfooding widget launcher on the public site
+   * (todo_UrUPmVH0). Set only on the hosted deployment; unset anywhere else
+   * (forks, localhost, previews) means the site loads no widget.
+   */
+  siteWidgetKey: z.string().min(1).optional(),
   // The bearer secret Vercel cron sends to the /api/cron routes and a
   // checker sends to run a job on demand (decision 0007). Optional so the
   // build and every other feature work without it; the routes refuse to
@@ -231,6 +247,8 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     notionClientSecret: raw.NOTION_OAUTH_CLIENT_SECRET ?? raw.SECRET_NOTION_OAUTH_CLIENT_SECRET,
     slackFeedbackWebhookUrl:
       raw.SLACK_FEEDBACK_WEBHOOK_URL ?? raw.SECRET_SLACK_FEEDBACK_WEBHOOK_URL,
+    feedbackIssueRepo: raw.FEEDBACK_ISSUE_REPO,
+    siteWidgetKey: raw.SITE_WIDGET_KEY,
     cronSecret: raw.CRON_SECRET,
     // The workspace secret store injects its names with a SECRET_ prefix,
     // so both spellings are accepted and the plain one wins.
