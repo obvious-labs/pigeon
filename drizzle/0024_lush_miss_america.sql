@@ -1,0 +1,1 @@
+ALTER TABLE "pigeonhole" ADD COLUMN "tuned" boolean DEFAULT false NOT NULL;

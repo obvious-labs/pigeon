@@ -683,7 +683,15 @@ export async function releaseAmi(
     throw new Error(`Unknown leash level: ${input.startingAutonomy}`);
   }
   const holes = await listPigeonholes(db, organizationId);
-  const atSeedDefault = holes.filter((hole) => hole.autonomy === seedAutonomyFor(hole.nameKey));
+  // CK-2 retest (2026-12-09): the seed-default read alone mistook a team
+  // that deliberately re-chose the starting level in Pigeonholes settings
+  // for one that never touched the hole, and rewrote it. A level change in
+  // settings marks the hole tuned, and a tuned hole is never rewritten —
+  // even when it sits back on its starting level. A legacy row with no
+  // flag behaves as before: only one still on its seed default is set.
+  const atSeedDefault = holes.filter(
+    (hole) => !hole.tuned && hole.autonomy === seedAutonomyFor(hole.nameKey),
+  );
   await db.transaction(async (tx) => {
     for (const hole of atSeedDefault) {
       await updatePigeonholeAutonomy(tx, {
