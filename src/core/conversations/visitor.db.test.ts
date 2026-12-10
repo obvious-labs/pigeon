@@ -37,6 +37,7 @@ import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/te
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
+  activityLog,
   amiDraft,
   chatWidgetSite,
   connector,
@@ -282,6 +283,48 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     const after = await getConversationDetail(db, orgId, state.conversationId);
     expect(after?.customer.email).toBe('imani@birdseed.example');
+  });
+
+  it('the chat sort writes its own sorted line, so a later handoff never reads as the sort (W-33)', async () => {
+    // The Dec 10 production shape (Trypigeon, 03:25 UTC): every ordinary
+    // hole sits at Draft only, the sort chose How-to at 96, and the thread
+    // ended in Needs a human carrying the "Sorted by Ami, 96% sure" chip.
+    // With no sorted line the log held only the handoff, so the row read
+    // as if the classifier itself had sorted into the reserved hole. The
+    // log must carry the sort's own destination hole and confidence.
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 96 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-sorted-line',
+      text: 'How do I connect Slack so my team gets pinged?',
+    });
+
+    // The thread stays in the hole the sort chose (CH-1's Draft only path).
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(howToId);
+    expect(row?.sortConfidence).toBe(96);
+    expect(row?.handoffReason).toBeNull();
+
+    // The log names the sort itself: destination hole and confidence,
+    // the answer pipeline's detail shape. (At Draft only a 'drafted'
+    // line follows; the shape this pins is that the sort is logged and
+    // no handoff line ever stands in for it.)
+    const entries = await db
+      .select()
+      .from(activityLog)
+      .where(
+        and(
+          eq(activityLog.organizationId, orgId),
+          eq(activityLog.conversationId, state.conversationId),
+        ),
+      );
+    expect(entries[0]).toMatchObject({
+      action: 'sorted',
+      actorType: 'ami',
+      detail: `Sorted into ${howToId}, 96% sure.`,
+    });
+    expect(entries.map((entry) => entry.action)).not.toContain('handed_off');
   });
 
   it('stores a draft instead of the holding line when the hole is Draft only (CH-1)', async () => {
