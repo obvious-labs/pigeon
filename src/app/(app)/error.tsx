@@ -11,6 +11,7 @@
 
 import { EmptyState } from '@design/components/EmptyState';
 import { Button } from '@design/components/Button';
+import { SCREEN_FAILED } from '@/core/shared/error-words';
 
 export default function AppError({
   retry,
@@ -20,11 +21,11 @@ export default function AppError({
 }) {
   return (
     <EmptyState
-      title="Something went wrong on our side"
+      title={SCREEN_FAILED.title}
       titleAs="h1"
-      actions={<Button onClick={() => retry()}>Refresh</Button>}
+      actions={<Button onClick={() => retry()}>{SCREEN_FAILED.action}</Button>}
     >
-      Refresh to try again. Nothing you did was lost.
+      {SCREEN_FAILED.words}
     </EmptyState>
   );
 }

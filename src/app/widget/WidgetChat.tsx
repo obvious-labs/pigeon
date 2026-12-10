@@ -98,8 +98,9 @@ export function emailPrompt(personRepliedLast: boolean): string {
 const EMAIL_PLACEHOLDER = 'you@company.example';
 const EMAIL_SAVE = 'Save my email';
 
-/** Ami's line when a send failed (Q-4: short, and says what to do next). */
-const ERROR_LINE = 'That didn’t go through. Try again in a moment.';
+/** Ami's line when a send failed (Q-4): what happened, what was kept, the one action. */
+const ERROR_LINE =
+  'Your message did not go through. It is still in this chat. Try again in a moment.';
 
 /**
  * The reply toast (the checker's row H): when a person's reply arrives, a

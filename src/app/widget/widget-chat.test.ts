@@ -118,6 +118,24 @@ describe('the reply toast words (the checker\u2019s row H, W-39 at the widget)',
   });
 });
 
+describe('the send-failure line (the error wording pattern, woc_er7)', () => {
+  // The line is module copy: pin the words and the pattern's three parts
+  // directly from the source, since the line renders only after a real
+  // network failure in the browser.
+  const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
+
+  it('says what happened, what was kept, and the one action', () => {
+    expect(source).toContain(
+      'Your message did not go through. It is still in this chat. Try again in a moment.',
+    );
+  });
+
+  it('never blames the visitor and keeps the apostrophes curly (Q-10)', () => {
+    expect(source).not.toContain("didn’t go through. Try again in a moment.'");
+    expect(source).not.toMatch(/you (entered|typed|chose)/i);
+  });
+});
+
 describe('the tagline follows the widget key’s organization (checker finding B)', () => {
   it('names the connector’s workspace, not the demo workspace', () => {
     const html = render({ allowed: true }, 'Trypigeon');

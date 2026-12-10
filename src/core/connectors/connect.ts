@@ -47,6 +47,7 @@ import {
 } from './copy';
 import type { ConnectorKind } from './copy';
 import { takeConnectorFault } from './connector-faults';
+import { CONNECT_WRONG_WORKSPACE, connectIncompleteWords } from '../shared/error-words';
 
 /** The widget's snippet key: 24 hex characters, unguessable in a URL. */
 function newWidgetKey(): string {
@@ -177,7 +178,7 @@ export async function completeNotionConnect(
   // verified, so nothing is written — a bare GET must not mark the
   // connector refused or wipe a stored token.
   if (!input.state || !input.code) {
-    return { ok: false, reason: 'Notion did not complete the connection. Try again.' };
+    return { ok: false, reason: connectIncompleteWords('Notion') };
   }
   if (!env.betterAuthSecret) {
     return { ok: false, reason: 'Notion is not configured in this environment yet.' };
@@ -196,7 +197,7 @@ export async function completeNotionConnect(
   if (verified.organizationId !== input.organizationId) {
     return {
       ok: false,
-      reason: 'That connection was started in a different workspace. Try again.',
+      reason: CONNECT_WRONG_WORKSPACE,
     };
   }
   if (!env.notionClientId || !env.notionClientSecret) {
@@ -331,7 +332,7 @@ export async function completeSlackConnect(
   // verified, so nothing is written — a bare GET must not mark the
   // connector refused or wipe a stored token.
   if (!input.state || !input.code) {
-    return { ok: false, reason: 'Slack did not complete the connection. Try again.' };
+    return { ok: false, reason: connectIncompleteWords('Slack') };
   }
   /** Never populated in v1: the double's channels arrive through the workspace seed. */
   const channels: { channelId: string; name: string }[] = [];
@@ -354,7 +355,7 @@ export async function completeSlackConnect(
     if (verified.organizationId !== input.organizationId) {
       return {
         ok: false,
-        reason: 'That connection was started in a different workspace. Try again.',
+        reason: CONNECT_WRONG_WORKSPACE,
       };
     }
   }
@@ -481,7 +482,7 @@ export async function completeGithubConnect(
       return {
         ok: false,
         code: 'state_workspace_mismatch',
-        reason: 'That connection was started in a different workspace. Try again.',
+        reason: CONNECT_WRONG_WORKSPACE,
       };
     }
   } catch (error) {
