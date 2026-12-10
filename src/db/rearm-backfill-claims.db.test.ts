@@ -11,7 +11,7 @@ import { connector, organization } from '@/db/schema';
 import { buildOrganization } from '@/testing/factories';
 
 /**
- * Repair migration 0025 vs the 2026-12-09 backfill-rerun incident.
+ * Repair migration 0026 vs the 2026-12-09 backfill-rerun incident.
  *
  * The deployed rerun (PR #188) wrote the CLAIM time into
  * `connector.gmail_backfill_ran_at` before listing the window, and its
@@ -25,7 +25,7 @@ import { buildOrganization } from '@/testing/factories';
  * claim as an in-flight sentinel, release-until-complete, stamp only
  * after a full pass) cannot unstick the stranded rows the old code left
  * behind — its skip condition treats a real timestamp as terminal by
- * design. Migration 0025 is the forward-only repair: it clears the
+ * design. Migration 0026 is the forward-only repair: it clears the
  * marker for exactly the workspaces the rerun owns (a gmail connector
  * whose organization saved a backfillable past-mail choice and finished
  * setup), so the next sweep re-runs each window under the new bounded
@@ -34,17 +34,17 @@ import { buildOrganization } from '@/testing/factories';
  * The harness reproduces the incident state faithfully: schema built
  * through 0022 (from a temp copy of drizzle/ with the journal
  * truncated), then stranded and control connector rows seeded — the
- * state production's deploy will carry. 0025 changes no schema, so the
+ * state production's deploy will carry. 0026 changes no schema, so the
  * tables the rows need already exist at 0022.
  */
 
 // 0025's journal entry (drizzle/meta/_journal.json): the fresh timestamp
 // the repair rides in on — later than 0022's, so a deploy applies it.
-const REPAIR_0025_WHEN = 1796865000000n;
+const REPAIR_0026_WHEN = 1796866000000n;
 // The incident's stranded claim: the exact marker value read in production.
 const STRANDED_CLAIM_AT = new Date('2026-12-09T23:25:02.344Z');
 
-/** A drizzle folder copy whose journal stops before an index (prod-before-0025). */
+/** A drizzle folder copy whose journal stops before an index (prod-before-0026). */
 function truncatedDrizzleFolder(maxIdx: number): string {
   const dir = mkdtempSync(join(tmpdir(), 'drizzle-rearm-'));
   cpSync('drizzle', dir, { recursive: true });
@@ -55,7 +55,7 @@ function truncatedDrizzleFolder(maxIdx: number): string {
   return dir;
 }
 
-describe('migration 0025: re-arm backfill claims stranded by the interrupted rerun', () => {
+describe('migration 0026: re-arm backfill claims stranded by the interrupted rerun', () => {
   let db: PgliteDatabase;
   let client: PGlite;
   let truncatedFolder: string;
@@ -138,7 +138,7 @@ describe('migration 0025: re-arm backfill claims stranded by the interrupted rer
     rmSync(truncatedFolder, { recursive: true, force: true });
   });
 
-  it("applies 0025 as the journal's last entry and re-arms the stranded claim", async () => {
+  it("applies 0026 as the journal's last entry and re-arms the stranded claim", async () => {
     // The hazard, live: the claim time stands where a completion stamp
     // should be — the state every later cycle read as "already ran".
     expect(await markerFor(strandedId)).toEqual(STRANDED_CLAIM_AT);
@@ -149,8 +149,8 @@ describe('migration 0025: re-arm backfill claims stranded by the interrupted rer
       `SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at`,
     );
     const createdAts = journal.rows.map((row) => BigInt(row.created_at));
-    expect(createdAts).toContain(REPAIR_0025_WHEN);
-    expect(createdAts[createdAts.length - 1]).toBe(REPAIR_0025_WHEN);
+    expect(createdAts).toContain(REPAIR_0026_WHEN);
+    expect(createdAts[createdAts.length - 1]).toBe(REPAIR_0026_WHEN);
 
     // The stranded marker is cleared: the next sweep's rerun re-claims
     // and finishes the window under the new bounded logic.

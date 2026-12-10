@@ -1,6 +1,6 @@
 {
-  "id": "181d663e-ec2c-44b8-a8cc-a14b7e2338e1",
-  "prevId": "bbe2ee5c-8e49-4dde-8434-3973adf9e4ef",
+  "id": "fc07f030-007c-48a0-9658-159b46e4c43e",
+  "prevId": "1745b518-aa2d-4d9f-ac27-5b8f6c09805f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3317,6 +3317,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "ami_taken_over_at": {
+          "name": "ami_taken_over_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ami_taken_over_by_id": {
+          "name": "ami_taken_over_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3437,6 +3449,19 @@
           "tableTo": "pigeonhole",
           "columnsFrom": [
             "sort_alternative_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "conversation_ami_taken_over_by_id_user_id_fk": {
+          "name": "conversation_ami_taken_over_by_id_user_id_fk",
+          "tableFrom": "conversation",
+          "tableTo": "user",
+          "columnsFrom": [
+            "ami_taken_over_by_id"
           ],
           "columnsTo": [
             "id"
