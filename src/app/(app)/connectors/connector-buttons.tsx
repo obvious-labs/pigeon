@@ -83,8 +83,9 @@ import {
  * state on demand is the revokeConnectorAction server action. A server action
  * no client module references never reaches the build's server-action
  * manifest (the T7 finding: 42 registered actions, none of them this one),
- * so this boundary keeps a reference to it. The trigger recipe lives in
- * docs/BUILD-NOTES.md → "Checker recipe: W-59".
+ * so this boundary keeps a reference to it. Checkers reach the
+ * Needs-attention state by invoking revokeConnectorAction directly (a POST
+ * to the action with kind=<connector kind>); no app code triggers it.
  */
 void revokeConnectorAction;
 

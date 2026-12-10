@@ -261,8 +261,9 @@ export async function saveStarterPromptsAction(
  * path is an adapter fault in a connect flow (guardConnectorFault in
  * core/connectors/connect.ts); this action marks the state on demand, and
  * the client boundary in connector-buttons.tsx references it so the build
- * registers it in the server-action manifest. The trigger recipe lives in
- * docs/BUILD-NOTES.md → "Checker recipe: W-59".
+ * registers it in the server-action manifest. Checkers trigger it by
+ * POSTing the action directly with kind=<connector kind>; no app code
+ * calls it.
  *
  * @public — used by the checkers' recipe, not by app code.
  */

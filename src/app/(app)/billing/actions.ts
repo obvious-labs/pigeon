@@ -37,7 +37,8 @@ const ERROR_TARGETS = {
 /**
  * The card the emulated in-process checkout "comes back" with (W-70):
  * Pigeon stores only brand and last four, and the double's hosted page has
- * no real card to return — the BUILD-NOTES test card stands in for one.
+ * no real card to return — a stand-in test card (Visa ending 4242) takes
+ * its place.
  * Passed to the core orchestration, which uses it only on the emulated
  * paths; a hosted checkout never sees it.
  */

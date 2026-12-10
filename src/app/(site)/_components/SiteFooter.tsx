@@ -5,7 +5,7 @@
  *
  * The on-ink action uses the prototype's pg-btn--light class: the library's
  * Button has no light tone on main (primary/secondary/quiet), and design
- * system internals are out of scope. Recorded in docs/BUILD-NOTES.md.
+ * system internals are out of scope.
  */
 import { DOCS_URL, GITHUB_URL } from '../links';
 import { FooterStatus } from './FooterStatus';
