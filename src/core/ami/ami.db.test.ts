@@ -985,7 +985,7 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         (row) => row.entry.conversationId === conv.id && row.entry.action === 'sent',
       );
       expect(sendRows).toHaveLength(1);
-      expect(sendRows[0].draftApprovedByName).toBe('Wren Castellanos');
+      expect(must(sendRows[0], 'sent row').draftApprovedByName).toBe('Wren Castellanos');
     });
 
     it('a refund without a person or over the cap never runs (W-29)', async () => {

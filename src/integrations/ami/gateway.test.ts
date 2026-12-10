@@ -9,6 +9,13 @@ import { describe, expect, it } from 'vitest';
 
 import { createGatewayAmiModel, stripDashes } from './gateway';
 
+function must<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) {
+    throw new Error(`${what} missing`);
+  }
+  return value;
+}
+
 /** A recording fetch double: returns the given body, remembers the requests. */
 function recordingFetch(body: unknown): {
   fetchImpl: typeof fetch;
@@ -40,18 +47,20 @@ async function draftWithModelReply(text: string): Promise<{
       pigeonholes: [{ id: 'hole-1', name: 'How-to', description: 'questions' }],
       fetchImpl,
     },
-    'real',
+    'development',
   );
   const outcome = await ami.draft({
     conversationId: 'cnv-1',
     text: 'How do I add a teammate?',
     context: [],
   });
-  const requestBody = JSON.parse(requests[0].init.body as string) as {
+  const requestBody = JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
     messages: { role: string; content: string }[];
   };
-  const systemPrompt = requestBody.messages.find((message) => message.role === 'system')
-    ?.content as string;
+  const systemPrompt = must(
+    requestBody.messages.find((message) => message.role === 'system'),
+    'system message',
+  ).content as string;
   return { body: outcome.text, prompt: systemPrompt };
 }
 
