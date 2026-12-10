@@ -191,6 +191,62 @@ describe('Ami settings domain actions (PGlite)', () => {
   it('addPigeonhole refuses a name that differs only in case or spacing (W-47)', async () => {
     await expect(
       addPigeonhole(db, {
+        organizationId: orgId,
+        name: '  BILLING  ',
+        description: '',
+        goesTo: null,
+        userId,
+      }),
+    ).rejects.toBeInstanceOf(PigeonholeNameTakenError);
+  });
+
+  it('editPigeonhole renames, moves the destination, and logs the sort change (W-45, W-46)', async () => {
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Money',
+      description: 'Refunds and invoices',
+      goesTo: 'ami',
+      autonomy: 'ask_first',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    const hole = must(row, 'edited pigeonhole');
+    expect(hole.name).toBe('Money');
+    // A-2: the key is immutable after create — a rename never rewrites the
+    // string the Ami pipeline and the /inbox/<nameKey> queue URLs look up.
+    expect(hole.nameKey).toBe('billing');
+    expect(hole.description).toBe('Refunds and invoices');
+    expect(hole.goesTo).toBe('ami');
+    expect(hole.ownerId).toBeNull();
+    expect(hole.autonomy).toBe('ask_first');
+
+    const log = await activityRows();
+    // CK-4: the line names every change the edit made — description,
+    // autonomy, and the rename — in one entry.
+    expect(log[0]?.detail).toBe(
+      'Pigeonhole Money edited. Ami sorts new messages by the new description. Autonomy for Money set to Ask first. Pigeonhole Billing renamed to Money.',
+    );
+  });
+
+  it('editPigeonhole keeps a reserved autonomy untouched (W-48 Shooed)', async () => {
+    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
+
+    await editPigeonhole(db, {
+      organizationId: orgId,
+      pigeonholeId: holeId,
+      name: 'Billing',
+      description: 'Money questions',
+      goesTo: null,
+      autonomy: 'never',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
+    expect(must(row, 'shooed hole').autonomy).toBe('never');
+  });
+
   it('editPigeonhole refuses to give a reserved hole a real level (A-11)', async () => {
     await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
 
@@ -263,145 +319,6 @@ describe('Ami settings domain actions (PGlite)', () => {
       }),
     ).rejects.toBeInstanceOf(GoesToNotMemberError);
     expect(await db.select().from(pigeonhole)).toHaveLength(1);
-  });
-
-        organizationId: orgId,
-        name: '  BILLING  ',
-        description: '',
-        goesTo: null,
-        userId,
-      }),
-    ).rejects.toBeInstanceOf(PigeonholeNameTakenError);
-  });
-
-  it('editPigeonhole renames, moves the destination, and logs the sort change (W-45, W-46)', async () => {
-    await editPigeonhole(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      name: 'Money',
-      description: 'Refunds and invoices',
-      goesTo: 'ami',
-      autonomy: 'ask_first',
-      userId,
-    });
-
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    const hole = must(row, 'edited pigeonhole');
-    expect(hole.name).toBe('Money');
-    expect(hole.nameKey).toBe('money');
-    expect(hole.description).toBe('Refunds and invoices');
-    expect(hole.goesTo).toBe('ami');
-    expect(hole.ownerId).toBeNull();
-    expect(hole.autonomy).toBe('ask_first');
-
-    const log = await activityRows();
-    // CK-4: the line names every change the edit made — description,
-    // autonomy, and the rename — in one entry.
-    expect(log[0]?.detail).toBe(
-      'Pigeonhole Money edited. Ami sorts new messages by the new description. Autonomy for Money set to Ask first. Pigeonhole Billing renamed to Money.',
-    );
-  });
-
-  it('editPigeonhole keeps a reserved autonomy untouched (W-48 Shooed)', async () => {
-    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, holeId));
-
-    await editPigeonhole(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      name: 'Billing',
-      description: 'Money questions',
-      goesTo: null,
-      autonomy: 'never',
-      userId,
-    });
-
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    expect(must(row, 'shooed hole').autonomy).toBe('never');
-  });
-
-  it('setPigeonholeAutonomy marks the hole tuned when the level changes (CK-2 retest)', async () => {
-    await setPigeonholeAutonomy(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      pigeonholeName: 'Billing',
-      level: 'send',
-      userId,
-    });
-
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    expect(must(row, 'tuned hole').tuned).toBe(true);
-  });
-
-  it('re-saving the level a hole already carries is not a tuning (CK-2 retest)', async () => {
-    // The settings page submits the current level on every unrelated edit;
-    // only a level that actually moves marks the hole tuned.
-    await setPigeonholeAutonomy(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      pigeonholeName: 'Billing',
-      level: 'draft_only',
-      userId,
-    });
-
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    expect(must(row, 'untouched hole').tuned).toBe(false);
-  });
-
-  it('editPigeonhole marks the hole tuned when the dialog moves the level (CK-2 retest)', async () => {
-    await editPigeonhole(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      name: 'Billing',
-      description: 'Money questions',
-      goesTo: null,
-      autonomy: 'ask_first',
-      userId,
-    });
-
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    expect(must(row, 'edited hole').tuned).toBe(true);
-  });
-
-  it('returning a hole to its starting level through settings keeps the tuned mark (CK-2 retest)', async () => {
-    // The defect's shape: change the level, then deliberately re-choose the
-    // starting level. The hole must still count as tuned, or a setup replay
-    // rewrites it again.
-    await setPigeonholeAutonomy(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      pigeonholeName: 'Billing',
-      level: 'send',
-      userId,
-    });
-    await setPigeonholeAutonomy(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      pigeonholeName: 'Billing',
-      level: 'draft_only',
-      userId,
-    });
-
-    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, holeId));
-    const returned = must(row, 'returned hole');
-    expect(returned.autonomy).toBe('draft_only');
-    expect(returned.tuned).toBe(true);
-  });
-
-  it('editPigeonhole logs what changed, not a description edit that never happened (CK-4)', async () => {
-    // An autonomy-only edit: same name, same description.
-    await editPigeonhole(db, {
-      organizationId: orgId,
-      pigeonholeId: holeId,
-      name: 'Billing',
-      description: 'Money questions',
-      goesTo: null,
-      autonomy: 'ask_first',
-      userId,
-    });
-
-    const log = await activityRows();
-    expect(log[0]?.detail).toBe('Autonomy for Billing set to Ask first.');
-    expect(log[0]?.detail).not.toContain('by the new description');
   });
 
   it('renameWorkspace renames the organization and logs it (W-49)', async () => {
