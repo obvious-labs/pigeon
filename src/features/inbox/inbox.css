@@ -13,7 +13,11 @@
 }
 
 .pg-inbox-list {
-  flex: 1 1 var(--inbox-list-min);
+  /* D-2 (Dec 9 sweep): the column stays at the prototype width; the pane
+   * beside it takes the rest. The phone layout stacks (display: block), so
+   * the flex sizing there is inert. */
+  flex: 0 0 var(--inbox-list-min);
+  box-sizing: border-box;
   background: var(--surface-alt);
   border-right: var(--border);
   min-width: 0px;
@@ -40,16 +44,63 @@
 
 /*
  * Full-width queues (the owner's Dec 10 override of the prototype's framed
- * column): the list area spans its whole column with no outer padding, so
- * the rows use the space — 80px gutters and the 1240px cap left a narrow
- * strip floating in dead margins, widest in the conversation view's middle
- * column. Scoped to the list column, so the details pane keeps its own
- * padding; the phone layout below restores a compact padding, where the
- * column is the screen itself.
+ * column): the list area spans its whole column with no outer max-width, so
+ * the rows use the space. The desktop padding comes back below (D-4, the
+ * Dec 9 sweep): the reference gives the queue 20px of top padding and 20px
+ * side margins on everything but the rows — the phone layout keeps its own
+ * compact padding, where the column is the screen itself.
  */
 .pg-inbox-list .pg-queue {
   max-width: none;
-  padding: 0;
+}
+
+@media (min-width: 800px) {
+  /* D-4 (Dec 9 sweep): the reference's .pg-shell-main:has(.pg-inbox) >
+   * .pg-queue rule, ported to the production nesting .pg-inbox >
+   * .pg-inbox-list > .pg-queue — the heading, count, pills and description
+   * inset 20px, the rows full width. */
+  .pg-inbox-list .pg-queue {
+    padding: var(--space-5) 0 0;
+    gap: var(--space-3);
+  }
+
+  .pg-inbox-list .pg-queue > * {
+    margin-inline: var(--space-5);
+  }
+
+  .pg-inbox-list .pg-queue > .pg-queue-rows {
+    margin-inline: 0;
+  }
+}
+
+/*
+ * D-3 (Dec 9 sweep): the three columns scroll on their own — .pg-inbox
+ * locks to the shell's height, main never scrolls as one page, and the
+ * conversation header and the customer panel stay put while the thread
+ * scrolls. Scoped to the three-column widths (1252px and up, where the
+ * reference's min-width 1252 rules apply); below that the details column
+ * still wraps under the thread (D-5's package).
+ */
+@media (min-width: 1252px) {
+  .shell-main:has(.pg-inbox) {
+    overflow: hidden;
+  }
+
+  .pg-inbox {
+    flex-wrap: nowrap;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .pg-inbox-list,
+  .pg-inbox-conversation,
+  .pg-inbox-details {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 /* The back link only shows on the phone, where the list column hides. */
@@ -304,6 +355,13 @@
 
   .pg-inbox-list .pg-queue {
     padding: var(--space-4);
+  }
+
+  /* D-2's pane is desktop-only: on the phone one pane shows at a time, so
+   * the 'No conversation open' state never sits under the list's own empty
+   * words (the Dec 9 sweep's D-6 shape). */
+  .pg-inbox[data-open='list'] > .pg-empty {
+    display: none;
   }
 
   .pg-back {

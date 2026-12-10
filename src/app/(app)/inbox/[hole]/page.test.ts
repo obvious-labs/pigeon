@@ -21,8 +21,8 @@ vi.mock('@/core/conversations/queue', () => ({
   getInboxSidebar: async () => ({
     pigeonholes: [{ id: 'ph-1', name: 'Bug', nameKey: 'bug', color: '', open: 12 }],
   }),
-  listInboxRows: async () => [],
-  listPigeonholeRows: async () => [],
+  listInboxRows: async () => state.rows,
+  listPigeonholeRows: async () => state.rows,
   countInboxRows: async () => 0,
   countPigeonholeRows: async () => 0,
   // The workspace's conversation total decides day one (woc_empty1); tests
@@ -30,7 +30,7 @@ vi.mock('@/core/conversations/queue', () => ({
   countWorkspaceConversations: async () => state.workspaceConversations,
 }));
 
-const state = vi.hoisted(() => ({ workspaceConversations: 0 }));
+const state = vi.hoisted(() => ({ workspaceConversations: 0, rows: [] as unknown[] }));
 // The over-limit notice (W-67) reads the workspace's meter; a Fledgling
 // subscription far under the limit keeps the notice out of these renders.
 vi.mock('@/data-access/billing', () => ({
@@ -88,6 +88,56 @@ describe('the empty pigeonhole queue on the All filter', () => {
 
     // woc_empty1: day one outranks the hole's empty words on every queue.
     expect(html).toContain('Your inbox is ready');
+  });
+});
+
+// D-1/D-2 (Dec 9 sweep): rows on /inbox/all open beside the Inbox list —
+// /inbox/all/<id> with the current filter — and the 'No conversation open'
+// pane fills the rest of the main column even while rows are showing, so
+// the list never stretches the full width.
+describe('the queue page with rows on the Inbox list (D-1, D-2)', () => {
+  it('renders row addresses that keep the list and the filter', async () => {
+    state.workspaceConversations = 5;
+    state.rows = [
+      {
+        id: 'cnv-9',
+        pigeonholeId: 'ph-1',
+        customerName: 'Malin Ostrander',
+        at: new Date('2026-12-07T09:00:00Z'),
+        subject: 'Pausing our plan for the summer',
+        messageStart: 'We close the studio in July.',
+        reasonChip: null,
+        chip: 'Needs you',
+        snoozedUntil: null,
+      },
+    ];
+    const html = await renderQueuePage('all', 'needs-you');
+
+    // The row's address keeps the Inbox list (never /inbox/bug/cnv-9) and
+    // carries the filter the person was scanning.
+    expect(html).toContain('/inbox/all/cnv-9?filter=needs-you');
+    expect(html).not.toContain('/inbox/bug/cnv-9?filter=needs-you"');
+  });
+
+  it('renders the no-conversation pane beside the rows, so the list never takes the full width', async () => {
+    state.workspaceConversations = 5;
+    state.rows = [
+      {
+        id: 'cnv-9',
+        pigeonholeId: 'ph-1',
+        customerName: 'Malin Ostrander',
+        at: new Date('2026-12-07T09:00:00Z'),
+        subject: 'Pausing our plan for the summer',
+        messageStart: 'We close the studio in July.',
+        reasonChip: null,
+        chip: 'Needs you',
+        snoozedUntil: null,
+      },
+    ];
+    const html = await renderQueuePage('all');
+
+    expect(html).toContain('No conversation open');
+    expect(html).toContain('pg-queue-title');
   });
 });
 

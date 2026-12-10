@@ -117,7 +117,15 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   const holesById = new Map(sidebar.pigeonholes.map((candidate) => [candidate.id, candidate]));
   const now = new Date();
   const views: QueueRowView[] = rows.map((row) =>
-    toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now),
+    toQueueRowView(
+      row,
+      holesById.get(row.pigeonholeId) ?? holeView,
+      now,
+      // D-1 (Dec 9 sweep): the row opens beside the list you came from —
+      // this queue's own hole segment and the current filter — so the
+      // Inbox list never swaps to the row's pigeonhole list.
+      { listKey: hole, filter: FILTERS.find((choice) => choice.key === filter)!.urlKey },
+    ),
   );
 
   // Hunch banners live on the Flocks screen only (the prototype's
@@ -186,11 +194,12 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
           notice={overLimit}
         />
       </div>
-      {rows.length === 0 ? (
-        <EmptyState role="status" title={NO_CONVERSATION_OPEN.title}>
-          {NO_CONVERSATION_OPEN.words}
-        </EmptyState>
-      ) : null}
+      {/* D-2 (Dec 9 sweep): the list column never takes the full width —
+      the 'No conversation open' pane fills the rest at every size, so the
+      rows keep the prototype's proportions before anything is opened. */}
+      <EmptyState role="status" title={NO_CONVERSATION_OPEN.title}>
+        {NO_CONVERSATION_OPEN.words}
+      </EmptyState>
     </div>
   );
 }

@@ -64,6 +64,8 @@ describe('drawer menuitems sit inside a menu container (WCAG 1.3.1)', () => {
     markup: () =>
       renderToStaticMarkup(
         <PagesSheet
+          activeView="inbox"
+          activePigeonholeSlug="bug"
           counts={liveCounts}
           onResumeAmi={async () => actionOk(null)}
           onClose={() => {}}
@@ -74,7 +76,11 @@ describe('drawer menuitems sit inside a menu container (WCAG 1.3.1)', () => {
     name: 'Pages sheet (demo counts)',
     markup: () =>
       renderToStaticMarkup(
-        <PagesSheet onResumeAmi={async () => actionOk(null)} onClose={() => {}} />,
+        <PagesSheet
+          activeView="none"
+          onResumeAmi={async () => actionOk(null)}
+          onClose={() => {}}
+        />,
       ),
   };
   const menuWithRename = {
@@ -115,7 +121,7 @@ describe('drawer menuitems sit inside a menu container (WCAG 1.3.1)', () => {
   test('the Menu sheet wraps its workspace and account runs separately', () => {
     const markup = menuWithRename.markup();
     expect(markup.match(/<div role="menu">/g)).toHaveLength(2);
-    expect(markup).toContain('>Feedback</span>');
+    expect(markup).toContain('<span class="pg-phone-menu-count">0</span>');
     expect(markup).toContain('Rename workspace');
   });
 });

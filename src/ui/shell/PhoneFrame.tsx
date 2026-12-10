@@ -9,14 +9,21 @@ import { Icon } from '@design/components/Icon';
 import { MenuPopover, MenuItem } from '@design/components/Menu';
 import { Marker } from '@design/components/Marker';
 import { DEMO_PERSON, type ShellPerson } from './account';
+import type { AccountMenuActions } from './account-menu';
+import { AccountRunItems, WorkspaceMenuItems } from './account-menu';
 import { NAV_VIEWS, PIGEONHOLES, liveView, markerForSlug } from './navigation';
 import { ShellCountsSlot, type ShellCountsValue } from './ShellCounts';
 import { RenameWorkspaceDialog } from './RenameWorkspaceDialog';
 import type { ShellSidebarCounts } from './AppShell';
+import type { SidebarActiveView } from './Sidebar';
 import type { ActionResult } from '@/core/shared/action-result';
 import './shell.css';
 
 export interface PagesSheetProps {
+  /** The sidebar's current view, for the "you are here" mark (D-27). */
+  activeView: SidebarActiveView;
+  /** The open pigeonhole's slug, for the same mark (D-27). */
+  activePigeonholeSlug?: string;
   /** Live workspace counts (W-13); without it the demo numbers show. */
   counts?: ShellSidebarCounts;
   /** Resumes Ami from the paused status line (W-43). */
@@ -26,10 +33,19 @@ export interface PagesSheetProps {
 
 /**
  * The Pages sheet, over the top bar: the same views, pigeonholes and words
- * as the desktop sidebar, in the same order. Exported so the drawer
- * structure guard test can pin its menu roles without opening the sheet.
+ * as the desktop sidebar, in the same order. The current view and pigeonhole
+ * carry the "you are here" mark (aria-current, D-27), the counts sit in the
+ * mono count font, and "New pigeonhole" closes the list like the desktop
+ * sidebar's row. Exported so the drawer structure guard test can pin its
+ * menu roles without opening the sheet.
  */
-export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
+export function PagesSheet({
+  activeView,
+  activePigeonholeSlug,
+  counts,
+  onResumeAmi,
+  onClose,
+}: PagesSheetProps) {
   return (
     <div
       role="dialog"
@@ -53,17 +69,25 @@ export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
         <div role="menu">
           {NAV_VIEWS.map((view) => {
             // Live counts on every view (W-63); demo numbers are the
-            // previews-only fallback.
+            // previews-only fallback. The current view is marked the way
+            // the desktop sidebar marks it (D-27).
             const live = counts ? liveView(view.name, counts)?.count : null;
             return (
-              <MenuItem key={view.href} href={view.href}>
+              <MenuItem
+                key={view.href}
+                href={view.href}
+                current={view.name.toLowerCase() === activeView}
+              >
                 {/* The Sidebar item pattern's truncation rule on the phone
                     sheet too: the name truncates on one line, the count
                     never wraps (shell.css, .phone-menu-*). */}
                 <span className="phone-menu-name" title={view.name}>
                   {view.name}
                 </span>
-                <span className="phone-menu-count">{live ?? view.count}</span>
+                {/* The mono count (answer.css .pg-phone-menu-count), the
+                    same count font the desktop sidebar and the Menu sheet
+                    use (D-27). */}
+                <span className="pg-phone-menu-count">{live ?? view.count}</span>
               </MenuItem>
             );
           })}
@@ -84,7 +108,11 @@ export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
                 open: hole.openCount,
               }))
           ).map((hole) => (
-            <MenuItem key={hole.id} href={`/inbox/${hole.slug}`}>
+            <MenuItem
+              key={hole.id}
+              href={`/inbox/${hole.slug}`}
+              current={hole.slug === activePigeonholeSlug}
+            >
               <Marker kind={markerForSlug(hole.slug)} />
               {/* Same truncation rule as the desktop row: one line with an
                   ellipsis, the count one right-aligned line that never
@@ -92,9 +120,17 @@ export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
               <span className="phone-menu-name" title={hole.name}>
                 {hole.name}
               </span>
-              <span className="phone-menu-count">{hole.open}</span>
+              <span className="pg-phone-menu-count">{hole.open}</span>
             </MenuItem>
           ))}
+          {/* The desktop sidebar's closing row, here too (D-27): the +
+              mark sits in the same 10px column as the holes' markers. */}
+          <MenuItem href="/pigeonhole-settings?new=1">
+            <span className="side-new-mark" aria-hidden="true">
+              +
+            </span>
+            New pigeonhole
+          </MenuItem>
           <MenuItem href="/pigeonhole-settings">Edit pigeonholes</MenuItem>
         </div>
       </nav>
@@ -123,27 +159,41 @@ export interface MenuSheetProps {
 }
 
 /**
- * The Menu sheet's body (answer.html #bottom-menu-phone): the workspace
- * run, then the person block and the account run. The sheet around it —
- * head, grab handle, scrim, open/close, Escape, outside click, focus
- * return, scroll lock — belongs to the MenuPopover it renders inside
- * (contentRole "none": the body owns its own menu runs, so the content
- * must not sit inside a single role="menu"). Exported for the same
+ * The Menu sheet's body (answer.html #bottom-menu-phone), drawn from the
+ * one account-menu list (D-25): the workspace run — Feedback, Team, Billing,
+ * Replay setup, and now "Rename workspace", which renames the workspace and
+ * is filed here on both surfaces — then the person card and the account run.
+ * The sheet around it — head, grab handle, scrim, open/close, Escape,
+ * outside click, focus return, scroll lock — belongs to the MenuPopover it
+ * renders inside (contentRole "none": the body owns its own menu runs, so
+ * the content must not sit inside a single role="menu").
+ *
+ * Because the content role is "none", the popover's focus-on-open effect
+ * stands down; the body moves focus into its first item itself (D-26), the
+ * way the desktop account menu opens on "Team". The popover still returns
+ * focus to the Menu button on every close path. Exported for the same
  * structure guard test as PagesSheet.
  */
 export function MenuSheet({ person, onSignOut, onRename }: MenuSheetProps) {
+  const actions: AccountMenuActions = { onSignOut, onRename };
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Deferred one frame: the popover records "where focus was" in its own
+  // mount effect, which runs after this child's — focusing synchronously
+  // here would make the popover record the sheet's first item as the
+  // opener and return focus to a node it then unmounts. One frame later,
+  // the record holds the Menu button and the item still gets focus.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      bodyRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   return (
-    <>
+    <div ref={bodyRef}>
       <h3 className="pg-sheet-label">Workspace</h3>
-      <div role="menu">
-        <MenuItem href="/feedback">
-          <span>Feedback</span>
-          <span className="pg-phone-menu-count">0</span>
-        </MenuItem>
-        <MenuItem href="/team">Team</MenuItem>
-        <MenuItem href="/billing">Billing</MenuItem>
-        <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
-      </div>
+      <div role="menu">{WorkspaceMenuItems(actions)}</div>
       <h3 className="pg-sheet-label">Account</h3>
       <div className="pg-me">
         <Avatar fill={person.avatarFill} ink={person.avatarInk}>
@@ -155,15 +205,21 @@ export function MenuSheet({ person, onSignOut, onRename }: MenuSheetProps) {
           <small className="pg-menu-sublabel">{person.workspace}</small>
         </span>
       </div>
-      <div role="menu">
-        <MenuItem onClick={onRename}>Rename workspace</MenuItem>
-        <MenuItem onClick={onSignOut}>Sign out</MenuItem>
-      </div>
-    </>
+      <div role="menu">{AccountRunItems(actions)}</div>
+    </div>
   );
 }
 
 type Sheet = 'pages' | 'find' | null;
+
+/**
+ * Whether the dock must hide while a sheet is open (D-27): the Pages and
+ * Find sheets end above the dock, whose buttons otherwise stay painted (and
+ * dimmed) below the sheet. Pure, so the guard test pins it without a DOM.
+ */
+export function dockHiddenWhileSheetOpen(sheet: Sheet): boolean {
+  return sheet === 'pages' || sheet === 'find';
+}
 
 /**
  * The phone frame (below 800px): the ink top bar with the brand and the
@@ -172,6 +228,10 @@ type Sheet = 'pages' | 'find' | null;
  * sidebar, in the same order and with the same words.
  */
 export interface PhoneFrameProps {
+  /** The sidebar's current view; the Pages sheet marks it (D-27). */
+  activeView: SidebarActiveView;
+  /** The open pigeonhole's slug; the Pages sheet marks it (D-27). */
+  activePigeonholeSlug?: string;
   /** Destroys the session; supplied by the app layer (ui imports no layers). */
   onSignOut: () => Promise<void>;
   /**
@@ -191,6 +251,8 @@ export interface PhoneFrameProps {
 }
 
 export function PhoneFrame({
+  activeView,
+  activePigeonholeSlug,
   onSignOut,
   counts,
   findSheet,
@@ -257,7 +319,9 @@ export function PhoneFrame({
         </button>
       </div>
 
-      <div className="phone-dock">
+      <div
+        className={dockHiddenWhileSheetOpen(sheet) ? 'phone-dock phone-dock--hidden' : 'phone-dock'}
+      >
         <button
           type="button"
           className="phone-find"
@@ -301,7 +365,15 @@ export function PhoneFrame({
 
       {sheet === 'pages' ? (
         <ShellCountsSlot counts={counts} fallback={null}>
-          {(live) => <PagesSheet counts={live} onResumeAmi={onResumeAmi} onClose={close} />}
+          {(live) => (
+            <PagesSheet
+              activeView={activeView}
+              activePigeonholeSlug={activePigeonholeSlug}
+              counts={live}
+              onResumeAmi={onResumeAmi}
+              onClose={close}
+            />
+          )}
         </ShellCountsSlot>
       ) : null}
 

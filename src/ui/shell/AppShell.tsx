@@ -93,6 +93,8 @@ export function AppShell({
         )}
       </ShellCountsSlot>
       <PhoneFrame
+        activeView={view}
+        activePigeonholeSlug={hole}
         onSignOut={onSignOut}
         counts={sidebar}
         findSheet={findSheet}

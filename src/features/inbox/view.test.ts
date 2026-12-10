@@ -54,6 +54,40 @@ describe('toQueueRowView with a snoozed row (#inbox-snoozed)', () => {
   });
 });
 
+// D-1 (Dec 9 sweep): a row's address keeps the list you came from — the
+// list's own hole segment and the current filter — so opening a conversation
+// beside the list never swaps it for the row's pigeonhole queue.
+describe('toQueueRowView with the list address (D-1)', () => {
+  it('builds the address from the list the row sits in, not the row hole', () => {
+    const row = toQueueRowView(baseRow, { name: 'Billing', nameKey: 'billing' }, NOW, {
+      listKey: 'all',
+      filter: 'needs-you',
+    });
+    expect(row.href).toBe('/inbox/all/cnv-1?filter=needs-you');
+  });
+
+  it('keeps the pigeonhole list when the row sits in one, same filter', () => {
+    const row = toQueueRowView(baseRow, { name: 'Billing', nameKey: 'billing' }, NOW, {
+      listKey: 'billing',
+      filter: 'snoozed',
+    });
+    expect(row.href).toBe('/inbox/billing/cnv-1?filter=snoozed');
+  });
+
+  it('carries no filter query on the All filter', () => {
+    const row = toQueueRowView(baseRow, { name: 'Billing', nameKey: 'billing' }, NOW, {
+      listKey: 'all',
+      filter: 'all',
+    });
+    expect(row.href).toBe('/inbox/all/cnv-1');
+  });
+
+  it('falls back to the row hole address without a list address', () => {
+    const row = toQueueRowView(baseRow, { name: 'Billing', nameKey: 'billing' }, NOW);
+    expect(row.href).toBe('/inbox/billing/cnv-1');
+  });
+});
+
 describe('toThreadMessageViews holding reply (#inbox-done-reopen)', () => {
   const detail = {
     customer: { name: 'Agnes Bellweather' },

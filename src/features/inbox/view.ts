@@ -45,7 +45,17 @@ export function toQueueRowView(
   row: ConversationRow,
   hole: { name: string; nameKey: string },
   now: Date,
+  // D-1 (Dec 9 sweep): a row's address keeps the list you came from — the
+  // list's own hole segment ('all' or the pigeonhole's nameKey) and the
+  // current filter — so opening a conversation never swaps the list or the
+  // heading. Omitted, the row falls back to its own hole's address (the
+  // pre-D-1 spelling, kept for any caller that renders rows standalone).
+  address?: { listKey: string; filter?: string },
 ): QueueRowView {
+  const rowHref = address
+    ? `/inbox/${address.listKey}/${row.id}` +
+      (address.filter && address.filter !== 'all' ? `?filter=${address.filter}` : '')
+    : `/inbox/${hole.nameKey}/${row.id}`;
   const time = formatRowTime(row.at, now);
   const snoozedUntil =
     row.snoozedUntil !== null && row.snoozedUntil.getTime() > now.getTime()
@@ -60,7 +70,7 @@ export function toQueueRowView(
   // renders next to the status chip on the row.
   return {
     id: row.id,
-    href: `/inbox/${hole.nameKey}/${row.id}`,
+    href: rowHref,
     name: row.customerName,
     markerKind: markerForHole(hole.nameKey),
     markerTitle: hole.name,
