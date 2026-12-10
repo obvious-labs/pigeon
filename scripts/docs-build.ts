@@ -11,6 +11,7 @@
  * BUILD-NOTES.md, docs/decisions/ and bug or audit reports are internal and
  * stay off the site by not being listed (never a blocklist).
  */
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -216,7 +217,11 @@ function parseBlocks(markdown: string, fileDir: string): ParsedBlock[] {
       para.push(lines[i]!);
       i += 1;
     }
-    blocks.push({ kind: 'paragraph', spans: parseInlineSpans(para.join(' '), fileDir) });
+    // An HTML comment is an internal note (TODO(open-source)…), never
+    // public copy: comment-only paragraphs stay off the site.
+    const joined = para.join(' ').trim();
+    if (joined.startsWith('<!--') && joined.endsWith('-->')) continue;
+    blocks.push({ kind: 'paragraph', spans: parseInlineSpans(joined, fileDir) });
   }
   return blocks;
 }
@@ -330,6 +335,39 @@ function allowlistToPaths(): { entry: string; slug: string[] }[] {
   }));
 }
 
+/**
+ * A rendered page's list items may link a /docs path that is not a rendered
+ * page (the README's reference list does). Such an item is repointed at the
+ * file on GitHub when the file exists, and dropped when it does not — a
+ * dead link either way otherwise. Mid-prose links stay as parsed; the
+ * generator only touches items that lead with the link.
+ */
+function repointUnrenderedLinks(docs: RenderedDoc[]): void {
+  const rendered = new Set(docs.map((d) => d.slug.join('/')));
+  for (const doc of docs) {
+    for (const block of doc.blocks) {
+      if (block.kind !== 'list') continue;
+      block.items = block.items.filter((spans) => {
+        const link = spans[0];
+        if (link === undefined || link.kind !== 'link' || !link.href.startsWith('/docs/')) {
+          return true;
+        }
+        const slugPath = link.href.replace(/^\/docs\//, '');
+        if (slugPath === '' || rendered.has(slugPath)) return true;
+        return existsSync(path.join(docsDir, `${slugPath}.md`));
+      });
+      for (const spans of block.items) {
+        const link = spans[0];
+        if (link === undefined || link.kind !== 'link' || !link.href.startsWith('/docs/')) continue;
+        const slugPath = link.href.replace(/^\/docs\//, '');
+        if (slugPath !== '' && !rendered.has(slugPath)) {
+          link.href = `${GITHUB_URL}/blob/main/docs/${slugPath}.md`;
+        }
+      }
+    }
+  }
+}
+
 async function main() {
   const readme = await readFile(path.join(docsDir, 'README.md'), 'utf8');
   const sidebar = parseReadmeSidebar(readme);
@@ -354,10 +392,18 @@ async function main() {
     doc.title = extractTitle(doc.blocks);
   }
 
-  // A README entry whose file is missing from disk (or not allowlisted) must
-  // not render as a broken sidebar link: it becomes a GitHub link. GitHub
-  // entries (no slug) keep their classification.
+  // A README entry whose target is not a rendered page must not link a
+  // site 404. When the file exists on disk (unallowlisted, like
+  // product/acceptance-criteria.md) the entry reads on GitHub instead;
+  // when the file is gone (BUILD-NOTES.md was removed in #246) the entry
+  // is dropped — a GitHub blob link would be dead too. GitHub entries
+  // (no slug) keep their classification.
   for (const section of sidebar) {
+    section.entries = section.entries.filter((entry) => {
+      if (entry.slug.length === 0) return true;
+      if (docs.some((d) => d.slug.join('/') === entry.slug.join('/'))) return true;
+      return existsSync(path.join(docsDir, `${entry.slug.join('/')}.md`));
+    });
     for (const entry of section.entries) {
       if (entry.slug.length > 0 && !docs.some((d) => d.slug.join('/') === entry.slug.join('/'))) {
         entry.onSite = false;
@@ -365,6 +411,7 @@ async function main() {
       }
     }
   }
+  repointUnrenderedLinks(docs);
   const renderedButUnlisted = docs.filter(
     (d) => d.slug.length > 0 && !onSiteSlugs.has(d.slug.join('/')),
   );

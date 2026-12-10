@@ -302,3 +302,28 @@ export function getEnv(): Env {
   cached ??= parseEnv({ ...process.env });
   return cached;
 }
+
+/**
+ * Whether the GitHub repository is publicly visible. The repository is
+ * private until the open-source launch, and every GitHub link on the public
+ * site is gated on this flag so the site never links a 404 a visitor cannot
+ * open. Launch day is a config flip: set NEXT_PUBLIC_REPO_IS_PUBLIC=1 in
+ * the Vercel project environment and redeploy — no edit. NEXT_PUBLIC_ so
+ * the value inlines into client bundles (the site header is a client
+ * component); a function so tests can flip it per render.
+ */
+export function repoIsPublic(): boolean {
+  return process.env.NEXT_PUBLIC_REPO_IS_PUBLIC === '1';
+}
+
+/**
+ * Test hook for the launch flag: tests may not touch process.env (lint),
+ * so they flip the flag through env.ts, its only reader.
+ */
+export function setRepoIsPublicForTests(value: '1' | undefined): void {
+  if (value === undefined) {
+    delete process.env.NEXT_PUBLIC_REPO_IS_PUBLIC;
+  } else {
+    process.env.NEXT_PUBLIC_REPO_IS_PUBLIC = value;
+  }
+}

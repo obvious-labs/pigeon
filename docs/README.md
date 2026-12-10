@@ -16,7 +16,7 @@
 
 ## Reference
 
-- [Acceptance criteria](../acceptance-criteria.md): what v1 promises, by
+- [Acceptance criteria](product/acceptance-criteria.md): what v1 promises, by
   persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the
   code and the decision records.
 - [Decision records](decisions/): why the stack and key behaviors are the way

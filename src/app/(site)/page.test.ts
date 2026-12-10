@@ -5,6 +5,7 @@
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setRepoIsPublicForTests } from '@/env';
 
 // connection() throws outside a request scope; the home page only reads
 // the session cookie's presence, and the session module drags in
@@ -60,7 +61,6 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
 
   it('replaces the team section with the open-source section', () => {
     expect(html).toContain('id="open-source"');
-    expect(html).toContain('View on GitHub');
     expect(html).not.toContain('Five people in Brooklyn');
   });
 
@@ -87,6 +87,27 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
       'href="https://obvious.ai/autonomous-faq"',
     ]) {
       expect(banner).toContain(href);
+    }
+  });
+
+  it('gates every repository link except the banner (gated until launch)', async () => {
+    // The repo is private: the hero-side "Build a connector" link and the
+    // "View on GitHub" button may not 404 for a signed-out visitor. The
+    // banner's repository link stays linked by build-owner decision
+    // (SiteAnnouncement.tsx, #266), so the banner is sliced out here.
+    expect(html).not.toContain('View on GitHub');
+    expect(html).not.toContain('Build a connector');
+    const withoutBanner =
+      html.slice(0, html.indexOf('class="site-announce"')) +
+      html.slice(html.indexOf('class="site-hero"'));
+    expect(withoutBanner).not.toContain('github.com');
+    setRepoIsPublicForTests('1');
+    try {
+      const publicHtml = await renderHomePage();
+      expect(publicHtml).toContain('View on GitHub');
+      expect(publicHtml).toContain('Build a connector');
+    } finally {
+      setRepoIsPublicForTests(undefined);
     }
   });
 });

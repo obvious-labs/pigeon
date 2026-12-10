@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { SiteFooter } from './SiteFooter';
 import { getDb } from '@/db';
+import { setRepoIsPublicForTests } from '@/env';
 
 // connection() throws outside a request scope; the footer's dynamic opt-in
 // is Next's business, not what these tests prove.
@@ -94,5 +95,25 @@ describe('the giant wordmark', () => {
   // Privacy/Terms clicks. Verified in a real browser on the PR preview.
   it('never captures input (pointer-events: none)', () => {
     expect(wordmarkRule()).toContain('pointer-events: none');
+  });
+});
+
+describe('SiteFooter GitHub link', () => {
+  afterEach(() => {
+    setRepoIsPublicForTests(undefined);
+  });
+
+  it('renders in both variants only while the repository is public', async () => {
+    stubDb(() => Promise.resolve([{ '1': 1 }]));
+    // Private until launch: no GitHub link may 404 for a signed-out visitor.
+    for (const variant of ['home', 'doc'] as const) {
+      const privateHtml = await renderFooter({ variant });
+      expect(privateHtml).not.toContain('https://github.com/obvious-labs/pigeon');
+    }
+    setRepoIsPublicForTests('1');
+    for (const variant of ['home', 'doc'] as const) {
+      const publicHtml = await renderFooter({ variant });
+      expect(publicHtml).toContain('https://github.com/obvious-labs/pigeon');
+    }
   });
 });

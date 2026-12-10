@@ -100,8 +100,11 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
     "entries": [
       {
         "title": "Acceptance criteria",
-        "slug": [],
-        "href": "https://github.com/obvious-labs/pigeon/blob/main/acceptance-criteria.md",
+        "slug": [
+          "product",
+          "acceptance-criteria"
+        ],
+        "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/product/acceptance-criteria.md",
         "onSite": false,
         "summary": "what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code and the decision records."
       },
@@ -262,7 +265,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "link",
-              "href": "https://github.com/obvious-labs/pigeon/blob/main/acceptance-criteria.md",
+              "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/product/acceptance-criteria.md",
               "text": "Acceptance criteria"
             },
             {
@@ -341,7 +344,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "link",
-              "href": "/docs/build-lessons",
+              "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/build-lessons.md",
               "text": "Build lessons"
             },
             {
@@ -380,31 +383,6 @@ export const DOCS_PAGES: DocsPage[] = [
           {
             "kind": "text",
             "text": "This guide takes you from a fresh clone to a running Pigeon, signed in to a demo workspace full of conversations. You won't need an account with any provider: locally, every third party (Gmail, Slack, Stripe, Notion, GitHub, email, and the AI model) runs as a scripted double."
-          }
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "<!-- TODO(open-source): replace the manual database step with "
-          },
-          {
-            "kind": "code",
-            "text": "pnpm dev:up"
-          },
-          {
-            "kind": "text",
-            "text": " (a Neon development branch plus "
-          },
-          {
-            "kind": "code",
-            "text": "vercel env pull"
-          },
-          {
-            "kind": "text",
-            "text": ") once it exists. -->"
           }
         ]
       },
@@ -1593,7 +1571,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "   Each verifies its signature or key, then files the message into a    conversation in one transaction ("
+            "text": "Each verifies its signature or key, then files the message into a    conversation in one transaction ("
           },
           {
             "kind": "code",
@@ -2348,15 +2326,6 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "<!-- TODO(open-source): scripts/vercel/expected-settings.ts and the doctor are written for the maintainers' project. Check they work for a fork, or mark them maintainers-only. -->"
-          }
-        ]
-      },
-      {
         "kind": "heading",
         "level": 3,
         "text": "Environment variables",
@@ -2462,15 +2431,6 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "<!-- TODO(open-source): feedback delivery files GitHub issues on a hard-coded repo (FEEDBACK_ISSUE_REPO in src/integrations/feedback-delivery/message.ts). Make the target repo a variable, document it here, and default it to off. -->"
-          }
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
             "text": "Credential guards.",
             "bold": true
           },
@@ -2553,15 +2513,6 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "<!-- TODO(open-source): finish scripts/stripe/setup-webhook.ts (AGENTS.md principle 8 says webhook plumbing is repo code, never a dashboard click). -->"
-          }
-        ]
-      },
-      {
         "kind": "heading",
         "level": 2,
         "text": "Upgrading",
@@ -2573,15 +2524,6 @@ export const DOCS_PAGES: DocsPage[] = [
           {
             "kind": "text",
             "text": "Pull the new version and deploy. Migrations run before the new code, and every schema change is expand-then-contract, so the running version keeps working while the migration applies. Read the release notes for anything marked as a manual step."
-          }
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "<!-- TODO(open-source): there are no tagged releases or release notes yet. Decide on a versioning scheme before promising upgrade paths. -->"
           }
         ]
       },
