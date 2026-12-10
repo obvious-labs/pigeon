@@ -45,6 +45,13 @@ interface AmiRuleView {
 }
 
 export interface AmiScreenProps {
+  /**
+   * The workspace's display zone (TZ-1, the inbox pages' viewer-header
+   * plumbing): every clock the screen draws — the log rows' times arrive
+   * pre-mapped in it, and the header's on-duty and paused-at clocks read
+   * it here — renders in it, never the server's runtime zone.
+   */
+  timeZone: string;
   paused: boolean;
   /** The person the paused header names (W-43); Ami's own pause never shows. */
   pausedBy: string;
@@ -89,6 +96,7 @@ function connectorName(kind: string): string {
  * log records each change (W-42).
  */
 export function AmiScreen({
+  timeZone,
   paused,
   pausedBy,
   pausedAt,
@@ -116,13 +124,13 @@ export function AmiScreen({
             {paused ? (
               <span className="ami-head-sub">
                 Paused by {pausedBy}
-                {pausedAt ? ` at ${activityClock(pausedAt)}` : ''}. Messages are still sorted, and
-                nothing is drafted or sent.
+                {pausedAt ? ` at ${activityClock(pausedAt, timeZone)}` : ''}. Messages are still
+                sorted, and nothing is drafted or sent.
               </span>
             ) : (
               <span className="ami-head-sub">
                 {onDutySince
-                  ? onDutyLine(onDutySince, new Date())
+                  ? onDutyLine(onDutySince, new Date(), timeZone)
                   : 'Your agent. On duty now, and not complaining.'}
               </span>
             )}
