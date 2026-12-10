@@ -8,7 +8,7 @@ import {
   type ActionResult,
 } from '@/core/shared/action-result';
 import { retryMissedReturnFlightNotes } from '@/core/flocks/service';
-import { flockLiveConnectors } from '@/core/flocks/connectors';
+import { flockLiveConnectors, gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import { z } from 'zod';
 
 /**
@@ -21,7 +21,10 @@ export async function retryMissedNotesAction(
 ): Promise<ActionResult<{ sent: number; failed: number }>> {
   if (!z.string().min(1).safeParse(flockId).success) return actionInputFail();
   const { db, organizationId } = await requireWorkspaceContext();
-  const result = await retryMissedReturnFlightNotes(db, flockLiveConnectors().delivery, {
+  const result = await retryMissedReturnFlightNotes(db, async (_db, organizationId) => ({
+    gmail: await gmailConnectorForWorkspace(db, organizationId),
+    ...flockLiveConnectors().delivery,
+  }), {
     organizationId,
     flockId,
   });

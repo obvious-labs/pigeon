@@ -135,11 +135,16 @@ export function createGmailDouble(config: GmailDoubleConfig = {}): GmailDouble {
       // A real Gmail send needs the recipient; its absence is a caller bug
       // worth refusing loudly in tests too (W-39).
       if (!request.to) return { ok: false, reason: 'Gmail send needs a recipient.' };
-      const thread = inbox.find((email) => email.threadId === request.threadId);
-      if (!thread) return { ok: false, reason: `Gmail has no thread ${request.threadId}.` };
+      // A threadless send is legitimate (E-1, E-2): a note to a person with
+      // no Gmail thread on file goes out as a new message from the same
+      // mailbox. A threadId that names no known inbox thread is still a
+      // caller bug — a reply must reply.
+      if (request.threadId && !inbox.some((email) => email.threadId === request.threadId)) {
+        return { ok: false, reason: `Gmail has no thread ${request.threadId}.` };
+      }
       const sentAt = new Date().toISOString();
       outbox.push({
-        threadId: request.threadId,
+        threadId: request.threadId ?? '',
         to: request.to,
         subject: request.subject,
         text: request.text,

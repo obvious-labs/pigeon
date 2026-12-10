@@ -50,6 +50,8 @@ import { createAmiModel } from '@/integrations/ami';
 import type { AmiModel } from '@/integrations/ami/types';
 import { createEmailConnector } from '@/integrations/email';
 import type { EmailConnector } from '@/integrations/email/types';
+import { gmailConnectorForWorkspace } from '@/core/flocks/connectors';
+import type { GmailConnector } from '@/integrations/gmail/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { and, eq } from 'drizzle-orm';
 
@@ -724,10 +726,25 @@ function realEmail(email: string | null): string | null {
 }
 
 /**
+ * The connectors the chat fallback may send through (E-2). Both optional:
+ * an omitted Gmail is built per workspace at call time; an omitted email
+ * adapter is built from the environment.
+ */
+export interface VisitorFallbackConnectors {
+  gmail?: GmailConnector;
+  email?: EmailConnector;
+}
+
+/**
  * C-9's fallback: the visitor closed the page after leaving an address, and
- * a person's reply went unseen. The reply goes out as the ChatReplyEmail
- * from the person at the workspace, at the workspace's support address
- * (Q-10), with the visitor's own words quoted.
+ * a person's reply went unseen. The reply goes out from the workspace's own
+ * support address (Q-10, E-2): through the workspace's Gmail connector when
+ * one is connected — the same seam Ami's sends use, the rendered reply as
+ * plain text — and through the email adapter (Resend) from the workspace's
+ * real stored support address only when no Gmail exists. A made-up
+ * `support@<slug>.example` is never used. With neither channel the
+ * fallback refuses honestly: nothing is sent and no sent marker is
+ * written, so a later call can try again.
  *
  * A-17: idempotent under a race, not just in sequence. Pagehide can fire
  * twice, and two calls that merely checked-then-recorded could both pass
@@ -739,7 +756,7 @@ function realEmail(email: string | null): string | null {
  */
 export async function emailFallbackIfClosed(
   db: AnyDb,
-  email: EmailConnector = defaultEmailConnector(),
+  connectors: VisitorFallbackConnectors = {},
   input: { organizationId: string; conversationId: string; visitorToken: string },
 ): Promise<{ sent: boolean }> {
   return db.transaction(async (tx) => {
@@ -780,12 +797,13 @@ export async function emailFallbackIfClosed(
       getOrganization(tx, input.organizationId),
       personReply.sentByUserId
         ? getMemberName(tx, input.organizationId, personReply.sentByUserId)
-        : Promise.resolve({ name: 'The team', title: null }),
+        : Promise.resolve({ name: 'The team', title: null, workspaceName: 'Pigeon' }),
       Promise.resolve(rows.findLast((row) => row.direction === 'incoming')),
     ]);
     if (!org) {
       return { sent: false };
     }
+    const gmail = connectors.gmail ?? (await gmailConnectorForWorkspace(tx, input.organizationId));
     const rendered = await renderEmail(
       ChatReplyEmail({
         firstName: (customerRow?.name ?? 'there').split(' ')[0] ?? 'there',
@@ -803,13 +821,35 @@ export async function emailFallbackIfClosed(
         },
       }),
     );
-    await email.send({
-      from: `${sender.name} at ${org.name} <support@${slug(org.name)}.example>`,
-      to: address,
-      subject: `Your chat with ${org.name}`,
-      html: rendered.html,
-      text: rendered.text,
-    });
+    if (gmail) {
+      // The workspace's own mailbox: the reply leaves it as plain text —
+      // the same shape ami/send.ts sends drafts with.
+      const result = await gmail.sendReply({
+        to: address,
+        subject: `Your chat with ${org.name}`,
+        text: rendered.text,
+      });
+      if (!result.ok) {
+        // Gmail refused: nothing is sent and no marker is written, so the
+        // next pagehide (or a retry) can try again honestly.
+        return { sent: false };
+      }
+    } else {
+      // No Gmail: the email adapter (Resend) sends from the workspace's
+      // real stored support address — never a made-up one. No address
+      // stored, no channel: the honest refusal.
+      const email = connectors.email ?? defaultEmailConnector();
+      if (!email || !org.supportAddress) {
+        return { sent: false };
+      }
+      await email.send({
+        from: `${sender.name} at ${org.name} <${org.supportAddress}>`,
+        to: address,
+        subject: `Your chat with ${org.name}`,
+        html: rendered.html,
+        text: rendered.text,
+      });
+    }
     // The sent marker commits with the send inside the lock: the racing
     // second call cannot read the pre-marker state, so it never re-sends.
     await recordActivity(tx, {
@@ -835,9 +875,4 @@ async function getMemberName(
   }
   const memberRow = await getMemberByUser(db, organizationId, userId);
   return { name: userRow.name, title: memberRow?.jobTitle ?? null, workspaceName: 'Pigeon' };
-}
-
-/** Lowercase letters only: the support address host from the workspace name. */
-function slug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z]+/g, '') || 'workspace';
 }

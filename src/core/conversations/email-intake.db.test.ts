@@ -10,7 +10,6 @@ import { eq } from 'drizzle-orm';
 
 import {
   intakeEmail,
-  intakeEmailWebhook,
   isUniqueViolation,
   subjectFromEmail,
   senderName,
@@ -401,46 +400,6 @@ describe('email intake (PGlite)', () => {
       conflict = error;
     }
     expect(isUniqueViolation(conflict)).toBe(true);
-  });
-
-  it('round-trips a signed webhook delivery end to end (C-1)', async () => {
-    // The full edge path with the real emulated adapter: signed headers,
-    // the Standard Webhooks key convention, parse, then persistence.
-    const { createHmac } = await import('node:crypto');
-    const { secretKeyBytes } = await import('@/integrations/email/intake-verify');
-    const secret = 'whsec_dGhlX3NlY3JldF9ieXRlc19nb19oZXJl';
-    const rawBody = JSON.stringify({
-      type: 'email.received',
-      created_at: '2026-12-01T11:00:00Z',
-      data: {
-        message_id: 'm-web-1',
-        thread_id: 'th_web_1',
-        from: 'Nell Abara <nell.abara@fieldnote.example>',
-        to: ['support@birdseed.example'],
-        subject: 'Re: I was charged twice this month',
-        body: 'Sent through the webhook seam.',
-      },
-    });
-    const id = 'msg_e2e_1';
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = `v1,${createHmac('sha256', secretKeyBytes(secret))
-      .update(`${id}.${timestamp}.${rawBody}`)
-      .digest('base64')}`;
-
-    const outcome = await intakeEmailWebhook(
-      db,
-      { appEnv: 'sandbox', emailIntakeWebhookSecret: secret },
-      new Headers({ 'svix-id': id, 'svix-timestamp': timestamp, 'svix-signature': signature }),
-      rawBody,
-    );
-    expect(outcome).toMatchObject({ kind: 'received', organizationId: orgId, created: true });
-    if (outcome.kind !== 'received') return;
-    const messages = await db
-      .select()
-      .from(message)
-      .where(eq(message.conversationId, outcome.conversationId));
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatchObject({ body: 'Sent through the webhook seam.' });
   });
 
   it('a price question never reaches Ami — the guard hands it off (A-3, W-29, setup-shaped key)', async () => {

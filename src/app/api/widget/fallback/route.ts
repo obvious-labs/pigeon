@@ -20,7 +20,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const outcome = await emailFallbackIfClosed(getDb(), undefined, {
+    const outcome = await emailFallbackIfClosed(getDb(), {}, {
       organizationId: auth.organizationId,
       conversationId: body.conversationId,
       visitorToken: body.visitorToken,

@@ -31,6 +31,7 @@ import {
 import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createEmailDouble } from '@/emulated/email-double';
+import { createGmailDouble } from '@/emulated/gmail-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
@@ -71,7 +72,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     await truncateAll(db);
     const orgRows = await db
       .insert(organization)
-      .values(buildOrganization({ name: 'Bird Seed' }))
+      .values(buildOrganization({ name: 'Bird Seed', supportAddress: 'support@birdseed.example' }))
       .returning();
     orgId = must(orgRows[0], 'organization').id;
 
@@ -603,7 +604,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
 
     // No send before a person has replied.
     const emailDouble = createEmailDouble();
-    const quiet = await emailFallbackIfClosed(db, emailDouble, {
+    const quiet = await emailFallbackIfClosed(db, { email: emailDouble }, {
       organizationId: orgId,
       conversationId: state.conversationId,
       visitorToken: 'visitor-token-1',
@@ -628,7 +629,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       sentByUserId: wrenId,
     });
 
-    const sent = await emailFallbackIfClosed(db, emailDouble, {
+    const sent = await emailFallbackIfClosed(db, { email: emailDouble }, {
       organizationId: orgId,
       conversationId: state.conversationId,
       visitorToken: 'visitor-token-1',
@@ -641,13 +642,65 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(sent_email.text).toContain('Fixed in the latest release');
 
     // pagehide can fire twice; the activity log holds the send.
-    const again = await emailFallbackIfClosed(db, emailDouble, {
+    const again = await emailFallbackIfClosed(db, { email: emailDouble }, {
       organizationId: orgId,
       conversationId: state.conversationId,
       visitorToken: 'visitor-token-1',
     });
     expect(again.sent).toBe(false);
     expect(emailDouble.outbox).toHaveLength(1);
+  });
+
+  it('sends the fallback through the workspace Gmail when connected, never through Resend (E-2)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'needs-a-human', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-gmail',
+      text: 'Our export keeps failing',
+    });
+    await attachVisitorEmail(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-gmail',
+      email: 'nell@fieldnote.example',
+    });
+    await moveConversationState(db, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      pigeonholeId: needsHumanId,
+      status: 'needs_you',
+    });
+    await addMessage(db, {
+      id: randomUUID(),
+      conversationId: state.conversationId,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'chat',
+      body: 'Fixed in the latest release — try exporting again.',
+      sentByType: 'user',
+      sentByUserId: wrenId,
+    });
+
+    // A connected Gmail mailbox and a Resend adapter both on offer: the
+    // reply must leave the workspace's own mailbox, and the adapter must
+    // never be reached — this chat conversation has no Gmail thread, so
+    // the send is threadless.
+    const gmail = createGmailDouble({ supportAddress: 'support@birdseed.example' });
+    const emailDouble = createEmailDouble();
+    const result = await emailFallbackIfClosed(db, { gmail, email: emailDouble }, {
+      organizationId: orgId,
+      conversationId: state.conversationId,
+      visitorToken: 'visitor-token-gmail',
+    });
+
+    expect(result.sent).toBe(true);
+    expect(emailDouble.outbox).toHaveLength(0);
+    expect(gmail.outbox).toHaveLength(1);
+    const sent = must(gmail.outbox[0], 'sent Gmail reply');
+    expect(sent.to).toBe('nell@fieldnote.example');
+    expect(sent.subject).toBe('Your chat with Bird Seed');
+    expect(sent.text).toContain('Fixed in the latest release');
+    expect(sent.threadId).toBe('');
   });
 
   it('two racing pagehide calls send the fallback once, not twice (A-17)', async () => {
@@ -685,12 +738,12 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     // them, and the loser reads the sent marker and stands down.
     const emailDouble = createEmailDouble();
     const [first, second] = await Promise.all([
-      emailFallbackIfClosed(db, emailDouble, {
+      emailFallbackIfClosed(db, { email: emailDouble }, {
         organizationId: orgId,
         conversationId: state.conversationId,
         visitorToken: 'visitor-token-race',
       }),
-      emailFallbackIfClosed(db, emailDouble, {
+      emailFallbackIfClosed(db, { email: emailDouble }, {
         organizationId: orgId,
         conversationId: state.conversationId,
         visitorToken: 'visitor-token-race',
@@ -719,7 +772,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       sentByUserId: wrenId,
     });
     const emailDouble = createEmailDouble();
-    const result = await emailFallbackIfClosed(db, emailDouble, {
+    const result = await emailFallbackIfClosed(db, { email: emailDouble }, {
       organizationId: orgId,
       conversationId: state.conversationId,
       visitorToken: 'visitor-token-1',
