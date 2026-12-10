@@ -1051,6 +1051,93 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
       expect(members).toHaveLength(0);
     });
 
+    it('refuses to make a flock from a hunch that sampled only starter taps (todo_raGWGBlU)', async () => {
+      // The live defect's shape: a hunch raised before the clustering
+      // excluded taps, whose sample is five chat visitors who each tapped
+      // the starter and wrote nothing. raiseHunch is the direct seam,
+      // so the test builds that hunch through it and asks for the flock.
+      const tapConversationIds: string[] = [];
+      for (let n = 11; n <= 15; n += 1) {
+        tapConversationIds.push(await seedStarterTap(n));
+      }
+      const raised = await raiseHunch(t.db, {
+        organizationId: tapOrgId,
+        messageTexts: tapConversationIds.map(() => TAPPED_STARTER),
+        distinctCustomers: 5,
+        conversationIds: tapConversationIds,
+      });
+      expect(raised.raised).toBe(true);
+
+      const made = await makeFlockFromHunch(t.db, {
+        organizationId: tapOrgId,
+        hunchId: raised.hunchId!,
+      });
+      expect(made.ok).toBe(false);
+      if (!made.ok) {
+        expect(made.reason).toBe('starter_taps_only');
+      }
+      // Nothing was built: no flock row, no members, and the hunch is
+      // still open, untouched by the refused action.
+      const openAfter = await listOpenHunches(t.db, tapOrgId);
+      const hunchAfter = openAfter.find((hunch) => hunch.id === raised.hunchId);
+      expect(hunchAfter).toBeTruthy();
+      expect(hunchAfter!.flockId).toBeNull();
+    });
+
+    it("builds a mixed hunch's flock from the written evidence alone (todo_raGWGBlU)", async () => {
+      // What the code can distinguish is per conversation: a
+      // conversation holds the flock only if something written (not a
+      // tapped starter) was said in it. Two written reports and two
+      // tap-only chats raise nothing, but the hunch raised directly from
+      // all four must keep the written two and drop the taps.
+      const writtenOrg = await t.db.insert(organization).values(buildOrganization()).returning();
+      const writtenOrgId = writtenOrg[0]!.id;
+      const writtenHole = await t.db
+        .insert(pigeonhole)
+        .values(buildPigeonhole({ organizationId: writtenOrgId }))
+        .returning();
+      const writtenConversationIds: string[] = [];
+      for (const name of ['Ada Lin', 'Marco Diaz', 'Selin Aksoy']) {
+        writtenConversationIds.push(
+          await seedConversation(t, {
+            organizationId: writtenOrgId,
+            pigeonholeId: writtenHole[0]!.id,
+            customerName: name,
+            customerEmail: `${name.split(' ')[0]!.toLowerCase()}-written@walkthrough.example`,
+            channel: 'gmail',
+            body: 'I have a question about billing',
+          }),
+        );
+      }
+      for (let n = 16; n <= 17; n += 1) {
+        writtenConversationIds.push(await seedStarterTap(n));
+      }
+      const raised = await raiseHunch(t.db, {
+        organizationId: writtenOrgId,
+        messageTexts: writtenConversationIds.map(() => TAPPED_STARTER),
+        distinctCustomers: 3,
+        conversationIds: writtenConversationIds,
+      });
+      expect(raised.raised).toBe(true);
+
+      const made = await makeFlockFromHunch(t.db, {
+        organizationId: writtenOrgId,
+        hunchId: raised.hunchId!,
+      });
+      expect(made.ok).toBe(true);
+      if (made.ok) {
+        // Three people, all from written conversations; the tap-only
+        // visitors were never asked to join.
+        expect(made.people).toBe(3);
+        const flockMembers = await listFlockMembers(t.db, writtenOrgId, made.flockId);
+        expect(flockMembers.map((member) => member.customerName).sort()).toEqual([
+          'Ada Lin',
+          'Marco Diaz',
+          'Selin Aksoy',
+        ]);
+      }
+    });
+
     it('counts only the written messages when taps and real reports mix', async () => {
       const mixedOrg = await t.db.insert(organization).values(buildOrganization()).returning();
       const mixedOrgId = mixedOrg[0]!.id;
