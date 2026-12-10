@@ -61,12 +61,8 @@ import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
 import type { amiDraft, pigeonhole } from '@/db/schema';
-import {
-  conversationText,
-  gatherFacts,
-  PIGEON_DOCS_SOURCE,
-  PIGEON_DOCS_URL,
-} from '@/core/ami/answer';
+import { gatherFacts, PIGEON_DOCS_SOURCE, PIGEON_DOCS_URL } from '@/core/ami/answer';
+import { latestOpenCustomerMessage, transcriptFromRows } from '@/core/shared/thread';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from '@/core/ami/autonomy';
 import type { LookupProvider } from '@/integrations/ami/types';
 import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
@@ -509,13 +505,12 @@ async function replyWithinLeash(
   // included, W-7) and whatever the connected tools return — before
   // drafting. The production bug handed a How-to off without ever
   // attempting it: the chat path drafted from the visitor's last sentence
-  // with empty context.
-  const transcript = await conversationText(
-    db,
-    input.organizationId,
-    input.conversation.id,
-    input.conversation.subject,
-  );
+  // with empty context. AMI-2 (PR #285 retest): the draft grounds on the
+  // full thread but answers only the visitor's latest unanswered message,
+  // so a question already answered later in the thread stays answered.
+  const messageRows = await listMessages(db, input.organizationId, input.conversation.id);
+  const transcript = transcriptFromRows(input.conversation.subject, messageRows);
+  const openQuestion = latestOpenCustomerMessage(messageRows);
   const facts = await gatherFacts(ami, input.conversation.id, transcript);
   // A model that fails the draft holds with the standing line, never a 503
   // (the A-8 shape, extended to the draft call): the visitor still gets an
@@ -530,6 +525,7 @@ async function replyWithinLeash(
         summary: fact.text,
       })),
       houseRules: rules.map((rule) => rule.text),
+      ...(openQuestion ? { openQuestion: openQuestion.body } : {}),
     });
   } catch (error) {
     console.warn(`visitor chat: model draft failed for ${input.conversation.id}`, error);

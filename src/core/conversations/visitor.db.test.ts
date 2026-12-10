@@ -868,6 +868,26 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(amiLineCountOf(followUp)).toBe(amiLinesBefore);
   });
 
+  it('grounds the follow-up draft on the newest open question, not the answered one (retest defect 2, AMI-2)', async () => {
+    // The retest's thread shape on the chat edge: the visitor asked about
+    // snoozing, Ami answered (Send autonomy), and the visitor asked
+    // something new. The next draft grounds on the full thread (W-7) but
+    // its assignment is only the visitor's newest unanswered message.
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-open-q',
+      text: 'Can I snooze a conversation?',
+    });
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-open-q',
+      text: 'Got it. How do I rename a pigeonhole?',
+    });
+    expect(ami.lastDraftText()).toContain('Customer: Can I snooze a conversation?');
+    expect(ami.lastOpenQuestion()).toBe('Got it. How do I rename a pigeonhole?');
+  });
+
   it('does not draft for an empty handoff and says so in the row (retest defects 7, 8)', async () => {
     const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
     const handed = await handVisitorToPerson(db, {
