@@ -4,10 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { AccountTrigger } from '@design/components/AccountTrigger';
 import { AmiStatus } from '@design/components/AmiStatus';
 import { Brand } from '@design/components/Brand';
-import { MenuPopover, MenuItem, MenuLabel, MenuSublabel } from '@design/components/Menu';
+import { MenuPopover } from '@design/components/Menu';
 import { SideFind } from '@design/components/SideFind';
 import { SideItem } from '@design/components/SideItem';
 import { DEMO_PERSON, type ShellPerson } from './account';
+import { AccountMenuBody } from './account-menu';
 import {
   AMI_READY_DETAIL,
   AMI_READY_TITLE,
@@ -184,10 +185,12 @@ export function Sidebar({
             />
           )}
         >
-          <AccountMenu
+          <AccountMenuBody
             person={me}
-            onSignOut={onSignOut}
-            onRename={onRenameWorkspace ? () => setRenaming(true) : undefined}
+            actions={{
+              onSignOut,
+              onRename: onRenameWorkspace ? () => setRenaming(true) : undefined,
+            }}
           />
         </MenuPopover>
       </div>
@@ -199,37 +202,5 @@ export function Sidebar({
         />
       ) : null}
     </aside>
-  );
-}
-
-/**
- * The account menu's items and words exactly as the prototypes draw them
- * (team.html, answer.html): the person's name over their workspace, then
- * Team, Billing, Replay setup, Rename workspace, Sign out. Open/close,
- * Escape, outside click, keyboard and focus return belong to the
- * MenuPopover around it.
- */
-function AccountMenu({
-  person,
-  onSignOut,
-  onRename,
-}: {
-  person: ShellPerson;
-  onSignOut: () => Promise<void>;
-  /** Opens the rename dialog; absent in previews without the action. */
-  onRename?: () => void;
-}) {
-  return (
-    <>
-      <MenuLabel>
-        {person.name}
-        <MenuSublabel>{person.workspace}</MenuSublabel>
-      </MenuLabel>
-      <MenuItem href="/team">Team</MenuItem>
-      <MenuItem href="/billing">Billing</MenuItem>
-      <MenuItem href="/onboarding?replay=1">Replay setup</MenuItem>
-      <MenuItem onClick={onRename}>Rename workspace</MenuItem>
-      <MenuItem onClick={onSignOut}>Sign out</MenuItem>
-    </>
   );
 }
