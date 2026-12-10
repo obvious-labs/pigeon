@@ -43,6 +43,9 @@ import { getOrCreateSubscription } from '@/data-access/billing';
 import { recordConversationStarted } from '@/core/billing/service';
 import { canAmiWork } from '@/core/billing/conversations';
 import type { PlanId } from '@/integrations/billing/types';
+// Ami's holding line (W-28) lives beside the header chip's words in copy.ts
+// (HR-1): the chip may promise only what this line promised.
+import { HOLDING_LINE } from './copy';
 import { listHouseRules } from '@/data-access/ami';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
@@ -106,13 +109,6 @@ function defaultEmailConnector(): EmailConnector {
 
 /** Refusal copy for every unauthorized widget start (C-10). */
 export const NOT_SET_UP_COPY = 'This chat is not set up';
-
-/** Ami's holding line when the hole's leash is not Send (W-28). The words
- *  are the conversation prototype's, word for word — the build owner
- *  reverted PR #205's "answer within one business day" to the prototype's
- *  open-ended "a person will follow up" (Dec 10). */
-const HOLDING_LINE_COPY =
-  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
 
 /** One chat message as the widget renders it, oldest first. */
 interface VisitorChatMessage {
@@ -433,7 +429,7 @@ async function fileHoldingReply(
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
-      body: HOLDING_LINE_COPY,
+      body: HOLDING_LINE,
       sentByType: 'ami',
       // AL-7: the row is Ami's voice but not an answer — the persisted
       // marker the queue row reads, so the list shows "Ami stepped back"
@@ -448,7 +444,7 @@ async function fileHoldingReply(
       theRule: 'Ami promised a person would follow up; a person owes the reply.',
       theFacts: input.conversation.subject ?? '',
       holdingReplySentAt: new Date(),
-      holdingReplyBody: HOLDING_LINE_COPY,
+      holdingReplyBody: HOLDING_LINE,
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,
