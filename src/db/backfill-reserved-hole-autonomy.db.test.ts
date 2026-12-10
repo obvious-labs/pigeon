@@ -170,7 +170,9 @@ describe('migration 0029: backfill reserved-hole autonomy', () => {
     await runMigration(db);
 
     const rows = await db.select().from(pigeonhole);
-    const byOrgAndKey = new Map(rows.map((row) => [`${row.organizationId}/${row.nameKey}`, row.autonomy]));
+    const byOrgAndKey = new Map(
+      rows.map((row) => [`${row.organizationId}/${row.nameKey}`, row.autonomy]),
+    );
     expect(byOrgAndKey.get(`${orgA!.id}/needs-a-human`)).toBe('never');
     expect(byOrgAndKey.get(`${orgA!.id}/shooed`)).toBe('no_reply');
     expect(byOrgAndKey.get(`${orgB!.id}/needs-a-human`)).toBe('never');

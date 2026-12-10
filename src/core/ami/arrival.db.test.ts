@@ -253,7 +253,7 @@ describe('Ami obeys its controls from the next message (T6 regressions)', () => 
     expect(drafts).toHaveLength(0);
   });
 
-  it("W-46: a new autonomy level acts on the next message", async () => {
+  it('W-46: a new autonomy level acts on the next message', async () => {
     await setPigeonholeAutonomy(db, {
       organizationId: orgId,
       pigeonholeId: holeId,

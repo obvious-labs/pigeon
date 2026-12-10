@@ -20,7 +20,11 @@ vi.mock('next/navigation', () => ({
 import { PigeonholeTable } from './PigeonholeTable';
 import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
 
-function holeWith(name: string, autonomyValue: string, nameKey = 'needs-a-human'): PigeonholeRowView {
+function holeWith(
+  name: string,
+  autonomyValue: string,
+  nameKey = 'needs-a-human',
+): PigeonholeRowView {
   return {
     id: `hole-${name}`,
     name,

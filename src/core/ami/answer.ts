@@ -166,8 +166,7 @@ export async function answerConversation(
   // refusing and leaving them with nothing. Arrival mode keeps the
   // absolute refusal: nothing Ami does on arrival may touch a handoff.
   const handoffOrForbidden =
-    conversationRow.handoffReason ||
-    !amiMayDraft(effectiveAutonomy(hole.nameKey, hole.autonomy));
+    conversationRow.handoffReason || !amiMayDraft(effectiveAutonomy(hole.nameKey, hole.autonomy));
   if (mode === 'arrival' && handoffOrForbidden) {
     return { ok: true, outcome: 'skipped' };
   }
