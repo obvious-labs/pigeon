@@ -124,19 +124,65 @@ function stem(word: string): string {
 }
 
 function tokenize(text: string): string[] {
+  // Stop words are checked on the raw word AND the stem: filtering only the
+  // stem let 'someone' through as 'someon' and turned every mention of a
+  // person into a How-to keyword (the Dec 10 misroute's matcher).
   return text
     .toLowerCase()
     .split(/[^a-z0-9']+/)
     .filter(Boolean)
-    .map(stem);
+    .filter((word) => !STOP_WORDS.has(word))
+    .map(stem)
+    .filter((word) => !STOP_WORDS.has(word));
 }
+
+/**
+ * The hole ids and names the reserved and how-to roles answer to, in both
+ * spellings the product produces (setup writes underscore keys, the seed
+ * dash-shaped ones) and by name, because a workspace's ids are its own.
+ */
+const RESERVED_HOLE = /needs?[ -_]?a[ -_]?human/i;
+const HOW_TO_HOLE = /how[ -_]?to/i;
+
+function holeMatchesRole(hole: { id: string; name: string }, role: RegExp): boolean {
+  return role.test(hole.id) || role.test(hole.name);
+}
+
+/**
+ * The escalation vocabulary (W-29, W-40) the reserved hole exists for: a
+ * person asked for in so many words, anger, or an account that cannot be
+ * used at all. These route before any keyword match, so an ordinary
+ * question can never out-score them and an escalation can never be
+ * out-scored by an incidental one.
+ */
+const ESCALATION_SIGNALS: readonly RegExp[] = [
+  /need (?:a|the) (?:real |actual |human )?(?:person|human)/,
+  /\b(?:speak|talk)(?:ing)? (?:to|with)\b/,
+  /\b(?:actual|real) (?:person|human|being)\b/,
+  /\b(?:person|human) (?:who )?can (?:help|answer|review)\b/,
+  /\b(?:furious|unacceptable|outraged?|disgusted|appalled)\b/,
+  /\baccount\b.{0,30}\blocked\b/,
+];
+
+/**
+ * The how-question shape (W-40's complement): "how do I ..." asks how to
+ * do a thing that already exists — the How-to hole's own description. A
+ * question-shaped message routes here before the keyword pass, so an
+ * incidental word ('slack' in Kind words' #wins mention) cannot pull it
+ * away, and the escalation pass answers first, so a plain product question
+ * never reads as an escalation.
+ */
+const HOW_QUESTION = /(?:^|[.!?,]\s*)how (?:do|can|would|should) (?:i|we)\b/i;
 
 /**
  * The scripted sort (C-1, T12 2026-12-09): match the message's words against
  * each hole's name and description — the same two things the real model
  * reads — and answer the hole with the most distinct keyword matches. A tie
  * goes to the earlier match in the message, then to the hole listed first.
- * When nothing matches, the first hole stands in (the double must always
+ * Two passes answer before the keywords: an escalation-shaped message (the
+ * handoff rule's domain, anger, a person asked for) goes to the reserved
+ * hole, and a how-do-I question with no escalation goes to How-to. When
+ * nothing matches, the first hole stands in (the double must always
  * answer a real hole id). CK-12: the reason reports the matched words, so
  * the panel's why line is backed by the same rows the sort read.
  */
@@ -144,12 +190,31 @@ export function scriptedSort(
   text: string,
   pigeonholes: { id: string; name: string; description: string }[],
 ): { pigeonholeId: string; confidence: number; reason: string } {
+  const reservedHole = pigeonholes.find((hole) => holeMatchesRole(hole, RESERVED_HOLE));
+  const howToHole = pigeonholes.find((hole) => holeMatchesRole(hole, HOW_TO_HOLE));
+
+  // W-29/W-40: an escalation reaches a person before any keyword speaks.
+  if (reservedHole && ESCALATION_SIGNALS.some((signal) => signal.test(text))) {
+    return {
+      pigeonholeId: reservedHole.id,
+      confidence: SCRIPTED_CONFIDENCE,
+      reason: 'It needs a person to answer.',
+    };
+  }
+  // The complement: a plain how-to question is not an escalation, whatever
+  // product words it shares with another hole's description.
+  if (howToHole && HOW_QUESTION.test(text)) {
+    return {
+      pigeonholeId: howToHole.id,
+      confidence: SCRIPTED_CONFIDENCE,
+      reason: 'It asks how to do a thing that already exists.',
+    };
+  }
+
   const tokens = tokenize(text);
   let best: { id: string; matches: number; firstIndex: number; words: string[] } | undefined;
   for (const hole of pigeonholes) {
-    const keywords = new Set(
-      tokenize(`${hole.name} ${hole.description}`).filter((word) => !STOP_WORDS.has(word)),
-    );
+    const keywords = new Set(tokenize(`${hole.name} ${hole.description}`));
     const matched = new Set(tokens.filter((token) => keywords.has(token)));
     if (matched.size === 0) continue;
     const firstIndex = tokens.findIndex((token) => matched.has(token));
