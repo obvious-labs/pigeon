@@ -1,19 +1,30 @@
 import type { ReactNode } from 'react';
 import { DOCS_SIDEBAR, type SidebarSection } from './_content';
 import { DocPage } from '../_components/DocPage';
+import { repoIsPublic } from '../links';
 
 /**
  * The docs shell: the document header and footer plus the docs sidebar,
  * which docs/README.md defines. Entries not on the site (CONTRIBUTING, the
- * decision records) read on GitHub; the current page is marked in the list.
+ * decision records) read on GitHub and render only while the repository is
+ * public (NEXT_PUBLIC_REPO_IS_PUBLIC, src/env.ts); the current page is
+ * marked in the list, and a section whose every entry is gated goes with
+ * them rather than floating an empty heading.
  */
 export function DocsShell({ page, children }: { page: { repoPath: string }; children: ReactNode }) {
+  const sections = repoIsPublic()
+    ? DOCS_SIDEBAR
+    : DOCS_SIDEBAR.map((section: SidebarSection) => ({
+        ...section,
+        entries: section.entries.filter((entry) => entry.onSite),
+      })).filter((section) => section.entries.length > 0);
+
   return (
     <DocPage>
       <section className="cl-section docs-section">
         <div className="docs-layout">
           <aside aria-label="Docs" className="docs-sidebar">
-            {DOCS_SIDEBAR.map((section: SidebarSection) => (
+            {sections.map((section: SidebarSection) => (
               <div className="docs-nav-group" key={section.title}>
                 <p className="docs-nav-heading">{section.title}</p>
                 <ul className="docs-nav-list">

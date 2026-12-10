@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Brand } from '@design/components/Brand';
 import { buttonClass } from '@design/components/Button';
-import { GITHUB_URL } from '../links';
+import { GITHUB_URL, repoIsPublic } from '../links';
 
 /**
  * The website header, drawn from visit.html's .site-header in both variants.
@@ -27,7 +27,9 @@ export interface SiteHeaderProps {
 export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderProps) {
   const [open, setOpen] = useState(false);
 
-  const links: ReadonlyArray<{ href: string; label: string; current?: boolean }> =
+  // The repo is private until launch: the GitHub link renders only once
+  // NEXT_PUBLIC_REPO_IS_PUBLIC is set (src/env.ts), so no visitor sees a 404.
+  const allLinks: ReadonlyArray<{ href: string; label: string; current?: boolean }> =
     variant === 'home'
       ? [
           { href: '#how', label: 'How it works' },
@@ -44,6 +46,7 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
           { href: '/changelog', label: 'Changelog', current: current === 'changelog' },
           { href: GITHUB_URL, label: 'GitHub' },
         ];
+  const links = repoIsPublic() ? allLinks : allLinks.filter((link) => link.href !== GITHUB_URL);
 
   const account =
     signedIn === true ? (

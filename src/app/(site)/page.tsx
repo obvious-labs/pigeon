@@ -8,7 +8,7 @@ import { AutonomyDemo } from './_components/AutonomyDemo';
 import { SiteAnnouncement } from './_components/SiteAnnouncement';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
-import { GITHUB_URL, DOCS_URL, SELF_HOSTING_URL } from './links';
+import { GITHUB_URL, DOCS_URL, SELF_HOSTING_URL, repoIsPublic } from './links';
 
 /**
  * The home page, drawn from visit.html's site-home state, word for word,
@@ -428,12 +428,14 @@ export default async function HomePage() {
                 <strong>Coming next:</strong> Jira, PagerDuty, HubSpot, and Zendesk import. Or build
                 your own: connectors are open source.
               </p>
-              <a
-                className="pg-link"
-                href={`${GITHUB_URL}/blob/main/docs/guides/adding-a-connector.md`}
-              >
-                Build a connector
-              </a>
+              {repoIsPublic() && (
+                <a
+                  className="pg-link"
+                  href={`${GITHUB_URL}/blob/main/docs/guides/adding-a-connector.md`}
+                >
+                  Build a connector
+                </a>
+              )}
             </div>
           </div>
         </section>
@@ -498,9 +500,11 @@ export default async function HomePage() {
               ))}
             </div>
             <div className="site-btn-row">
-              <a className={buttonClass('primary', 'lg')} href={GITHUB_URL}>
-                View on GitHub
-              </a>
+              {repoIsPublic() && (
+                <a className={buttonClass('primary', 'lg')} href={GITHUB_URL}>
+                  View on GitHub
+                </a>
+              )}
               <a className={buttonClass('secondary', 'lg')} href={DOCS_URL}>
                 Read the docs
               </a>

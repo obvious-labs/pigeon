@@ -1,5 +1,6 @@
 import type { DocsBlock, DocsPage, InlineSpan } from './_content';
 import { DOCS_GITHUB_EDIT_BASE } from './_allowlist';
+import { isRepoLink, repoIsPublic } from '../links';
 
 /**
  * Renders one page's pre-parsed blocks. _content.ts carries typed data
@@ -10,14 +11,46 @@ export function DocsView({ page }: { page: DocsPage }) {
   const editUrl = `${DOCS_GITHUB_EDIT_BASE}${page.repoPath}`;
   return (
     <article className="docs-article">
-      {page.blocks.map((block, index) => (
+      {visibleBlocks(page.blocks).map((block, index) => (
         <DocsBlockView block={block} key={index} />
       ))}
-      <p className="docs-edit">
-        <a href={editUrl}>Edit on GitHub</a>
-      </p>
+      {repoIsPublic() && (
+        <p className="docs-edit">
+          <a href={editUrl}>Edit on GitHub</a>
+        </p>
+      )}
     </article>
   );
+}
+
+/** True when the item leads with a link into the repository while it is private. */
+function itemIsGated(spans: InlineSpan[]): boolean {
+  const first = spans[0];
+  return !repoIsPublic() && first?.kind === 'link' && isRepoLink(first.href);
+}
+
+/**
+ * The blocks as the current visitor sees them: while the repository is
+ * private, list items that lead with a GitHub link drop out (their target
+ * 404s for a signed-out visitor), and a section heading whose every item
+ * dropped goes with them, so no heading floats over nothing.
+ */
+function visibleBlocks(blocks: DocsBlock[]): DocsBlock[] {
+  const result: DocsBlock[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'list') {
+      const items = block.items.filter((item) => !itemIsGated(item));
+      if (items.length === 0) {
+        const last = result[result.length - 1];
+        if (last !== undefined && last.kind === 'heading') result.pop();
+        continue;
+      }
+      result.push(items.length === block.items.length ? block : { ...block, items });
+      continue;
+    }
+    result.push(block);
+  }
+  return result;
 }
 
 function DocsBlockView({ block }: { block: DocsBlock }) {
@@ -73,6 +106,11 @@ function DocsBlockView({ block }: { block: DocsBlock }) {
 function SpansView(span: InlineSpan, index: number) {
   switch (span.kind) {
     case 'link':
+      // While the repository is private, a mid-sentence GitHub link renders
+      // as plain text: the label stays, the 404 goes.
+      if (isRepoLink(span.href) && !repoIsPublic()) {
+        return <span key={index}>{span.text}</span>;
+      }
       return (
         <a className="docs-link" href={span.href} key={index}>
           {span.text}

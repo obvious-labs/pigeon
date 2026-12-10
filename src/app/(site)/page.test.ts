@@ -5,6 +5,7 @@
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setRepoIsPublicForTests } from '@/env';
 
 // connection() throws outside a request scope; the home page only reads
 // the session cookie's presence, and the session module drags in
@@ -76,7 +77,6 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
 
   it('replaces the team section with the open-source section', () => {
     expect(html).toContain('id="open-source"');
-    expect(html).toContain('View on GitHub');
     expect(html).not.toContain('Five people in Brooklyn');
   });
 
@@ -125,5 +125,29 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     );
     // The label as the build owner wrote it: "Github", not "GitHub".
     expect(banner).not.toContain('GitHub');
+  });
+
+  it('gates every repository link except the announcement bar (gated until launch)', async () => {
+    // The repo is private: the hero-side "Build a connector" link and the
+    // "View on GitHub" button may not 404 for a signed-out visitor. The
+    // announcement bar's new-issue call to action stays linked by
+    // build-owner decision (SiteAnnouncement.tsx, #266/#275), so the bar is
+    // sliced out here — by class token, since the bar carries pg-on-ink too.
+    expect(html).not.toContain('View on GitHub');
+    expect(html).not.toContain('Build a connector');
+    const barStart = html.search(/class="[^"]*\bsite-announce\b/);
+    const barEnd = html.indexOf('class="site-header"');
+    expect(barStart).toBeGreaterThan(-1);
+    expect(barEnd).toBeGreaterThan(barStart);
+    const withoutBar = html.slice(0, barStart) + html.slice(barEnd);
+    expect(withoutBar).not.toContain('github.com');
+    setRepoIsPublicForTests('1');
+    try {
+      const publicHtml = await renderHomePage();
+      expect(publicHtml).toContain('View on GitHub');
+      expect(publicHtml).toContain('Build a connector');
+    } finally {
+      setRepoIsPublicForTests(undefined);
+    }
   });
 });

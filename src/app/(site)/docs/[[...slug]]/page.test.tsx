@@ -24,6 +24,7 @@ vi.mock('@/db', () => ({ getDb: vi.fn() }));
 
 import { DOCS_PAGES, DOCS_SIDEBAR } from '../_content';
 import { DOCS_GITHUB_EDIT_BASE } from '../../docs/_allowlist';
+import { setRepoIsPublicForTests } from '@/env';
 import DocsRoute from './page';
 
 async function renderDocsPage(slug: string[]): Promise<string> {
@@ -85,7 +86,15 @@ describe('the docs route', () => {
       html = await renderDocsPage(['getting-started']);
     });
 
-    it('carries the README sections in order with their entries', () => {
+    it('carries the README sections in order with their entries', async () => {
+      // The full structure is pinned with the repo public (the flag set):
+      // private rendering is the gating tests' subject below.
+      setRepoIsPublicForTests('1');
+      try {
+        html = await renderDocsPage(['getting-started']);
+      } finally {
+        setRepoIsPublicForTests(undefined);
+      }
       expect(html).toContain('Start here');
       expect(html).toContain('Guides');
       expect(html).toContain('Reference');
@@ -93,11 +102,43 @@ describe('the docs route', () => {
       expect(html).toContain('Self-hosting');
     });
 
-    it('marks the current page and links off-site entries to GitHub', () => {
+    it('marks the current page and carries no GitHub link while the repo is private', () => {
       expect(html).toContain('aria-current="page"');
       expect(html).toContain('/docs/getting-started');
-      // README entries whose target is not on the site read on GitHub.
-      expect(html).toContain('https://github.com/obvious-labs/pigeon/blob/main/CONTRIBUTING.md');
+      // The repo is private until launch: off-site entries (CONTRIBUTING,
+      // the decision records) are gated and render no 404 for a visitor.
+      expect(html).not.toContain('https://github.com/');
+    });
+
+    it('shows the off-site GitHub entries once the repository is public', async () => {
+      setRepoIsPublicForTests('1');
+      try {
+        const publicHtml = await renderDocsPage(['getting-started']);
+        expect(publicHtml).toContain(
+          'https://github.com/obvious-labs/pigeon/blob/main/CONTRIBUTING.md',
+        );
+      } finally {
+        setRepoIsPublicForTests(undefined);
+      }
+    });
+
+    it('never renders the removed BUILD-NOTES page or links it', async () => {
+      const index = await renderDocsPage([]);
+      expect(index).not.toContain('BUILD-NOTES');
+      for (const section of DOCS_SIDEBAR) {
+        for (const entry of section.entries) {
+          expect(entry.href).not.toContain('BUILD-NOTES');
+        }
+      }
+    });
+
+    it('points the acceptance-criteria entry at docs/product on GitHub', () => {
+      const acceptance = DOCS_SIDEBAR
+        .flatMap((section) => section.entries)
+        .find((entry) => entry.title === 'Acceptance criteria');
+      expect(acceptance?.href).toBe(
+        'https://github.com/obvious-labs/pigeon/blob/main/docs/product/acceptance-criteria.md',
+      );
     });
 
     it('never links a sidebar entry at a docs page that does not exist', () => {
@@ -123,11 +164,20 @@ describe('the docs route', () => {
       }
     });
 
-    it('renders the link on every docs page', async () => {
+    it('renders only while the repository is public', async () => {
       for (const page of DOCS_PAGES) {
         html = await renderDocsPage(page.slug);
-        expect(html).toContain(`${DOCS_GITHUB_EDIT_BASE}${page.repoPath}`);
-        expect(html).toContain('Edit on GitHub');
+        expect(html).not.toContain('Edit on GitHub');
+      }
+      setRepoIsPublicForTests('1');
+      try {
+        for (const page of DOCS_PAGES) {
+          html = await renderDocsPage(page.slug);
+          expect(html).toContain(`${DOCS_GITHUB_EDIT_BASE}${page.repoPath}`);
+          expect(html).toContain('Edit on GitHub');
+        }
+      } finally {
+        setRepoIsPublicForTests(undefined);
       }
     });
   });

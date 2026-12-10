@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { DocPage } from '../_components/DocPage';
-import { GITHUB_URL } from '../links';
+import { GITHUB_URL, repoIsPublic } from '../links';
 
 export const metadata: Metadata = {
   title: 'Terms · Pigeon',
@@ -35,8 +35,8 @@ export default function TermsPage() {
           </p>
           <p className="cl-entry-text">
             Self-hosted is free forever. These terms cover the hosted service at trypigeon.app; if
-            you run Pigeon yourself, the open-source license on <a href={GITHUB_URL}>GitHub</a> is
-            what applies.
+            you run Pigeon yourself, the open-source license on{' '}
+            {repoIsPublic() ? <a href={GITHUB_URL}>GitHub</a> : 'GitHub'} is what applies.
           </p>
           <h2 className="cl-entry-heading">Your own AI key</h2>
           <p className="cl-entry-text">

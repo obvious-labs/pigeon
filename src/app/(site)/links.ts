@@ -1,8 +1,13 @@
+import { repoIsPublic } from '../../env';
+
+export { repoIsPublic };
+
 /**
  * The website's links to the open-source project, in one place, so a fork
  * or a repository move changes one file. The repository is private until
- * the open-source launch; these links 404 for visitors until then, which is
- * why this branch ships with the launch, not before it.
+ * the open-source launch; GitHub links are gated on repoIsPublic()
+ * (NEXT_PUBLIC_REPO_IS_PUBLIC, see src/env.ts) so a signed-out visitor
+ * never links a 404, and launch day is a config flip, not an edit.
  */
 export const GITHUB_URL = 'https://github.com/obvious-labs/pigeon';
 
@@ -11,3 +16,11 @@ export const DOCS_URL = '/docs';
 
 /** The self-hosting guide, where every "Self-host it" button lands. */
 export const SELF_HOSTING_URL = '/docs/self-hosting';
+
+/**
+ * True when href points into the Pigeon repository on GitHub (including
+ * the docs' "Edit on GitHub" base, which is a GITHUB_URL/blob/main path).
+ */
+export function isRepoLink(href: string): boolean {
+  return href === GITHUB_URL || href.startsWith(`${GITHUB_URL}/`);
+}
