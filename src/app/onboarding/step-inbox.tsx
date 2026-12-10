@@ -6,6 +6,7 @@ import { fetchRecentMailPreviewAction } from './actions';
 import { RecentMailPreview, type MailPreviewState } from './step-inbox-preview';
 import { StepEyebrow } from './setup-wizard';
 import type { PastMailChoice } from '@/core/setup/service';
+import { runAction } from '@/core/shared/run-action';
 
 const PAST_MAIL_OPTIONS: { value: PastMailChoice; label: string; note: string }[] = [
   {
@@ -53,7 +54,9 @@ export function StepInbox(props: StepInboxProps) {
   useEffect(() => {
     if (!props.connected) return;
     let cancelled = false;
-    fetchRecentMailPreviewAction()
+    // woc_er5: the shared runner turns an unexpected throw into the one
+    // beside-the-control sentence — never a crash, never a made-up row.
+    runAction(() => fetchRecentMailPreviewAction())
       .then((result) => {
         if (cancelled) return;
         if (result.ok) {
@@ -67,8 +70,8 @@ export function StepInbox(props: StepInboxProps) {
         }
       })
       .catch(() => {
-        // A thrown action (network drop, bug) is the failed state's
-        // sentence, never a crash and never a made-up row.
+        // Unreachable through the runner; kept honest: the failed state's
+        // sentence renders, never a crash.
         if (!cancelled) setPreview({ phase: 'failed' });
       });
     return () => {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@design/components/Button';
 import { SORT_SAMPLES } from '@/core/ami/sandbox';
-import { SORT_TRY_FAILED } from '@/core/shared/error-words';
+import { runActionValue } from '@/core/shared/run-action';
 
 /**
  * The "Try the sorting" sandbox (W-48): the tune prototype's dark panel
@@ -34,17 +34,17 @@ export function SortingSandbox({
   const run = async (text: string, sampleIndex: number | null) => {
     setRunning(true);
     setError(null);
-    try {
-      const result = await trySorting(text);
-      setVerdict(result);
+    // woc_er5: the shared runner turns an unexpected throw (the model
+    // socket, a bug) into the one beside-the-control sentence; the
+    // action's own refusal words ride the envelope through.
+    const result = await runActionValue(() => trySorting(text));
+    if (result.ok) {
+      setVerdict(result.data);
       setSelected(sampleIndex);
-    } catch {
-      // Surface the failure in the panel; the visitor can retry or type
-      // another message. The server action's words stay in the log.
-      setError(SORT_TRY_FAILED);
-    } finally {
-      setRunning(false);
+    } else {
+      setError(result.error);
     }
+    setRunning(false);
   };
 
   return (
