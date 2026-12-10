@@ -134,13 +134,13 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
         "summary": "the working rules, utility index, and patterns, written for AI coding agents and useful to people too."
       },
       {
-        "title": "Build notes",
+        "title": "Build lessons",
         "slug": [
-          "BUILD-NOTES"
+          "build-lessons"
         ],
-        "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/BUILD-NOTES.md",
+        "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/build-lessons.md",
         "onSite": false,
-        "summary": "what was learned during the v1 build."
+        "summary": "what was learned during the v1 build that still applies; the full build diary is archived at the git tag archive/design-extraction."
       }
     ]
   }
@@ -341,23 +341,22 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "link",
-              "href": "/docs/BUILD-NOTES",
-              "text": "Build notes"
+              "href": "/docs/build-lessons",
+              "text": "Build lessons"
             },
             {
               "kind": "text",
-              "text": ": what was learned during the v1 build."
+              "text": ": what was learned during the v1 build"
+            },
+            {
+              "kind": "text",
+              "text": " that still applies; the full build diary is archived at the git tag"
+            },
+            {
+              "kind": "text",
+              "text": " `archive/design-extraction`."
             }
           ]
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
-          {
-            "kind": "text",
-            "text": "<!-- TODO(open-source): BUILD-NOTES.md and some decision records mention internal hosts, sandbox paths, database names and task ids. Scrub or split them before publishing. -->"
-          }
         ]
       }
     ]
@@ -1032,16 +1031,31 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " embeds the widget the way a customer's site would."
-          }
-        ]
-      },
-      {
-        "kind": "paragraph",
-        "spans": [
+            "text": " embeds the widget the way a customer's site would. The seeded allow-list ("
+          },
+          {
+            "kind": "code",
+            "text": "CHAT_WIDGET_SITES"
+          },
           {
             "kind": "text",
-            "text": "<!-- TODO(open-source): the seeded allow-list (CHAT_WIDGET_SITES in src/db/seed/data.ts) doesn't include http://localhost:3000, so the widget test page refuses locally. Add localhost to the seed for sandbox runs, then update this paragraph. -->"
+            "text": " in "
+          },
+          {
+            "kind": "code",
+            "text": "src/db/seed/data.ts"
+          },
+          {
+            "kind": "text",
+            "text": ") includes "
+          },
+          {
+            "kind": "code",
+            "text": "http://localhost:3000"
+          },
+          {
+            "kind": "text",
+            "text": ", so the page works against a local dev server out of the box."
           }
         ]
       },

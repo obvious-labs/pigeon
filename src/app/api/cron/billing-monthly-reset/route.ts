@@ -1,7 +1,8 @@
 /**
  * The monthly conversation-count reset (W-67, decision 0007): Vercel cron
  * runs it at 00:00 UTC on the 1st; a checker runs it on demand with the
- * environment's CRON_SECRET (the recipe lives in docs/BUILD-NOTES.md).
+ * environment's CRON_SECRET as a bearer token (decision 0007: every
+ * schedule has an off-production on-demand trigger).
  */
 import { resetMonthlyConversations } from '@/core/billing/schedules';
 import { getDb } from '@/db/index';

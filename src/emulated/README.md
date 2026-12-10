@@ -30,7 +30,8 @@ on every deployed environment):
 | `{"reset":true}`                          | Clears all three                                                                            |
 
 The checker's W-59 walk (arm the fault, disconnect the card, reconnect into the
-fault) lives in `docs/BUILD-NOTES.md` → "Checker recipe: W-59". The armed state
+fault) is preserved in the archived build notes (git tag
+`archive/design-extraction`). The armed state
 is stored on `globalThis`, not module scope: Next.js bundles each server entry
 separately, so a module-level variable would be a different state per bundle
 and a fault armed through the route would never reach the connect flows.
@@ -48,8 +49,8 @@ and a fault armed through the route would never reach the connect flows.
    whole numbers from 0 to 100.
 4. Failure mode: `ami.switches.failWith('down')` — the model is down (W-33, W-37). Across
    requests (a checker walk), arm the shared fault instead: `POST /api/dev/fault
-{"target":"ami","kind":"down"}` — see the route table above and the W-37 recipe in
-   docs/BUILD-NOTES.md.
+{"target":"ami","kind":"down"}` — see the route table above; the full W-37 walk
+   is in the archived build notes (git tag `archive/design-extraction`).
 
 ### Gmail — `createGmailDouble()` (`gmail-double.ts`)
 
