@@ -14,6 +14,7 @@ import {
   NOT_CONNECTED_ASK,
   parseSiteList,
   parseStarterPrompts,
+  slackConnectFlagWords,
   STRIPE_KEY_HINT,
   STRIPE_WILL_ASK,
   STRIPE_WILL_NEVER,
@@ -164,5 +165,41 @@ describe('the Allowed-sites helper (Q-10)', () => {
     expect(WIDGET_SITES_LEAD).toBe(
       'Only these domains, and their subdomains, can show your chat. One per line. An empty list lets no site show the chat.',
     );
+  });
+});
+
+describe('slackConnectFlagWords (the slack-failed landing, Dec 10)', () => {
+  it('says the designed words for every reason code the callback redirects with', () => {
+    // Decline is a decision, not a fault: no "could not be connected".
+    expect(slackConnectFlagWords('declined')).toBe(
+      "You left Slack's permission screen without allowing, so nothing was connected. Start again from Slack's card.",
+    );
+    expect(slackConnectFlagWords('session_ended')).toBe(
+      'Your sign-in ended during the Slack connection. Nothing was connected. Sign in again, then connect Slack from its card.',
+    );
+    expect(slackConnectFlagWords('state_expired')).toBe(
+      "The Slack connection expired before it finished. Nothing was connected. Start again from Slack's card.",
+    );
+    for (const code of ['state_malformed', 'state_forged', 'state_invalid']) {
+      expect(slackConnectFlagWords(code)).toBe(
+        "That Slack connection could not be verified. Nothing was connected. Start again from Slack's card.",
+      );
+    }
+    expect(slackConnectFlagWords('wrong_workspace')).toBe(
+      'That connection was started in a different workspace. Nothing was connected. Start the connection from this workspace.',
+    );
+    expect(slackConnectFlagWords('exchange_failed')).toBe(
+      "Slack did not complete the connection. Nothing was connected. Try again from Slack's card.",
+    );
+    expect(slackConnectFlagWords('not_configured')).toBe(
+      'Slack is not configured in this environment yet.',
+    );
+  });
+
+  it('falls back to the honest generic sentence for an unknown or absent code', () => {
+    const generic =
+      'Slack could not be connected just now. Nothing was connected. Try again from its card.';
+    expect(slackConnectFlagWords(undefined)).toBe(generic);
+    expect(slackConnectFlagWords('unexpected')).toBe(generic);
   });
 });

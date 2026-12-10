@@ -11,6 +11,21 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fetchWithDeadline } from '../deadline';
 import { connectIncompleteWords } from '../../core/shared/error-words';
 
+/**
+ * A refused OAuth state, carrying the stable, non-secret code the callback
+ * redirects with (the GitHub flow's SignedStateError pattern): the sentence
+ * is for the person, the code names the failing step in the callback URL.
+ */
+export class SlackStateError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'state_malformed' | 'state_forged' | 'state_expired',
+  ) {
+    super(message);
+    this.name = 'SlackStateError';
+  }
+}
+
 export interface SlackAppConfig {
   clientId: string;
   clientSecret: string;
@@ -74,11 +89,11 @@ export function verifySlackState(
 ): VerifiedSlackState {
   const parts = state.split('.');
   if (parts.length !== 4) {
-    throw new Error('Malformed OAuth state.');
+    throw new SlackStateError('Malformed OAuth state.', 'state_malformed');
   }
   const [nonce, organizationId, issuedAt, signature] = parts;
   if (!nonce || !organizationId || !issuedAt || !signature) {
-    throw new Error('Malformed OAuth state.');
+    throw new SlackStateError('Malformed OAuth state.', 'state_malformed');
   }
   const expected = signPayload(`${nonce}.${organizationId}.${issuedAt}`, secret);
   // timingSafeEqual demands equal buffer lengths; a tampered state usually
@@ -87,11 +102,11 @@ export function verifySlackState(
   const presented = Buffer.from(signature);
   const expectedBuffer = Buffer.from(expected);
   if (presented.length !== expectedBuffer.length || !timingSafeEqual(presented, expectedBuffer)) {
-    throw new Error('OAuth state signature mismatch.');
+    throw new SlackStateError('OAuth state signature mismatch.', 'state_forged');
   }
   const ageMs = now - parseInt(issuedAt, 36);
   if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > 10 * 60 * 1000) {
-    throw new Error('OAuth state expired; start the connection again.');
+    throw new SlackStateError('OAuth state expired; start the connection again.', 'state_expired');
   }
   return { nonce, organizationId };
 }
