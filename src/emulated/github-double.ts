@@ -20,7 +20,7 @@ export interface IssueComment {
   commentedAt: string;
 }
 
-export type PullRequestFixture = GithubPullRequest & {
+type PullRequestFixture = GithubPullRequest & {
   /** The linked issue the PR fixes, when the fixture models one. */
   forIssueNumber?: number;
 };

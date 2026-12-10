@@ -7,7 +7,7 @@
  */
 import { flockLiveConnectors, gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import { simulateFlockMerge } from '@/core/flocks/service';
-import { getDb } from '@/db/index';
+import { getDb } from '@/db';
 import { cronGuard } from '../authorize';
 
 export async function POST(request: Request): Promise<Response> {

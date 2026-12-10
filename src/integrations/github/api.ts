@@ -193,7 +193,9 @@ export function createGithubApiConnector(options: GithubApiOptions): GithubConne
     const repoSuffix = `/${repoPath(repo)}`.toLowerCase();
     const candidates = timeline.data
       .filter((item) => item.event === 'cross-referenced' && item.source?.issue?.pull_request)
-      .filter((item) => (item.source?.issue?.repository_url ?? '').toLowerCase().endsWith(repoSuffix))
+      .filter((item) =>
+        (item.source?.issue?.repository_url ?? '').toLowerCase().endsWith(repoSuffix),
+      )
       .map((item) => item.source?.issue?.number)
       .filter((number): number is number => typeof number === 'number')
       .slice(0, 5);

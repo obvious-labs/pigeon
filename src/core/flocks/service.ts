@@ -142,6 +142,7 @@ export async function setReturnFlight(
 
 export {
   landFlock,
+  commentOnLandedIssue,
   retryMissedReturnFlightNotes,
   checkFlockLandings,
   checkAllFlockLandings,

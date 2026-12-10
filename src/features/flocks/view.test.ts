@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrivalCounts, arrivalDayLabels, flockUpdateLine, memberVia, sinceChipWord } from './view';
+import {
+  arrivalCounts,
+  arrivalDayLabels,
+  flockUpdateLine,
+  issueChipForPullRequest,
+  issueProgressStepsFromDates,
+  memberVia,
+  pullRequestMeta,
+  sinceChipWord,
+} from './view';
 
 /**
  * The UTC rule (core/conversations/format.ts, core/shared/dates.ts): calendar
@@ -112,5 +121,79 @@ describe('flockUpdateLine', () => {
     );
     expect(line).not.toContain('Sent');
     expect(line).not.toContain('just now');
+  });
+});
+
+describe('the linked-issue card with a pull request (W-56b, D-4)', () => {
+  it('the chip reads Merged in the shipped tone when the PR has merged', () => {
+    expect(issueChipForPullRequest({ state: 'merged' }, 'in_review')).toEqual({
+      label: 'Merged',
+      tone: 'green',
+    });
+  });
+
+  it('the chip keeps the stored status when the PR is open or absent', () => {
+    expect(issueChipForPullRequest({ state: 'open' }, 'in_review')).toEqual({
+      label: 'Fix in review',
+      tone: 'solid',
+    });
+    expect(issueChipForPullRequest(null, 'shipped')).toEqual({
+      label: 'Shipped',
+      tone: 'green',
+    });
+  });
+
+  it('the trailing step becomes Merged and carries the PR number when merged', () => {
+    const steps = issueProgressStepsFromDates(
+      'in_review',
+      { reported: MONDAY_0200Z, linked: MONDAY_0200Z },
+      TUESDAY_NOONZ,
+      { number: 219, state: 'merged' },
+    );
+    expect(steps.at(-1)).toMatchObject({
+      title: 'Merged',
+      detail: 'Pull request #219 merged.',
+      state: 'done',
+    });
+  });
+
+  it('the trailing step stays Shipped when the PR is open or absent', () => {
+    const steps = issueProgressStepsFromDates(
+      'in_review',
+      { reported: MONDAY_0200Z, linked: MONDAY_0200Z },
+      TUESDAY_NOONZ,
+      { number: 219, state: 'open' },
+    );
+    expect(steps.at(-1)).toMatchObject({ title: 'Shipped', detail: 'Not yet.' });
+    const noPr = issueProgressStepsFromDates(
+      'in_review',
+      {
+        reported: MONDAY_0200Z,
+        linked: MONDAY_0200Z,
+      },
+      TUESDAY_NOONZ,
+    );
+    expect(noPr.at(-1)).toMatchObject({ title: 'Shipped' });
+  });
+
+  it('the meta line words the PR state and hands back a real link', () => {
+    expect(
+      pullRequestMeta({
+        number: 219,
+        state: 'open',
+        url: 'https://github.com/birdseed/app/pull/219',
+      }),
+    ).toEqual({
+      words: 'Pull request #219 is open on the fix.',
+      linkLabel: 'View it on GitHub.',
+      url: 'https://github.com/birdseed/app/pull/219',
+    });
+    expect(
+      pullRequestMeta({
+        number: 219,
+        state: 'closed',
+        url: 'https://github.com/birdseed/app/pull/219',
+      }).words,
+    ).toBe('Pull request #219 was closed without merging.');
   });
 });

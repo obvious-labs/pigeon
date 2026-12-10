@@ -283,12 +283,7 @@ export default async function FlockDetailPage({
             {prMeta ? (
               <p className="pg-t-data fl-pr-meta">
                 {prMeta.words}{' '}
-                <a
-                  href={prMeta.url}
-                  className="pg-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <a href={prMeta.url} className="pg-link" target="_blank" rel="noopener noreferrer">
                   {prMeta.linkLabel}
                 </a>
               </p>

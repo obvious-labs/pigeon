@@ -57,6 +57,16 @@ describe('the GitHub double', () => {
     });
   });
 
+  it('finds the pull request tied to a linked issue (W-56b, D-2)', async () => {
+    const github = createGithubDouble();
+    await expect(github.findPullRequestForIssue('birdseed/app', 212)).resolves.toMatchObject({
+      number: 219,
+      state: 'open',
+    });
+    await expect(github.findPullRequestForIssue('birdseed/app', 999)).resolves.toBeNull();
+    await expect(github.findPullRequestForIssue('other/repo', 212)).resolves.toBeNull();
+  });
+
   it('arms the failure switches for checkers', async () => {
     const github = createGithubDouble();
     github.switches.failWith('refused');

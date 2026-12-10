@@ -193,8 +193,8 @@ export async function deliverNote(
  * convention); the landing itself still succeeds. Unknown errors are
  * rethrown — they are bugs, not faults.
  */
-export const LANDING_COMMENT_EVENT = 'landing_comment';
-export const LANDING_COMMENT_SENT_EVENT = 'landing_comment_sent';
+const LANDING_COMMENT_EVENT = 'landing_comment';
+const LANDING_COMMENT_SENT_EVENT = 'landing_comment_sent';
 
 export async function commentOnLandedIssue(
   db: AnyDb,

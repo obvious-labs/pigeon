@@ -187,7 +187,7 @@ export function trendWord(counts: number[]): string {
 }
 
 /** The issue chip's tone, from the stored status. */
-export function issueChipTone(status: string): 'neutral' | 'violet' | 'green' | 'solid' {
+function issueChipTone(status: string): 'neutral' | 'violet' | 'green' | 'solid' {
   return STATUS_TONES[status] ?? 'neutral';
 }
 
@@ -212,11 +212,11 @@ export function issueChipForPullRequest(
  * flocks-list "Linked to #212" pattern. No read, no fabricated state —
  * the caller renders nothing when the live read came back null.
  */
-export function pullRequestMeta(pr: {
-  number: number;
-  state: string;
+export function pullRequestMeta(pr: { number: number; state: string; url: string }): {
+  words: string;
+  linkLabel: string;
   url: string;
-}): { words: string; linkLabel: string; url: string } {
+} {
   const words =
     pr.state === 'merged'
       ? pullRequestMergedLine(pr.number)
