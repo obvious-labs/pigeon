@@ -11,14 +11,20 @@ import { testDb } from '@/testing/testDb';
 import type { TestDb } from '@/testing/testDb';
 import type { Env } from '@/env';
 
-// The real exchange hits Slack's API; the state checks under test run
-// before it, and the happy path stubs it so the connect flow can finish.
+// The real exchange and the real channel discovery hit Slack's API; the
+// state checks under test run before them, and the happy paths script both
+// so the connect flow can finish offline (Sa6qoabJ).
 vi.mock('@/integrations/slack/real', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
-  return { ...actual, exchangeSlackCode: vi.fn() };
+  return {
+    ...actual,
+    exchangeSlackCode: vi.fn(),
+    listSlackChannels: vi.fn(),
+  };
 });
 
-import { exchangeSlackCode } from '@/integrations/slack/real';
+import { exchangeSlackCode, listSlackChannels } from '@/integrations/slack/real';
+import { slackChannel } from '@/db/schema';
 
 const SECRET = 'test-better-auth-secret';
 
@@ -61,6 +67,9 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
   beforeEach(async () => {
     await truncateAll(db.db);
     vi.mocked(exchangeSlackCode).mockReset();
+    // Most state-refusal paths never reach the exchange or the discovery;
+    // the tests that run the full connect script the discovery explicitly.
+    vi.mocked(listSlackChannels).mockResolvedValue({ ok: true, channels: [] });
   });
 
   afterAll(async () => {
@@ -92,6 +101,129 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
     const row = await slackRow(db, organizationId);
     expect(row?.state).toBe('connected');
     expect(row?.accessToken).toBe('xoxb-real-token');
+  });
+
+  it('a real connect maps the channels Slack lists (Sa6qoabJ)', async () => {
+    const { organizationId, userId } = await newWorkspace();
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: true,
+      botToken: 'xoxb-real-token',
+      teamId: 'T123',
+      teamName: 'Fieldnote Studio',
+    });
+    vi.mocked(listSlackChannels).mockResolvedValue({
+      ok: true,
+      channels: [
+        { channelId: 'C-support', name: 'fieldnote-support' },
+        { channelId: 'C-billing', name: 'fieldnote-billing' },
+      ],
+    });
+
+    const result = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'real-code',
+      connectedById: userId,
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(true);
+    expect(listSlackChannels).toHaveBeenCalledWith({ botToken: 'xoxb-real-token' });
+
+    // The routing map is true: one row per listed channel, pointed at the
+    // workspace's slack connector row — what intake routes by and what
+    // the card's shared-channel count reads.
+    const rows = await db.db.select().from(slackChannel);
+    expect(rows).toHaveLength(2);
+    const connectorRow = await slackRow(db, organizationId);
+    expect(connectorRow?.id).toBeDefined();
+    expect(new Set(rows.map((channelRow) => channelRow.channelId))).toEqual(
+      new Set(['C-support', 'C-billing']),
+    );
+    for (const channelRow of rows) {
+      expect(channelRow.organizationId).toBe(organizationId);
+      expect(channelRow.connectorId).toBe(connectorRow?.id);
+    }
+  });
+
+  it('a reconnect repoints the surviving map and seeds the new channels', async () => {
+    const { organizationId, userId } = await newWorkspace();
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: true,
+      botToken: 'xoxb-first',
+      teamId: 'T123',
+      teamName: 'Fieldnote Studio',
+    });
+    vi.mocked(listSlackChannels).mockResolvedValue({
+      ok: true,
+      channels: [{ channelId: 'C-support', name: 'fieldnote-support' }],
+    });
+    await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'first-code',
+      connectedById: userId,
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+
+    // A reconnect lists one more channel and re-points the map at the
+    // fresh token's connector row.
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: true,
+      botToken: 'xoxb-second',
+      teamId: 'T123',
+      teamName: 'Fieldnote Studio',
+    });
+    vi.mocked(listSlackChannels).mockResolvedValue({
+      ok: true,
+      channels: [
+        { channelId: 'C-support', name: 'fieldnote-support' },
+        { channelId: 'C-new-join', name: 'joined-later' },
+      ],
+    });
+    const reconnect = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'second-code',
+      connectedById: userId,
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(reconnect.ok).toBe(true);
+
+    const rows = await db.db.select().from(slackChannel);
+    expect(rows).toHaveLength(2);
+    const connectorRow = await slackRow(db, organizationId);
+    expect(connectorRow?.accessToken).toBe('xoxb-second');
+    for (const channelRow of rows) {
+      expect(channelRow.connectorId).toBe(connectorRow?.id);
+    }
+  });
+
+  it('a channel list Slack refuses refuses the connect and writes nothing', async () => {
+    const { organizationId, userId } = await newWorkspace();
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: true,
+      botToken: 'xoxb-refused-list',
+      teamId: 'T123',
+      teamName: 'Fieldnote Studio',
+    });
+    vi.mocked(listSlackChannels).mockResolvedValue({ ok: false, reason: 'missing_scope' });
+
+    const result = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'real-code',
+      connectedById: userId,
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    // Storing a connection whose map is silently empty would leave intake
+    // dropping every message — the gap this fixes — so the connect refuses
+    // honestly instead, naming the failing step in Slack's answer.
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ code: 'exchange_failed' });
+    if (!result.ok) {
+      expect(result.reason).toContain('missing_scope');
+    }
+    expect(await slackRow(db, organizationId)).toBeUndefined();
   });
 
   it('rejects a state signed for a different workspace without touching the stored token', async () => {
@@ -288,6 +420,9 @@ describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
   beforeEach(async () => {
     await truncateAll(db.db);
     vi.mocked(exchangeSlackCode).mockReset();
+    // Most state-refusal paths never reach the exchange or the discovery;
+    // the tests that run the full connect script the discovery explicitly.
+    vi.mocked(listSlackChannels).mockResolvedValue({ ok: true, channels: [] });
   });
 
   afterAll(async () => {

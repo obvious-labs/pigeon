@@ -167,6 +167,26 @@ export async function repointSlackChannels(
   });
 }
 
+/**
+ * Every connected Slack connector across workspaces, with its token
+ * (Sa6qoabJ): the join handler probes these tokens with conversations.info
+ * to arbitrate which workspace a newly joined channel belongs to. Like the
+ * channel map itself, this lookup is unscoped by necessity — a Slack event
+ * names a channel, not a workspace — and reads only connector rows.
+ */
+export async function listConnectedSlackConnectors(
+  db: AnyDb,
+): Promise<{ id: string; organizationId: string; accessToken: string | null }[]> {
+  return db
+    .select({
+      id: connector.id,
+      organizationId: connector.organizationId,
+      accessToken: connector.accessToken,
+    })
+    .from(connector)
+    .where(and(eq(connector.kind, 'slack'), eq(connector.state, 'connected')));
+}
+
 /** The allow-list rows of one connector, gone (W-57's wholesale replace reads through it). */
 export async function deleteWidgetSites(db: AnyDb, connectorId: string): Promise<void> {
   await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));

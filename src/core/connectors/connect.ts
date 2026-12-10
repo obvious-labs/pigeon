@@ -12,6 +12,7 @@ import {
   addConnectorVote,
   deleteWidgetSites,
   getConnectorIdByKind,
+  listConnectedSlackConnectors,
   markConnectorNeedsAttention as markConnectorRowNeedsAttention,
   repointSlackChannels,
   replaceWidgetSites,
@@ -19,6 +20,7 @@ import {
   setConnectorStarterPrompts,
   upsertConnectedConnector,
 } from '@/data-access/connectors';
+import { getSlackChannel } from '@/data-access/slack-intake';
 import type { Env } from '@/env';
 import { isDeployedEnv, resolveAdapterMode } from '@/integrations/modes';
 import { AdapterFaultError } from '@/integrations/faults';
@@ -34,6 +36,7 @@ import {
   SlackStateError,
   buildSlackInstallUrl,
   buildSlackState,
+  getSlackChannelInfo,
   verifySlackState,
 } from '@/integrations/slack/real';
 import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
@@ -347,8 +350,6 @@ export async function completeSlackConnect(
   if (!input.state || !input.code) {
     return { ok: false, code: 'incomplete', reason: connectIncompleteWords('Slack') };
   }
-  /** Never populated in v1: the double's channels arrive through the workspace seed. */
-  const channels: { channelId: string; name: string }[] = [];
 
   if (env.slackClientId && env.slackClientSecret) {
     if (!env.betterAuthSecret) {
@@ -409,20 +410,62 @@ export async function completeSlackConnect(
 
   // The shared-channel map is routing configuration, not evidence of the
   // connection: disconnect keeps it, so a reconnect only re-points the
-  // surviving rows at the fresh connector row. Channels the adapter
-  // reports now (the real install lists them; the double's arrive through
-  // the workspace seed) are seeded for a first-ever connect. The re-point
-  // and the seed inserts commit together (W-53): a crash between them
-  // would leave intake reading half a routing map.
+  // surviving rows at the fresh connector row. Channels the exchange
+  // reports now (Sa6qoabJ: the real install lists the bot's channels with
+  // the fresh token; the double's arrive through the workspace seed) are
+  // seeded for a first-ever connect. The re-point and the seed inserts
+  // commit together (W-53): a crash between them would leave intake
+  // reading half a routing map.
   const connectorId = await getConnectorIdByKind(db, input.organizationId, 'slack');
   if (connectorId) {
     await repointSlackChannels(db, {
       organizationId: input.organizationId,
       connectorId,
-      channels,
+      channels: connect.channels,
     });
   }
   return { ok: true, notice: null };
+}
+
+/**
+ * A bot joined a Slack channel after the connect (member_joined_channel,
+ * Sa6qoabJ): map the channel for the workspace whose bot token can see it,
+ * so channels joined later route like the ones the connect listed. The
+ * channel map is the one unscoped table — the channel names no workspace —
+ * so each connected workspace's token arbitrates: the conversations.info
+ * that answers claims the channel. A channel already in the map (the
+ * normal case) is deduped before any Slack call, and a channel no
+ * connected workspace can see stays unmapped: intake still answers it
+ * unknown_channel, never a guess.
+ */
+export async function mapJoinedSlackChannel(
+  db: AnyDb,
+  input: { channelId: string; fetchImpl?: typeof fetch },
+): Promise<{ action: 'mapped' | 'already_mapped' | 'unclaimed' }> {
+  const existing = await getSlackChannel(db, input.channelId);
+  if (existing) {
+    return { action: 'already_mapped' };
+  }
+  const candidates = await listConnectedSlackConnectors(db);
+  for (const candidate of candidates) {
+    if (!candidate.accessToken) continue;
+    const info = await getSlackChannelInfo({
+      botToken: candidate.accessToken,
+      channelId: input.channelId,
+      fetchImpl: input.fetchImpl,
+    });
+    if (!info.ok) continue;
+    // repointSlackChannels re-points the workspace's surviving rows at its
+    // own connector row — a no-op for rows already there — and inserts the
+    // new channel, deduped by the map's unique index, in one transaction.
+    await repointSlackChannels(db, {
+      organizationId: candidate.organizationId,
+      connectorId: candidate.id,
+      channels: [{ channelId: input.channelId, name: info.name }],
+    });
+    return { action: 'mapped' };
+  }
+  return { action: 'unclaimed' };
 }
 
 /**
