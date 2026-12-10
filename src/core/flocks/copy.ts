@@ -31,7 +31,7 @@ export const HUNCH_DISMISSED_FOREVER = 'Ami will not raise this hunch again.';
  * names the reason, in the banner's own voice, no banned words.
  */
 export const HUNCH_STARTERS_ONLY_REFUSAL =
-  'Not made. The messages in this hunch are all tapped starters, the chat widget\'s own words, not written problems. Starters are not evidence of a problem, so there is no flock to make.';
+  "Not made. The messages in this hunch are all tapped starters, the chat widget's own words, not written problems. Starters are not evidence of a problem, so there is no flock to make.";
 
 /**
  * The hunch banner's second line (K-2). "Teams" names the senders only

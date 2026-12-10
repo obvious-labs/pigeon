@@ -40,9 +40,7 @@ const db = drizzle(raw, { schema });
 const orgs = await db.select({ id: schema.organization.id }).from(schema.organization);
 let deleted = 0;
 for (const org of orgs) {
-  const flocks = (await listFlocks(db, org.id)).filter(
-    (row) => row.flock.status === 'in_the_air',
-  );
+  const flocks = (await listFlocks(db, org.id)).filter((row) => row.flock.status === 'in_the_air');
   for (const { flock, memberCount } of flocks) {
     const members = await listFlockMembers(db, org.id, flock.id);
     let written = false;
