@@ -159,7 +159,15 @@ export default async function ConnectorsPage({
                   {NEST_VOTED_LABEL}
                 </button>
               ) : (
-                <form action={castConnectorVoteAction.bind(null, item.key)}>
+                <form
+                  action={async () => {
+                    'use server';
+                    const result = await castConnectorVoteAction(item.key);
+                    // The form edge discards the envelope, so a refusal is
+                    // surfaced in the log rather than swallowed.
+                    if (!result.ok) console.warn('connector vote refused:', result.error);
+                  }}
+                >
                   <button aria-pressed={false} className="pg-btn pg-btn--secondary" type="submit">
                     {NEST_VOTE_LABEL}
                   </button>

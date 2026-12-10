@@ -12,6 +12,7 @@
  */
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { getEnv } from '@/env';
 import {
@@ -19,7 +20,6 @@ import {
   resumeFlock,
   startCheckoutForOwner,
   startTrial,
-  type CheckoutVariant,
   type StartCheckoutOutcome,
 } from '@/core/billing/service';
 import { defaultBillingConnector } from '@/core/billing/connector';
@@ -74,6 +74,11 @@ async function requireOwnerBilling() {
 }
 
 /** "Try Flock free for 14 days" (W-69). */
+/**
+ * ActionResult exemption (OD10-10, written down): every billing outcome is
+ * a whole-page redirect — the page re-derives its state from the row — so
+ * there is no envelope for a client to draw.
+ */
 export async function startTrialAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
   await startTrial(db, organizationId);
@@ -96,8 +101,18 @@ function targetOf(outcome: StartCheckoutOutcome): string {
  * on each connector mode) lives in `startCheckoutForOwner`; the action
  * only maps the outcome to where the owner lands. A provider failure
  * redirects to a plain-language error banner — never a silent 500.
+ *
+ * ActionResult exemption (OD10-10, the audit's own "write down the
+ * exemptions"): every outcome is a whole-page redirect — the hosted
+ * checkout, the error banner — so there is no envelope for a client to
+ * draw. The variant still parses with Zod: an unknown one is refused
+ * before any core call.
  */
-export async function startCheckoutAction(variant: CheckoutVariant): Promise<void> {
+export async function startCheckoutAction(variant: string): Promise<void> {
+  const parsed = z.enum(['trial', 'change', 'restart']).safeParse(variant);
+  if (!parsed.success) {
+    redirect(ERROR_TARGETS.checkout);
+  }
   const { db, organizationId, workspaceName, owner } = await requireOwnerBilling();
   const env = getEnv();
   let target: string;
@@ -107,7 +122,7 @@ export async function startCheckoutAction(variant: CheckoutVariant): Promise<voi
       db,
       resolved,
       organizationId,
-      variant,
+      parsed.data,
       {
         ownerEmail: owner.email,
         ownerName: owner.name,
@@ -130,6 +145,10 @@ export async function startCheckoutAction(variant: CheckoutVariant): Promise<voi
 }
 
 /** "Cancel Flock" (W-75): Flock runs to the day already paid for. */
+/**
+ * ActionResult exemption (OD10-10, written down): a failure redirects to
+ * the error banner, a success re-renders the page — no envelope to draw.
+ */
 export async function cancelFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
   try {
@@ -143,6 +162,10 @@ export async function cancelFlockAction(): Promise<void> {
 }
 
 /** "Keep Flock" (W-75): lift the cancellation before the period ends. */
+/**
+ * ActionResult exemption (OD10-10, written down): a failure redirects to
+ * the error banner, a success re-renders the page — no envelope to draw.
+ */
 export async function resumeFlockAction(): Promise<void> {
   const { db, organizationId } = await requireOwnerBilling();
   try {

@@ -609,6 +609,8 @@ export async function setAutonomy(
 /** The step-1 "Bring in past mail?" choices (W-6). */
 const PAST_MAIL_CHOICES = ['from_now_on', 'last_7_days', 'last_30_days'] as const;
 export type PastMailChoice = (typeof PAST_MAIL_CHOICES)[number];
+/** The tuple itself, for edge-side Zod enums (OD10-10). */
+export { PAST_MAIL_CHOICES };
 
 export function isPastMailChoice(value: string): value is PastMailChoice {
   return (PAST_MAIL_CHOICES as readonly string[]).includes(value);

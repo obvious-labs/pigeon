@@ -20,7 +20,7 @@ export interface PagesSheetProps {
   /** Live workspace counts (W-13); without it the demo numbers show. */
   counts?: ShellSidebarCounts;
   /** Resumes Ami from the paused status line (W-43). */
-  onResumeAmi?: () => Promise<void>;
+  onResumeAmi?: () => Promise<ActionResult<null>>;
   onClose: () => void;
 }
 
@@ -175,7 +175,7 @@ export interface PhoneFrameProps {
   /** The signed-in session person; without it the demo person shows. */
   person?: ShellPerson;
   /** Resumes Ami from the paused status in the Pages sheet (W-43). */
-  onResumeAmi?: () => Promise<void>;
+  onResumeAmi?: () => Promise<ActionResult<null>>;
   /** Renames the workspace from the Menu sheet's dialog (W-49). */
   onRenameWorkspace?: (name: string) => Promise<ActionResult<null>>;
 }

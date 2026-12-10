@@ -4,12 +4,18 @@
  * The inbox's server actions (W-17, W-18): snooze, done, reopen and move.
  * Each resolves the signed-in person's workspace server-side — the client
  * never supplies an organization id — and lets core do the work; the
- * data-access layer writes the activity log line. Next.js refreshes the
- * route after a server action, so the counts and rows follow without a
- * reload (W-20's other half).
+ * data-access layer writes the activity log line. Every action parses its
+ * input with Zod and returns the one ActionResult envelope (OD10-10).
+ *
+ * The route refresh comes from `next/cache`'s `refresh()` (the re-audit's
+ * fix for the stale `revalidatePath('/inbox')` calls — `/inbox` has no
+ * page): one call re-renders the current route server-side, so the counts
+ * and rows follow without a reload (W-20's other half) and the client
+ * components carry no `router.refresh()` of their own.
  */
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 
 import {
   approveDraftForSend,
@@ -32,6 +38,7 @@ import {
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
 import { getHandoffForConversation } from '@/core/inbox/data';
+import { actionOk, actionInputFail, type ActionResult } from '@/core/shared/action-result';
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
 
 /**
@@ -52,8 +59,8 @@ async function writableContext() {
  * underscore spelling, or a hole the conversation has since left — lands
  * on the current address after the action instead of re-rendering its
  * stale route into the app's 404. Skipped when the conversation is gone
- * (another workspace's, or deleted): the revalidation above has already
- * refreshed the screen, and inventing an address would 404 anyway.
+ * (another workspace's, or deleted): the refresh above has already
+ * updated the screen, and inventing an address would 404 anyway.
  */
 async function redirectAfterAction(
   db: Parameters<typeof queueAddressForConversation>[0],
@@ -66,71 +73,114 @@ async function redirectAfterAction(
   }
 }
 
+/** A conversation id the client hands over: a non-empty string. */
+const ConversationId = z.string().min(1);
+
+/** The Snooze menu's three keys (W-17), the domain's own choice set. */
+const SnoozeChoiceInput = z.enum(['later_today', 'tomorrow_morning', 'next_monday']);
+
+/** The answer-work outcome (T4, W-23..W-27, W-31), as the client draws it. */
+export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
+
 export async function snoozeConversationAction(input: {
   conversationId: string;
   choice: string;
-}): Promise<void> {
+}): Promise<ActionResult<null>> {
+  const parsed = z
+    .object({ conversationId: ConversationId, choice: SnoozeChoiceInput })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
+
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  const picked = snoozeChoice(input.choice, new Date());
+  const picked = snoozeChoice(parsed.data.choice, new Date());
   if (!picked) {
-    throw new Error(`unknown snooze choice "${input.choice}"`);
+    throw new Error(`unknown snooze choice "${parsed.data.choice}"`);
   }
   await snooze(db, {
     organizationId,
-    conversationId: input.conversationId,
+    conversationId: parsed.data.conversationId,
     until: picked.until,
     userId,
   });
-  revalidatePath('/inbox');
-  await redirectAfterAction(db, organizationId, input.conversationId);
+  refresh();
+  // Follow the write to the conversation's current address (CK-1, from main);
+  // when it is gone the refresh above has already updated the screen.
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
 }
 
-export async function markDoneAction(input: { conversationId: string }): Promise<void> {
+export async function markDoneAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<null>> {
+  const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  await markDone(db, { organizationId, conversationId: input.conversationId, userId });
-  revalidatePath('/inbox');
-  await redirectAfterAction(db, organizationId, input.conversationId);
+  await markDone(db, {
+    organizationId,
+    conversationId: parsed.data.conversationId,
+    userId,
+  });
+  refresh();
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
 }
 
-export async function reopenConversationAction(input: { conversationId: string }): Promise<void> {
+export async function reopenConversationAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<null>> {
+  const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  await reopen(db, { organizationId, conversationId: input.conversationId, userId });
-  revalidatePath('/inbox');
-  await redirectAfterAction(db, organizationId, input.conversationId);
+  await reopen(db, {
+    organizationId,
+    conversationId: parsed.data.conversationId,
+    userId,
+  });
+  refresh();
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
 }
 
 export async function assignConversationAction(input: {
   conversationId: string;
   assignedToId: string;
-}): Promise<void> {
+}): Promise<ActionResult<null>> {
+  const parsed = z
+    .object({ conversationId: ConversationId, assignedToId: ConversationId })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await assign(db, {
     organizationId,
-    conversationId: input.conversationId,
-    assignedToId: input.assignedToId,
+    conversationId: parsed.data.conversationId,
+    assignedToId: parsed.data.assignedToId,
     userId,
   });
-  revalidatePath('/inbox');
-  await redirectAfterAction(db, organizationId, input.conversationId);
+  refresh();
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
 }
 
 export async function moveConversationAction(input: {
   conversationId: string;
   pigeonholeId: string;
-}): Promise<void> {
+}): Promise<ActionResult<null>> {
+  const parsed = z
+    .object({ conversationId: ConversationId, pigeonholeId: ConversationId })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
   await move(db, {
     organizationId,
-    conversationId: input.conversationId,
-    pigeonholeId: input.pigeonholeId,
+    conversationId: parsed.data.conversationId,
+    pigeonholeId: parsed.data.pigeonholeId,
     userId,
   });
-  revalidatePath('/inbox');
-  // The conversation now lives in another hole; follow it to that queue's
-  // address (CK-1: the same current-address rule every action follows).
-  // The slug comes from the workspace's own pigeonholes, which the server
-  // re-reads rather than trusting the client's spelling.
-  await redirectAfterAction(db, organizationId, input.conversationId);
+  refresh();
+  // Follow the conversation to its current queue's address (CK-1, from main):
+  // the address is read from the rows, never trusted from the client.
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
 }
 
 /**
@@ -139,85 +189,107 @@ export async function moveConversationAction(input: {
  * server-side and hands the outcome back, so the client's state card can
  * show the drawn conflict and too-late states instead of guessing.
  */
-export type AnswerActionOutcome = 'ok' | 'not_found' | 'cant_be_done' | 'too_late' | 'model_down';
-
 export async function approveDraftAction(input: {
   draftId: string;
   refundApproved: boolean;
-}): Promise<AnswerActionOutcome> {
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z
+    .object({ draftId: ConversationId, refundApproved: z.boolean() })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   const outcome = await approveDraftForSend(db, {
     organizationId,
-    draftId: input.draftId,
+    draftId: parsed.data.draftId,
     approvedById: userId,
-    refundApproved: input.refundApproved,
+    refundApproved: parsed.data.refundApproved,
   });
-  revalidatePath('/inbox');
-  return outcome === 'pending' ? 'ok' : outcome;
+  refresh();
+  return actionOk(outcome === 'pending' ? 'ok' : outcome);
 }
 
-export async function undoDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
+export async function undoDraftAction(input: {
+  draftId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z.object({ draftId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   const outcome = await undoDraftWithinWindow(db, {
     organizationId,
-    draftId: input.draftId,
+    draftId: parsed.data.draftId,
     undoneById: userId,
   });
-  revalidatePath('/inbox');
-  return outcome === 'undone' ? 'ok' : outcome;
+  refresh();
+  return actionOk(outcome === 'undone' ? 'ok' : outcome);
 }
 
 export async function editDraftAction(input: {
   draftId: string;
   body: string;
-}): Promise<AnswerActionOutcome> {
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z
+    .object({ draftId: ConversationId, body: z.string().max(20_000) })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   const outcome = await editDraftBody(db, {
     organizationId,
-    draftId: input.draftId,
-    body: input.body,
+    draftId: parsed.data.draftId,
+    body: parsed.data.body,
     editedById: userId,
   });
-  revalidatePath('/inbox');
-  return outcome === 'edited' ? 'ok' : outcome;
+  refresh();
+  return actionOk(outcome === 'edited' ? 'ok' : outcome);
 }
 
-export async function takeOverAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
+export async function takeOverAction(input: {
+  draftId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z.object({ draftId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   const outcome = await takeOverDraft(db, {
     organizationId,
-    draftId: input.draftId,
+    draftId: parsed.data.draftId,
     takenById: userId,
   });
-  revalidatePath('/inbox');
-  return outcome === 'taken' ? 'ok' : outcome;
+  refresh();
+  return actionOk(outcome === 'taken' ? 'ok' : outcome);
 }
 
-export async function retryDraftAction(input: { draftId: string }): Promise<AnswerActionOutcome> {
+export async function retryDraftAction(input: {
+  draftId: string;
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z.object({ draftId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId } = await writableContext();
   const outcome = await retryFailedDraft(db, {
     organizationId,
-    draftId: input.draftId,
+    draftId: parsed.data.draftId,
     now: new Date(),
   });
-  revalidatePath('/inbox');
-  return outcome === 'pending' ? 'ok' : outcome;
+  refresh();
+  return actionOk(outcome === 'pending' ? 'ok' : outcome);
 }
 
 /** The composer's send (W-27): the person's reply waits out the same undo window. */
 export async function sendReplyAction(input: {
   conversationId: string;
   body: string;
-}): Promise<AnswerActionOutcome> {
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z
+    .object({ conversationId: ConversationId, body: z.string().min(1).max(20_000) })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await writableContext();
   const created = await sendComposerReply(db, {
     organizationId,
-    conversationId: input.conversationId,
-    body: input.body,
+    conversationId: parsed.data.conversationId,
+    body: parsed.data.body,
     senderId: userId,
   });
-  revalidatePath('/inbox');
-  return created ? 'ok' : 'not_found';
+  refresh();
+  return actionOk(created ? 'ok' : 'not_found');
 }
 
 /**
@@ -233,14 +305,16 @@ export async function sendReplyAction(input: {
  */
 export async function askAmiAction(input: {
   conversationId: string;
-}): Promise<AnswerActionOutcome> {
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId } = await requireWorkspaceContext();
   const result = await answerConversation(db, await amiModelForWorkspace(db, organizationId), {
     organizationId,
-    conversationId: input.conversationId,
+    conversationId: parsed.data.conversationId,
   });
-  revalidatePath('/inbox');
-  return askAmiOutcome(result);
+  refresh();
+  return actionOk(askAmiOutcome(result));
 }
 
 /**
@@ -250,18 +324,20 @@ export async function askAmiAction(input: {
  */
 export async function loopInTeammateAction(input: {
   conversationId: string;
-}): Promise<AnswerActionOutcome> {
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  const handoff = await getHandoffForConversation(db, organizationId, input.conversationId);
+  const handoff = await getHandoffForConversation(db, organizationId, parsed.data.conversationId);
   if (!handoff?.suggestedUserId) {
-    return 'not_found';
+    return actionOk('not_found');
   }
   const outcome = await loopInTeammate(db, {
     organizationId,
-    conversationId: input.conversationId,
+    conversationId: parsed.data.conversationId,
     loopedInUserId: handoff.suggestedUserId,
     actorUserId: userId,
   });
-  revalidatePath('/inbox');
-  return outcome === 'not_found' ? outcome : 'ok';
+  refresh();
+  return actionOk(outcome === 'not_found' ? outcome : 'ok');
 }

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
+import type { ActionResult } from '@/core/shared/action-result';
 import { Button } from '@design/components/Button';
 import { Switch } from '@design/components/Switch';
 
@@ -18,8 +19,8 @@ export function AmiHeaderActions({
   onResume,
 }: {
   paused: boolean;
-  onPause: () => Promise<void>;
-  onResume: () => Promise<void>;
+  onPause: () => Promise<ActionResult<null>>;
+  onResume: () => Promise<ActionResult<null>>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
