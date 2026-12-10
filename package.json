@@ -32,7 +32,7 @@
     "db:reset": "tsx src/db/seed/cli.ts reset",
     "db:check": "drizzle-kit check",
     "docs:build": "tsx scripts/docs-build.ts",
-    "docs:check": "pnpm docs:build && git diff --exit-code src/app/(site)/docs/_content.ts",
+    "docs:check": "pnpm docs:build && git diff --exit-code 'src/app/(site)/docs/_content.ts'",
     "vercel:sync": "tsx scripts/vercel/sync.ts",
     "vercel:doctor": "tsx scripts/vercel/doctor.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm knip && pnpm db:check && pnpm test"
