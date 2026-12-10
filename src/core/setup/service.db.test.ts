@@ -243,7 +243,6 @@ describe('setup service over PGlite with the scripted doubles', () => {
       expect(result.ok && result.url.startsWith('/api/connectors/gmail/callback?state=')).toBe(
         true,
       );
-
       // The row is untouched — this is the acceptance proof for start.
       const after = await getSetupState(db, organization.id);
       expect(after?.organization.supportAddress).toBeNull();
@@ -258,6 +257,43 @@ describe('setup service over PGlite with the scripted doubles', () => {
         organizationId: organization.id,
         supportAddress: 'support@acme.example',
       });
+    });
+
+    /**
+     * AL-10: a consent trip begun from a replayed wizard must carry the
+     * replay marker in its signed state, so a refusal's return keeps the
+     * replay on the address. The flag rides startGmailConsent's input; the
+     * real start's consent URL embeds the same signed state the callback
+     * verifies, so decoding it proves the binding.
+     */
+    it('binds the replay marker into the state when the trip began from a replayed wizard (AL-10)', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const started = await startGmailConsent(db, {
+        env: REAL_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+        replay: true,
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      const state = new URL(started.url).searchParams.get('state')!;
+      expect(verifyGmailState(state, REAL_ENV.betterAuthSecret).replay).toBe(true);
+
+      // Without the flag the state stays marker-free (a first-run trip).
+      const firstRun = await startGmailConsent(db, {
+        env: REAL_ENV,
+        organizationId: organization.id,
+        supportAddress: 'support@acme.example',
+      });
+      expect(firstRun.ok).toBe(true);
+      if (!firstRun.ok) return;
+      const firstState = new URL(firstRun.url).searchParams.get('state')!;
+      // The verified contract: no marker decodes as `undefined` (a legacy
+      // address-only state decodes identically), never a literal false.
+      expect(verifyGmailState(firstState, REAL_ENV.betterAuthSecret).replay).toBeUndefined();
     });
 
     it('records the connection with read-and-send scopes and stays on step 1', async () => {

@@ -311,7 +311,7 @@ export function SetupWizard(props: SetupWizardProps) {
               pastChoice={pastChoice}
               setPastChoice={setPastChoice}
               pending={pending}
-              onConnect={() => run(() => startConsentAction(address))}
+              onConnect={() => run(() => startConsentAction(address, props.replay))}
               onContinue={() => run(() => savePastMailChoiceAction(pastChoice))}
               onSkip={() => run(() => goToStepAction(2))}
             />

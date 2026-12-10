@@ -289,6 +289,10 @@ export async function startGmailConsent(
     >;
     organizationId: string;
     supportAddress: string;
+    /** The trip began from a replayed wizard (AL-10): the signed state
+     * carries the marker so a refusal's return keeps the replay on the
+     * address instead of dropping it onto the first-run flow. */
+    replay?: boolean;
   },
 ): Promise<ConsentStart | ConsentStartRejected> {
   const address = input.supportAddress.trim();
@@ -318,6 +322,7 @@ export async function startGmailConsent(
       organizationId: input.organizationId,
       appUrl: input.env.appUrl,
       secret: input.env.betterAuthSecret,
+      replay: input.replay === true,
     },
   );
   return { ok: true, url };
