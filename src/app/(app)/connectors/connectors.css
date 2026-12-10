@@ -5,16 +5,16 @@
 .connectors-page {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: var(--space-8);
   max-width: var(--content-max);
-  padding: 28px var(--space-5) 40px;
+  padding: var(--space-7) var(--space-5) var(--space-9h);
 }
 
 .connectors-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: var(--space-3) var(--space-6);
   flex-wrap: wrap;
 }
 
@@ -29,9 +29,9 @@
 }
 
 .connectors-blurb {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
-  font-size: 15px;
+  font-size: var(--text-md-plus);
   max-width: 560px;
 }
 
@@ -39,7 +39,7 @@
    "connected" set small and quiet beside it. */
 .connectors-count {
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: var(--display-md);
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
@@ -47,18 +47,18 @@
 
 .connectors-count-word {
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: var(--text-md-plus);
   font-weight: 400;
   letter-spacing: 0;
   color: var(--text-meta);
-  margin-left: 6px;
+  margin-left: var(--space-1h);
 }
 
 .connectors-notice {
   margin: 0;
-  padding: 10px 14px;
+  padding: var(--space-2h) var(--space-3h);
   border: var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-body);
 }
 
@@ -71,14 +71,14 @@
 .connectors-group-head {
   display: flex;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   flex-wrap: wrap;
 }
 
 .connectors-group-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--display-sm);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -86,7 +86,7 @@
 .connectors-group-blurb {
   margin: 0;
   color: var(--text-meta);
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 .connectors-cards {
@@ -99,8 +99,8 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--space-3);
+  padding: var(--space-4);
 }
 
 /* The card's top row: brand tile and name left, state chip right. */
@@ -108,19 +108,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .connector-tile {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3h);
   min-width: 0;
 }
 
 .connector-icon {
-  width: 44px;
-  height: 44px;
+  width: var(--size-icon);
+  height: var(--size-icon);
   border-radius: var(--radius-field);
   border: var(--border);
   object-fit: cover;
@@ -137,7 +137,7 @@
 
 .connector-tile-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -147,7 +147,7 @@
 
 .connector-card-description {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.5;
   color: var(--text-body);
 }
@@ -155,14 +155,14 @@
 .connector-card-scope {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.5;
   color: var(--text-meta);
 }
 
 .connector-card-ask {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--text-meta);
 }
 
@@ -170,12 +170,12 @@
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1h);
 }
 
 .ob-connector-error {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: #b3261e;
 }
 
@@ -197,7 +197,7 @@
 .connectors-nest-sub {
   margin: 0;
   color: var(--text-meta);
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 .connectors-nest-grid {
@@ -221,7 +221,7 @@
 }
 
 .connectors-nest-name {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -233,7 +233,7 @@
 .connectors-nest-why {
   margin: 0;
   color: var(--text-meta);
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
@@ -242,27 +242,27 @@
 .ob-connector-dialog-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-y: auto;
   max-height: 60vh;
 }
 
 .ob-connector-dialog-body p,
 .ob-connector-dialog-body li {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .ob-connector-dialog-body ul,
 .ob-connector-dialog-body ol {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--space-4h);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .ob-connector-section {
-  margin: 6px 0 0;
+  margin: var(--space-1h) 0 0;
   font-weight: 600;
 }
 
@@ -277,25 +277,25 @@
 }
 
 .ob-connector-steps {
-  padding-left: 18px;
+  padding-left: var(--space-4h);
 }
 
 .ob-widget-manage {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   border-top: var(--border);
-  padding-top: 10px;
-  margin-top: 4px;
+  padding-top: var(--space-2h);
+  margin-top: var(--space-1);
 }
 
 .ob-widget-snippet {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--space-2h) var(--space-3);
   border: var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunk, rgba(0, 0, 0, 0.03));
-  font-size: 12px;
+  font-size: var(--text-xs);
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-all;
@@ -304,14 +304,14 @@
 .ob-widget-copy-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2h);
 }
 
 .ob-widget-sites,
 .ob-widget-prompts {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
 }
 
