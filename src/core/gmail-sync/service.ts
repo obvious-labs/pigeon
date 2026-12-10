@@ -27,6 +27,7 @@ import {
 } from '@/data-access/gmail-sync';
 import { getConnectorByKind } from '@/data-access/inbox';
 import { getOrganization } from '@/data-access/workspace';
+import { CredentialDecryptionError } from '../connectors/crypto';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import { createGmailSyncAdapter, type GmailSyncAdapter } from './gmail-sync-adapter';
 import { isBackfillChoice, runPastMailBackfill } from './backfill';
@@ -81,9 +82,10 @@ export async function syncGmailWorkspace(
     return { listed: 0, stored: 0, skipped: 0, initialized: false };
   }
 
-  const accessToken = await ensureFreshGmailToken(db, connection, {
+  const accessToken = await ensureFreshGmailToken(db, organizationId, {
     now: deps.now,
     fetchImpl: deps.fetchImpl,
+    throwOnDecryptionError: true,
   });
   if (!accessToken) {
     // A connected row without a token cannot read; the next cycle retries
@@ -309,7 +311,15 @@ export async function syncGmailEverywhere(
       stored += result.stored;
     } catch (error) {
       failed += 1;
-      console.error(`gmail sync: workspace ${organizationId} failed; retries next cycle.`, error);
+      if (error instanceof CredentialDecryptionError) {
+        console.error('gmail sync: credential decryption failed', {
+          organizationId: error.organizationId,
+          kind: error.kind,
+          reason: error.reason,
+        });
+      } else {
+        console.error(`gmail sync: workspace ${organizationId} failed; retries next cycle.`, error);
+      }
     }
   }
   return { workspaces: organizationIds.length, stored, failed };

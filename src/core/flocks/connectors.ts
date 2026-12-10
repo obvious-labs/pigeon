@@ -15,6 +15,8 @@ import type { SlackConnector } from '@/integrations/slack/types';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import { AdapterNotImplementedError } from '@/integrations/errors';
 import { AdapterFaultError } from '@/integrations/faults';
+import { readConnectorAccessToken } from '../connectors/credentials';
+import { CredentialDecryptionError } from '../connectors/crypto';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 
 export interface FlockLiveConnectors {
@@ -43,8 +45,7 @@ export async function flockLiveConnectors(
     // no Slack row at all — the double is the connector either way.
     return { delivery: { slack: createSlackConnector(mode) } };
   }
-  const row = await getConnector(db, { organizationId, kind: 'slack' });
-  const botToken = row && row.state === 'connected' ? (row.accessToken ?? undefined) : undefined;
+  const botToken = await readConnectorAccessToken(db, { organizationId, kind: 'slack' });
   if (!botToken) {
     return { delivery: { slack: undefined } };
   }
@@ -64,10 +65,10 @@ export async function githubConnectorForWorkspace(
 ): Promise<GithubConnector | null> {
   const mode = resolveAdapterMode(env);
   if (mode === 'emulated') return createGithubConnector(mode);
-  const row = await getConnector(db, { organizationId, kind: 'github' });
-  if (!row || row.state !== 'connected' || !row.accessToken) return null;
+  const installationId = await readConnectorAccessToken(db, { organizationId, kind: 'github' });
+  if (!installationId) return null;
   return createGithubConnector(mode, undefined, {
-    installationId: row.accessToken,
+    installationId,
     appId: env.githubAppId,
     privateKey: env.githubPrivateKey,
   });
@@ -91,7 +92,7 @@ export async function gmailConnectorForWorkspace(
   const row = await getConnector(db, { organizationId, kind: 'gmail' });
   if (!row || row.state !== 'connected') return undefined;
   if (mode === 'emulated') return createGmailConnector(mode);
-  const accessToken = await ensureFreshGmailToken(db, row);
+  const accessToken = await ensureFreshGmailToken(db, organizationId);
   if (!accessToken) return undefined;
   return createGmailConnector(mode, undefined, { accessToken });
 }
@@ -144,7 +145,20 @@ export async function flockPullRequest(
   organizationId: string,
   issue: { repo: string; issueNumber: number },
 ): Promise<GithubPullRequest | null> {
-  const github = await githubConnectorForWorkspace(db, env, organizationId);
+  let github: GithubConnector | null;
+  try {
+    github = await githubConnectorForWorkspace(db, env, organizationId);
+  } catch (error) {
+    if (error instanceof CredentialDecryptionError) {
+      console.error('flock pull request: credential decryption failed', {
+        organizationId: error.organizationId,
+        kind: error.kind,
+        reason: error.reason,
+      });
+      return null;
+    }
+    throw error;
+  }
   if (!github) return null;
   try {
     return await github.findPullRequestForIssue(issue.repo, issue.issueNumber);

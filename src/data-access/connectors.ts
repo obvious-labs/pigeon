@@ -74,55 +74,6 @@ export async function listWidgetSiteOrigins(db: AnyDb, organizationId: string): 
   return rows.map((row) => row.origin);
 }
 
-/** The connection values a connect flow records on the row. */
-export type ConnectorConnectionValues = {
-  state: string;
-  scopes?: string | null;
-  externalAccount?: string | null;
-  accessToken?: string | null;
-  widgetKey?: string | null;
-  connectedById?: string | null;
-};
-
-/**
- * The connect flow's upsert: the row is written whole, and a reconnect
- * replaces every stored field — a stale token or scope from the last
- * connection must not survive a fresh one.
- */
-export async function upsertConnectedConnector(
-  db: AnyDb,
-  organizationId: string,
-  kind: ConnectorKind,
-  values: ConnectorConnectionValues,
-): Promise<void> {
-  await db
-    .insert(connector)
-    .values({
-      id: randomUUID(),
-      organizationId,
-      kind,
-      state: values.state,
-      scopes: values.scopes ?? null,
-      externalAccount: values.externalAccount ?? null,
-      accessToken: values.accessToken ?? null,
-      widgetKey: values.widgetKey ?? null,
-      connectedById: values.connectedById ?? null,
-      lastSyncedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: [connector.organizationId, connector.kind],
-      set: {
-        state: values.state,
-        scopes: values.scopes ?? null,
-        externalAccount: values.externalAccount ?? null,
-        accessToken: values.accessToken ?? null,
-        widgetKey: values.widgetKey ?? null,
-        connectedById: values.connectedById ?? null,
-        lastSyncedAt: new Date(),
-      },
-    });
-}
-
 /** The workspace's connector row of one kind, undefined when never connected. */
 export async function getConnectorIdByKind(
   db: AnyDb,
@@ -172,26 +123,6 @@ export async function repointSlackChannels(
   });
 }
 
-/**
- * Every connected Slack connector across workspaces, with its token
- * (Sa6qoabJ): the join handler probes these tokens with conversations.info
- * to arbitrate which workspace a newly joined channel belongs to. Like the
- * channel map itself, this lookup is unscoped by necessity — a Slack event
- * names a channel, not a workspace — and reads only connector rows.
- */
-export async function listConnectedSlackConnectors(
-  db: AnyDb,
-): Promise<{ id: string; organizationId: string; accessToken: string | null }[]> {
-  return db
-    .select({
-      id: connector.id,
-      organizationId: connector.organizationId,
-      accessToken: connector.accessToken,
-    })
-    .from(connector)
-    .where(and(eq(connector.kind, 'slack'), eq(connector.state, 'connected')));
-}
-
 /** The allow-list rows of one connector, gone (W-57's wholesale replace reads through it). */
 export async function deleteWidgetSites(db: AnyDb, connectorId: string): Promise<void> {
   await db.delete(chatWidgetSite).where(eq(chatWidgetSite.connectorId, connectorId));
@@ -224,8 +155,9 @@ export async function replaceWidgetSites(
 
 /**
  * W-58: disconnected. The connection's credentials go — the state, the
- * scopes, the external account, the token, the widget key and the sync
- * stamp all clear; the row itself stays so the routing map survives.
+ * scopes, the external account, all stored tokens and expiry, the widget
+ * key and the sync stamp all clear; the row itself stays so the routing
+ * map survives.
  */
 export async function resetConnectorToDisconnected(
   db: AnyDb,
@@ -239,6 +171,8 @@ export async function resetConnectorToDisconnected(
       scopes: null,
       externalAccount: null,
       accessToken: null,
+      refreshToken: null,
+      accessTokenExpiresAt: null,
       widgetKey: null,
       connectedById: null,
       lastSyncedAt: null,

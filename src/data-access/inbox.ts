@@ -12,6 +12,7 @@ import { and, eq } from 'drizzle-orm';
 
 import { chatWidgetSite, connector, member } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
+import { connectorPublicColumns, type ConnectorRow } from './setup';
 import type { AnyDb } from './types';
 
 /** A connector of one kind in the workspace, undefined when it is not connected. */
@@ -19,9 +20,9 @@ export async function getConnectorByKind(
   db: AnyDb,
   organizationId: string,
   kind: ConnectorKind,
-): Promise<typeof connector.$inferSelect | undefined> {
+): Promise<ConnectorRow | undefined> {
   const rows = await db
-    .select()
+    .select(connectorPublicColumns)
     .from(connector)
     .where(and(eq(connector.organizationId, organizationId), eq(connector.kind, kind)))
     .limit(1);
@@ -35,9 +36,9 @@ export async function getConnectorByKind(
 export async function getConnectorByWidgetKey(
   db: AnyDb,
   widgetKey: string,
-): Promise<typeof connector.$inferSelect | undefined> {
+): Promise<ConnectorRow | undefined> {
   const rows = await db
-    .select()
+    .select(connectorPublicColumns)
     .from(connector)
     .where(and(eq(connector.kind, 'chat_widget'), eq(connector.widgetKey, widgetKey)))
     .limit(1);

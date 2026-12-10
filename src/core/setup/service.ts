@@ -20,6 +20,8 @@ import {
   type AdapterMode,
 } from '@/integrations/modes';
 import { getEnv, type Env } from '@/env';
+import { saveConnectorCredentials } from '../connectors/credentials';
+import { CredentialDecryptionError } from '../connectors/crypto';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import type { AnyDb } from '@/data-access/types';
 import {
@@ -33,7 +35,6 @@ import {
   listPigeonholes,
   updateOrganization,
   updatePigeonholeAutonomy,
-  upsertConnector,
   type ConnectorRow,
   type OrganizationRow,
 } from '@/data-access/setup';
@@ -544,12 +545,15 @@ export async function completeGmailConsent(
       await updateOrganization(db, input.organizationId, {
         supportAddress: state.supportAddress.toLowerCase(),
       });
-      await upsertConnector(db, {
+      await saveConnectorCredentials(db, {
         organizationId: input.organizationId,
         kind: 'gmail',
         state: 'connected',
         scopes: 'read,send',
         externalAccount: 'emulated-support@example.com',
+        accessToken: null,
+        refreshToken: null,
+        accessTokenExpiresAt: null,
       });
       // Step 1 keeps the user for the past-mail choice; its Continue advances.
       // A Connectors-page trip returns to the Connectors page instead — the
@@ -634,7 +638,7 @@ export async function completeGmailConsent(
     await updateOrganization(db, input.organizationId, {
       supportAddress: typedAddress.toLowerCase(),
     });
-    await upsertConnector(db, {
+    await saveConnectorCredentials(db, {
       organizationId: input.organizationId,
       kind: 'gmail',
       state: 'connected',
@@ -724,14 +728,19 @@ export async function runSetupRead(
   if (!gmail || gmail.state !== 'connected') {
     return NOT_CONNECTED;
   }
-  if (mode !== 'emulated' && !gmail.accessToken) {
-    return { error: MISSING_CONSENT_TOKEN_ERROR };
-  }
   try {
     // 2026-12-09: an expired consent token is refreshed through the row's
     // refresh token before the read, inside the same try — a refused
     // refresh surfaces here as the connection error it is.
-    const accessToken = await ensureFreshGmailToken(db, gmail);
+    const accessToken =
+      mode === 'emulated'
+        ? undefined
+        : await ensureFreshGmailToken(db, input.organizationId, {
+            throwOnDecryptionError: true,
+          });
+    if (mode !== 'emulated' && !accessToken) {
+      return { error: MISSING_CONSENT_TOKEN_ERROR };
+    }
     const connector = createGmailConnector(mode, input.gmailEmulated, {
       accessToken,
     });
@@ -758,7 +767,15 @@ export async function runSetupRead(
     // HTTP 500. Every failure here is a sentence for step 2, never a 500
     // (the mailbox-read 500, 2026-12-09). S-7 (OD-9): the sentence is fixed
     // — the raw provider or model error is logged, never surfaced.
-    console.error('setup mailbox read failed.', error);
+    if (error instanceof CredentialDecryptionError) {
+      console.error('setup mailbox read failed: credential decryption failed', {
+        organizationId: error.organizationId,
+        kind: error.kind,
+        reason: error.reason,
+      });
+    } else {
+      console.error('setup mailbox read failed.', error);
+    }
     return { error: SETUP_READ_ERROR };
   }
 }
@@ -792,11 +809,16 @@ export async function fetchRecentMailPreview(
   if (!gmail || gmail.state !== 'connected') {
     return NOT_CONNECTED;
   }
-  if (mode !== 'emulated' && !gmail.accessToken) {
-    return { error: MISSING_CONSENT_TOKEN_ERROR };
-  }
   try {
-    const accessToken = await ensureFreshGmailToken(db, gmail);
+    const accessToken =
+      mode === 'emulated'
+        ? undefined
+        : await ensureFreshGmailToken(db, input.organizationId, {
+            throwOnDecryptionError: true,
+          });
+    if (mode !== 'emulated' && !accessToken) {
+      return { error: MISSING_CONSENT_TOKEN_ERROR };
+    }
     const connector = createGmailConnector(mode, input.gmailEmulated, {
       accessToken,
     });
@@ -805,7 +827,15 @@ export async function fetchRecentMailPreview(
   } catch (error) {
     // S-7 (OD-9): a fixed sentence for the person; the raw provider error
     // goes to the server log.
-    console.error('past-mail preview fetch failed.', error);
+    if (error instanceof CredentialDecryptionError) {
+      console.error('past-mail preview fetch failed: credential decryption failed', {
+        organizationId: error.organizationId,
+        kind: error.kind,
+        reason: error.reason,
+      });
+    } else {
+      console.error('past-mail preview fetch failed.', error);
+    }
     return { error: MAIL_PREVIEW_ERROR };
   }
 }

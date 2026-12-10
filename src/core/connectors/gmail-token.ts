@@ -8,14 +8,14 @@
  * refresh token (migration 0014) load-bearing instead of decorative.
  */
 import { getEnv } from '@/env';
-import { updateConnectorToken } from '@/data-access/setup';
-import type { ConnectorRow } from '@/data-access/setup';
 import type { AnyDb } from '@/data-access/types';
 import {
   gmailOAuthConfigFromEnv,
   refreshGmailAccessToken,
   type GmailOAuthConfig,
 } from '@/integrations/gmail/oauth';
+import { readConnectorCredentials, saveRefreshedAccessToken } from './credentials';
+import type { CredentialKeyEntry } from './crypto';
 
 /** Google's answer is still in flight and clocks drift — refresh five minutes early. */
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
@@ -26,29 +26,42 @@ export interface FreshGmailTokenOptions {
   fetchImpl?: typeof fetch;
   /** Tests inject the OAuth config; production reads validated env. */
   config?: GmailOAuthConfig;
+  /** Tests may override the credential key ring. */
+  keys?: readonly CredentialKeyEntry[];
+  /**
+   * When true, propagate `CredentialDecryptionError` after marking the
+   * connector `needs_attention` (used by explicit sync/setup paths).
+   */
+  throwOnDecryptionError?: boolean;
 }
 
 /**
- * The access token to use for this connection right now, or undefined when
- * the row holds none (the caller's existing not-connected / missing-token
- * handling covers that). A refresh that Google refuses propagates — a dead
- * credential is a send failure to report, never a silent stale retry.
+ * The access token to use for this workspace's Gmail connection right now, or
+ * undefined when the row is absent, not connected, holds no access token, or
+ * fails decryption (unless `throwOnDecryptionError` is set). A refresh that
+ * Google refuses propagates — a dead credential is a send failure to report,
+ * never a silent stale retry.
  */
 export async function ensureFreshGmailToken(
   db: AnyDb,
-  connection: ConnectorRow | undefined,
+  organizationId: string,
   options: FreshGmailTokenOptions = {},
 ): Promise<string | undefined> {
-  const stored = connection?.accessToken;
-  if (!connection || !stored) return undefined;
+  const credentials = await readConnectorCredentials(
+    db,
+    { organizationId, kind: 'gmail' },
+    { keys: options.keys, throwOnDecryptionError: options.throwOnDecryptionError },
+  );
+  const stored = credentials?.accessToken;
+  if (!credentials || !stored) return undefined;
   const now = options.now ?? new Date();
-  const expiresAt = connection.accessTokenExpiresAt;
+  const expiresAt = credentials.accessTokenExpiresAt;
   // Rows from before the expiry column exist: expiry unknown, not known
   // bad — use the token until a Gmail call says otherwise.
   if (expiresAt && now.getTime() < expiresAt.getTime() - REFRESH_MARGIN_MS) {
     return stored;
   }
-  if (!connection.refreshToken) {
+  if (!credentials.refreshToken) {
     // Google only returns the refresh token on the first consent (or with
     // prompt=consent); a re-consent that reissued none leaves the row
     // without one. Hand back the stored token so the failure, if it comes,
@@ -58,14 +71,18 @@ export async function ensureFreshGmailToken(
   const config = options.config ?? gmailOAuthConfigFromEnv(getEnv());
   const refreshed = await refreshGmailAccessToken(
     config,
-    connection.refreshToken,
+    credentials.refreshToken,
     options.fetchImpl,
   );
-  await updateConnectorToken(db, {
-    organizationId: connection.organizationId,
-    kind: connection.kind,
-    accessToken: refreshed.accessToken,
-    accessTokenExpiresAt: new Date(now.getTime() + refreshed.expiresIn * 1000),
-  });
+  await saveRefreshedAccessToken(
+    db,
+    {
+      organizationId: credentials.organizationId,
+      kind: credentials.kind,
+      accessToken: refreshed.accessToken,
+      accessTokenExpiresAt: new Date(now.getTime() + refreshed.expiresIn * 1000),
+    },
+    { keys: options.keys },
+  );
   return refreshed.accessToken;
 }

@@ -26,6 +26,7 @@ import {
 import { findSlackThreadForConversation } from '@/data-access/slack-intake';
 import { getFirstIncomingRoute } from '@/data-access/drafts';
 import type { AnyDb } from '@/data-access/types';
+import { CredentialDecryptionError } from '@/core/connectors/crypto';
 import { githubConnectorForWorkspace } from './connectors';
 import { getEnv } from '@/env';
 import { AdapterFaultError } from '@/integrations/faults';
@@ -546,13 +547,29 @@ export async function checkAllFlockLandings(
   let notes = 0;
   let failed = 0;
   for (const candidate of candidates) {
-    const github = await buildGithub(candidate.organizationId);
-    const result = await checkFlockLandings(db, github, connectors, {
-      organizationId: candidate.organizationId,
-    });
-    landed.push(...result.landed);
-    notes += result.notes;
-    failed += result.failed;
+    try {
+      const github = await buildGithub(candidate.organizationId);
+      const result = await checkFlockLandings(db, github, connectors, {
+        organizationId: candidate.organizationId,
+      });
+      landed.push(...result.landed);
+      notes += result.notes;
+      failed += result.failed;
+    } catch (error) {
+      failed += 1;
+      if (error instanceof CredentialDecryptionError) {
+        console.error('flock landings: credential decryption failed', {
+          organizationId: error.organizationId,
+          kind: error.kind,
+          reason: error.reason,
+        });
+      } else {
+        console.error(
+          `flock landings: workspace ${candidate.organizationId} failed; retries next cycle.`,
+          error,
+        );
+      }
+    }
   }
   return { landed, notes, failed };
 }

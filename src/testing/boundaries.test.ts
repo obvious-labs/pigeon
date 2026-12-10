@@ -209,6 +209,83 @@ describe('lint boundary rules', () => {
     const result = await lintAt(fixturePath('src/env.ts'), `export const x = process.env\n`);
     expect(messagesFor(result, 'no-restricted-properties')).toHaveLength(0);
   });
+
+  it('blocks importing connector-credentials outside src/core/connectors/credentials.ts', async () => {
+    const coreOffender = await lintAt(
+      fixturePath('src/core/example.test-fixture.ts'),
+      `import { getConnectorCredentials } from '@/data-access/connector-credentials'\nexport const x = getConnectorCredentials\n`,
+    );
+    expect(messagesFor(coreOffender, 'no-restricted-imports')).toHaveLength(1);
+
+    const dataAccessOffender = await lintAt(
+      fixturePath('src/data-access/example.test-fixture.ts'),
+      `import { getConnectorCredentials } from './connector-credentials'\nexport const x = getConnectorCredentials\n`,
+    );
+    expect(messagesFor(dataAccessOffender, 'no-restricted-imports')).toHaveLength(1);
+
+    const appOffender = await lintAt(
+      fixturePath('src/app/page.test-fixture.ts'),
+      `import { getConnectorCredentials } from '@/data-access/connector-credentials'\nexport const x = getConnectorCredentials\n`,
+    );
+    expect(messagesFor(appOffender, 'no-restricted-imports').length).toBeGreaterThan(0);
+  });
+
+  it('allows src/core/connectors/credentials.ts to import connector-credentials while keeping core rules', async () => {
+    const allowed = await lintAt(
+      fixturePath('src/core/connectors/credentials.ts'),
+      `import { getConnectorCredentials } from '@/data-access/connector-credentials'\nexport const x = getConnectorCredentials\n`,
+    );
+    expect(messagesFor(allowed, 'no-restricted-imports')).toHaveLength(0);
+
+    const forbiddenCoreImport = await lintAt(
+      fixturePath('src/core/connectors/credentials.ts'),
+      `import { useRouter } from 'next/navigation'\nexport const x = useRouter\n`,
+    );
+    expect(messagesFor(forbiddenCoreImport, 'no-restricted-imports').length).toBeGreaterThan(0);
+
+    const dbScriptAllowed = await lintAt(
+      fixturePath('scripts/db/encrypt-credentials.ts'),
+      `import { getConnectorCredentials } from '@/data-access/connector-credentials'\nexport const x = getConnectorCredentials\n`,
+    );
+    expect(messagesFor(dbScriptAllowed, 'no-restricted-imports')).toHaveLength(0);
+  });
+
+  it('blocks connector.accessToken and connector.refreshToken outside allowed data-access/schema/test files', async () => {
+    const coreOffender = await lintAt(
+      fixturePath('src/core/example.test-fixture.ts'),
+      `declare const connector: { accessToken: string; refreshToken: string }\nexport const x = [connector.accessToken, connector.refreshToken]\n`,
+    );
+    expect(messagesFor(coreOffender, 'no-restricted-properties')).toHaveLength(2);
+
+    const appOffender = await lintAt(
+      fixturePath('src/app/page.test-fixture.ts'),
+      `declare const connector: { accessToken: string; refreshToken: string }\nexport const x = [connector.accessToken, connector.refreshToken]\n`,
+    );
+    expect(messagesFor(appOffender, 'no-restricted-properties')).toHaveLength(2);
+
+    const inboxDataAccessOffender = await lintAt(
+      fixturePath('src/data-access/inbox.ts'),
+      `declare const connector: { accessToken: string; refreshToken: string }\nexport const x = [connector.accessToken, connector.refreshToken]\n`,
+    );
+    expect(messagesFor(inboxDataAccessOffender, 'no-restricted-properties')).toHaveLength(2);
+  });
+
+  it('allows connector.accessToken and connector.refreshToken in permitted data-access, schema, and test files', async () => {
+    for (const allowedPath of [
+      'src/data-access/connector-credentials.ts',
+      'src/data-access/connectors.ts',
+      'src/data-access/setup.ts',
+      'src/data-access/gmail-sync.ts',
+      'src/db/schema/connectors.ts',
+      'src/core/connectors/credentials.db.test.ts',
+    ]) {
+      const result = await lintAt(
+        fixturePath(allowedPath),
+        `declare const connector: { accessToken: string; refreshToken: string }\nexport const x = [connector.accessToken, connector.refreshToken]\n`,
+      );
+      expect(messagesFor(result, 'no-restricted-properties'), allowedPath).toHaveLength(0);
+    }
+  });
 });
 
 /**

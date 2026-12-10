@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureFreshGmailToken } from './gmail-token';
-import { getConnector, upsertConnector } from '@/data-access/setup';
+import { getConnectorCredentials, upsertConnector } from '@/data-access/connector-credentials';
 import { buildOrganization } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
@@ -55,7 +55,6 @@ describe('ensureFreshGmailToken over PGlite', () => {
       externalAccount: 'support@acme.example',
       ...input,
     });
-    return getConnector(db, { organizationId, kind: 'gmail' });
   }
 
   const noNetworkFetch = () => {
@@ -63,13 +62,13 @@ describe('ensureFreshGmailToken over PGlite', () => {
   };
 
   it('returns the stored token untouched while it is still young', async () => {
-    const connection = await connectGmail({
+    await connectGmail({
       accessToken: 'at-young',
       refreshToken: 'rt-1',
       // Inside the five-minute refresh margin's safe side.
       accessTokenExpiresAt: new Date(NOW.getTime() + 30 * 60 * 1000),
     });
-    const token = await ensureFreshGmailToken(db, connection, {
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl: noNetworkFetch,
@@ -78,7 +77,7 @@ describe('ensureFreshGmailToken over PGlite', () => {
   });
 
   it('refreshes an expired token through the stored refresh token and records the new expiry', async () => {
-    const connection = await connectGmail({
+    await connectGmail({
       accessToken: 'at-dead',
       refreshToken: 'rt-1',
       accessTokenExpiresAt: new Date(NOW.getTime() - 60 * 1000),
@@ -87,7 +86,7 @@ describe('ensureFreshGmailToken over PGlite', () => {
       new Response(JSON.stringify({ access_token: 'at-fresh', expires_in: 3599 }), {
         status: 200,
       })) as typeof fetch;
-    const token = await ensureFreshGmailToken(db, connection, {
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl,
@@ -95,7 +94,7 @@ describe('ensureFreshGmailToken over PGlite', () => {
     expect(token).toBe('at-fresh');
     // The refreshed credential is written back, so the next read or send
     // does not pay for another Google round-trip.
-    const stored = await getConnector(db, { organizationId, kind: 'gmail' });
+    const stored = await getConnectorCredentials(db, { organizationId, kind: 'gmail' });
     expect(stored?.accessToken).toBe('at-fresh');
     expect(stored?.accessTokenExpiresAt?.getTime()).toBe(NOW.getTime() + 3599 * 1000);
     // Google does not rotate the refresh token on this grant; it stays.
@@ -103,7 +102,7 @@ describe('ensureFreshGmailToken over PGlite', () => {
   });
 
   it('refreshes inside the five-minute margin, before the token is actually dead', async () => {
-    const connection = await connectGmail({
+    await connectGmail({
       accessToken: 'at-dying',
       refreshToken: 'rt-1',
       accessTokenExpiresAt: new Date(NOW.getTime() + 2 * 60 * 1000),
@@ -112,7 +111,7 @@ describe('ensureFreshGmailToken over PGlite', () => {
       new Response(JSON.stringify({ access_token: 'at-fresh', expires_in: 3600 }), {
         status: 200,
       })) as typeof fetch;
-    const token = await ensureFreshGmailToken(db, connection, {
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl,
@@ -124,11 +123,11 @@ describe('ensureFreshGmailToken over PGlite', () => {
     // The re-consent shape: Google reissues no refresh token, so the row
     // carries only the short-lived credential. A missing credential is an
     // ordinary Gmail call failure waiting to happen — never a crash here.
-    const connection = await connectGmail({
+    await connectGmail({
       accessToken: 'at-only',
       accessTokenExpiresAt: new Date(NOW.getTime() - 60 * 1000),
     });
-    const token = await ensureFreshGmailToken(db, connection, {
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl: noNetworkFetch,
@@ -140,18 +139,18 @@ describe('ensureFreshGmailToken over PGlite', () => {
     // Every row that predates this column holds an access token at least an
     // hour old, so "unknown expiry" means "almost certainly dead": refresh
     // once, and the written-back expiry makes it a tracked row forever after.
-    const connection = await connectGmail({ accessToken: 'at-legacy', refreshToken: 'rt-1' });
+    await connectGmail({ accessToken: 'at-legacy', refreshToken: 'rt-1' });
     const fetchImpl = (async () =>
       new Response(JSON.stringify({ access_token: 'at-fresh', expires_in: 3600 }), {
         status: 200,
       })) as typeof fetch;
-    const token = await ensureFreshGmailToken(db, connection, {
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl,
     });
     expect(token).toBe('at-fresh');
-    const stored = await getConnector(db, { organizationId, kind: 'gmail' });
+    const stored = await getConnectorCredentials(db, { organizationId, kind: 'gmail' });
     expect(stored?.accessTokenExpiresAt).not.toBeNull();
   });
 
@@ -161,8 +160,8 @@ describe('ensureFreshGmailToken over PGlite', () => {
    * failing Gmail call say so, exactly the no-crash contract.
    */
   it('hands back the stored token for a legacy row without a refresh token, without crashing', async () => {
-    const connection = await connectGmail({ accessToken: 'at-legacy' });
-    const token = await ensureFreshGmailToken(db, connection, {
+    await connectGmail({ accessToken: 'at-legacy' });
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl: noNetworkFetch,
@@ -171,20 +170,20 @@ describe('ensureFreshGmailToken over PGlite', () => {
   });
 
   it('propagates a refresh Google refuses, instead of returning the dead token', async () => {
-    const connection = await connectGmail({
+    await connectGmail({
       accessToken: 'at-dead',
       refreshToken: 'rt-revoked',
       accessTokenExpiresAt: new Date(NOW.getTime() - 60 * 1000),
     });
     const fetchImpl = (async () => new Response('revoked', { status: 400 })) as typeof fetch;
     await expect(
-      ensureFreshGmailToken(db, connection, { now: NOW, config: CONFIG, fetchImpl }),
+      ensureFreshGmailToken(db, organizationId, { now: NOW, config: CONFIG, fetchImpl }),
     ).rejects.toThrow('Google token refresh failed (400).');
   });
 
   it('says nothing to send for a row without an access token', async () => {
-    const connection = await connectGmail({ refreshToken: 'rt-1' });
-    const token = await ensureFreshGmailToken(db, connection, {
+    await connectGmail({ refreshToken: 'rt-1' });
+    const token = await ensureFreshGmailToken(db, organizationId, {
       now: NOW,
       config: CONFIG,
       fetchImpl: noNetworkFetch,

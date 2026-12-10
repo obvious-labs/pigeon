@@ -27,6 +27,7 @@ import {
 } from '@/data-access/inbox';
 
 import { listHouseRules } from '@/data-access/ami';
+import { CredentialDecryptionError } from '@/core/connectors/crypto';
 import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
 import { sortDetailLine } from './copy';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from './autonomy';
@@ -411,14 +412,30 @@ export async function answerUnsortedEverywhere(
   let skipped = 0;
   let failed = 0;
   for (const organizationId of organizationIds) {
-    const result = await answerUnsortedConversations(
-      db,
-      await buildAmi(organizationId),
-      organizationId,
-    );
-    sorted += result.sorted;
-    skipped += result.skipped;
-    failed += result.failed;
+    try {
+      const result = await answerUnsortedConversations(
+        db,
+        await buildAmi(organizationId),
+        organizationId,
+      );
+      sorted += result.sorted;
+      skipped += result.skipped;
+      failed += result.failed;
+    } catch (error) {
+      failed += 1;
+      if (error instanceof CredentialDecryptionError) {
+        console.error('ami catch-up: credential decryption failed', {
+          organizationId: error.organizationId,
+          kind: error.kind,
+          reason: error.reason,
+        });
+      } else {
+        console.error(
+          `ami catch-up: workspace ${organizationId} failed; retries next cycle.`,
+          error,
+        );
+      }
+    }
   }
   return { workspaces: organizationIds.length, sorted, skipped, failed };
 }

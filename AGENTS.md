@@ -189,6 +189,8 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/testing/testDb.ts` — `testDb()`: migrated PGlite per test file.
 - `src/env.ts` — `getEnv()`: validated env with guards; `parseEnv(raw)` is the pure, testable form.
 - `src/integrations/signatures.ts` — `safeEqual(a, b)`: constant-time equality; `verifyTimestampedHmac({ secret, signedContent, providedSignature, encoding, timestamp, maxAgeSeconds, now? })`: the shared replay-window HMAC verify every webhook and signed state uses.
+- `src/core/connectors/crypto.ts` — `encryptCredential`, `decryptCredential`, `isEncryptedCredential`, `CredentialDecryptionError`: AES-256-GCM envelope encryption for connector credentials.
+- `src/core/connectors/credentials.ts` — `readConnectorCredentials`, `readConnectorAccessToken`, `readConnectedSlackCredentials`, `saveConnectedConnector`, `saveConnectorCredentials`, `saveRefreshedAccessToken`: the single server-side seam for reading and writing connector credentials (ESLint-enforced).
 - `src/core/shared/money.ts` — `formatUsd(cents)`: integer cents to "$145.00"; throws on non-integer or negative.
 - `src/core/shared/names.ts` — `firstNameOf`, `initialsOf` (up to two, `.filter(Boolean)`), `personDisplayName`, `splitEmailAddress`, `personNameFromLocalPart`.
 - `src/core/shared/text.ts` — `capitalize`; the shared email validator: `isValidSupportAddress`, `signInAddressError`, `SUPPORT_ADDRESS_ERROR`.
