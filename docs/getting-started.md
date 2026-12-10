@@ -143,11 +143,32 @@ flock landings, billing) are plain routes under `/api/cron/`. Set
 curl -X GET http://localhost:3000/api/cron/ami-dispatch -H "Authorization: Bearer $CRON_SECRET"
 ```
 
-**Force a failure.** With `ALLOW_FAULT_SWITCHES=1`, `POST /api/dev/fault` arms
+**Force a failure.** On your machine (`ALLOW_FAULT_SWITCHES=1` in
+`.env.local`) or on a preview deploy (`ALLOW_PREVIEW_FAULT_SWITCHES=1` set as
+a Vercel environment variable for preview only), `POST /api/dev/fault` arms
 process-wide faults, such as the model being down
 (`{"target":"ami","kind":"down"}`) or email sends failing (`{"kind":"down"}`).
-`{"reset":true}` clears them. Like test sign-in, this route returns 404 on every
-deployment.
+`{"reset":true}` clears them. Production never serves this route: both `POST`
+and `GET` return 404 there regardless of any setting.
+
+**Revoke a stored credential (checkers, not a real revocation).** On the same
+armed environments, corrupt one workspace's stored connector key so the real
+decryption-failure path marks it needs-attention; the same machinery a genuinely
+revoked key trips:
+
+```bash
+curl -X POST https://<your-deployment>/api/dev/fault \
+  -H "content-type: application/json" \
+  -d '{"target":"credential","connector":"stripe","organizationId":"<workspace id>"}'
+```
+
+Only the named workspace's named connector row is touched (a preview shares
+the production database; aim carefully). The connector's card flips to
+"Needs attention" with the standard revoked-access words; the switch is not
+undoable in place. **Recovery: connect again on that card** with the
+workspace's test key, which rewrites the stored credential. The workspace id
+is the `organization` id: find it in the database or in the sign-in
+session's workspace context, not from the request of another workspace.
 
 **Try the chat widget.** `public/widget-test.html` embeds the widget the way a
 customer's site would. The seeded allow-list (`CHAT_WIDGET_SITES` in

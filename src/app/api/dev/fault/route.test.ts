@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/env', () => ({ getEnv: () => ({ appEnv: 'sandbox', allowFaultSwitches: true }) }));
+vi.mock('@/env', () => ({
+  getEnv: () => ({ appEnv: 'sandbox', allowFaultSwitches: true, allowPreviewFaultSwitches: false }),
+}));
 
 import { POST } from './route';
 import { billingDeclineArmedState, resetBillingDecline } from '@/emulated/shared-faults';

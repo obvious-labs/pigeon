@@ -1325,7 +1325,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " With "
+            "text": " On your machine ("
           },
           {
             "kind": "code",
@@ -1333,7 +1333,23 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": ", "
+            "text": " in "
+          },
+          {
+            "kind": "code",
+            "text": ".env.local"
+          },
+          {
+            "kind": "text",
+            "text": ") or on a preview deploy ("
+          },
+          {
+            "kind": "code",
+            "text": "ALLOW_PREVIEW_FAULT_SWITCHES=1"
+          },
+          {
+            "kind": "text",
+            "text": " set as a Vercel environment variable for preview only), "
           },
           {
             "kind": "code",
@@ -1365,7 +1381,68 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " clears them. Like test sign-in, this route returns 404 on every deployment."
+            "text": " clears them. Production never serves this route: both "
+          },
+          {
+            "kind": "code",
+            "text": "POST"
+          },
+          {
+            "kind": "text",
+            "text": " and "
+          },
+          {
+            "kind": "code",
+            "text": "GET"
+          },
+          {
+            "kind": "text",
+            "text": " return 404 there regardless of any setting."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Revoke a stored credential (checkers, not a real revocation).",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " On the same armed environments, corrupt one workspace’s stored connector key so the real decryption-failure path marks it needs-attention; the same machinery a genuinely revoked key trips:"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "lang": "bash",
+        "text": "curl -X POST https://<your-deployment>/api/dev/fault \\\n  -H \"content-type: application/json\" \\\n  -d '{\"target\":\"credential\",\"connector\":\"stripe\",\"organizationId\":\"<workspace id>\"}'"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Only the named workspace’s named connector row is touched (a preview shares the production database; aim carefully). The connector’s card flips to \"Needs attention\" with the standard revoked-access words; the switch is not undoable in place. "
+          },
+          {
+            "kind": "text",
+            "text": "Recovery: connect again on that card",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": " with the workspace’s test key, which rewrites the stored credential. The workspace id is the "
+          },
+          {
+            "kind": "code",
+            "text": "organization"
+          },
+          {
+            "kind": "text",
+            "text": " id: find it in the database or in the sign-in session’s workspace context, not from the request of another workspace."
           }
         ]
       },

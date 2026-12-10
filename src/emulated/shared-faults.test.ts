@@ -14,23 +14,88 @@ import {
 /**
  * The dev-only fault switch (decision 0010, K-11's forceable failure) must
  * refuse to exist by default: no flag, no route — a 404 indistinguishable
- * from a missing path, on every deployed environment even if someone sets
- * the flag there. The decision is pure so this proof needs no environment
- * wiring.
+ * from a missing path. Sandbox arms with ALLOW_FAULT_SWITCHES, preview
+ * only with ALLOW_PREVIEW_FAULT_SWITCHES, production and CI refuse even
+ * with both flags set. The decision is pure so this proof needs no
+ * environment wiring.
  */
 
 describe('the shared fault decision', () => {
-  it('refuses while the flag is unset — the default everywhere', () => {
-    expect(sharedFaultDecision({ appEnv: 'sandbox', allowFaultSwitches: false })).toBe('refuse');
+  it('refuses while no flag is set — the default everywhere', () => {
+    expect(
+      sharedFaultDecision({
+        appEnv: 'sandbox',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: false,
+      }),
+    ).toBe('refuse');
+    expect(
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: false,
+      }),
+    ).toBe('refuse');
+    expect(
+      sharedFaultDecision({
+        appEnv: 'production',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: false,
+      }),
+    ).toBe('refuse');
   });
 
-  it('allows the route only in the sandbox with the flag set', () => {
-    expect(sharedFaultDecision({ appEnv: 'sandbox', allowFaultSwitches: true })).toBe('allow');
+  it('allows the route in the sandbox with ALLOW_FAULT_SWITCHES set', () => {
+    expect(
+      sharedFaultDecision({
+        appEnv: 'sandbox',
+        allowFaultSwitches: true,
+        allowPreviewFaultSwitches: false,
+      }),
+    ).toBe('allow');
+    // The preview flag does not arm the sandbox — each environment has its
+    // own flag, so a preview setting cannot leak onto local machines.
+    expect(
+      sharedFaultDecision({
+        appEnv: 'sandbox',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: true,
+      }),
+    ).toBe('refuse');
   });
 
-  it('refuses on every deployed environment even with the flag set', () => {
-    for (const appEnv of ['ci', 'preview', 'production'] as const) {
-      expect(sharedFaultDecision({ appEnv, allowFaultSwitches: true })).toBe('refuse');
+  it('allows preview only with ALLOW_PREVIEW_FAULT_SWITCHES set', () => {
+    // ALLOW_FAULT_SWITCHES alone must not arm preview: resolveKeys treats
+    // preview as deployed, so the switch is preview-only, not
+    // 'deployed'-scoped.
+    expect(
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: true,
+        allowPreviewFaultSwitches: false,
+      }),
+    ).toBe('refuse');
+    expect(
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: false,
+        allowPreviewFaultSwitches: true,
+      }),
+    ).toBe('allow');
+    expect(
+      sharedFaultDecision({
+        appEnv: 'preview',
+        allowFaultSwitches: true,
+        allowPreviewFaultSwitches: true,
+      }),
+    ).toBe('allow');
+  });
+
+  it('refuses on production and CI even with both flags set', () => {
+    for (const appEnv of ['ci', 'production'] as const) {
+      expect(
+        sharedFaultDecision({ appEnv, allowFaultSwitches: true, allowPreviewFaultSwitches: true }),
+      ).toBe('refuse');
     }
   });
 });
