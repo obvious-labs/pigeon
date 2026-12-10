@@ -134,8 +134,10 @@ describe('the evidence card (W-22, the Dec 10 Notion facts)', () => {
     expect(html).toContain('href="https://www.notion.so/birdseed/Help-refund-policy"');
     expect(html).toContain('href="https://github.com/obvious-labs/pigeon/tree/main/docs"');
     expect(html).toContain('rel="noreferrer"');
-    // The unlinked fact renders as plain text, not an anchor.
-    expect(html).toContain('<dd>Two $29 charges.</dd>');
+    // The unlinked fact renders as plain text, not an anchor, and its source
+    // sits in the card's bold fixed-width column.
+    expect(html).toContain('<span>Two $29 charges.</span>');
+    expect(html).toContain('<b>Stripe</b>');
   });
 });
 
