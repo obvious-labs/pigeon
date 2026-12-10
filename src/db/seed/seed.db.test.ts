@@ -20,6 +20,7 @@ import {
   subscription,
 } from '@/db/schema';
 import { resetWorkspace } from './seedWorkspace';
+import { connectorsForSeed } from './data';
 import { testDb, type TestDb } from '@/testing/testDb';
 
 let harness: TestDb;
@@ -272,5 +273,44 @@ describe('Bird Seed workspace (Q-6)', () => {
     expect(await holeCount('shooed')).toBe(64);
     const drafts = await harness.db.select().from(amiDraft).where(eq(amiDraft.status, 'draft'));
     expect(drafts).toHaveLength(6);
+  });
+});
+
+/**
+ * GH-1 (todo_OYwI6hF9): the connector draw is mode-aware. A deployed
+ * seed must not write a Connected birdseed/app GitHub row — the gateway
+ * there calls real GitHub, which 404s that repository. Emulated contexts
+ * keep the demo draw (W-12: Connectors 6 of 6).
+ */
+describe('the mode-aware connector draw (GH-1, todo_OYwI6hF9)', () => {
+  const githubRow = async (db: TestDb['db']) => {
+    const rows = await db.select().from(connector).where(eq(connector.kind, 'github'));
+    return rows[0] ?? null;
+  };
+
+  test('seeds the GitHub row not_connected, with no account or scopes, in a deployed environment', async () => {
+    const deployed = await testDb();
+    const summary = await resetWorkspace(deployed.db, { deployedConnectors: true });
+    // Six rows stay seeded; the count is honest because the row is.
+    expect(summary.connectors).toBe(6);
+    const github = await githubRow(deployed.db);
+    expect(github?.state).toBe('not_connected');
+    expect(github?.externalAccount).toBeNull();
+    expect(github?.scopes).toBeNull();
+    const rows = await deployed.db.select().from(connector);
+    const others = rows.filter((row) => row.kind !== 'github');
+    expect(others.every((row) => row.state === 'connected')).toBe(true);
+  });
+
+  test('keeps the emulated demo draw connected (W-12: Connectors 6 of 6)', async () => {
+    const github = await githubRow(harness.db);
+    expect(github?.state).toBe('connected');
+    expect(github?.externalAccount).toBe('birdseed/app');
+  });
+
+  test('the seed data itself carries the switch', () => {
+    expect(connectorsForSeed(false).find((c) => c.kind === 'github')?.state).toBe('connected');
+    expect(connectorsForSeed(true).find((c) => c.kind === 'github')?.state).toBe('not_connected');
+    expect(connectorsForSeed(true)).toHaveLength(6);
   });
 });

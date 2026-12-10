@@ -19,7 +19,23 @@ export interface GithubPullRequest {
   url: string;
 }
 
-export type IssueLinkResult = { ok: true; issue: GithubIssue } | { ok: false; reason: string };
+export type IssueLinkResult =
+  | { ok: true; issue: GithubIssue }
+  | {
+      ok: false;
+      reason: string;
+      /** GitHub's HTTP status for the failed read, when the adapter saw one.
+       * The emulated double never sets it; callers must not branch on its
+       * absence. */
+      status?: number;
+      /**
+       * True only when GitHub answered 404 for the repository itself (the
+       * adapter probed `/repos/{owner}/{repo}` with the real response —
+       * never inferred from the issue lookup alone, which 404s for both a
+       * missing repo and a missing number). GH-1, todo_OYwI6hF9.
+       */
+      repoUnreachable?: boolean;
+    };
 
 export type IssueCommentResult = { ok: true; commentId: string } | { ok: false; reason: string };
 

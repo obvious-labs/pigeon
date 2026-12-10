@@ -178,7 +178,45 @@ describe('createGithubApiConnector', () => {
     expect(result).toEqual({
       ok: false,
       reason: 'Resource not accessible by integration',
+      status: 403,
     });
+  });
+
+  it('tells a missing repository from a missing number with real probes (GH-1)', async () => {
+    // GitHub answers 404 for the issue lookup; the adapter then asks about
+    // the repository itself, and GitHub 404s that too. The REAL responses
+    // decide: the repo is unreachable, whatever number was typed.
+    const repoMissing = scriptedFetch([
+      { status: 201, body: { token: 'ghs_1', expires_at: '2026-12-09T04:00:00Z' } },
+      { status: 404, body: { message: 'Not Found' } },
+      { status: 201, body: { token: 'ghs_2', expires_at: '2026-12-09T04:00:00Z' } },
+      { status: 404, body: { message: 'Not Found' } },
+    ]);
+    const unreachable = await createGithubApiConnector(options(repoMissing.fetch)).getIssue(
+      'birdseed/app',
+      212,
+    );
+    expect(unreachable).toMatchObject({ ok: false, status: 404, repoUnreachable: true });
+    // calls 1 and 3 are the per-call token mints; call 4 is the repo probe.
+    expect(repoMissing.calls[3]?.url).toBe('https://api.github.com/repos/birdseed/app');
+
+    // The repository resolves and only the number is wrong: no
+    // repoUnreachable flag, so the service keeps the K-6 copy.
+    const numberMissing = scriptedFetch([
+      { status: 201, body: { token: 'ghs_1', expires_at: '2026-12-09T04:00:00Z' } },
+      { status: 404, body: { message: 'Not Found' } },
+      { status: 201, body: { token: 'ghs_2', expires_at: '2026-12-09T04:00:00Z' } },
+      {
+        status: 200,
+        body: { id: 1, name: 'app', full_name: 'birdseed/app', private: false },
+      },
+    ]);
+    const wrongNumber = await createGithubApiConnector(options(numberMissing.fetch)).getIssue(
+      'birdseed/app',
+      999,
+    );
+    expect(wrongNumber).toMatchObject({ ok: false, status: 404 });
+    expect(wrongNumber).not.toHaveProperty('repoUnreachable', true);
   });
 
   it('mints a fresh installation token per call, never reusing one', async () => {

@@ -18,7 +18,8 @@ import {
   setReturnFlight,
 } from './service';
 import { hunchHasWrittenEvidenceForFingerprint } from './hunches';
-import { hunchBannerLine } from './copy';
+import { hunchBannerLine, unreachableRepoWords } from './copy';
+import type { GithubConnector } from '@/integrations/github/types';
 import { fingerprintFromText } from './fingerprint';
 import {
   createFlock,
@@ -342,6 +343,63 @@ describe('flocks domain (K-2, K-3, K-5..K-11)', () => {
     if (!refused.ok) {
       expect(refused.reason).toContain('No issue has that number');
     }
+  });
+
+  /**
+   * GH-1 (todo_OYwI6hF9): the two refusals are different sentences. The
+   * real adapter sets repoUnreachable only when its repo probe 404'd, so
+   * a connector stub carrying the flag gets the unreachable copy and one
+   * without it keeps the K-6 copy — never guessed from the reason text.
+   */
+  function githubStub(
+    getIssue: Promise<{ ok: false; reason: string; status?: number; repoUnreachable?: boolean }>,
+  ): GithubConnector {
+    return { getIssue: () => getIssue } as unknown as GithubConnector;
+  }
+
+  it('names the unreachable repository when the repo probe 404s (GH-1)', async () => {
+    const github = githubStub(
+      Promise.resolve({
+        ok: false,
+        reason: 'Not Found',
+        status: 404,
+        repoUnreachable: true,
+      }),
+    );
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Login loop on mobile',
+    });
+    const refused = await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'birdseed/app',
+      issueNumber: 212,
+      linkedById: userId,
+    });
+    expect(refused).toEqual({
+      ok: false,
+      reason: unreachableRepoWords('birdseed/app'),
+    });
+  });
+
+  it('keeps the number copy when the repository is reachable and only the number is wrong (GH-1)', async () => {
+    const github = githubStub(Promise.resolve({ ok: false, reason: 'Not Found', status: 404 }));
+    const flock = await createFlock(t.db, {
+      organizationId: orgId,
+      title: 'Login loop on mobile',
+    });
+    const refused = await linkIssue(t.db, github, {
+      organizationId: orgId,
+      flockId: flock.id,
+      repo: 'imanipigeon/pigeon-empty-test',
+      issueNumber: 999,
+      linkedById: userId,
+    });
+    expect(refused).toEqual({
+      ok: false,
+      reason: 'No issue has that number. Check it in GitHub, like #212.',
+    });
   });
 
   it('links a real issue and arms Return flight with a log line (K-6, K-7)', async () => {

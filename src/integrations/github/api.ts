@@ -131,7 +131,21 @@ export function createGithubApiConnector(options: GithubApiOptions): GithubConne
       options,
       `/repos/${repoPath(repo)}/issues/${issueNumber}`,
     );
-    if (!result.ok) return { ok: false, reason: result.message };
+    if (!result.ok) {
+      // GH-1 (todo_OYwI6hF9): GitHub answers 404 for a missing repo AND for
+      // a missing issue number, so the status alone cannot tell the flock
+      // form which sentence to show. On a 404, probe the repository itself
+      // once and let the REAL response decide — a 404 on /repos/{owner}/{repo}
+      // means Pigeon cannot reach the repo at all; anything else means the
+      // repo resolved and only the number is wrong. Never guessed from text.
+      if (result.status === 404) {
+        const repoProbe = await githubCall<unknown>(options, `/repos/${repoPath(repo)}`);
+        if (!repoProbe.ok && repoProbe.status === 404) {
+          return { ok: false, reason: result.message, status: 404, repoUnreachable: true };
+        }
+      }
+      return { ok: false, reason: result.message, status: result.status };
+    }
     // GitHub serves issues and pull requests from one endpoint; a PR payload
     // carries a `pull_request` key. The connector reads issues only — a PR
     // number is refused rather than silently treated as an issue.

@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '@design/components/Button';
 import { Field } from '@design/components/Field';
-import { LINK_AN_ISSUE_LABEL, UNKNOWN_ISSUE_COPY } from '../../core/flocks/copy';
+import { EMPTY_REPO_COPY, LINK_AN_ISSUE_LABEL, UNKNOWN_ISSUE_COPY } from '../../core/flocks/copy';
 import type { ActionResult } from '@/core/shared/action-result';
 
 /**
@@ -18,6 +18,12 @@ export function LinkIssueForm({
   link,
 }: {
   flockId: string;
+  /**
+   * The repo the form opens with: the flock's linked repo, the emulated
+   * demo repo, or empty with honest guidance when no repository is actually
+   * connected and readable (GH-1, todo_OYwI6hF9) — never a fabricated
+   * default.
+   */
   defaultRepo: string;
   link: (
     flockId: string,
@@ -31,6 +37,10 @@ export function LinkIssueForm({
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (!repo.trim()) {
+      setError(EMPTY_REPO_COPY);
+      return;
+    }
     const parsed = Number.parseInt(number.replace('#', '').trim(), 10);
     if (!Number.isInteger(parsed) || parsed <= 0) {
       setError(UNKNOWN_ISSUE_COPY);
@@ -50,12 +60,17 @@ export function LinkIssueForm({
 
   return (
     <div className="fl-stack">
-      <Field label="Repository" id={`fl-repo-${flockId}`}>
+      <Field
+        label="Repository"
+        id={`fl-repo-${flockId}`}
+        hint={defaultRepo ? undefined : 'A repository the workspace’s GitHub connection can read.'}
+      >
         <input
           className="pg-input"
           id={`fl-repo-${flockId}`}
           value={repo}
           onChange={(event) => setRepo(event.target.value)}
+          placeholder={defaultRepo ? undefined : 'owner/repo'}
           autoComplete="off"
         />
       </Field>

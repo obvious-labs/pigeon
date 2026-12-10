@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { exchangeGithubUserCode, userCanAccessGithubInstallation } from './oauth';
+import { accessibleGithubInstallation, exchangeGithubUserCode } from './oauth';
 
 /**
  * The GitHub connect flow's user-authorization proof offline: the user-code
@@ -47,30 +47,35 @@ describe('exchangeGithubUserCode', () => {
   });
 });
 
-describe('userCanAccessGithubInstallation', () => {
-  it('answers true only when GitHub lists the installation for the user', async () => {
-    const fetchImpl = fetchJson({ installations: [{ id: 12345 }, { id: 67890 }] });
+describe('accessibleGithubInstallation', () => {
+  it('answers accessible with the real account login only when GitHub lists the installation', async () => {
+    const fetchImpl = fetchJson({
+      installations: [
+        { id: 12345, account: { login: 'imanipigeon' } },
+        { id: 67890, account: { login: 'someone-else' } },
+      ],
+    });
     await expect(
-      userCanAccessGithubInstallation({
+      accessibleGithubInstallation({
         userToken: 'user-token',
         installationId: '12345',
         fetchImpl,
       }),
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ accessible: true, accountLogin: 'imanipigeon' });
     await expect(
-      userCanAccessGithubInstallation({
+      accessibleGithubInstallation({
         userToken: 'user-token',
         installationId: '99999',
         attempts: 1,
         fetchImpl,
       }),
-    ).resolves.toBe(false);
+    ).resolves.toEqual({ accessible: false });
   });
 
   it('refuses to answer when GitHub rejects the listing', async () => {
     const fetchImpl = fetchJson({ message: 'Bad credentials' }, 401);
     await expect(
-      userCanAccessGithubInstallation({
+      accessibleGithubInstallation({
         userToken: 'user-token',
         installationId: '12345',
         fetchImpl,
@@ -86,33 +91,37 @@ describe('userCanAccessGithubInstallation', () => {
     let calls = 0;
     const fetchImpl = (async () => {
       calls += 1;
-      return Response.json(calls < 3 ? { installations: [] } : { installations: [{ id: 12345 }] });
+      return Response.json(
+        calls < 3
+          ? { installations: [] }
+          : { installations: [{ id: 12345, account: { login: 'imanipigeon' } }] },
+      );
     }) as unknown as typeof fetch;
     await expect(
-      userCanAccessGithubInstallation({
+      accessibleGithubInstallation({
         userToken: 'user-token',
         installationId: '12345',
         retryDelayMs: 0,
         fetchImpl,
       }),
-    ).resolves.toBe(true);
+    ).resolves.toEqual({ accessible: true, accountLogin: 'imanipigeon' });
     expect(calls).toBe(3);
   });
 
-  it('answers false after the retries, not on the first miss', async () => {
+  it('answers not accessible after the retries, not on the first miss', async () => {
     let calls = 0;
     const fetchImpl = (async () => {
       calls += 1;
       return Response.json({ installations: [] });
     }) as unknown as typeof fetch;
     await expect(
-      userCanAccessGithubInstallation({
+      accessibleGithubInstallation({
         userToken: 'user-token',
         installationId: '12345',
         retryDelayMs: 0,
         fetchImpl,
       }),
-    ).resolves.toBe(false);
+    ).resolves.toEqual({ accessible: false });
     expect(calls).toBe(3);
   });
 });

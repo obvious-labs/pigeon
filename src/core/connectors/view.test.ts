@@ -108,6 +108,69 @@ describe('stateChip (W-58: every card names its state, never an empty slot)', ()
 
 /** The Gmail card's unverified-app alert gate (todo_CeWSYDVo, DB-5): hosted
  * only, and only while Google's verification is pending. */
+/**
+ * GH-1 (todo_OYwI6hF9): a connected GitHub row without the stored
+ * installation id cannot serve a read in a deployed environment. The card
+ * reads the honest rule, so it must render Not connected with no scope
+ * line, no "Connected … by …" meta and no account, and the page's count
+ * must drop with it — the same condition githubConnectorForWorkspace reads.
+ */
+describe('the honest-state rule on a tokenless GitHub row (GH-1)', () => {
+  const seededGithubRow: ConnectorRowInput = {
+    kind: 'github',
+    state: 'connected',
+    scopes: 'issues, pull requests',
+    externalAccount: 'birdseed/app',
+    connectedByName: 'Imani Brooks',
+    createdAt: new Date('2026-12-10T05:52:00Z'),
+    lastSyncedAt: null,
+    // The seeded row stores no installation id, so the data layer reports
+    // it tokenless — exactly the row shape githubConnectorForWorkspace
+    // refuses to build a read connector from.
+    hasAccessToken: false,
+  };
+  const data = (rows: ConnectorRowInput[]) => ({
+    rows,
+    slackChannelNames: [],
+    widgetSites: [],
+    widgetKey: null,
+    starterPrompts: [],
+    nestVotes: {},
+    myNestVotes: [],
+    notice: null,
+  });
+  const githubCard = (view: ReturnType<typeof buildConnectorsView>) =>
+    view.groups.flatMap((group) => group.cards).find((card) => card.kind === 'github');
+
+  it('renders Not connected, with no account, scope line or meta, in a deployed environment', () => {
+    const view = buildConnectorsView(data([seededGithubRow]), new Date(), true);
+    const card = githubCard(view);
+    expect(card?.state).toBe('not_connected');
+    expect(card?.account).toBeNull();
+    expect(card?.scopeLine).toBeNull();
+    expect(card?.connectedMeta).toBeNull();
+    expect(view.countConnected).toBe(0);
+  });
+
+  it('keeps the emulated demo draw connected (CI, sandbox, checker venues)', () => {
+    const view = buildConnectorsView(data([seededGithubRow]), new Date(), false);
+    const card = githubCard(view);
+    expect(card?.state).toBe('connected');
+    expect(card?.account).toBe('birdseed/app');
+    expect(card?.connectedMeta).toContain('Connected');
+  });
+
+  it('keeps a real GitHub connection connected in a deployed environment', () => {
+    const view = buildConnectorsView(
+      data([{ ...seededGithubRow, hasAccessToken: true }]),
+      new Date(),
+      true,
+    );
+    expect(githubCard(view)?.state).toBe('connected');
+    expect(view.countConnected).toBe(1);
+  });
+});
+
 describe('showGoogleUnverifiedAlert (todo_CeWSYDVo)', () => {
   const env = (overrides: Partial<{ googleOauthVerified: boolean; siteWidgetKey: string }>) => ({
     googleOauthVerified: false,
