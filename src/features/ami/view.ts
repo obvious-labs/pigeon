@@ -229,10 +229,12 @@ export function activityContext(row: {
  * The log row's clock: `10:42 AM`, read in the workspace's zone — the
  * server runtime's on self-hosted deployments (U-16, the pattern PR #238
  * shipped for Flocks) — so an 11:19 PM Eastern evening never renders as
- * "4:19 AM" on the log (TZ-1). Pure in `timeZone`; the default matches
- * the flocks view's.
+ * "4:19 AM" on the log (TZ-1). Pure in `timeZone`, which is required — a
+ * clock that silently falls back to a runtime zone is the #302 defect
+ * class. Exported because the Ami screen's client leaves
+ * re-run it in the browser's own zone after mount (todo_A5kNVApy).
  */
-function activityTime(at: Date, timeZone: string = runtimeTimeZone()): string {
+export function activityTime(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
     minute: '2-digit',
@@ -268,9 +270,39 @@ export function onDutyLine(
   return `Your agent. On duty since ${clock} ${dayWord}, and not complaining.`;
 }
 
+/** The header's no-clock line (W-43): before setup releases Ami. */
+const AMI_NO_CLOCK_LINE = 'Your agent. On duty now, and not complaining.';
+
+/**
+ * The header's status-line words in one zone (todo_A5kNVApy): the paused
+ * stamp or the on-duty line. Pure in `zone` and shared by the server page
+ * (which draws the hydration-safe start) and the client leaf (which
+ * re-words it in the browser's own zone after mount), so both paths
+ * produce word-identical lines (Q-5).
+ */
+export function statusLineWords(
+  zone: string,
+  state: {
+    paused: boolean;
+    pausedBy: string;
+    pausedAt: Date | null;
+    onDutySince: Date | null;
+  },
+): string {
+  if (state.paused) {
+    return `Paused by ${state.pausedBy}${
+      state.pausedAt ? ` at ${activityTime(state.pausedAt, zone)}` : ''
+    }. Messages are still sorted, and nothing is drafted or sent.`;
+  }
+  return state.onDutySince ? onDutyLine(state.onDutySince, new Date(), zone) : AMI_NO_CLOCK_LINE;
+}
+
 /** One rendered activity log row: what the Ami screen's log draws. */
 export interface AmiActivityView {
   id: string;
+  /** The row's raw instant (ISO) — the client leaf re-renders `time` in
+   * the browser's own zone from it (todo_A5kNVApy). */
+  at: string;
   time: string;
   headline: string;
   /** The evidence line under the headline (the prototype's second line). */
@@ -298,6 +330,7 @@ export function toActivityView(
 ): AmiActivityView {
   return {
     id: row.entry.id,
+    at: new Date(row.entry.createdAt).toISOString(),
     time: activityTime(new Date(row.entry.createdAt), timeZone),
     headline: activityHeadline(row),
     context: activityContext(row),

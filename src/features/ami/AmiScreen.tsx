@@ -3,12 +3,12 @@ import { Mascot } from '@design/components/Mascot';
 import { SlotLink } from '@design/components/slot-link';
 import { Stat } from '@design/components/Stat';
 import type { ActionResult } from '@/core/shared/action-result';
-import { runtimeTimeZone } from '@/core/shared/dates';
 import { AmiAutonomyCard } from './AmiAutonomyCard';
 import { AmiHeaderActions } from './AmiHeaderActions';
 import { AmiHouseRules } from './AmiHouseRules';
+import { AmiStatusLine } from './AmiStatusLine';
 import { AmiActivityFeed } from './AmiActivityFeed';
-import { onDutyLine } from './view';
+import { statusLineWords } from './view';
 import type { AmiActivityPage, AmiActivityView } from './view';
 import './ami.css';
 
@@ -121,19 +121,18 @@ export function AmiScreen({
           <Mascot variant="badge" className="ami-bird" />
           <div className="ami-head-words">
             <h1 className="pg-t-page">Ami</h1>
-            {paused ? (
-              <span className="ami-head-sub">
-                Paused by {pausedBy}
-                {pausedAt ? ` at ${activityClock(pausedAt, timeZone)}` : ''}. Messages are still
-                sorted, and nothing is drafted or sent.
-              </span>
-            ) : (
-              <span className="ami-head-sub">
-                {onDutySince
-                  ? onDutyLine(onDutySince, new Date(), timeZone)
-                  : 'Your agent. On duty now, and not complaining.'}
-              </span>
-            )}
+            {/* The status line is a client leaf (todo_A5kNVApy): the server
+                draws it in the request header's zone, then the leaf re-words
+                it in the browser's own zone after mount — the header is the
+                egress IP's geo zone, not the person's. */}
+            <AmiStatusLine
+              timeZone={timeZone}
+              paused={paused}
+              pausedBy={pausedBy}
+              pausedAt={pausedAt}
+              onDutySince={onDutySince}
+              initialLine={statusLineWords(timeZone, { paused, pausedBy, pausedAt, onDutySince })}
+            />
           </div>
         </div>
         <AmiHeaderActions paused={paused} onPause={onPause} onResume={onResume} />
@@ -160,6 +159,7 @@ export function AmiScreen({
           initialRows={activity}
           initialCursor={activityCursor}
           loadOlder={loadOlderActivity}
+          timeZone={timeZone}
         />
 
         <div className="ami-side">
@@ -187,15 +187,4 @@ export function AmiScreen({
       <AmiHouseRules rules={rules} addRule={addRule} removeRule={removeRule} />
     </div>
   );
-}
-
-/** The prototype's clock time for the paused header (`10:50 AM`), read in
- * the workspace's zone (TZ-1) like the activity log's clocks. */
-function activityClock(at: Date, timeZone: string = runtimeTimeZone()): string {
-  return new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone,
-  }).format(at);
 }
