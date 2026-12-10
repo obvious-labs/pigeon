@@ -9,7 +9,12 @@ import {
   doneNotice,
   EMPTY_QUEUE_TITLE,
   emptyQueueWords,
+  FILTER_EMPTY_WORDS,
+  FIRST_DAY_CHECKLIST,
+  FIRST_DAY_TITLE,
   GENERIC_EMPTY_QUEUE,
+  gmailFreshnessWords,
+  firstDayMailto,
   HOLDING_REPLY_CONTEXT,
   NEEDS_A_HUMAN_QUEUE_SUB,
   NO_CONVERSATION_OPEN,
@@ -89,5 +94,48 @@ describe('promisedReplyChip (#inbox-done-reopen)', () => {
 describe("the holding reply's thread label", () => {
   it("uses the prototype's muted words", () => {
     expect(HOLDING_REPLY_CONTEXT).toBe('sent a holding reply');
+  });
+});
+
+describe('day one (woc_empty1, woc_empty2)', () => {
+  it('titles the first-day inbox and lists the three ways mail arrives', () => {
+    expect(FIRST_DAY_TITLE).toBe('Your inbox is ready');
+    expect(FIRST_DAY_CHECKLIST.map((item) => item.words)).toEqual([
+      'Add the chat widget',
+      'Invite a teammate',
+    ]);
+    expect(FIRST_DAY_CHECKLIST.map((item) => item.href)).toEqual(['/connectors', '/team']);
+  });
+
+  it('builds the test-link mailto to the workspace address when Gmail is connected', () => {
+    expect(firstDayMailto('support@birdworks.app')).toBe(
+      'mailto:support@birdworks.app?subject=Hello%20Pigeon',
+    );
+  });
+
+  it('builds the test-link mailto to Pigeon when no address exists yet', () => {
+    expect(firstDayMailto(null)).toBe('mailto:hello@trypigeon.app?subject=Hello%20Pigeon');
+  });
+
+  it('reads the Gmail freshness in seconds while the sync is near', () => {
+    const synced = new Date('2026-12-08T11:59:30Z');
+    expect(gmailFreshnessWords(synced, NOW)).toBe('Gmail checked 30 seconds ago.');
+  });
+
+  it('falls back to minutes and then the quiet line as the wait grows', () => {
+    expect(gmailFreshnessWords(new Date('2026-12-08T11:57:00Z'), NOW)).toBe(
+      'Gmail checked 3 minutes ago.',
+    );
+    expect(gmailFreshnessWords(new Date('2026-12-08T09:00:00Z'), NOW)).toBe(
+      'Gmail checked in a while ago.',
+    );
+  });
+
+  it('gives each filter its one-sentence empty line', () => {
+    expect(FILTER_EMPTY_WORDS.all).toContain('first message');
+    expect(FILTER_EMPTY_WORDS.needs_you).toContain('Nothing is waiting on you');
+    expect(FILTER_EMPTY_WORDS.ami_handled).toContain('Ami has handled');
+    expect(FILTER_EMPTY_WORDS.snoozed).toContain('quiet hours end');
+    expect(FILTER_EMPTY_WORDS.done).toContain('writes back');
   });
 });

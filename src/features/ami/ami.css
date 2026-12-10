@@ -53,6 +53,31 @@
   gap: var(--space-4);
 }
 
+/* Day one (woc_empty2): the ready card that replaces the row of zero
+   stats before the workspace's first conversation exists. */
+.ami-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--dark-text-secondary);
+}
+
+.ami-ready b {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  color: var(--ground);
+}
+
+.ami-ready span {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
 .ami-columns {
   display: flex;
   flex-wrap: wrap;

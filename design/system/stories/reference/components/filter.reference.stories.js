@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false},"pressed":{"control":"boolean"}},
-  parameters: {"layout":"padded","docs":{"description":{"component":"One queue filter above the conversation list.\n\n**Rules.** Filters sit in one row above the list; the pressed one is the current filter.\n\n**When to use something else.** To filter, use filter buttons. For a count, use a count. For an action, use a button.\n\n**Do**\n\n- Use one or two words, and the same words everywhere for the same state.\n- Pair the color with the words, never the color alone.\n\n**Don't**\n\n- Don't make a chip look clickable unless it is.\n- Don't invent a new color for every status: keep a small set of tones.\n\n**Accessibility.** aria-pressed marks the active filter; each pill is a button with clear words.\n\n**Keyboard.** Not focusable unless it is interactive.\n\n**Roles and names.** Plain text. If it is the only place a status is said, make sure it is in the item's accessible name.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a chip (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}}},
+  parameters: {"layout":"padded","docs":{"description":{"component":"One queue filter above the conversation list.\n\n**Rules.** Filters sit in one row above the list; the pressed one is the current filter.\n\n**Accessibility.** aria-pressed marks the active filter; each pill is a button with clear words."}}},
 };
 
 export const Pressed = {

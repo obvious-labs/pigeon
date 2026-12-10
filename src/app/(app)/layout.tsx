@@ -89,6 +89,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         connectorsTotal: sidebar.connectorsTotal,
         amiAnsweredToday: sidebar.amiAnsweredToday,
         amiPaused: sidebar.amiPaused,
+        firstDay: sidebar.firstDay,
       }}
       onResumeAmi={resumeAmiAction}
       onRenameWorkspace={renameWorkspaceAction}
