@@ -2,10 +2,12 @@
  * Display formatting for the inbox screens (W-15, W-16, W-17). Pure
  * functions, unit tested; the pages call them server-side and pass the
  * finished strings down, so the server and the client never disagree about
- * a time. All calendar work is explicit UTC: the demo workspace's times
- * are UTC and determinism beats a viewer's zone for v1's fake clock.
+ * a time. Times and day words answer to an explicit `timeZone` — the
+ * workspace's local zone (the pages pass the viewer's zone, TZ-1); every
+ * default is 'UTC', which keeps the demo's deterministic fake clock exactly
+ * as it was.
  */
-import { shiftUtcDays, utcDateKey, zonedDateKey, zonedParts, zonedTime } from '@/core/shared/dates';
+import { zonedDateKey, zonedParts, zonedTime } from '@/core/shared/dates';
 import { DAY_MS } from '@/core/shared/time';
 import { firstNameOf } from '@/core/shared/names';
 import { isRawSlackUserId } from './slack-intake';
@@ -15,29 +17,62 @@ function formatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat(TIME, { ...options, timeZone: 'UTC' });
 }
 
-const clock = formatter({ hour: 'numeric', minute: '2-digit', hour12: true });
 const monthDay = formatter({ month: 'short', day: 'numeric' });
-const monthDayYear = formatter({ month: 'short', day: 'numeric', year: 'numeric' });
 const monthYear = formatter({ month: 'short', year: 'numeric' });
 
-/** A row's time (W-15): a clock time today, "Yesterday", else a date. */
-export function formatRowTime(at: Date, now: Date): string {
-  const key = utcDateKey(at);
-  if (key === utcDateKey(now)) {
-    return clock.format(at);
+/** A row's time (W-15): a clock time today, "Yesterday", else a date. The
+ * day words and the clock answer to `timeZone`'s calendar — the workspace's
+ * local zone (the conversation page passes the viewer's zone); the default
+ * 'UTC' keeps the demo's fake clock deterministic. "Yesterday" is the
+ * zone's own yesterday (noon, off the DST edge), not now minus 24h.
+ */
+export function formatRowTime(at: Date, now: Date, timeZone = 'UTC'): string {
+  const key = zonedDateKey(at, timeZone);
+  if (key === zonedDateKey(now, timeZone)) {
+    return clockIn(timeZone).format(at);
   }
-  if (key === utcDateKey(shiftUtcDays(now, -1))) {
+  const nowParts = zonedParts(now, timeZone);
+  const yesterday = zonedTime(
+    { ...nowParts, day: nowParts.day - 1, hour: 12, minute: 0 },
+    timeZone,
+  );
+  if (key === zonedDateKey(yesterday, timeZone)) {
     return 'Yesterday';
   }
-  if (at.getUTCFullYear() === now.getUTCFullYear()) {
-    return monthDay.format(at);
+  if (zonedParts(at, timeZone).year === nowParts.year) {
+    return monthDayIn(timeZone).format(at);
   }
-  return monthDayYear.format(at);
+  return monthDayYearIn(timeZone).format(at);
 }
 
-/** A message's time in the thread (W-16): "10:36 AM". */
-export function formatMessageTime(at: Date): string {
-  return clock.format(at);
+/** A message's time in the thread (W-16): "10:36 AM". The zone is the
+ * workspace's (the conversation page passes the viewer's zone — TZ-1); the
+ * default 'UTC' keeps the demo's fake clock deterministic.
+ */
+export function formatMessageTime(at: Date, timeZone = 'UTC'): string {
+  return clockIn(timeZone).format(at);
+}
+
+function clockIn(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(TIME, {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone,
+  });
+}
+
+function monthDayIn(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(TIME, { month: 'short', day: 'numeric', timeZone });
+}
+
+function monthDayYearIn(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(TIME, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone,
+  });
 }
 
 /** The customer-facts date (W-16): "Mar 2025". */

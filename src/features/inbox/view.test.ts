@@ -158,6 +158,23 @@ describe('toThreadMessageViews holding reply (#inbox-done-reopen)', () => {
     expect(views[0]?.time).toBe('9:06 AM');
     expect(views[1]?.context).toBeUndefined();
   });
+
+  it('words the byline in the workspace zone: 11:19 PM Eastern, not 4:19 AM UTC (TZ-1)', () => {
+    const evening = {
+      customer: { name: 'Agnes Bellweather' },
+      messages: [
+        {
+          id: 'msg-1',
+          direction: 'incoming',
+          channel: 'chat',
+          body: 'How do I snooze a conversation?',
+          createdAt: new Date('2026-12-10T04:19:00Z'),
+        },
+      ],
+    } as unknown as ConversationDetail;
+    const views = toThreadMessageViews(evening, 'America/New_York');
+    expect(views[0]?.time).toBe('11:19 PM via chat');
+  });
 });
 
 /** A detail the answer-state mappers can read, with one field overridden per case. */

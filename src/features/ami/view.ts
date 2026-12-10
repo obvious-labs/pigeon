@@ -7,6 +7,7 @@
 
 import type { ActivityRow } from '@/core/ami/data';
 import { displayCustomerName } from '@/core/conversations/format';
+import { runtimeTimeZone, zoneDaysBetween, zonedParts } from '@/core/shared/dates';
 import { firstName } from '@/core/ami/settings';
 
 /**
@@ -224,11 +225,47 @@ export function activityContext(row: {
   return parts.length === 0 ? null : parts.join(' · ');
 }
 
-/** The prototype's clock time: `10:42 AM`, on the UTC day the row carries. */
-function activityTime(at: Date): string {
-  return `${at.getUTCHours() % 12 || 12}:${String(at.getUTCMinutes()).padStart(2, '0')} ${
-    at.getUTCHours() < 12 ? 'AM' : 'PM'
-  }`;
+/**
+ * The log row's clock: `10:42 AM`, read in the workspace's zone — the
+ * server runtime's on self-hosted deployments (U-16, the pattern PR #238
+ * shipped for Flocks) — so an 11:19 PM Eastern evening never renders as
+ * "4:19 AM" on the log (TZ-1). Pure in `timeZone`; the default matches
+ * the flocks view's.
+ */
+function activityTime(at: Date, timeZone: string = runtimeTimeZone()): string {
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone,
+  }).format(at);
+}
+
+/**
+ * The header's on-duty line (TZ-1): the clock and the day word follow the
+ * workspace's zone and the real release moment (the org's setupFinishedAt,
+ * the leash's release), so a 11:19 PM Eastern page never claims the
+ * prototype's hardcoded "6:00 AM this morning". Same zone-day keeps the
+ * prototype's shape ("this morning" only when the zone's own calendar
+ * says morning); the day before says "yesterday"; older days say the
+ * date. The words stay pure in `timeZone` so the tests pin them.
+ */
+export function onDutyLine(
+  dutySince: Date,
+  now: Date,
+  timeZone: string = runtimeTimeZone(),
+): string {
+  const clock = activityTime(dutySince, timeZone);
+  const daysBetween = zoneDaysBetween(dutySince, now, timeZone);
+  const dayWord =
+    daysBetween === 0
+      ? zonedParts(dutySince, timeZone).hour < 12
+        ? 'this morning'
+        : 'today'
+      : daysBetween === 1
+        ? 'yesterday'
+        : `on ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone }).format(dutySince)}`;
+  return `Your agent. On duty since ${clock} ${dayWord}, and not complaining.`;
 }
 
 /** One rendered activity log row: what the Ami screen's log draws. */
@@ -255,10 +292,13 @@ export interface AmiActivityPage {
 export const ACTIVITY_END_LINE = 'That is everything Ami has done.';
 
 /** The log row the workspace feed draws for one data row (page and action share it). */
-export function toActivityView(row: ActivityRow): AmiActivityView {
+export function toActivityView(
+  row: ActivityRow,
+  timeZone: string = runtimeTimeZone(),
+): AmiActivityView {
   return {
     id: row.entry.id,
-    time: activityTime(new Date(row.entry.createdAt)),
+    time: activityTime(new Date(row.entry.createdAt), timeZone),
     headline: activityHeadline(row),
     context: activityContext(row),
     evidence: activityEvidence(row),

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createGatewayAmiModel, stripDashes, typographicPass } from './gateway';
+import { createGatewayAmiModel, PRODUCT_HELP_STEPS, stripDashes, typographicPass } from './gateway';
 
 function must<T>(value: T | undefined | null, what: string): T {
   if (value === undefined || value === null) {
@@ -246,6 +246,45 @@ describe('typographicPass (Q-10, todo_zEkbFRpT)', () => {
     expect(body).toContain('stripe charges list --limit 5'); // code untouched
     expect(body).toContain('billing@birdseed.example'); // address untouched
     expect(body).not.toContain("'");
+  });
+});
+
+/**
+ * The AF-1 audit (the Dec 10 retest): every entry names the app's real
+ * labels and topics. The old move step said "use Transfer" — a button the
+ * app does not have (it is Move) — and there was no Snooze answer at all,
+ * so a snooze question got a moving answer in Ami's mouth. The snapshot
+ * pins the audited list word for word: changing an entry is a deliberate,
+ * reviewed diff, not a drive-by.
+ */
+describe('the product-help audit (AF-1)', () => {
+  it('the entries are the audited list, word for word (snapshot)', () => {
+    expect(PRODUCT_HELP_STEPS.map(({ step }) => step)).toEqual([
+      'Add a teammate: the Team page, enter their email, send the invite.',
+      'Rename a pigeonhole: Sidebar, choose Edit, open the pigeonhole, change its Name, save.',
+      'Pause or resume Ami: the Ami screen, the Pause Ami button; Paused Ami still sorts but never drafts or sends.',
+      'Snooze a conversation: open it, use Snooze, pick when it should come back.',
+      'Move a conversation: open it, use Move, pick the destination pigeonhole.',
+      'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+    ]);
+  });
+
+  it('no entry names a control the app does not have, and Snooze is answered', () => {
+    const words = PRODUCT_HELP_STEPS.map(({ step }) => step)
+      .join(' ')
+      .toLowerCase();
+    expect(words).not.toContain('transfer');
+    expect(words).toContain('use snooze');
+    expect(words).toContain('use move');
+    expect(words).not.toContain('settings > team');
+  });
+
+  it('every marker is a lowercase fragment of its own step, unique across entries', () => {
+    const markers = PRODUCT_HELP_STEPS.map(({ marker }) => marker);
+    for (const { step, marker } of PRODUCT_HELP_STEPS) {
+      expect(step.toLowerCase()).toContain(marker);
+    }
+    expect(new Set(markers).size).toBe(markers.length);
   });
 });
 

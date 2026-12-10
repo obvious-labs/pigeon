@@ -357,7 +357,10 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(entries[0]).toMatchObject({
       action: 'sorted',
       actorType: 'ami',
-      detail: `Sorted into ${howToId}, 96% sure.`,
+      // The detail speaks the hole's NAME, not its id (#281's fix): the
+      // retest found "Sorted into c658899f-…, 96% sure." where the summary
+      // line says How-to.
+      detail: 'Sorted into How-to, 96% sure.',
     });
     expect(entries.map((entry) => entry.action)).not.toContain('handed_off');
   });

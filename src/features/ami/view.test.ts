@@ -10,9 +10,11 @@ import {
   activityContext,
   activityEvidence,
   activityHeadline,
+  onDutyLine,
   settingsEditHeadline,
   showRuleAddedNote,
   splitActivityRows,
+  toActivityView,
 } from './view';
 import type { ActivityRow } from '@/core/ami/data';
 
@@ -38,6 +40,58 @@ function row(overrides: Partial<ActivityRow> = {}): ActivityRow {
     ...overrides,
   } as ActivityRow;
 }
+
+/**
+ * TZ-1: the log's clock and the header's on-duty line answer to the
+ * workspace's zone. The retest case: 04:19 UTC at 11:19 PM Eastern read
+ * "4:19 AM" on the log, and the header claimed a hardcoded "6:00 AM this
+ * morning".
+ */
+describe('toActivityView in the workspace zone (TZ-1)', () => {
+  it('an evening in America: 04:19 UTC reads 11:19 PM Eastern', () => {
+    const view = toActivityView(
+      row({ entry: { createdAt: new Date('2026-12-10T04:19:00Z') } as never }),
+      'America/New_York',
+    );
+    expect(view.time).toBe('11:19 PM');
+  });
+
+  it('defaults to the runtime zone, the #238 flocks pattern', () => {
+    const view = toActivityView(
+      row({ entry: { createdAt: new Date('2026-12-08T10:42:00Z') } as never }),
+      'UTC',
+    );
+    expect(view.time).toBe('10:42 AM');
+  });
+});
+
+describe('onDutyLine (TZ-1)', () => {
+  const zone = 'America/New_York';
+
+  it('keeps the prototype shape on a same-zone morning', () => {
+    expect(
+      onDutyLine(new Date('2026-12-10T14:00:00Z'), new Date('2026-12-10T15:30:00Z'), zone),
+    ).toBe('Your agent. On duty since 9:00 AM this morning, and not complaining.');
+  });
+
+  it('says "today" when the release was this zone afternoon', () => {
+    expect(
+      onDutyLine(new Date('2026-12-10T18:00:00Z'), new Date('2026-12-10T22:00:00Z'), zone),
+    ).toBe('Your agent. On duty since 1:00 PM today, and not complaining.');
+  });
+
+  it('says "yesterday" by the zone calendar, not the UTC one', () => {
+    expect(
+      onDutyLine(new Date('2026-12-10T03:00:00Z'), new Date('2026-12-10T15:30:00Z'), zone),
+    ).toBe('Your agent. On duty since 10:00 PM yesterday, and not complaining.');
+  });
+
+  it('names the date when the release was an older day (the seed case)', () => {
+    expect(
+      onDutyLine(new Date('2026-11-20T09:00:00Z'), new Date('2026-12-10T15:30:00Z'), zone),
+    ).toBe('Your agent. On duty since 4:00 AM on Nov 20, and not complaining.');
+  });
+});
 
 describe('activityHeadline', () => {
   it('writes Ami answers verb-first over the subject (row 7)', () => {

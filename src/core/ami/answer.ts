@@ -28,6 +28,7 @@ import {
 
 import { listHouseRules } from '@/data-access/ami';
 import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
+import { sortDetailLine } from './copy';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from './autonomy';
 import { latestOpenCustomerMessage, transcriptFromRows } from '@/core/shared/thread';
 
@@ -205,6 +206,9 @@ export async function answerConversation(
       });
       confidence = outcome.confidence;
       sortedIntoId = outcome.pigeonholeId;
+      // The detail line speaks the hole's name (#281), resolved from the
+      // workspace's own rows before the sort commits.
+      const sortedHole = await getPigeonholeById(db, input.organizationId, outcome.pigeonholeId);
       // The sort and its log line commit together or not at all (W-33): a
       // half-applied sort would leave a sorted conversation with no line.
       await db.transaction(async (tx) => {
@@ -219,7 +223,7 @@ export async function answerConversation(
           conversationId: conversationRow.id,
           action: 'sorted',
           actorType: 'ami',
-          detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+          detail: sortDetailLine(sortedHole?.name ?? null, outcome.confidence),
         });
       });
     } catch (error) {
