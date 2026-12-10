@@ -1414,7 +1414,9 @@ Resume Ami
 
 Counts in mono; the current view carries aria-current; pigeonhole items carry their marker.
 
-Accessibility: aria-label "name, count open"; aria-current="page" on the open view.
+A long name truncates on one line with an ellipsis at the row width; the count (or "No mail yet") never wraps — one right-aligned line — and the row height is fixed across all rows. "No mail yet" and a bare count sit on one axis: same width, same alignment, same truncation behavior, no special casing per row. The truncation is visual only: the full name stays in the link's own words (the accessible name, WCAG 2.5.3 — no aria-label override) and `title` surfaces it on hover.
+
+Accessibility: the accessible name is the link's visible words (the name and its count) — never an aria-label override (WCAG 2.5.3, label-content-name-mismatch); aria-current="page" on the open view.
 
 Root classes: `pg-side-item pg-side-item--hole`.
 

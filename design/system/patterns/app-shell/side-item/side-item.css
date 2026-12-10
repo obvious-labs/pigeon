@@ -18,6 +18,28 @@
   display: flex;
 }
 
+/* The row's one rule for long names: the name truncates on a single line
+   with an ellipsis at the row width; the count (or "No mail yet") never
+   wraps — one right-aligned line — and min-height pins the row height, so
+   every row is the same height however long its name. The truncation is
+   visual only: the full name stays in the link's own words (the accessible
+   name), and `title` surfaces it on hover. */
+.pg-side-item .pg-side-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The count never wraps and never shrinks: one right-aligned line, even
+   beside a truncating name. */
+.pg-side-item .pg-side-count {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  text-align: right;
+}
+
 .pg-side-item:hover {
   color: var(--ground);
 }

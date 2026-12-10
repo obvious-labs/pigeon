@@ -30,7 +30,12 @@ import {
   exchangeNotionCode,
   countSharedNotionPages,
 } from '@/integrations/notion/real';
-import { buildSlackInstallUrl, buildSlackState, verifySlackState } from '@/integrations/slack/real';
+import {
+  SlackStateError,
+  buildSlackInstallUrl,
+  buildSlackState,
+  verifySlackState,
+} from '@/integrations/slack/real';
 import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
 import {
@@ -328,35 +333,45 @@ export async function completeSlackConnect(
   // forged direct hit on the callback (state and code hand-picked) can
   // no more reach the emulated exchange than the Connect button can.
   if ((!env.slackClientId || !env.slackClientSecret) && isDeployedEnv(env.appEnv)) {
-    return { ok: false, reason: SLACK_NOT_CONFIGURED_COPY };
+    return { ok: false, code: 'not_configured', reason: SLACK_NOT_CONFIGURED_COPY };
   }
   // A connect with no state or no code is a no-op error: nothing was
   // verified, so nothing is written — a bare GET must not mark the
   // connector refused or wipe a stored token.
   if (!input.state || !input.code) {
-    return { ok: false, reason: connectIncompleteWords('Slack') };
+    return { ok: false, code: 'incomplete', reason: connectIncompleteWords('Slack') };
   }
   /** Never populated in v1: the double's channels arrive through the workspace seed. */
   const channels: { channelId: string; name: string }[] = [];
 
   if (env.slackClientId && env.slackClientSecret) {
     if (!env.betterAuthSecret) {
-      return { ok: false, reason: 'Slack is not configured in this environment yet.' };
+      return {
+        ok: false,
+        code: 'not_configured',
+        reason: 'Slack is not configured in this environment yet.',
+      };
     }
     let verified: { nonce: string; organizationId: string };
     try {
       verified = verifySlackState(input.state, env.betterAuthSecret, input.now);
     } catch (error) {
-      // The state helpers throw sentences meant for the user (forged,
-      // malformed, expired); say them and store nothing.
+      // The state helpers throw SlackStateErrors carrying a stable code
+      // alongside sentences meant for the user (forged, malformed,
+      // expired); say the sentence, name the step, store nothing.
+      if (error instanceof SlackStateError) {
+        return { ok: false, code: error.code, reason: error.message };
+      }
       return {
         ok: false,
+        code: 'state_invalid',
         reason: error instanceof Error ? error.message : 'Slack did not complete the connection.',
       };
     }
     if (verified.organizationId !== input.organizationId) {
       return {
         ok: false,
+        code: 'wrong_workspace',
         reason: CONNECT_WRONG_WORKSPACE,
       };
     }
@@ -369,10 +384,12 @@ export async function completeSlackConnect(
       redirectUri: input.redirectUri,
     });
   } catch (error) {
-    if (error instanceof AdapterFaultError) return { ok: false, reason: error.message };
+    if (error instanceof AdapterFaultError) {
+      return { ok: false, code: 'fault_armed', reason: error.message };
+    }
     throw error;
   }
-  if (!connect.ok) return { ok: false, reason: connect.reason };
+  if (!connect.ok) return { ok: false, code: 'exchange_failed', reason: connect.reason };
   const { botToken, teamName, sharedChannelCount } = connect;
 
   await upsertConnectedConnector(db, input.organizationId, 'slack', {

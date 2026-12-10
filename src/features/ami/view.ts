@@ -218,10 +218,46 @@ export function activityContext(row: {
 }
 
 /** The prototype's clock time: `10:42 AM`, on the UTC day the row carries. */
-export function activityTime(at: Date): string {
+function activityTime(at: Date): string {
   return `${at.getUTCHours() % 12 || 12}:${String(at.getUTCMinutes()).padStart(2, '0')} ${
     at.getUTCHours() < 12 ? 'AM' : 'PM'
   }`;
+}
+
+/** One rendered activity log row: what the Ami screen's log draws. */
+export interface AmiActivityView {
+  id: string;
+  time: string;
+  headline: string;
+  /** The evidence line under the headline (the prototype's second line). */
+  evidence: string | null;
+  context: string | null;
+  chip: ActivityChip;
+  /** CK-4: Ami's own step (true) or a person's (false) — the feed's section split. */
+  byAmi: boolean;
+}
+
+/** One page of the activity log: the rows plus the cursor to the next older page. */
+export interface AmiActivityPage {
+  rows: AmiActivityView[];
+  /** Opaque cursor for the "Show older" control; null when the log's end is reached. */
+  nextCursor: string | null;
+}
+
+/** The log's end line (todo_FcBLXcfK): the honest end, in Q-5's words. */
+export const ACTIVITY_END_LINE = 'That is everything Ami has done.';
+
+/** The log row the workspace feed draws for one data row (page and action share it). */
+export function toActivityView(row: ActivityRow): AmiActivityView {
+  return {
+    id: row.entry.id,
+    time: activityTime(new Date(row.entry.createdAt)),
+    headline: activityHeadline(row),
+    context: activityContext(row),
+    evidence: activityEvidence(row),
+    chip: activityChip(row.entry.action, row.entry.actorType, row.holeOwnerName),
+    byAmi: row.entry.actorType === 'ami',
+  };
 }
 
 /** The stat's value words: `38`, `2 min`. */

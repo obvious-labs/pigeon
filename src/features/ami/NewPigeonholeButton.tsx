@@ -3,8 +3,10 @@
 import { useState } from 'react';
 
 import { Button } from '@design/components/Button';
+import { Toast } from '@design/components/Toast';
 import type { PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
 import { PigeonholeDialog } from './PigeonholeDialog';
+import { useSavedPigeonholeToast } from './useSavedPigeonholeToast';
 
 /**
  * The header's "New pigeonhole" act (OD10-09): the client leaf that opens
@@ -23,9 +25,12 @@ export function NewPigeonholeButton({
   editPigeonhole: PigeonholeSettingsScreenProps['editPigeonhole'];
 }) {
   const [open, setOpen] = useState(false);
+  // CK-9: the save confirmation outlives the dialog that drew it.
+  const { saved, onSaved } = useSavedPigeonholeToast();
 
   return (
     <>
+      {saved ? <Toast>Pigeonhole saved: {saved}</Toast> : null}
       <div className="pigeonhole-settings-action">
         <Button onClick={() => setOpen(true)}>New pigeonhole</Button>
       </div>
@@ -37,6 +42,7 @@ export function NewPigeonholeButton({
           addPigeonhole={addPigeonhole}
           editPigeonhole={editPigeonhole}
           onClose={() => setOpen(false)}
+          onSaved={onSaved}
         />
       ) : null}
     </>

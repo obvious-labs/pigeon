@@ -57,7 +57,12 @@ export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
             const live = counts ? liveView(view.name, counts)?.count : null;
             return (
               <MenuItem key={view.href} href={view.href}>
-                <span>{view.name}</span>
+                {/* The Sidebar item pattern's truncation rule on the phone
+                    sheet too: the name truncates on one line, the count
+                    never wraps (shell.css, .phone-menu-*). */}
+                <span className="phone-menu-name" title={view.name}>
+                  {view.name}
+                </span>
                 <span className="phone-menu-count">{live ?? view.count}</span>
               </MenuItem>
             );
@@ -81,7 +86,12 @@ export function PagesSheet({ counts, onResumeAmi, onClose }: PagesSheetProps) {
           ).map((hole) => (
             <MenuItem key={hole.id} href={`/inbox/${hole.slug}`}>
               <Marker kind={markerForSlug(hole.slug)} />
-              {hole.name}
+              {/* Same truncation rule as the desktop row: one line with an
+                  ellipsis, the count one right-aligned line that never
+                  wraps — the Urgent count stays visible at 390px. */}
+              <span className="phone-menu-name" title={hole.name}>
+                {hole.name}
+              </span>
               <span className="phone-menu-count">{hole.open}</span>
             </MenuItem>
           ))}

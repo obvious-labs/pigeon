@@ -87,7 +87,8 @@ export async function editPigeonholeAction(input: {
   name: string;
   description: string;
   goesTo: string | null;
-  autonomy: string;
+  /** The level to set, or omitted for a reserved hole (its chip is the behavior, A-11). */
+  autonomy?: string;
 }): Promise<ActionResult<null>> {
   const parsed = z
     .object({
@@ -95,7 +96,11 @@ export async function editPigeonholeAction(input: {
       name: HoleNameInput,
       description: HoleDescriptionInput,
       goesTo: HoleGoesToInput,
-      autonomy: z.string().min(1),
+      // Optional: a reserved hole's dialog sends no autonomy field, and
+      // null skips the level write instead of throwing
+      // ReservedAutonomyError at the person (the 500 the production logs
+      // showed on Dec 10).
+      autonomy: z.string().min(1).optional(),
     })
     .safeParse(input);
   if (!parsed.success) return actionInputFail();
@@ -107,7 +112,7 @@ export async function editPigeonholeAction(input: {
       name: parsed.data.name,
       description: parsed.data.description,
       goesTo: parsed.data.goesTo,
-      autonomy: parsed.data.autonomy,
+      autonomy: parsed.data.autonomy ?? null,
       userId: userId,
     });
   } catch (error) {

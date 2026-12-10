@@ -107,6 +107,7 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
     });
     expect(result.ok).toBe(false);
     expect(result).toMatchObject({
+      code: 'wrong_workspace',
       reason:
         'That connection was started in a different workspace. Nothing was connected. Start the connection from this workspace.',
     });
@@ -126,6 +127,7 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
       redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
     });
     expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ code: 'incomplete' });
     const row = await slackRow(db, organizationId);
     expect(row?.state).toBe('connected');
     expect(row?.accessToken).toBe('xoxb-keep-me');
@@ -170,7 +172,10 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
       redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
     });
     expect(forged.ok).toBe(false);
-    expect(forged).toMatchObject({ reason: 'OAuth state signature mismatch.' });
+    expect(forged).toMatchObject({
+      code: 'state_forged',
+      reason: 'OAuth state signature mismatch.',
+    });
 
     // Eleven minutes after minting, the state is stale.
     const stale = await completeSlackConnect(db.db, REAL_ENV, {
@@ -182,7 +187,28 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
       now: Date.now() + 11 * 60 * 1000,
     });
     expect(stale.ok).toBe(false);
-    expect(stale).toMatchObject({ reason: 'OAuth state expired; start the connection again.' });
+    expect(stale).toMatchObject({
+      code: 'state_expired',
+      reason: 'OAuth state expired; start the connection again.',
+    });
+  });
+
+  it('names the exchange step when Slack refuses the token exchange', async () => {
+    const { organizationId } = await newWorkspace();
+    vi.mocked(exchangeSlackCode).mockResolvedValue({
+      ok: false,
+      reason:
+        'Slack could not be connected: invalid_code. Nothing was connected. Try again from its card.',
+    });
+    const result = await completeSlackConnect(db.db, REAL_ENV, {
+      organizationId,
+      state: buildSlackState(organizationId, SECRET),
+      code: 'real-code',
+      connectedById: 'user-1',
+      redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
+    });
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ code: 'exchange_failed' });
   });
 
   it('the emulated path still connects without credentials', async () => {
@@ -308,6 +334,7 @@ describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
       );
       expect(result.ok).toBe(false);
       expect(result).toMatchObject({
+        code: 'not_configured',
         reason: 'Slack is not configured in this environment yet.',
       });
       expect(vi.mocked(exchangeSlackCode)).not.toHaveBeenCalled();
@@ -331,6 +358,7 @@ describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
       );
       expect(result).toMatchObject({
         ok: false,
+        code: 'not_configured',
         reason: 'Slack is not configured in this environment yet.',
       });
       expect(await slackRow(db, organizationId)).toBeUndefined();

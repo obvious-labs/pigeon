@@ -23,6 +23,7 @@ import {
   NOT_CONNECTED_ASK,
   SLACK_DECLINED_COPY,
   needsAttentionLine,
+  slackConnectFlagWords,
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
 import { buildConnectorsView, stateChip } from '@/core/connectors/view';
@@ -41,6 +42,7 @@ function CardStateChip({ state }: { state: ConnectorCardState }) {
 /** The copy for the callback routes' one-word result flags. */
 const CONNECT_FLAGS: Record<string, string> = {
   'slack-failed': connectIncompleteWords('Slack'),
+  'slack-connected': 'Slack is connected.',
   'github-failed': connectIncompleteWords('GitHub'),
   'notion-failed': connectIncompleteWords('Notion'),
 };
@@ -59,8 +61,15 @@ export default async function ConnectorsPage({
   const { db, organizationId, userId } = await requireWorkspaceContext();
   const data = await loadConnectorsPageData(db, organizationId, userId);
   const view = buildConnectorsView(data);
-  const { connect } = await searchParams;
+  const { connect, reason } = await searchParams;
   const flag = typeof connect === 'string' ? CONNECT_FLAGS[connect] : undefined;
+  // The Slack callback names its failing step (the GitHub flow's reason-code
+  // pattern); its banner says the step's designed words, not a generic
+  // sentence — the Dec 10 production bounce must never land silent again.
+  const flagWords =
+    connect === 'slack-failed' && flag
+      ? slackConnectFlagWords(typeof reason === 'string' ? reason : undefined)
+      : flag;
   // Q-4: the widget snippet's origin must be the deployment the widget is
   // actually served from (server-derived), never the browser's location —
   // a stale tab or proxy port could otherwise write a wrong src into the
@@ -82,9 +91,9 @@ export default async function ConnectorsPage({
         </span>
       </header>
 
-      {flag ? (
+      {flagWords ? (
         <p className="connectors-notice" role="status">
-          {flag}
+          {flagWords}
         </p>
       ) : null}
       {view.notice ? (

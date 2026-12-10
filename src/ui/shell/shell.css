@@ -392,8 +392,29 @@ body {
     border-top: var(--border);
   }
 
+  /* The Sidebar item pattern's truncation rule, applied to the Pages
+     sheet's rows: the name truncates on one line with an ellipsis; the
+     count (or "No mail yet") never wraps — one right-aligned line — and
+     the row height is fixed. Same axis as the desktop rows, no special
+     casing per row. */
+  .sheet .phone-menu-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .sheet .phone-menu-count {
     color: var(--text-meta);
+    flex: 0 0 auto;
+    white-space: nowrap;
+    /* The prototype (answer.html .pg-phone-menu-count) and the design
+       system's sheet.css right-align the count with margin-left: auto;
+       the app's ad-hoc class lacked it, leaving counts hugging their
+       names. */
+    margin-left: auto;
+    text-align: right;
   }
 
   /* The account block inside the bottom Menu sheet now renders through

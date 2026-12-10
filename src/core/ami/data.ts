@@ -14,4 +14,8 @@ export {
   listPigeonholesWithOwners,
   listWorkspaceActivity,
 } from '@/data-access/ami';
+// The activity log's paging (todo_FcBLXcfK): the cursor schema and the
+// next-page cursor the Ami page and its Show older action share with the
+// queries.
+export { ActivityCursorInput, nextActivityCursor } from '@/data-access/activity-paging';
 export type { ActivityRow } from '@/data-access/ami';

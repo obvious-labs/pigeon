@@ -1,4 +1,3 @@
-import { Chip, type ChipTone } from '@design/components/Chip';
 import { Card } from '@design/components/Card';
 import { Mascot } from '@design/components/Mascot';
 import { SlotLink } from '@design/components/slot-link';
@@ -7,6 +6,8 @@ import type { ActionResult } from '@/core/shared/action-result';
 import { AmiAutonomyCard } from './AmiAutonomyCard';
 import { AmiHeaderActions } from './AmiHeaderActions';
 import { AmiHouseRules } from './AmiHouseRules';
+import { AmiActivityFeed } from './AmiActivityFeed';
+import type { AmiActivityPage, AmiActivityView } from './view';
 import './ami.css';
 
 interface AmiStatsView {
@@ -20,16 +21,6 @@ interface AmiStatsView {
    * zero and read as broken.
    */
   firstDay: boolean;
-}
-
-interface AmiActivityView {
-  id: string;
-  time: string;
-  headline: string;
-  /** The evidence line under the headline (the prototype's second line). */
-  evidence: string | null;
-  context: string | null;
-  chip: { words: string; tone: ChipTone };
 }
 
 interface AmiAutonomyView {
@@ -56,8 +47,10 @@ export interface AmiScreenProps {
   pausedAt: Date | null;
   stats: AmiStatsView;
   activity: AmiActivityView[];
-  /** Person rows (CK-4) — the "What the team did" section, empty when none. */
-  teamActivity: AmiActivityView[];
+  /** Cursor to the next older log page; null when the first page is the log's end. */
+  activityCursor: string | null;
+  /** The Show older server action (todo_FcBLXcfK), passed down like the other actions. */
+  loadOlderActivity: (cursor: string) => Promise<ActionResult<AmiActivityPage>>;
   autonomy: AmiAutonomyView[];
   connectors: AmiConnectorView[];
   rules: AmiRuleView[];
@@ -90,7 +83,8 @@ export function AmiScreen({
   pausedAt,
   stats,
   activity,
-  teamActivity,
+  activityCursor,
+  loadOlderActivity,
   autonomy,
   connectors,
   rules,
@@ -140,53 +134,11 @@ export function AmiScreen({
       </div>
 
       <div className="ami-columns">
-        <section aria-label="What Ami did this morning" className="pg-card ami-log">
-          <div className="ami-log-head">
-            <h2>What Ami did this morning</h2>
-            <span className="ami-log-note">Every step is logged</span>
-          </div>
-          {activity.length === 0 ? (
-            <p className="ami-log-empty">Nothing yet. Ami logs every step here.</p>
-          ) : (
-            activity.map((row) => (
-              <div key={row.id} className="ami-log-row">
-                <span className="pg-row-time ami-log-time">{row.time}</span>
-                <span className="ami-log-words">
-                  <span className="ami-log-headline">{row.headline}</span>
-                  {row.evidence ? (
-                    <span className="ami-log-context">{row.evidence}</span>
-                  ) : row.context ? (
-                    <span className="ami-log-context">{row.context}</span>
-                  ) : null}
-                </span>
-                <Chip tone={row.chip.tone}>{row.chip.words}</Chip>
-              </div>
-            ))
-          )}
-        </section>
-
-        {teamActivity.length > 0 ? (
-          <section aria-label="What the team did" className="pg-card ami-log">
-            <div className="ami-log-head">
-              <h2>What the team did</h2>
-              <span className="ami-log-note">Every step is logged</span>
-            </div>
-            {teamActivity.map((row) => (
-              <div key={row.id} className="ami-log-row">
-                <span className="pg-row-time ami-log-time">{row.time}</span>
-                <span className="ami-log-words">
-                  <span className="ami-log-headline">{row.headline}</span>
-                  {row.evidence ? (
-                    <span className="ami-log-context">{row.evidence}</span>
-                  ) : row.context ? (
-                    <span className="ami-log-context">{row.context}</span>
-                  ) : null}
-                </span>
-                <Chip tone={row.chip.tone}>{row.chip.words}</Chip>
-              </div>
-            ))}
-          </section>
-        ) : null}
+        <AmiActivityFeed
+          initialRows={activity}
+          initialCursor={activityCursor}
+          loadOlder={loadOlderActivity}
+        />
 
         <div className="ami-side">
           <div className="ami-autonomy">

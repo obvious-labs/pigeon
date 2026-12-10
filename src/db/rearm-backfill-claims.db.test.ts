@@ -138,7 +138,7 @@ describe('migration 0026: re-arm backfill claims stranded by the interrupted rer
     rmSync(truncatedFolder, { recursive: true, force: true });
   });
 
-  it("applies 0026 as the journal's last entry and re-arms the stranded claim", async () => {
+  it('applies 0026 with a fresh journal entry and re-arms the stranded claim', async () => {
     // The hazard, live: the claim time stands where a completion stamp
     // should be — the state every later cycle read as "already ran".
     expect(await markerFor(strandedId)).toEqual(STRANDED_CLAIM_AT);
@@ -150,7 +150,8 @@ describe('migration 0026: re-arm backfill claims stranded by the interrupted rer
     );
     const createdAts = journal.rows.map((row) => BigInt(row.created_at));
     expect(createdAts).toContain(REPAIR_0026_WHEN);
-    expect(createdAts[createdAts.length - 1]).toBe(REPAIR_0026_WHEN);
+    // 0027 (the second re-arm) may follow in the journal — 0026 only
+    // needs its own row applied, not to be the newest entry forever.
 
     // The stranded marker is cleared: the next sweep's rerun re-claims
     // and finishes the window under the new bounded logic.
