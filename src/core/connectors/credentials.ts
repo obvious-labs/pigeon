@@ -30,10 +30,10 @@ import {
 
 /**
  * Single write-mode switch for connector credentials.
- * Kept `false` while dual-read rolls out; flipped to `true` once every
- * deployed environment holds `CREDENTIAL_ENCRYPTION_KEYS` and reads `pgn1.`.
+ * Enabled once every deployed environment holds `CREDENTIAL_ENCRYPTION_KEYS`
+ * and dual-reads `pgn1.` ciphertexts.
  */
-export const ENCRYPT_ON_WRITE = false;
+export const ENCRYPT_ON_WRITE = true;
 
 export interface DecryptedConnectorCredentials {
   readonly id: string;

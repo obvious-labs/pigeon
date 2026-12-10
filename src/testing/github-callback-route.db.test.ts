@@ -16,6 +16,8 @@ import { and, eq } from 'drizzle-orm';
 
 import { GET } from '@/app/api/connectors/github/callback/route';
 import { startGithubConnect } from '@/core/connectors/connect';
+import { readConnectorAccessToken } from '@/core/connectors/credentials';
+import { isEncryptedCredential } from '@/core/connectors/crypto';
 import { connector, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
@@ -24,7 +26,10 @@ const mocked = vi.hoisted(() => ({
   env: {} as Record<string, unknown>,
 }));
 
-vi.mock('@/env', () => ({ getEnv: () => mocked.env }));
+vi.mock('@/env', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, getEnv: () => mocked.env };
+});
 vi.mock('@/auth/workspace', () => ({
   requireWorkspaceContext: async () => ({
     db: testState.db!.db,
@@ -155,7 +160,12 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
     );
     const row = await connectorRow(organizationId);
     expect(row?.state).toBe('connected');
-    expect(row?.accessToken).toBe(INSTALLATION_ID);
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain(INSTALLATION_ID);
+    expect(
+      await readConnectorAccessToken(testState.db!.db, { organizationId, kind: 'github' }),
+    ).toBe(INSTALLATION_ID);
   });
 
   it('names the failing step in the redirect and the log when the check fails', async () => {
@@ -226,7 +236,12 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
     );
     const row = await connectorRow(organizationId);
     expect(row?.state).toBe('connected');
-    expect(row?.accessToken).toBe('190755418');
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain('190755418');
+    expect(
+      await readConnectorAccessToken(testState.db!.db, { organizationId, kind: 'github' }),
+    ).toBe('190755418');
   });
 
   it('says no usable installation when the authorized user can reach none', async () => {
@@ -255,7 +270,12 @@ describe('GET /api/connectors/github/callback with a production-shaped payload',
     );
     const row = await connectorRow(organizationId);
     expect(row?.state).toBe('connected');
-    expect(row?.accessToken).toBe(INSTALLATION_ID);
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain(INSTALLATION_ID);
+    expect(
+      await readConnectorAccessToken(testState.db!.db, { organizationId, kind: 'github' }),
+    ).toBe(INSTALLATION_ID);
   });
 
   it('refuses a settings return that carries no authorization proof', async () => {

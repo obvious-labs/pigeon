@@ -32,6 +32,8 @@ import {
   listPigeonholes,
 } from '@/data-access/setup';
 import { getConnectorCredentials, upsertConnector } from '@/data-access/connector-credentials';
+import { readConnectorCredentials } from '@/core/connectors/credentials';
+import { isEncryptedCredential } from '@/core/connectors/crypto';
 import { getOrganizationBySupportAddress } from '@/data-access/email-intake';
 import { buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
@@ -513,10 +515,20 @@ describe('setup service over PGlite with the scripted doubles', () => {
         });
         expect(stored?.state).toBe('connected');
         expect(stored?.externalAccount).toBe('support@acme.example');
-        expect(credentials?.accessToken).toBe('at-1');
+        expect(credentials?.accessToken).toBeTruthy();
+        expect(isEncryptedCredential(credentials!.accessToken!)).toBe(true);
+        expect(credentials?.accessToken).not.toContain('at-1');
         // The discarded refresh token (2026-12-09): the access token dies in
-        // about an hour, so the long-lived credential must be stored too.
-        expect(credentials?.refreshToken).toBe('rt-1');
+        // about an hour, so the long-lived credential must be stored encrypted too.
+        expect(credentials?.refreshToken).toBeTruthy();
+        expect(isEncryptedCredential(credentials!.refreshToken!)).toBe(true);
+        expect(credentials?.refreshToken).not.toContain('rt-1');
+        const decoded = await readConnectorCredentials(db, {
+          organizationId: organization.id,
+          kind: 'gmail',
+        });
+        expect(decoded?.accessToken).toBe('at-1');
+        expect(decoded?.refreshToken).toBe('rt-1');
         // Audit finding 4: the matched consent is the first and only write of
         // the support address, stored lower-cased.
         const after = await getSetupState(db, organization.id);

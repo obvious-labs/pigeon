@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { and, eq } from 'drizzle-orm';
 
 import { completeSlackConnect, startSlackConnect } from './connect';
+import { readConnectorAccessToken } from './credentials';
+import { isEncryptedCredential } from './crypto';
 import { buildSlackState, verifySlackState } from '@/integrations/slack/real';
 import { connector, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
@@ -100,7 +102,12 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
     expect(result.ok).toBe(true);
     const row = await slackRow(db, organizationId);
     expect(row?.state).toBe('connected');
-    expect(row?.accessToken).toBe('xoxb-real-token');
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain('xoxb-real-token');
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'slack' })).toBe(
+      'xoxb-real-token',
+    );
   });
 
   it('a real connect maps the channels Slack lists (Sa6qoabJ)', async () => {
@@ -192,7 +199,12 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
     const rows = await db.db.select().from(slackChannel);
     expect(rows).toHaveLength(2);
     const connectorRow = await slackRow(db, organizationId);
-    expect(connectorRow?.accessToken).toBe('xoxb-second');
+    expect(connectorRow?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(connectorRow!.accessToken!)).toBe(true);
+    expect(connectorRow?.accessToken).not.toContain('xoxb-second');
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'slack' })).toBe(
+      'xoxb-second',
+    );
     for (const channelRow of rows) {
       expect(channelRow.connectorId).toBe(connectorRow?.id);
     }
@@ -353,10 +365,14 @@ describe('Slack connect OAuth state (regression: crafted install links)', () => 
       redirectUri: 'https://pigeon.example/api/connectors/slack/callback',
     });
     expect(result.ok).toBe(true);
-    expect(await slackRow(db, organizationId)).toMatchObject({
-      state: 'connected',
-      accessToken: 'xoxb-emulated',
-    });
+    const row = await slackRow(db, organizationId);
+    expect(row).toMatchObject({ state: 'connected' });
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain('xoxb-emulated');
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'slack' })).toBe(
+      'xoxb-emulated',
+    );
   });
 });
 
@@ -525,9 +541,13 @@ describe('the deployed-env refusal gate (OD-8, decision 0016)', () => {
       },
     );
     expect(result.ok).toBe(true);
-    expect(await slackRow(db, organizationId)).toMatchObject({
-      state: 'connected',
-      accessToken: 'xoxb-real',
-    });
+    const row = await slackRow(db, organizationId);
+    expect(row).toMatchObject({ state: 'connected' });
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain('xoxb-real');
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'slack' })).toBe(
+      'xoxb-real',
+    );
   });
 });

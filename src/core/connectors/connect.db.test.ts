@@ -3,6 +3,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { completeGithubConnect, startGithubConnect } from './connect';
+import { readConnectorAccessToken } from './credentials';
+import { isEncryptedCredential } from './crypto';
 import { connector, organization, user } from '@/db/schema';
 import { buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
@@ -347,7 +349,12 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     expect(result).toEqual({ ok: true });
     const row = await connectorRow(db, organizationId);
     expect(row?.state).toBe('connected');
-    expect(row?.accessToken).toBe(INSTALLATION_ID);
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain(INSTALLATION_ID);
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'github' })).toBe(
+      INSTALLATION_ID,
+    );
     // GH-1 (todo_OYwI6hF9): the card's account line is what GitHub named —
     // the installation's real account login, never the demo draw's
     // birdseed/app label.

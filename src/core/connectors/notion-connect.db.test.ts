@@ -2,6 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { completeNotionConnect, connectNotion, startNotionConnect } from './connect';
+import { readConnectorAccessToken } from './credentials';
+import { isEncryptedCredential } from './crypto';
 import { NOTION_NOT_AVAILABLE_COPY } from './copy';
 import { buildSignedState } from '@/integrations/signed-state';
 import { connector, organization, user } from '@/db/schema';
@@ -138,14 +140,20 @@ describe('the Notion connect flow (W-55, decision 0019)', () => {
       redirectUri: 'https://trypigeon.app/api/connectors/notion/callback',
     });
     expect(result).toMatchObject({ ok: true });
-    expect(await notionRow(db, organizationId)).toMatchObject({
+    const row = await notionRow(db, organizationId);
+    expect(row).toMatchObject({
       state: 'connected',
       scopes: 'read only',
       externalAccount: '142 pages',
-      accessToken: 'notion-token',
     });
+    expect(row?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(row!.accessToken!)).toBe(true);
+    expect(row?.accessToken).not.toContain('notion-token');
+    expect(await readConnectorAccessToken(db.db, { organizationId, kind: 'notion' })).toBe(
+      'notion-token',
+    );
     // The upsert stamps the sync time the card reads (W-55).
-    expect((await notionRow(db, organizationId))?.lastSyncedAt).not.toBeNull();
+    expect(row?.lastSyncedAt).not.toBeNull();
   });
 
   it('the callback refuses a state from another workspace and writes nothing', async () => {

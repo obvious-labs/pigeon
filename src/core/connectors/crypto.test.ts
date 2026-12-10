@@ -6,6 +6,7 @@ import {
   CredentialDecryptionError,
   decryptCredential,
   encryptCredential,
+  getEncryptedCredentialKeyId,
   isEncryptedCredential,
   type CredentialAadContext,
   type CredentialKeyEntry,
@@ -181,11 +182,14 @@ describe('connector credential crypto (AES-256-GCM)', () => {
     }
   });
 
-  it('detects encrypted credentials via isEncryptedCredential', () => {
+  it('detects encrypted credentials via isEncryptedCredential and extracts key IDs', () => {
     const encrypted = encryptCredential('token', AAD, [KEY_1]);
     expect(isEncryptedCredential(encrypted)).toBe(true);
+    expect(getEncryptedCredentialKeyId(encrypted)).toBe('1');
     expect(isEncryptedCredential('xoxb-plain-token')).toBe(false);
+    expect(getEncryptedCredentialKeyId('xoxb-plain-token')).toBeUndefined();
     expect(isEncryptedCredential('pgn1')).toBe(false);
+    expect(getEncryptedCredentialKeyId('pgn1.1.too-few')).toBeUndefined();
     expect(isEncryptedCredential('')).toBe(false);
   });
 

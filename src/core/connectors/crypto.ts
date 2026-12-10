@@ -81,6 +81,19 @@ export function isEncryptedCredential(value: string): boolean {
 }
 
 /**
+ * Extracts the `<keyId>` segment from a well-formed `pgn1.<keyId>...` envelope,
+ * or returns `undefined` if the value is not a `pgn1` ciphertext.
+ */
+export function getEncryptedCredentialKeyId(value: string): string | undefined {
+  if (!isEncryptedCredential(value)) return undefined;
+  const parts = value.split('.');
+  if (parts.length !== 5) return undefined;
+  const keyId = parts[1];
+  if (keyId === undefined || !KEY_ID_RE.test(keyId)) return undefined;
+  return keyId;
+}
+
+/**
  * Encrypts a connector credential with AES-256-GCM using the first (active)
  * key in `keys`, a fresh 12-byte random IV, and AAD bound to
  * `${organizationId}:${kind}:${column}`.

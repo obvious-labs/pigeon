@@ -122,13 +122,13 @@ describe('connector credentials seam over PGlite', () => {
     siblingOrgId = must(orgs[1], 'sibling org').id;
   });
 
-  it('keeps ENCRYPT_ON_WRITE false while dual-read supports both encrypted and unprefixed rows for all 5 connectors', async () => {
-    expect(ENCRYPT_ON_WRITE).toBe(false);
+  it('enables ENCRYPT_ON_WRITE for all 5 connectors while dual-read still supports legacy unprefixed and rotated rows', async () => {
+    expect(ENCRYPT_ON_WRITE).toBe(true);
 
     const key1: CredentialKeyEntry = { id: 'k1', key: randomBytes(32) };
     const key2: CredentialKeyEntry = { id: 'k2', key: randomBytes(32) };
 
-    // Plaintext writes via the seam for all five credential-bearing connectors.
+    // Encrypted writes via the seam for all five credential-bearing connectors.
     await saveConnectorCredentials(db, {
       organizationId: orgId,
       kind: 'gmail',
@@ -164,10 +164,33 @@ describe('connector credentials seam over PGlite', () => {
       accessToken: '12345678',
     });
 
-    // Unprefixed values round-trip cleanly through the credentials seam.
-    const gmailPlain = await readConnectorCredentials(db, { organizationId: orgId, kind: 'gmail' });
-    expect(gmailPlain?.accessToken).toBe('ya29.gmail-access');
-    expect(gmailPlain?.refreshToken).toBe('1//gmail-refresh');
+    // Verify raw stored columns carry pgn1. ciphertext and never contain the raw tokens.
+    const rawExpected = [
+      { kind: 'gmail' as const, access: 'ya29.gmail-access', refresh: '1//gmail-refresh' },
+      { kind: 'slack' as const, access: 'xoxb-acme-slack-token' },
+      { kind: 'stripe' as const, access: 'rk_test_acme_stripe_key' },
+      { kind: 'notion' as const, access: 'secret_notion_acme_token' },
+      { kind: 'github' as const, access: '12345678' },
+    ];
+    for (const item of rawExpected) {
+      const rawRow = await getConnectorCredentials(db, { organizationId: orgId, kind: item.kind });
+      expect(rawRow?.accessToken).toBeTruthy();
+      expect(isEncryptedCredential(rawRow!.accessToken!)).toBe(true);
+      expect(rawRow?.accessToken).not.toContain(item.access);
+      if (item.refresh) {
+        expect(rawRow?.refreshToken).toBeTruthy();
+        expect(isEncryptedCredential(rawRow!.refreshToken!)).toBe(true);
+        expect(rawRow?.refreshToken).not.toContain(item.refresh);
+      }
+    }
+
+    // Encrypted values round-trip cleanly through the credentials seam.
+    const gmailEncRead = await readConnectorCredentials(db, {
+      organizationId: orgId,
+      kind: 'gmail',
+    });
+    expect(gmailEncRead?.accessToken).toBe('ya29.gmail-access');
+    expect(gmailEncRead?.refreshToken).toBe('1//gmail-refresh');
     expect(await readConnectorAccessToken(db, { organizationId: orgId, kind: 'slack' })).toBe(
       'xoxb-acme-slack-token',
     );
@@ -180,6 +203,19 @@ describe('connector credentials seam over PGlite', () => {
     expect(await readConnectorAccessToken(db, { organizationId: orgId, kind: 'github' })).toBe(
       '12345678',
     );
+
+    // Dual-read: legacy unprefixed rows inserted directly still read cleanly during rollout.
+    await db.insert(connector).values({
+      id: `cnx-${siblingOrgId}-legacy-slack`,
+      organizationId: siblingOrgId,
+      kind: 'slack',
+      state: 'connected',
+      accessToken: 'xoxb-legacy-unprefixed',
+    });
+    expect(
+      await readConnectorAccessToken(db, { organizationId: siblingOrgId, kind: 'slack' }),
+    ).toBe('xoxb-legacy-unprefixed');
+    await db.delete(connector).where(eq(connector.id, `cnx-${siblingOrgId}-legacy-slack`));
 
     // Pre-seeded pgn1. ciphertexts (encrypted under key1) decrypt via rotated key ring [key2, key1]
     // for all five connector types.
@@ -383,7 +419,12 @@ describe('connector credentials seam over PGlite', () => {
       organizationId: orgId,
       kind: 'slack',
     });
-    expect(rawAfterReconnect?.accessToken).toBe('xoxb-new');
+    expect(rawAfterReconnect?.accessToken).toBeTruthy();
+    expect(isEncryptedCredential(rawAfterReconnect!.accessToken!)).toBe(true);
+    expect(rawAfterReconnect?.accessToken).not.toContain('xoxb-new');
+    expect(await readConnectorAccessToken(db, { organizationId: orgId, kind: 'slack' })).toBe(
+      'xoxb-new',
+    );
     expect(rawAfterReconnect?.refreshToken).toBeNull();
     expect(rawAfterReconnect?.accessTokenExpiresAt).toBeNull();
   });
