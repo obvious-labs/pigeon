@@ -22,6 +22,9 @@ import { DEV_ONLY_CREDENTIAL_KEY } from '@/env';
 import { buildOrganization, buildUser } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
 function must<T>(value: T | undefined, label: string): T {
   if (value === undefined) throw new Error(`Expected ${label}`);
   return value;
@@ -108,7 +111,7 @@ describe('scripts/db/encrypt-credentials.ts over PGlite', () => {
         state: 'connected',
         accessToken: seededTokens.gmailAccess,
         refreshToken: seededTokens.gmailRefresh,
-        accessTokenExpiresAt: new Date('2026-12-10T18:00:00Z'),
+        accessTokenExpiresAt: new Date(Date.now() + HOUR_MS),
       },
       {
         id: 'cnx-slack',
@@ -156,8 +159,8 @@ describe('scripts/db/encrypt-credentials.ts over PGlite', () => {
         accessToken: seededTokens.googleAccAccess,
         refreshToken: seededTokens.googleAccRefresh,
         idToken: seededTokens.googleAccIdToken,
-        accessTokenExpiresAt: new Date('2026-12-10T18:00:00Z'),
-        refreshTokenExpiresAt: new Date('2027-01-10T18:00:00Z'),
+        accessTokenExpiresAt: new Date(Date.now() + HOUR_MS),
+        refreshTokenExpiresAt: new Date(Date.now() + 30 * DAY_MS),
       },
       {
         id: 'acc-other-1',
@@ -316,7 +319,7 @@ describe('scripts/db/encrypt-credentials.ts over PGlite', () => {
       state: 'connected',
       accessToken: 'ya29.old-before-refresh',
       refreshToken: '1//gmail-rt',
-      accessTokenExpiresAt: new Date('2026-12-10T12:00:00Z'),
+      accessTokenExpiresAt: new Date(Date.now() - 60_000),
     });
 
     const summary = await runCredentialBackfill(db, {
@@ -332,7 +335,7 @@ describe('scripts/db/encrypt-credentials.ts over PGlite', () => {
               organizationId: orgId,
               kind: 'gmail',
               accessToken: 'ya29.concurrent-fresh-token',
-              accessTokenExpiresAt: new Date('2026-12-10T16:00:00Z'),
+              accessTokenExpiresAt: new Date(Date.now() + HOUR_MS),
             },
             { keys: [key1] },
           );

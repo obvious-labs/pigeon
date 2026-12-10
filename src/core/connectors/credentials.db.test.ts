@@ -59,6 +59,16 @@ import {
 } from '@/testing/factories';
 import { testDb } from '@/testing/testDb';
 
+const HOUR_MS = 60 * 60 * 1000;
+
+function futureExpiry(hours = 1): Date {
+  return new Date(Date.now() + hours * HOUR_MS);
+}
+
+function pastExpiry(msAgo = 60_000): Date {
+  return new Date(Date.now() - msAgo);
+}
+
 function must<T>(value: T | undefined, label: string): T {
   if (value === undefined) throw new Error(`Expected ${label}`);
   return value;
@@ -137,7 +147,7 @@ describe('connector credentials seam over PGlite', () => {
       externalAccount: 'support@acme.example',
       accessToken: 'ya29.gmail-access',
       refreshToken: '1//gmail-refresh',
-      accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+      accessTokenExpiresAt: futureExpiry(1),
     });
     await saveConnectedConnector(db, orgId, 'slack', {
       state: 'connected',
@@ -240,7 +250,7 @@ describe('connector credentials seam over PGlite', () => {
         state: 'connected',
         accessToken: encAccess,
         refreshToken: encRefresh,
-        accessTokenExpiresAt: item.kind === 'gmail' ? new Date('2026-12-10T18:00:00Z') : null,
+        accessTokenExpiresAt: item.kind === 'gmail' ? pastExpiry() : null,
       });
     }
 
@@ -283,7 +293,7 @@ describe('connector credentials seam over PGlite', () => {
 
     // Gmail token refresh works when stored refresh token is encrypted.
     const refreshed = await ensureFreshGmailToken(db, siblingOrgId, {
-      now: new Date('2026-12-10T19:00:00Z'),
+      now: new Date(),
       keys: rotatedRing,
       config: { googleClientId: 'cid', googleClientSecret: 'csec' },
       fetchImpl: (async (_url, init) => {
@@ -301,7 +311,7 @@ describe('connector credentials seam over PGlite', () => {
       organizationId: orgId,
       kind: 'gmail',
       accessToken: 'ya29.manual-refresh',
-      accessTokenExpiresAt: new Date('2026-12-10T20:00:00Z'),
+      accessTokenExpiresAt: futureExpiry(2),
     });
     const afterRefresh = await readConnectorCredentials(db, {
       organizationId: orgId,
@@ -337,7 +347,7 @@ describe('connector credentials seam over PGlite', () => {
           { organizationId: orgId, kind: 'gmail', column: 'refresh_token' },
           [DEV_ONLY_CREDENTIAL_KEY],
         ),
-        accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+        accessTokenExpiresAt: futureExpiry(1),
       },
       {
         id: 'cnx-widget-connected',
@@ -380,7 +390,7 @@ describe('connector credentials seam over PGlite', () => {
       externalAccount: 'support@acme.example',
       accessToken: 'ya29.to-clear',
       refreshToken: '1//to-clear',
-      accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+      accessTokenExpiresAt: futureExpiry(1),
     });
 
     await disconnectConnector(db, { organizationId: orgId, kind: 'gmail' });
@@ -401,7 +411,7 @@ describe('connector credentials seam over PGlite', () => {
       state: 'connected',
       accessToken: 'xoxb-old',
       refreshToken: 'stale-rt',
-      accessTokenExpiresAt: new Date('2026-12-10T15:00:00Z'),
+      accessTokenExpiresAt: futureExpiry(1),
     });
     await saveConnectedConnector(db, orgId, 'slack', {
       state: 'connected',
