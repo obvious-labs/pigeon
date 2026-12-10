@@ -26,6 +26,7 @@ import { ensureWorkspaceForUser } from '@/core/setup/service';
 import { createSignupAlertDouble } from '@/emulated/signup-alert-double';
 import {
   addMessage,
+  countAmiSentSince,
   createAmiDraft,
   getConversation,
   moveConversationState,
@@ -45,6 +46,7 @@ import {
   connector,
   conversation,
   member,
+  message,
   organization,
   pigeonhole,
   user,
@@ -545,6 +547,68 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     // A plain composer reply carries no draft, so the toast reads neutral.
     expect(after.personReplyRefunded).toBe(false);
+  });
+
+  it('stamps the Talk-to-a-person handoff as a holding reply with its note (W-3, A-13)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const amiAnswers = () => countAmiSentSince(db, orgId, new Date(0));
+
+    // The production repro: a fresh visitor taps "Talk to a person" without
+    // writing a word, and the Needs a human row mis-chips "Sent by Ami"
+    // while the sidebar reads "1 answered alone today".
+    const tapped = await handVisitorToPerson(db, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-tap',
+    });
+    const tappedLine = tapped.messages.at(-1);
+    expect(tappedLine?.role).toBe('ami');
+    const tappedRows = await db
+      .select()
+      .from(message)
+      .where(eq(message.conversationId, tapped.conversationId));
+    // AL-7: the persisted marker the queue chip reads — the row is Ami's
+    // voice but a step back, not a send.
+    expect(tappedRows.filter((row) => row.sentByType === 'ami').at(-1)?.isHoldingReply).toBe(true);
+    // W-8: the note pairs the line's body exactly — the body join the
+    // answered-alone counts read.
+    const tappedNote = await getHandoffForConversation(db, orgId, tapped.conversationId);
+    expect(tappedNote?.holdingReplyBody).toBe(tappedLine?.body);
+    const tappedQueue = await listPigeonholeRows(db, orgId, needsHumanId, 'all');
+    const tappedRow = tappedQueue.find((row) => row.id === tapped.conversationId);
+    expect(tappedRow?.chip).toBe('Ami stepped back');
+    // The build-owner decision stands: a visitor tap records no reason.
+    expect(tappedRow?.reasonChip).toBeNull();
+    // A-13: the promise is not an answer — the count must not move.
+    expect(await amiAnswers()).toBe(0);
+
+    // The mid-chat tap: the visitor wrote words first, then asked for a
+    // person. The same persisted facts must ride this path too.
+    const wrote = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-tap-wrote',
+      text: 'How do I import my seed catalog?',
+    });
+    const answersBeforeTap = await amiAnswers();
+    await handVisitorToPerson(db, {
+      organizationId: orgId,
+      conversationId: wrote.conversationId,
+      visitorToken: 'visitor-token-tap-wrote',
+    });
+    const wroteRows = await db
+      .select()
+      .from(message)
+      .where(eq(message.conversationId, wrote.conversationId));
+    const wroteAmiRows = wroteRows.filter((row) => row.sentByType === 'ami');
+    expect(wroteAmiRows.at(-1)?.isHoldingReply).toBe(true);
+    const wroteNote = await getHandoffForConversation(db, orgId, wrote.conversationId);
+    expect(wroteNote?.holdingReplyBody).toBe(wroteAmiRows.at(-1)?.body);
+    const wroteQueue = await listPigeonholeRows(db, orgId, needsHumanId, 'all');
+    expect(wroteQueue.find((row) => row.id === wrote.conversationId)?.chip).toBe(
+      'Ami stepped back',
+    );
+    // The tap adds no answered-alone count beyond what Ami's chat answer
+    // before it already contributed.
+    expect(await amiAnswers()).toBe(answersBeforeTap);
   });
 
   it('marks the poll state refunded only when the sent draft carried the approved refund (W-39)', async () => {
