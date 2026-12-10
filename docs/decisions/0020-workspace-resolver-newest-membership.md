@@ -1,6 +1,6 @@
 # 0020: The newest membership wins — one workspace resolver rule
 
-**Status:** accepted 2026-12-09 (OD-9 work order, defect S-4; supersedes the v1
+**Status:** accepted 2026-12-09 (defect S-4; supersedes the v1
 oldest-organization-first resolver note under W-76)
 
 **Decision:** When a person holds more than one workspace membership, every
@@ -23,8 +23,7 @@ existed to keep two screens from disagreeing when the seed gave a person a
 second membership. The tie-break it chose — organization age — silently picks
 the wrong workspace the moment a real person joins a second one through
 W-61's invitation flow. The build owner chose newest-membership-wins as the
-S-4 mechanism; a workspace switcher UI is explicitly out of scope (OD-9
-guardrail G-3).
+S-4 mechanism; a workspace switcher UI is explicitly out of scope for v1.
 
 **Consequences:** Accepting an invitation lands the person in the invited
 workspace on their next sign-in, because the acceptance write is the newest

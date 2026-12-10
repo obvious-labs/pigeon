@@ -1,13 +1,13 @@
 # 0025: Production connector lookups for Ami answers — Stripe and GitHub real, Notion skipped
 
-**Status:** accepted 2026-12-10 (Ashley Tomblin (build owner), in-thread: "don't defer
+**Status:** accepted 2026-12-10 (the build owner, in-thread: "don't defer
 production connectors anymore, remove those rules - we are just skipping notion and
 sentry for now"). **Supersedes the production-mode restriction in 0008** ("the real
 adapter arrives with its connection package") for the Ami connector-lookup path.
 
 **Context:** Every Ami answer on production logged three stack-traced
 `AdapterNotImplementedError` warnings — the gateway model's `lookup` refused every
-provider because the real lookup adapter did not exist (todo_JIh9oJ6x, found in the
+provider because the real lookup adapter did not exist (found in the
 Dec 10 production logs). The acceptance criteria never deferred the real lookups:
 W-22 expects an answer's "What Ami checked" to list real facts from the connected
 tools, and 0019 already reversed 0008's "no live Notion adapter" once, on the
@@ -23,7 +23,7 @@ store:
 - **Stripe** — read-only charge list against the workspace's stored restricted
   test key (W-54's scope: charges only; never a refund, never a write). The
   connect flow must persist the pasted key for this leg to carry facts; until it
-  does the leg stays a silent skip. (todo_JIh9oJ6x's boundaries forbid touching
+  does the leg stays a silent skip. (The find's boundaries forbade touching
   the connect flow, so persisting the key is a follow-up for whoever owns it.)
 - **GitHub** — read-only issue search across the installation's repositories
   (`searchInstallationIssues`, issues only, nothing written), driven by the

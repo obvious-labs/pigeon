@@ -1,6 +1,6 @@
-# 0027: Hobby-compatible job schedules (OD-11 DB-3/DB-4)
+# 0027: Hobby-compatible job schedules
 
-**Status:** accepted 2026-12-10 (the build owner, via the OD-11 spec decision log, D-04/D-05)
+**Status:** accepted 2026-12-10 (the build owner, via the v1 spec's decision log, D-04/D-05)
 **Decision:** Every scheduled job runs at most once a day, the Vercel Hobby cron ceiling. The freshness-sensitive sweeps ride the requests that already exist instead of the clock: `after()` kicks from every intake request (a customer message — Slack or the widget) and every send approval or composer send, and the one daily catch-up cron (`ami-catch-up`) dispatches sends whose undo window closed with no further request. Gmail sync is a Sync now action on the Connectors page plus the daily poll — mail imports on demand and once a day, and the card's copy says so. `ami-dispatch` keeps its on-demand route (decision 0007's checker trigger) but has no schedule. Production `appUrl` prefers `VERCEL_PROJECT_PRODUCTION_URL` (the stable domain) before branch and per-deployment URLs, so sign-in links minted during a deploy land on the domain that still resolves tomorrow; an explicit `APP_URL` wins, which is how a self-hosted fork pins its own domain (D-05).
 **Context:** Vercel Hobby runs a cron at most once a day; the per-minute schedules (send dispatch, catch-up, Gmail poll, flock landings) silently never fired there. The kicks reuse `after()` from decision 0007 — no new platform primitive.
 **Confirmation:** `src/vercel-cron.test.ts` pins every entry daily-or-slower; the kick wiring is pinned by the slack/widget route tests and the connector-actions tests; the appUrl chain is pinned in `src/env.test.ts` including the self-hosted case.

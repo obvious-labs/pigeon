@@ -1,7 +1,7 @@
-# 0026: Contributor terms — inbound = outbound with a DCO sign-off, no CLA (Phase 0, item 0.8)
+# 0026: Contributor terms — inbound = outbound with a DCO sign-off, no CLA (open-source Phase 0)
 
-**Status:** accepted 2026-12-10 (open-source Phase 0; decided by Ashley Tomblin,
-build owner)
+**Status:** accepted 2026-12-10 (open-source Phase 0; decided by the build
+owner)
 
 **Context:** `CONTRIBUTING.md` carried a placeholder TODO asking, once the
 license was chosen, what the inbound contribution terms should be and whether
