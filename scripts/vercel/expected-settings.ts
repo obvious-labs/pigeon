@@ -5,7 +5,11 @@
  */
 export interface ExpectedSettings {
   /** Environment variable names that must exist, per Vercel environment. */
-  envVars: Array<{ name: string; targets: Array<'production' | 'preview' | 'development'> }>;
+  envVars: Array<{
+    name: string;
+    targets: Array<'production' | 'preview' | 'development'>;
+    sensitive?: boolean;
+  }>;
   /** Git deployment settings no manifest can hold (decision 0001: every PR gets a preview). */
   git: {
     createDeployments: 'enabled';
@@ -22,6 +26,9 @@ export const expectedSettings: ExpectedSettings = {
     // Injected per environment by the Neon Marketplace integration; the
     // doctor verifies the integration is connected rather than the value.
     { name: 'DATABASE_URL', targets: ['production', 'preview'] },
+    // AES-256-GCM key ring for stored connector credentials (decision 0028);
+    // stored as a sensitive env var for production and preview.
+    { name: 'CREDENTIAL_ENCRYPTION_KEYS', targets: ['production', 'preview'], sensitive: true },
     // The bearer secret Vercel cron sends to the /api/cron routes and a
     // checker sends to run a job on demand (decision 0007).
     { name: 'CRON_SECRET', targets: ['production', 'preview'] },

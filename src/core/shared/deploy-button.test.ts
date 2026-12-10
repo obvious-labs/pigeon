@@ -43,19 +43,23 @@ describe('deployButtonUrl (OD-11)', () => {
     expect((url.searchParams.get('env') ?? '').split(',')).toEqual([...DEPLOY_ENV_KEYS]);
   });
 
-  it('asks only for the two boot-required keys, never the optionals', () => {
+  it('asks only for the three boot-required keys, never the optionals', () => {
     // Vercel treats every env= key as a required field in the deploy flow
-    // (blank is not optional), so listing the 23 optional keys would force
+    // (blank is not optional), so listing the optional keys would force
     // self-hosters through fields they do not need; they add those in
     // Project Settings per service instead.
-    expect(DEPLOY_ENV_KEYS).toEqual(['BETTER_AUTH_SECRET', 'RESEND_API_KEY']);
-    expect(DEPLOY_ENV_KEYS.length).toBe(2);
+    expect(DEPLOY_ENV_KEYS).toEqual([
+      'BETTER_AUTH_SECRET',
+      'RESEND_API_KEY',
+      'CREDENTIAL_ENCRYPTION_KEYS',
+    ]);
+    expect(DEPLOY_ENV_KEYS.length).toBe(3);
   });
 
   it('describes the fields and links the env reference docs', () => {
     const url = new URL(deployButtonUrl());
     expect(url.searchParams.get('envDescription')).toBe(DEPLOY_ENV_DESCRIPTION);
-    expect(DEPLOY_ENV_DESCRIPTION).toContain('Only the two values are required to boot');
+    expect(DEPLOY_ENV_DESCRIPTION).toContain('Only the three values are required to boot');
     expect(DEPLOY_ENV_DESCRIPTION).toContain('Project Settings');
     expect(url.searchParams.get('envLink')).toBe('/docs/self-hosting#environment-variables');
   });

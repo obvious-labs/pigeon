@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  DEV_ONLY_CREDENTIAL_KEY,
   EMAIL_FROM_DEFAULT,
   EnvError,
   deriveAppUrl,
   isSelfHostedLanding,
+  parseCredentialEncryptionKeys,
   parseEmailFrom,
   parseEnv,
   parseTrustedOrigins,
@@ -12,6 +14,10 @@ import {
   repoIsPublic,
   setRepoIsPublicForTests,
 } from './env';
+
+const VALID_KEY_1 = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64');
+const VALID_KEY_2 = Buffer.from('fedcba9876543210fedcba9876543210', 'utf8').toString('base64');
+const VALID_CREDENTIAL_KEYS = `1:${VALID_KEY_1}`;
 
 describe('parseEnv', () => {
   it('defaults to a sandbox-shaped local environment', () => {
@@ -62,6 +68,7 @@ describe('parseEnv', () => {
       DATABASE_URL: 'postgres://db.example.com:5432/pigeon',
       BETTER_AUTH_SECRET: 'secret',
       RESEND_API_KEY: 're_abc123',
+      CREDENTIAL_ENCRYPTION_KEYS: VALID_CREDENTIAL_KEYS,
     });
     expect(env.appEnv).toBe('production');
     expect(env.slackClientId).toBeUndefined();
@@ -128,12 +135,14 @@ describe('parseEnv', () => {
       VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app',
       BETTER_AUTH_SECRET: 's3cret',
       RESEND_API_KEY: 're_abc123',
+      CREDENTIAL_ENCRYPTION_KEYS: VALID_CREDENTIAL_KEYS,
       GOOGLE_OAUTH_CLIENT_ID: 'id',
       GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
     };
     const deployed = {
       BETTER_AUTH_SECRET: 's3cret',
       RESEND_API_KEY: 're_abc123',
+      CREDENTIAL_ENCRYPTION_KEYS: VALID_CREDENTIAL_KEYS,
       GOOGLE_OAUTH_CLIENT_ID: 'id',
       GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
     };
@@ -172,20 +181,39 @@ describe('parseEnv', () => {
     expect(() => parseEnv(raw)).toThrow(/sk_test_/);
   });
 
-  it('demands only the auth and Resend credentials in preview (DB-2)', () => {
+  it('demands auth, Resend, and credential encryption keys in preview (DB-2)', () => {
     const raw = { VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app' };
     expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
     expect(() => parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret' })).toThrow(/RESEND_API_KEY/);
+    expect(() =>
+      parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret', RESEND_API_KEY: 're_abc123' }),
+    ).toThrow(/CREDENTIAL_ENCRYPTION_KEYS/);
     // Google is optional now (DB-2): a fork boots without it and hides the
     // button instead of refusing to start.
     expect(() =>
-      parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret', RESEND_API_KEY: 're_abc123' }),
+      parseEnv({
+        ...raw,
+        BETTER_AUTH_SECRET: 's3cret',
+        RESEND_API_KEY: 're_abc123',
+        CREDENTIAL_ENCRYPTION_KEYS: VALID_CREDENTIAL_KEYS,
+      }),
     ).not.toThrow();
   });
 
   it('demands the same credentials in production', () => {
     const raw = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon' };
     expect(() => parseEnv(raw)).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() =>
+      parseEnv({ ...raw, BETTER_AUTH_SECRET: 's3cret', RESEND_API_KEY: 're_abc123' }),
+    ).toThrow(/CREDENTIAL_ENCRYPTION_KEYS/);
+  });
+
+  it('falls back to DEV_ONLY_CREDENTIAL_KEY in sandbox and ci when CREDENTIAL_ENCRYPTION_KEYS is unset', () => {
+    expect(parseEnv({}).credentialEncryptionKeys).toEqual([DEV_ONLY_CREDENTIAL_KEY]);
+    expect(parseEnv({ VITEST: 'true' }).credentialEncryptionKeys).toEqual([
+      DEV_ONLY_CREDENTIAL_KEY,
+    ]);
+    expect(DEV_ONLY_CREDENTIAL_KEY.key).toHaveLength(32);
   });
 
   it('logs one boot line when Google is unset on a deploy, and none when it is set or local (DB-2)', () => {
@@ -194,6 +222,7 @@ describe('parseEnv', () => {
       DATABASE_URL: 'postgres://db/pigeon',
       BETTER_AUTH_SECRET: 's3cret',
       RESEND_API_KEY: 're_abc123',
+      CREDENTIAL_ENCRYPTION_KEYS: VALID_CREDENTIAL_KEYS,
     };
     const omitted = providerOmissionWarnings(parseEnv(deployed));
     expect(omitted).toHaveLength(1);
@@ -343,6 +372,7 @@ describe('isSelfHostedLanding (the SITE_WIDGET_KEY lever, DB-5 / D-06)', () => {
   const hosted = {
     BETTER_AUTH_SECRET: 's3cret',
     RESEND_API_KEY: 're_abc123',
+    CREDENTIAL_ENCRYPTION_KEYS: VALID_CREDENTIAL_KEYS,
     GOOGLE_OAUTH_CLIENT_ID: 'id',
     GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
   };
@@ -384,5 +414,55 @@ describe('repoIsPublic (the NEXT_PUBLIC_REPO_IS_PUBLIC gate, DB-7 / D-08)', () =
     expect(repoIsPublic()).toBe(false);
     setRepoIsPublicForTests('1');
     expect(repoIsPublic()).toBe(true);
+  });
+});
+
+describe('parseCredentialEncryptionKeys (CREDENTIAL_ENCRYPTION_KEYS)', () => {
+  it('parses single and comma-separated multi-key rings preserving order', () => {
+    const single = parseCredentialEncryptionKeys(`1:${VALID_KEY_1}`);
+    expect(single).toHaveLength(1);
+    expect(single[0]?.id).toBe('1');
+    expect(single[0]?.key).toHaveLength(32);
+
+    const ring = parseCredentialEncryptionKeys(` 2:${VALID_KEY_2} , 1:${VALID_KEY_1} `);
+    expect(ring.map((k) => k.id)).toEqual(['2', '1']);
+    expect(ring[0]?.key.toString('base64')).toBe(VALID_KEY_2);
+    expect(ring[1]?.key.toString('base64')).toBe(VALID_KEY_1);
+  });
+
+  it('rejects empty, blank, or malformed entries', () => {
+    expect(() => parseCredentialEncryptionKeys('')).toThrow(EnvError);
+    expect(() => parseCredentialEncryptionKeys('   ')).toThrow(EnvError);
+    expect(() => parseCredentialEncryptionKeys('no-colon-here')).toThrow(/<id>:<base64>/);
+    expect(() => parseCredentialEncryptionKeys(`:${VALID_KEY_1}`)).toThrow(/<id>:<base64>/);
+    expect(() => parseCredentialEncryptionKeys(`1:${VALID_KEY_1}:extra`)).toThrow(/<id>:<base64>/);
+    expect(() => parseCredentialEncryptionKeys(`bad id:${VALID_KEY_1}`)).toThrow(/invalid key ID/);
+  });
+
+  it('rejects duplicate key IDs', () => {
+    expect(() => parseCredentialEncryptionKeys(`1:${VALID_KEY_1},1:${VALID_KEY_2}`)).toThrow(
+      /duplicate key ID "1"/,
+    );
+  });
+
+  it('rejects non-base64 keys and keys that do not decode to exactly 32 bytes', () => {
+    const shortKey = Buffer.alloc(16, 1).toString('base64');
+    const longKey = Buffer.alloc(48, 2).toString('base64');
+
+    expect(() => parseCredentialEncryptionKeys('1:not!valid!base64')).toThrow(/not valid base64/);
+    expect(() => parseCredentialEncryptionKeys(`1:${shortKey}`)).toThrow(/exactly 32 bytes/);
+    expect(() => parseCredentialEncryptionKeys(`1:${longKey}`)).toThrow(/exactly 32 bytes/);
+  });
+
+  it('never leaks key material in validation error messages', () => {
+    const shortSecret = Buffer.from('too-short-secret', 'utf8').toString('base64');
+    let caught: unknown;
+    try {
+      parseCredentialEncryptionKeys(`1:${shortSecret}`);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(EnvError);
+    expect((caught as EnvError).message).not.toContain(shortSecret);
   });
 });
