@@ -8,6 +8,7 @@ import {
   deployButtonUrl,
   PUBLIC_REPO_URL,
 } from './deploy-button';
+import { parseInlineSpans } from '../../../scripts/docs-parser';
 
 /**
  * The env-contract guarantee (OD-11 btn-url): every key the deploy button
@@ -79,6 +80,52 @@ describe('deployButtonUrl (OD-11)', () => {
       'ENV_ID',
     ]) {
       expect(DEPLOY_ENV_KEYS).not.toContain(absent);
+    }
+  });
+
+  it('always percent-encodes parentheses, so the URL cannot break a markdown badge', () => {
+    // A raw ')' inside a markdown inline destination closes it early (the
+    // checker's D1 finding on the self-hosting badge). URLSearchParams
+    // encodes ( and ) in query values; pin it so a description rewrite can
+    // never reintroduce a raw paren.
+    expect(DEPLOY_ENV_DESCRIPTION).toContain('(');
+    expect(DEPLOY_ENV_DESCRIPTION).toContain(')');
+    const url = deployButtonUrl();
+    expect(url).toContain('%28');
+    expect(url).toContain('%29');
+    expect(url).not.toMatch(/[()]/); // no raw parens anywhere in the URL
+  });
+
+  it('renders as one linked image in every markdown badge that embeds it', () => {
+    // The badge line in each markdown surface, built exactly as the file
+    // carries it: [![alt](button)](url). With any envDescription content,
+    // including parentheses, the parser must see a single linked image with
+    // the deploy URL as href (the D1 regression: a raw paren split the
+    // badge into a label fragment and raw text on the page).
+    const badge = `[![Deploy with Vercel](https://vercel.com/button)](${deployButtonUrl()})`;
+    const spans = parseInlineSpans(badge, 'docs');
+    expect(spans).toHaveLength(1);
+    expect(spans[0]).toEqual({
+      kind: 'image',
+      src: 'https://vercel.com/button',
+      alt: 'Deploy with Vercel',
+      href: deployButtonUrl(),
+    });
+  });
+
+  it('matches the badge URL in the README and the self-hosting doc byte for byte', () => {
+    // The two markdown surfaces carry the badge; the home page builds the
+    // link in TSX. All three must be the same URL, from this one function,
+    // so the deploy flow cannot drift from the docs (the D2 finding: the
+    // README still listed the old 25-key pre-create set).
+    const repoRoot = new URL('../../..', import.meta.url);
+    for (const file of ['README.md', 'docs/self-hosting.md']) {
+      const markdown = readFileSync(new URL(file, repoRoot), 'utf8');
+      const match = markdown.match(
+        /\[!\[Deploy with Vercel\]\(https:\/\/vercel\.com\/button\)\]\(([^)]+)\)/,
+      );
+      expect(match, `${file} carries a Deploy with Vercel badge`).not.toBeNull();
+      expect(match![1], `${file} badge URL matches deployButtonUrl()`).toBe(deployButtonUrl());
     }
   });
 });

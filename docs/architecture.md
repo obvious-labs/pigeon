@@ -85,8 +85,8 @@ The rules that matter most:
    revision number (`/api/inbox/revision`).
 4. **Send, with an undo window.** An approved draft waits out its undo window,
    then a send sweep dispatches it through the channel it came from. On
-   Vercel Hobby the sweep rides the requests that already exist — intake,
-   an approval, the composer send (the kicks, `src/core/jobs/kicks.ts`) —
+   Vercel Hobby the sweep rides the requests that already exist (intake,
+   an approval, the composer send, the kicks in `src/core/jobs/kicks.ts`),
    and the daily `ami-catch-up` cron is the safety net (decision 0027).
 5. **Flocks.** `src/core/flocks/` fingerprints problems across customers, raises
    hunches, and, when a linked pull request merges, `flock-landings` sends Return flight.
@@ -115,7 +115,7 @@ Scheduled work is plain HTTP routes under `src/app/api/cron/`, declared in
 Each route passes through `cronGuard` (a constant-time bearer check that
 returns 503 when `CRON_SECRET` is unset) and calls one core function. Every job
 is idempotent, because delivery is at-least-once. Every schedule is daily or
-slower — the Vercel Hobby ceiling (decision 0027) — and the freshness-sensitive
+slower (the Vercel Hobby ceiling, decision 0027), and the freshness-sensitive
 work rides the intake and approval requests through the kicks
 (`src/core/jobs/kicks.ts`) instead of the clock.
 
