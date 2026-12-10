@@ -25,7 +25,7 @@ import {
   listReturnFlightNotes,
 } from '@/core/flocks/data';
 import { HunchBanner } from '@/features/flocks/HunchBanner';
-import { hunchSampleIsAllKnownIdentities } from '@/core/flocks/service';
+import { hunchSampleIsAllKnownIdentities, firstRenderableHunch } from '@/core/flocks/service';
 
 export const metadata: Metadata = { title: 'Flocks' };
 import {
@@ -117,10 +117,14 @@ export default async function FlocksPage() {
       }),
   );
 
-  // One banner (K-2): the newest open hunch shows; the rest surface here
-  // when it is made into a flock or dismissed. The prototype's flocks-list
-  // state draws the banner below the title, and that order governs.
-  const hunch = hunches[0];
+  // One banner (K-2): the newest renderable open hunch shows; the rest
+  // surface here when it is made into a flock or dismissed. A hunch
+  // supported only by starter taps never renders (design sweep F-1) —
+  // the server-side refusal is the backstop, not a UI state — and is
+  // skipped so a later hunch built on written messages shows instead.
+  // The prototype's flocks-list state draws the banner below the title,
+  // and that order governs.
+  const hunch = await firstRenderableHunch(db, { organizationId }, hunches);
   const banner = hunch
     ? await (async () => {
         const sampleIds = hunch.sampleConversationIds ?? [];
