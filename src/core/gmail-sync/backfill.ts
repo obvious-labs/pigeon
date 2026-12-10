@@ -21,7 +21,11 @@
 import type { AnyDb } from '@/data-access/types';
 import { intakeEmail } from '@/core/conversations/email-intake';
 import { getConnectorByKind } from '@/data-access/inbox';
-import { getGmailHistoryCursor, setGmailHistoryCursor } from '@/data-access/gmail-sync';
+import {
+  getGmailHistoryCursor,
+  listStoredGmailMessageIds,
+  setGmailHistoryCursor,
+} from '@/data-access/gmail-sync';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import { createGmailSyncAdapter, type GmailSyncAdapter } from './gmail-sync-adapter';
 import { toInboundEvent } from './service';
@@ -44,6 +48,13 @@ export interface GmailBackfillResult {
   imported: number;
   /** Drafts (no sender), foreign recipients, and already-stored replays. */
   skipped: number;
+  /**
+   * True when the run covered the whole window — every message imported
+   * or honestly skipped. False when the per-run budget stopped it first;
+   * the caller then releases the claim so the next cycle resumes, and
+   * stamps only after a pass that ran to completion.
+   */
+  completed: boolean;
 }
 
 /** The backfill's injectable seam: tests hand an adapter, not a network. */
@@ -51,14 +62,24 @@ export interface GmailBackfillDeps {
   adapter?: GmailSyncAdapter;
   now?: Date;
   fetchImpl?: typeof fetch;
+  /** Test override of the per-run budget; production uses MAX_MESSAGES_PER_RUN. */
+  maxMessages?: number;
 }
 
 /**
- * The window fetch, batched: Gmail full reads in small parallel groups —
- * sequential fetches of a 200-message window would spend the server
- * action's function budget one round-trip at a time.
+ * The per-run work budget. A run fetches and intakes at most this many
+ * messages, sequentially — one format=full read in flight at a time. The
+ * bound is what makes the rerun interruption-safe in BOTH ways it can be
+ * killed: memory (one multi-MB marketing mail held at once, never a
+ * Promise.all fan-out over twenty) and time (a full budget is a handful
+ * of round-trips, far under the route's 60s maxDuration). A run that
+ * exhausts the budget reports `completed: false` and releases its claim;
+ * the next minute's sweep re-claims and resumes — a window larger than
+ * the budget finishes across cycles instead of blowing the function.
+ * 20 messages per run keeps the sweep clean while a 7-day window like
+ * the 2026-12-09 incident's completes in two cycles.
  */
-const FETCH_BATCH = 20;
+const MAX_MESSAGES_PER_RUN = 20;
 
 export async function runPastMailBackfill(
   db: AnyDb,
@@ -69,18 +90,18 @@ export async function runPastMailBackfill(
   // From now on owns nothing historical — the continuous sync's first
   // cycle initializes the cursor and reads forward (P1's behavior).
   if (!isBackfillChoice(choice)) {
-    return { ran: false, imported: 0, skipped: 0 };
+    return { ran: false, imported: 0, skipped: 0, completed: true };
   }
 
   const connection = await getConnectorByKind(db, organizationId, 'gmail');
   if (!connection || connection.state !== 'connected') {
     // C5's refusal, as the sync's: nothing connected, nothing imported.
-    return { ran: false, imported: 0, skipped: 0 };
+    return { ran: false, imported: 0, skipped: 0, completed: true };
   }
   if (deps.mode === 'emulated') {
     // The scripted double has no durable mailbox history to list; the
     // choice's live proof is the deployed walk (C2's verifying test).
-    return { ran: false, imported: 0, skipped: 0 };
+    return { ran: false, imported: 0, skipped: 0, completed: true };
   }
 
   const accessToken = await ensureFreshGmailToken(db, connection, {
@@ -107,25 +128,32 @@ export async function runPastMailBackfill(
 
   const messageIds = await adapter.listWindow(WINDOW_DAYS[choice]);
 
+  // Resume check before any fetch: ids already stored (an earlier pass's
+  // imports) are counted as replays and never re-fetched, so a resumed
+  // run spends its budget only on what is actually missing. Intake's
+  // provider-message-id dedup stays the backstop for the race between
+  // this check and the fetch.
+  const storedIds = await listStoredGmailMessageIds(db, organizationId, messageIds);
+  const pending = messageIds.filter((id) => !storedIds.has(id));
   let imported = 0;
-  let skipped = 0;
-  for (let batch = 0; batch < messageIds.length; batch += FETCH_BATCH) {
-    const window = messageIds.slice(batch, batch + FETCH_BATCH);
-    const messages = await Promise.all(window.map((id) => adapter.fetchFull(id)));
-    for (const message of messages) {
-      if (!message) {
-        // A draft or calendar invite — no sender, no conversation.
-        skipped += 1;
-        continue;
-      }
-      // No Ami model: backfilled mail is never answered (P2's scope).
-      const result = await intakeEmail(db, toInboundEvent(message));
-      if (result.ok && result.created) {
-        imported += 1;
-      } else {
-        skipped += 1;
-      }
+  let skipped = messageIds.length - pending.length; // already-stored replays
+  const budget = Math.min(pending.length, deps.maxMessages ?? MAX_MESSAGES_PER_RUN);
+  for (const id of pending.slice(0, budget)) {
+    // One message at a time — the bounded memory and time profile the
+    // unbatched Promise.all fan-out lacked (see MAX_MESSAGES_PER_RUN).
+    const message = await adapter.fetchFull(id);
+    if (!message) {
+      // A draft or calendar invite — no sender, no conversation.
+      skipped += 1;
+      continue;
+    }
+    // No Ami model: backfilled mail is never answered (P2's scope).
+    const result = await intakeEmail(db, toInboundEvent(message));
+    if (result.ok && result.created) {
+      imported += 1;
+    } else {
+      skipped += 1;
     }
   }
-  return { ran: true, imported, skipped };
+  return { ran: true, imported, skipped, completed: budget === pending.length };
 }

@@ -19,9 +19,11 @@ import {
   claimGmailBackfill,
   getGmailHistoryCursor,
   getOrganizationPastMailChoice,
+  isGmailBackfillClaimInFlight,
   listGmailSyncWorkspaces,
   releaseGmailBackfillClaim,
   setGmailHistoryCursor,
+  stampGmailBackfillRan,
 } from '@/data-access/gmail-sync';
 import { getConnectorByKind } from '@/data-access/inbox';
 import { getOrganization } from '@/data-access/workspace';
@@ -55,6 +57,11 @@ export interface GmailSyncDeps {
   fetchImpl?: typeof fetch;
   /** The Ami model intake answers arrivals with; defaults to none. */
   ami?: AmiModel;
+  /**
+   * Per-run backfill budget override; production uses MAX_MESSAGES_PER_RUN
+   * (tests shrink it to drive a partial window pass).
+   */
+  maxMessages?: number;
 }
 
 /**
@@ -88,7 +95,14 @@ export async function syncGmailWorkspace(
     deps.buildAdapter?.(organizationId) ??
     deps.adapter ??
     createGmailSyncAdapter({ accessToken, fetchImpl: deps.fetchImpl });
-  await maybeRerunConsumedBackfill(db, organizationId, connection, adapter, deps.now);
+  await maybeRerunConsumedBackfill(
+    db,
+    organizationId,
+    connection,
+    adapter,
+    deps.now,
+    deps.maxMessages,
+  );
   return runSyncCycle(db, organizationId, adapter, deps.ami);
 }
 
@@ -101,16 +115,24 @@ export async function syncGmailWorkspace(
  * path that already runs every minute for every connected workspace.
  *
  * The consumed shape is exactly: a stored backfillable choice, finished
- * setup, and a null `gmail_backfill_ran_at` marker. New saves stamp the
- * marker in `savePastMailChoice`, so the null marker + finished setup
- * combination only exists for choices consumed pre-deploy. The rerun runs
- * the same backfill P2's save runs — shared intake, provider-message-id
- * dedup — and the claim (the marker flipped under a row lock, in a
- * transaction) is taken BEFORE the window lists, so two concurrent poll
- * cycles cannot double import: one claims, the other sees the claim and
- * moves on. A failed rerun releases its claim, so the next cycle retries
- * the window — at-least-once, like every sync failure (D4); whatever the
- * failed run stored dedupes on the provider message id.
+ * setup, and no completion stamp on `gmail_backfill_ran_at`. New saves
+ * stamp the marker in `savePastMailChoice` — but only after their own
+ * full window pass — so the unmarked + finished-setup combination only
+ * exists for choices consumed pre-deploy, and for windows a budget or a
+ * hard kill stopped mid-pass. The rerun runs the same backfill P2's save
+ * runs — shared intake, provider-message-id dedup — in BOUNDED passes:
+ * the claim (the marker flipped to an in-flight sentinel under a row
+ * lock, in a transaction) is taken BEFORE the window lists, so two
+ * concurrent poll cycles cannot both win. A pass the budget stopped
+ * before exhausting the window releases its claim, and the next cycle
+ * re-claims and resumes — the marker is stamped only after a pass that
+ * covered the whole window. A hard kill between claim and stamp leaves
+ * the sentinel standing, which the next cycle re-claims over — the
+ * claim never outlives the work by more than one bounded pass, unlike
+ * the 2026-12-09 incident where a real claim timestamp stranded the
+ * marker and silently dropped the rest of the window. At-least-once,
+ * like every sync failure (D4); whatever a failed or repeated run stored
+ * dedupes on the provider message id.
  */
 async function maybeRerunConsumedBackfill(
   db: AnyDb,
@@ -118,8 +140,16 @@ async function maybeRerunConsumedBackfill(
   connection: NonNullable<Awaited<ReturnType<typeof getConnectorByKind>>>,
   adapter: GmailSyncAdapter,
   now?: Date,
+  maxMessages?: number,
 ): Promise<void> {
-  if (connection.gmailBackfillRanAt !== null) return;
+  // A completion stamp is terminal; an in-flight sentinel (live or left
+  // by a hard kill) is not — claimGmailBackfill arbitrates from there.
+  if (
+    connection.gmailBackfillRanAt !== null &&
+    !isGmailBackfillClaimInFlight(connection.gmailBackfillRanAt)
+  ) {
+    return;
+  }
 
   const [choice, organization] = await Promise.all([
     getOrganizationPastMailChoice(db, organizationId),
@@ -128,19 +158,39 @@ async function maybeRerunConsumedBackfill(
   if (!organization?.setupFinishedAt) return; // Setup still open: save owns the backfill.
   if (!choice || !isBackfillChoice(choice)) return; // from_now_on, or never chosen.
 
-  const claimed = await claimGmailBackfill(db, organizationId, now ?? new Date());
+  const claimed = await claimGmailBackfill(db, organizationId);
   if (!claimed) return; // A concurrent cycle holds the claim; not this cycle's window.
 
   try {
     const result = await runPastMailBackfill(db, organizationId, choice, {
       adapter,
       ...(now === undefined ? {} : { now }),
+      ...(maxMessages === undefined ? {} : { maxMessages }),
     });
+    if (!result.completed) {
+      // The budget stopped this pass before the window was exhausted:
+      // release the claim so the next minute's cycle re-claims and
+      // continues. Resumption is free — the run pre-filters stored ids
+      // and the intake dedupes the rest.
+      await releaseGmailBackfillClaim(db, organizationId);
+      console.info(
+        `gmail sync: backfill rerun for workspace ${organizationId} paused at its ` +
+          `per-run budget (imported ${result.imported}, skipped ${result.skipped} so far); ` +
+          `the next cycle resumes the window.`,
+      );
+      return;
+    }
     console.info(
       `gmail sync: backfill rerun for workspace ${organizationId} ` +
         `(choice ${choice} consumed before the backfill deployed): ` +
         `imported ${result.imported}, skipped ${result.skipped}.`,
     );
+    // The full pass is what earns the stamp: the claim's sentinel is
+    // replaced with the completion time, so no later cycle re-runs the
+    // window. (The pre-0023 design leaned on the claim write to stand as
+    // the stamp; with the claim now an in-flight sentinel, this is the
+    // only write that terminates the rerun.)
+    await stampGmailBackfillRan(db, organizationId);
   } catch (error) {
     // A failed window import releases the claim: the next cycle retries,
     // at-least-once like every other sync failure (D4). The provider
