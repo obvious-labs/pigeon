@@ -123,7 +123,18 @@ describe('migration 0022: repair the shadowed 0020 (gmail_backfill_ran_at)', () 
     expect(createdAts).not.toContain(MIGRATION_0020_WHEN);
     // 0021_furry was not re-applied on top of the preview's row.
     expect(createdAts.filter((when) => when === MIGRATION_0021_FURRY_WHEN)).toHaveLength(1);
-    expect(createdAts[createdAts.length - 1]).toBe(REPAIR_0022_WHEN);
+    // 0022 applied BECAUSE its fresh timestamp sorts after the preview's
+    // last-applied row — the mechanism the repair relies on. (It need not
+    // be the journal's last entry forever; later migrations like 0023
+    // append on top.)
+    expect(REPAIR_0022_WHEN).toBeGreaterThan(PREVIEW_ROW_CREATED_AT);
+    const repairIndex = journal.rows.findIndex(
+      (row) => BigInt(row.created_at) === REPAIR_0022_WHEN,
+    );
+    const previewIndex = journal.rows.findIndex(
+      (row) => BigInt(row.created_at) === PREVIEW_ROW_CREATED_AT,
+    );
+    expect(repairIndex).toBeGreaterThan(previewIndex);
 
     const repairRow = journal.rows.find((row) => BigInt(row.created_at) === REPAIR_0022_WHEN)!;
     // migrator.js hashes the RAW file content (no trim before hashing).
