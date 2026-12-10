@@ -222,6 +222,55 @@ describe('the handoff rule and drafting honesty words (todo_SC8xJem0)', () => {
 });
 
 /**
+ * Bug D-1 (todo_Mtujo9tE, the Dec 10 owner report): the honesty rule once
+ * offered the model a second branch, "or hand the question to a person",
+ * and the model took it, writing "I am handing that question to a person"
+ * into a Draft-only draft that triggers no handoff (the thread stays in
+ * How-to; the send happens in a person's name). The draft also opened with
+ * the "Honest answer:" label. The pins: the rule licenses no handoff claim,
+ * it offers a person instead of promising one, the opener ban rides the
+ * prompt, and the deterministic pass strips the opener even when the model
+ * writes it anyway.
+ */
+describe('the drafting honesty rule and the honesty opener (todo_Mtujo9tE)', () => {
+  it('the honesty rule is the fix copy, word for word (snapshot)', () => {
+    expect(DRAFT_HONESTY_WORDS).toBe(
+      'When you do not know the answer, say so plainly in one line and offer a person instead, ' +
+        'for example: I do not know this one; a person on the team can help. Do not claim an ' +
+        'action nobody takes: never write that you are handing the question to a person, passing ' +
+        'it along, or escalating it, and never promise to follow up, to check with the team, or ' +
+        'to get back to anyone later. A person sends this draft under their own name, and nothing ' +
+        'tracks a promise written into it: saying that a person can help is honest, saying that ' +
+        'you are handing it to one is not. Begin the draft with the reply itself, never with a ' +
+        'label such as Honest answer:.',
+    );
+  });
+
+  it('the rule licenses no handoff claim: it bans the handing-off sentence outright', () => {
+    expect(DRAFT_HONESTY_WORDS).not.toContain('or hand the question to a person');
+    expect(DRAFT_HONESTY_WORDS).toContain(
+      'never write that you are handing the question to a person',
+    );
+  });
+
+  it('the rule offers a person instead of promising an action', () => {
+    expect(DRAFT_HONESTY_WORDS).toContain('a person on the team can help');
+  });
+
+  it('a leading "Honest answer:" label is stripped from the draft body', async () => {
+    const { body } = await draftWithModelReply(
+      'Honest answer: I do not know this one; a person on the team can help.',
+    );
+    expect(body).toBe('I do not know this one; a person on the team can help.');
+  });
+
+  it('the opener ban rides the draft prompt', async () => {
+    const { prompt } = await draftWithModelReply('I do not know this one; a person can help.');
+    expect(prompt).toContain('never with a label such as Honest answer:');
+  });
+});
+
+/**
  * The typographic pass (Q-10, todo_zEkbFRpT): the owner's Dec 10 retest
  * found Ami's model-generated prose still setting straight apostrophes
  * ("I don't have specific details...") while the template copy already
