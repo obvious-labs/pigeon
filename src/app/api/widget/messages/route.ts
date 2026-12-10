@@ -7,7 +7,7 @@ import { after } from 'next/server';
 import { VisitorChatNotFoundError, sendVisitorMessage } from '@/core/conversations/visitor';
 import { getDb } from '@/db';
 import { readWidgetChatState } from '@/core/conversations/widget-phase';
-import { runIntakeKicks } from '@/core/jobs/kicks';
+import { runIntakeKicks, runSendKick } from '@/core/jobs/kicks';
 import { authorizeWidgetKey, NO_STORE, parseWidgetBody } from '../shared';
 
 export const dynamic = 'force-dynamic';
@@ -68,6 +68,15 @@ export async function GET(request: Request): Promise<Response> {
       conversationId,
       visitorToken,
     );
+    // D3: the visitor-side beat. A person's composer reply holds through
+    // the undo window as a pending send — no message row exists for the
+    // poll to read until a dispatch sweep writes it, and the composer's
+    // own send gives the pipeline no beat (only the visitor's message
+    // here, an approval click, or a connector action do). Each open
+    // widget's poll sweeps the due sends through after(), so a due person
+    // reply lands within one undo window plus one poll cycle instead of
+    // waiting for an unrelated request or the daily catch-up.
+    after(() => runSendKick(getDb()));
     return Response.json(state, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof VisitorChatNotFoundError) {

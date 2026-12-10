@@ -254,7 +254,9 @@ export function WidgetChat({
       }
       if (alive) timer = setTimeout(poll, 4000);
     };
-    timer = setTimeout(poll, 4000);
+    // D3: the first tick is now — a reply written while the visitor's
+    // send was in flight renders this cycle, not one interval later.
+    void poll();
     return () => {
       alive = false;
       clearTimeout(timer);

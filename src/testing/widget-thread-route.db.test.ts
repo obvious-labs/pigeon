@@ -10,6 +10,32 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import type * as kicksModule from '@/core/jobs/kicks';
+
+/**
+ * The poll's own after() callbacks, captured so the D3 regression test can
+ * run the send sweep a poll kicks — in Next the callback runs after the
+ * response; the test invokes it explicitly.
+ */
+const afterCallbacks = vi.hoisted(() => [] as Array<() => unknown>);
+vi.mock('next/server', () => ({
+  after: (callback: () => unknown) => {
+    afterCallbacks.push(callback);
+  },
+}));
+
+/**
+ * The real send kick, minus the 11-second undo-window wait between its two
+ * flushes: the sweeps are what the D3 test needs, not the clock.
+ */
+vi.mock('@/core/jobs/kicks', async (importOriginal) => {
+  const actual = (await importOriginal()) as typeof kicksModule;
+  return {
+    ...actual,
+    runSendKick: (db: Parameters<typeof actual.runSendKick>[0]) =>
+      actual.runSendKick(db, { waitMs: 0 }),
+  };
+});
 
 const testState: {
   db?: Awaited<ReturnType<typeof testDb>>['db'];
@@ -23,6 +49,7 @@ vi.mock('@/db', () => ({
 }));
 
 import { GET } from '@/app/api/widget/messages/route';
+import { sendComposerReply } from '@/core/ami/send';
 import {
   buildConversation,
   buildCustomer,
@@ -72,6 +99,7 @@ describe('the widget API phase rule (W-1, PGlite)', () => {
   beforeEach(async () => {
     await truncateAll(db);
     testState.db = db;
+    afterCallbacks.length = 0;
 
     const orgRows = await db
       .insert(organization)
@@ -276,6 +304,47 @@ describe('the widget API phase rule (W-1, PGlite)', () => {
     const conversationId = await seedPromisedThread();
     const response = await GET(poll(conversationId, 'someone-elses-token'));
     expect(response.status).toBe(404);
+  });
+
+  // D3 (the #289 checker walk): a person's composer reply holds through
+  // the undo window as a pending send — no message row exists for the
+  // poll to read until a dispatch sweep writes it, and the composer's own
+  // send gives the pipeline no beat. The poll must be that beat: its kick
+  // sweeps the due send, the chat reply lands as the message row, and the
+  // next poll carries it — instead of the reply waiting for an unrelated
+  // request or the daily catch-up (the observed ~13-minute lag).
+  it('sweeps a due composer reply onto the thread the poll reads (D3)', async () => {
+    const conversationId = await seedPromisedThread();
+    // The reply was written a minute ago: the undo window has passed, so
+    // the send is due now.
+    await sendComposerReply(db, {
+      organizationId: orgId,
+      conversationId,
+      body: 'Hi, Imani here — I can change your plan today.',
+      senderId: imaniId,
+      now: new Date(Date.now() - 60_000),
+    });
+
+    // The first page load honestly shows nothing: the reply is pending,
+    // not sent — the widget never renders an unsent reply.
+    const before = await GET(poll(conversationId));
+    const beforeState = (await before.json()) as { messages: Array<{ role: string }> };
+    expect(beforeState.messages.some((entry) => entry.role === 'person')).toBe(false);
+
+    // The poll's own kick flushes the due send.
+    const kick = afterCallbacks.at(-1);
+    expect(kick, 'the poll must kick the send sweep (D3)').toBeDefined();
+    await kick!();
+
+    const response = await GET(poll(conversationId));
+    const state = (await response.json()) as {
+      messages: Array<{ role: string; body: string; senderName?: string }>;
+    };
+    expect(state.messages.at(-1)).toMatchObject({
+      role: 'person',
+      body: 'Hi, Imani here — I can change your plan today.',
+      senderName: 'Imani',
+    });
   });
 
   // The 11:20 PM retest (defect a): the person's reply reached the widget

@@ -119,7 +119,7 @@ describe('WidgetChat email form placement (C-8 overlap regression)', () => {
     // reached the chat until the visitor typed again.
     const effect =
       source.match(
-        /useEffect\(\(\) => \{[\s\S]{0,900}?person[\s\S]{0,900}?\}, \[[^\]]*\]\)/,
+        /useEffect\(\(\) => \{[\s\S]{0,1100}?person[\s\S]{0,1100}?\}, \[[^\]]*\]\)/,
       )?.[0] ?? '';
     expect(effect, 'the poll effect must be found').not.toBe('');
     expect(
@@ -129,6 +129,10 @@ describe('WidgetChat email form placement (C-8 overlap regression)', () => {
     expect(effect, 'the poll must reschedule itself even when it brings nothing new').toMatch(
       /setTimeout\(poll, 4000\)/,
     );
+    // D3: the first tick fires immediately, not one interval late — a
+    // reply written while the visitor's send was in flight must render on
+    // this cycle instead of waiting out the first 4-second delay.
+    expect(effect, 'the first poll tick must fire immediately (D3)').toContain('void poll();');
   });
 });
 
