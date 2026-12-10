@@ -2237,7 +2237,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "—"
+                "text": "Nothing but types from the layers above"
               }
             ]
           ],
@@ -2289,7 +2289,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "—"
+                "text": "The integration contracts its doubles implement"
               }
             ]
           ],
@@ -2385,7 +2385,7 @@ export const DOCS_PAGES: DocsPage[] = [
             [
               {
                 "kind": "text",
-                "text": "—"
+                "text": "Nothing"
               }
             ]
           ]
