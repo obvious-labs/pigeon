@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ReadonlyArray<ChangelogEntry> = [
+  // TODO(open-source): set this entry's date to the launch day.
+  {
+    date: '2026-12-09',
+    label: 'New',
+    heading: 'Pigeon is open source',
+    text: 'Every line of Pigeon is now public. Use it hosted and free, with 100 conversations a month on us and unlimited with your own AI key, or deploy it to your own Vercel account. Read the code, file an issue, or build a connector.',
+  },
   {
     date: '2026-12-08',
     label: 'New',

@@ -1,17 +1,19 @@
 import { headers } from 'next/headers';
 
 import { hasSessionHeaders } from '@/auth/session';
-import { Avatar } from '@design/components/Avatar';
 import { buttonClass } from '@design/components/Button';
 import { chipClass } from '@design/components/Chip';
 import { PigeonMark } from '@design/components/Brand';
 import { AutonomyDemo } from './_components/AutonomyDemo';
-import { FlockTrialCta } from './_components/FlockTrialCta';
 import { SiteFooter } from './_components/SiteFooter';
 import { SiteHeader } from './_components/SiteHeader';
+import { GITHUB_URL, DOCS_URL, SELF_HOSTING_URL } from './links';
 
 /**
- * The home page, drawn from visit.html's site-home state, word for word.
+ * The home page, drawn from visit.html's site-home state, word for word,
+ * except where the open-source launch changes it (P-1, P-7): the eyebrow,
+ * the hero's "Self-host it", the Open source section in place of the team,
+ * and the two plans, Hosted and Self-hosted, both free.
  * Everything here is static markup: no database, no provider, so the page
  * loads in full even when the app and its services are down (P-2). The only
  * per-request read is the session cookie's presence (never the database),
@@ -92,46 +94,18 @@ const BULLETS = [
 
 const AMI_PILLS = ['Stripe', 'Linear', 'GitHub', 'Slack', 'Notion', 'Sentry', 'Gmail'] as const;
 
-const TEAM = [
+const OPEN_SOURCE_POINTS = [
   {
-    initials: 'IB',
-    fill: '#5B3FD9',
-    ink: '#FFFFFF',
-    name: 'Imani Brooks',
-    title: 'CEO, co-founder',
-    line: 'Answered 40,000 support emails by hand. Her grandfather raced pigeons in Baltimore.',
+    title: 'Read the code that reads your mail',
+    line: 'Every line that sorts, drafts and sends is public. See exactly what Ami can do, and what it never will.',
   },
   {
-    initials: 'RM',
-    fill: '#15171C',
-    ink: '#F2F3EF',
-    name: 'Rafael Mendes',
-    title: 'CTO, co-founder',
-    line: 'A decade of email delivery infrastructure. Reads every change before it ships. Hates pagers.',
+    title: 'Your key, your model',
+    line: "Bring your own AI key and Ami's work is unlimited. Your messages go to the provider you chose, under your agreement with them.",
   },
   {
-    initials: 'PR',
-    fill: '#F28C28',
-    ink: '#15171C',
-    name: 'Priya Raman',
-    title: 'Founding engineer',
-    line: 'Former search engineer who wrote the sorting model. Believes everything deserves a shortcut.',
-  },
-  {
-    initials: 'JL',
-    fill: '#0B7A66',
-    ink: '#FFFFFF',
-    name: 'Jonas Lindqvist',
-    title: 'Founding designer',
-    line: 'Used to design transit maps. Drew Ami in an afternoon and has refined the beak ever since.',
-  },
-  {
-    initials: 'DA',
-    fill: '#C9CFD9',
-    ink: '#15171C',
-    name: 'Dee Alvarez',
-    title: 'Head of customers',
-    line: "Former 911 dispatcher. Runs Pigeon's own support on Pigeon, so the bugs find her first.",
+    title: 'Your Vercel, if you like',
+    line: 'Deploy Pigeon to your own Vercel account, free forever, or let us run it for you. Same code either way.',
   },
 ] as const;
 
@@ -182,7 +156,7 @@ export default async function HomePage() {
         <section className="site-hero" id="top">
           <div className="site-frame site-hero-inner">
             <div className="site-hero-copy">
-              <p className="site-eyebrow">The shared inbox for software teams</p>
+              <p className="site-eyebrow">The open-source shared inbox for software teams</p>
               <h1 className="site-h1">
                 Every message finds its way <span className="site-h1-home">home.</span>
               </h1>
@@ -201,11 +175,14 @@ export default async function HomePage() {
                     Start free
                   </a>
                 )}
-                <a className={buttonClass('secondary', 'lg')} href="#ami">
-                  See Ami at work
+                <a className={buttonClass('secondary', 'lg')} href={SELF_HOSTING_URL}>
+                  Self-host it
                 </a>
               </div>
-              <p className="site-note">Free for your first 100 conversations a month. No card.</p>
+              <p className="site-note">
+                Free and open source. 100 conversations a month with Ami on us, unlimited with your
+                own AI key. No card.
+              </p>
             </div>
             <div className="site-collage">
               <div aria-hidden="true" className="site-landed">
@@ -446,10 +423,14 @@ export default async function HomePage() {
             </div>
             <div className="site-connectors-next">
               <p>
-                <strong>Coming next:</strong> Jira, PagerDuty, HubSpot, and Zendesk import.
+                <strong>Coming next:</strong> Jira, PagerDuty, HubSpot, and Zendesk import. Or build
+                your own: connectors are open source.
               </p>
-              <a className="pg-link" href="/changelog">
-                View the changelog
+              <a
+                className="pg-link"
+                href={`${GITHUB_URL}/blob/main/docs/guides/adding-a-connector.md`}
+              >
+                Build a connector
               </a>
             </div>
           </div>
@@ -496,25 +477,31 @@ export default async function HomePage() {
             </p>
           </div>
         </section>
-        <section className="site-section site-team" id="team">
+        <section className="site-section site-open" id="open-source">
           <div className="site-frame site-stack">
-            <div className="site-head">
-              <p className="site-eyebrow">The whole flock</p>
-              <h2 className="site-h2">Five people in Brooklyn. Yes, that&apos;s everyone.</h2>
+            <div className="site-head site-head--wide">
+              <p className="site-eyebrow">Open source</p>
+              <h2 className="site-h2">Out in the open. No secrets in the coop.</h2>
+              <p className="site-sub site-sub--wide">
+                Pigeon handles your customers&apos; messages, so you should be able to read every
+                line of it. The whole product is open source, built in public, and yours to run.
+              </p>
             </div>
-            <div className="site-team-cards">
-              {TEAM.map((person) => (
-                <div className="site-team-card" key={person.name}>
-                  <div aria-hidden="true">
-                    <Avatar fill={person.fill} ink={person.ink} size={64}>
-                      {person.initials}
-                    </Avatar>
-                  </div>
-                  <h3 className="site-h3 site-h3--name">{person.name}</h3>
-                  <p className="site-team-title">{person.title}</p>
-                  <p className="site-team-line">{person.line}</p>
+            <div className="site-open-cards">
+              {OPEN_SOURCE_POINTS.map((point) => (
+                <div className="site-open-card" key={point.title}>
+                  <h3 className="site-h3 site-h3--name">{point.title}</h3>
+                  <p className="site-open-line">{point.line}</p>
                 </div>
               ))}
+            </div>
+            <div className="site-btn-row">
+              <a className={buttonClass('primary', 'lg')} href={GITHUB_URL}>
+                View on GitHub
+              </a>
+              <a className={buttonClass('secondary', 'lg')} href={DOCS_URL}>
+                Read the docs
+              </a>
             </div>
           </div>
         </section>
@@ -527,17 +514,17 @@ export default async function HomePage() {
             <div className="site-pricing-cards">
               <div className="pg-card pg-card--site site-pricing-card">
                 <div className="site-pricing-head">
-                  <h3 className="site-h3">Fledgling</h3>
+                  <h3 className="site-h3">Hosted</h3>
                 </div>
                 <p className="site-pricing-price">
                   <span>$0</span>
                 </p>
-                <p className="site-pricing-promise">For teams finding their wings.</p>
+                <p className="site-pricing-promise">We run it. You answer customers.</p>
                 <ul className="site-pricing-lines">
-                  <li>100 conversations a month</li>
-                  <li>2 seats</li>
-                  <li>Automatic pigeonholes</li>
-                  <li>Ami drafts, you send</li>
+                  <li>100 conversations a month with Ami, on us</li>
+                  <li>Unlimited with your own AI key</li>
+                  <li>Unlimited seats</li>
+                  <li>Flocks, Return flight and all six connectors</li>
                 </ul>
                 {openPigeon ? (
                   <a
@@ -557,63 +544,32 @@ export default async function HomePage() {
               </div>
               <div className="pg-card pg-card--site site-pricing-card pg-on-ink site-pricing-card--ink">
                 <div className="site-pricing-head">
-                  <h3 className="site-h3">Flock</h3>
-                  <span className="site-pricing-badge">Most teams</span>
+                  <h3 className="site-h3">Self-hosted</h3>
+                  <span className="site-pricing-badge">Open source</span>
                 </div>
                 <p className="site-pricing-price">
-                  <span>$29</span>
-                  <span className="site-pricing-unit"> per seat, monthly</span>
+                  <span>$0</span>
+                  <span className="site-pricing-unit"> forever</span>
                 </p>
-                <p className="site-pricing-promise">Everything a growing support team needs.</p>
+                <p className="site-pricing-promise">Your Vercel, your data, your model.</p>
                 <ul className="site-pricing-lines">
-                  <li>Unlimited conversations</li>
-                  <li>Flocks and Return flight</li>
-                  <li>Ami with approval or on its own</li>
-                  <li>All six connectors, more coming</li>
+                  <li>Everything in Hosted, with no limits</li>
+                  <li>One-click deploy to your Vercel account</li>
+                  <li>Your own AI key</li>
+                  <li>Read and change every line</li>
                 </ul>
-                {openPigeon ? (
-                  <a
-                    className="pg-btn pg-btn--light pg-btn--md site-pricing-button"
-                    href="/inbox/all"
-                  >
-                    Open Pigeon
-                  </a>
-                ) : (
-                  <FlockTrialCta
-                    className="pg-btn pg-btn--light pg-btn--md site-pricing-button"
-                    href={startHref}
-                  />
-                )}
-              </div>
-              <div className="pg-card pg-card--site site-pricing-card">
-                <div className="site-pricing-head">
-                  <h3 className="site-h3">Airforce</h3>
-                </div>
-                <p className="site-pricing-price">
-                  <span>Let&apos;s talk</span>
-                </p>
-                <p className="site-pricing-promise">For companies with rules about birds.</p>
-                <ul className="site-pricing-lines">
-                  <li>Single sign-on</li>
-                  <li>Data residency</li>
-                  <li>Autonomy policies and audit log</li>
-                  <li>A named human (Dee)</li>
-                </ul>
-                {/*
-                  W-64: the Airforce CTA ("Send us a message", the
-                  prototype's words) opens an email to hello@trypigeon.app
-                  with the subject "Airforce", here and on the Billing
-                  screen, the same anchor signed in or out (billing.html
-                  draws it in every state).
-                */}
                 <a
-                  className={`${buttonClass('secondary', 'md')} site-pricing-button`}
-                  href="mailto:hello@trypigeon.app?subject=Airforce"
+                  className="pg-btn pg-btn--light pg-btn--md site-pricing-button"
+                  href={SELF_HOSTING_URL}
                 >
-                  Send us a message
+                  Read the self-hosting guide
                 </a>
               </div>
             </div>
+            <p className="site-pricing-note">
+              With your own AI key, your model provider bills you directly for Ami&apos;s work. We
+              never mark it up.
+            </p>
           </div>
         </section>
       </main>

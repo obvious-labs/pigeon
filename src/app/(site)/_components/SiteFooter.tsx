@@ -7,6 +7,7 @@
  * Button has no light tone on main (primary/secondary/quiet), and design
  * system internals are out of scope. Recorded in docs/BUILD-NOTES.md.
  */
+import { DOCS_URL, GITHUB_URL } from '../links';
 import { FooterStatus } from './FooterStatus';
 
 type SiteFooterVariant = 'home' | 'doc';
@@ -24,6 +25,8 @@ export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
           <FooterStatus variant="doc" />
           <span className="cl-footer-fact">trypigeon.app</span>
           <span className="cl-footer-fact cl-footer-links">
+            <a href={GITHUB_URL}>GitHub</a>
+            <a href={DOCS_URL}>Docs</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </span>
@@ -57,10 +60,12 @@ export function SiteFooter({ variant, signedIn = false }: SiteFooterProps) {
           <FooterStatus variant="home" />
           <span className="site-footer-fact">trypigeon.app</span>
           <span className="site-footer-fact site-footer-links">
+            <a href={GITHUB_URL}>GitHub</a>
+            <a href={DOCS_URL}>Docs</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </span>
-          <span className="site-footer-fact">Made in Brooklyn, 2024</span>
+          <span className="site-footer-fact">Free and open source</span>
         </div>
         <div aria-hidden="true" className="site-wordmark-giant">
           pigeon

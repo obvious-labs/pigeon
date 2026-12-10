@@ -935,12 +935,12 @@ img {
   font-size: var(--text-2xl);
   line-height: 1.55;
 }
-.site-team-cards {
+.site-open-cards {
   gap: var(--space-5);
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   display: grid;
 }
-.site-team-card {
+.site-open-card {
   gap: var(--space-3);
   background: var(--surface);
   border: var(--border);
@@ -949,13 +949,7 @@ img {
   padding: var(--space-5h);
   display: flex;
 }
-.site-team-title {
-  font-family: var(--font-mono);
-  color: var(--text-meta);
-  margin: 0;
-  font-size: var(--text-xs);
-}
-.site-team-line {
+.site-open-line {
   color: var(--text-secondary);
   margin: 0;
   font-size: var(--text-md);
@@ -1033,6 +1027,12 @@ img {
 .site-pricing-button {
   align-self: stretch;
   margin-top: auto;
+}
+.site-pricing-note {
+  color: var(--text-secondary);
+  margin: 0px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .site-footer {
   background: var(--ink);
