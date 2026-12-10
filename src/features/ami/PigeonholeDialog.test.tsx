@@ -40,6 +40,65 @@ function holeWith(autonomyValue: string): PigeonholeRowView {
 const noop = () => {};
 const noopAction = async () => ({ ok: true as const, data: null });
 
+describe('the dialog action row (dialog directive, Dec 10 2026)', () => {
+  // The dialog directive (DESIGN-SYSTEM.md, "Dialog forms and action rows";
+  // BUILD-NOTES.md's handback from PR #184/#228): cancel/secondary left of
+  // the primary, which sits rightmost. Pinned statically like
+  // rename-workspace-dialog.test.tsx — DOM order is tab order.
+  it('keeps Cancel left of Add pigeonhole on a new hole', () => {
+    const markup = renderToStaticMarkup(
+      <PigeonholeDialog
+        hole={null}
+        members={members}
+        goesToOptions={[]}
+        addPigeonhole={noopAction}
+        editPigeonhole={noopAction}
+        onClose={noop}
+        onSaved={noop}
+      />,
+    );
+    const cancel = markup.indexOf('>Cancel<');
+    const add = markup.indexOf('>Add pigeonhole<');
+    expect(cancel).toBeGreaterThan(-1);
+    expect(add).toBeGreaterThan(cancel);
+  });
+
+  it('keeps Cancel left of Save pigeonhole on an edit', () => {
+    const markup = renderToStaticMarkup(
+      <PigeonholeDialog
+        hole={holeWith('draft_only')}
+        members={members}
+        goesToOptions={[]}
+        addPigeonhole={noopAction}
+        editPigeonhole={noopAction}
+        onClose={noop}
+        onSaved={noop}
+      />,
+    );
+    const cancel = markup.indexOf('>Cancel<');
+    const save = markup.indexOf('>Save pigeonhole<');
+    expect(cancel).toBeGreaterThan(-1);
+    expect(save).toBeGreaterThan(cancel);
+  });
+
+  it("carries the Description sorting note in the field's helper line", () => {
+    const markup = renderToStaticMarkup(
+      <PigeonholeDialog
+        hole={null}
+        members={members}
+        goesToOptions={[]}
+        addPigeonhole={noopAction}
+        editPigeonhole={noopAction}
+        onClose={noop}
+        onSaved={noop}
+      />,
+    );
+    expect(markup).toContain('Ami sorts by this description');
+    expect(markup).toContain('pg-field-hint');
+    expect(markup).not.toContain('pigeonhole-settings-description-meta');
+  });
+});
+
 describe('the edit dialog on a reserved hole (A-11)', () => {
   it('a reserved hole shows its chip word and no segmented control', () => {
     const markup = renderToStaticMarkup(
