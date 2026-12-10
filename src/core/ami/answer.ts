@@ -27,6 +27,7 @@ import {
 } from '@/data-access/inbox';
 
 import { listHouseRules } from '@/data-access/ami';
+import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from './autonomy';
 
 /** W-30: below this confidence Ami does not draft. */
@@ -311,11 +312,15 @@ export async function answerConversation(
     });
     // Draft, facts and log line commit together: a draft without its
     // grounding facts would show the composer a body nothing supports.
+    // Q-5 and Q-10 ride the edge like the visitor chat path does: a test
+    // double or a future adapter may skip the gateway's own pass, so the
+    // inbox edge guarantees the words — dashes flat, quotes curled, code
+    // and addresses untouched — before the person reads or sends them.
     const draft = await db.transaction(async (tx) => {
       const created = await createAmiDraft(tx, {
         organizationId: input.organizationId,
         conversationId: conversationRow.id,
-        body: draftOutcome.text,
+        body: typographicPass(stripDashes(draftOutcome.text)),
       });
       // The Dec 10 tracing rule: when the draft drew on the adapter's own
       // product-help paragraph (PR #249's hard-coded copy), those steps

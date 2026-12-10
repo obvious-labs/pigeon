@@ -106,6 +106,68 @@ export function stripDashes(text: string): string {
   return text.replace(/\u2013|\u2014/g, '-');
 }
 
+/**
+ * Q-10: the house voice sets curly apostrophes and quote pairs (’ “ ”) —
+ * the template copy already reads that way (PR #279); the model's output
+ * does not. The prompt asks; this deterministic pass guarantees. Only prose
+ * is touched: fenced code blocks, inline code spans, URLs and email
+ * addresses pass through byte-identical (a person may copy and run them),
+ * a quote whose side is unclear stays as written, and a second run changes
+ * nothing. A straight quote glued directly to a URL counts as part of it.
+ */
+const VERBATIM_SEGMENT =
+  /```[\s\S]*?```|`[^`\n]*`|https?:\/\/\S+|[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+function curlyQuotesInProse(text: string, start: number, end: number): string {
+  let out = '';
+  for (let i = start; i < end; i += 1) {
+    const ch = text[i];
+    if (ch !== "'" && ch !== '"') {
+      out += ch;
+      continue;
+    }
+    // prev and next read the FULL string, not the slice: a quote flush
+    // against a verbatim segment (href="https://…) keeps its real
+    // neighbor instead of a slice edge that would read as end of text.
+    const prev = text[i - 1] ?? '';
+    const next = text[i + 1] ?? '';
+    if (ch === "'") {
+      // A contraction or possessive (don't, Nell's, teams') closes; one
+      // opening a word ('tis) curls the other way. No clear side: leave it.
+      out += WORD_CHAR.test(prev) ? '’' : WORD_CHAR.test(next) ? '‘' : ch;
+      continue;
+    }
+    // A double quote opens after nothing, whitespace or an opening bracket
+    // and closes before whitespace, a closing bracket or sentence
+    // punctuation. Anything else is not clearly quotational: leave it.
+    const prevOpens = prev === '' || /[\s([{]/.test(prev);
+    const nextCloses = next === '' || /[\s)\]},.;:!?]/.test(next);
+    out += prevOpens && !nextCloses ? '“' : !prevOpens && nextCloses ? '”' : ch;
+  }
+  return out;
+}
+
+/**
+ * The deterministic pass customer-facing Ami prose goes through at every
+ * edge its words cross: dashes flatten (Q-5), quotes curl (Q-10), code and
+ * addresses survive byte-identical.
+ */
+export function typographicPass(text: string): string {
+  let out = '';
+  let cursor = 0;
+  for (const match of text.matchAll(VERBATIM_SEGMENT)) {
+    const start = match.index;
+    if (start === undefined) continue;
+    out += curlyQuotesInProse(text, cursor, start);
+    out += match[0];
+    cursor = start + match[0].length;
+  }
+  out += curlyQuotesInProse(text, cursor, text.length);
+  return out;
+}
+
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string } }[];
 }
@@ -166,7 +228,7 @@ async function sortWithGateway(
   // tester's why line), so no dash a model wrote anyway survives.
   const reason =
     typeof parsed?.reason === 'string' && parsed.reason.trim() !== ''
-      ? stripDashes(parsed.reason.trim()).slice(0, 300)
+      ? typographicPass(stripDashes(parsed.reason.trim())).slice(0, 300)
       : undefined;
   return { pigeonholeId, confidence: bounded, reason };
 }
@@ -207,8 +269,9 @@ async function draftWithGateway(
     throw new Error('The model returned no draft text.');
   }
   // Q-5's backstop: the prompt asks, this guarantees — no dash a model
-  // wrote anyway ever reaches a person (AL-4).
-  const text = stripDashes(parsed.text);
+  // wrote anyway ever reaches a person (AL-4). Q-10 rides the same pass:
+  // the model's straight quotes curl, its code stays byte-identical.
+  const text = typographicPass(stripDashes(parsed.text));
   // The Dec 10 tracing rule: report which hard-coded product-help steps
   // the draft's words repeat, so the pipeline records them as facts.
   return { text, productHelpSteps: usedProductHelpSteps(text) };

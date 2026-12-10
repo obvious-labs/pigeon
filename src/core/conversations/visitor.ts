@@ -69,7 +69,7 @@ import {
 } from '@/core/ami/answer';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from '@/core/ami/autonomy';
 import type { LookupProvider } from '@/integrations/ami/types';
-import { stripDashes } from '@/integrations/ami/gateway';
+import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
 import { findNeedsHumanHole } from './intake-handoff';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
@@ -543,8 +543,10 @@ async function replyWithinLeash(
   }
   // Q-5's backstop at the chat edge: the draft path strips in the gateway,
   // but a test double or a future adapter may not — no dash reaches the
-  // visitor or the composer whatever wrote the words.
-  const text = stripDashes(outcome.text);
+  // visitor or the composer whatever wrote the words. The typographic pass
+  // rides along for the same reason: Ami's words curl (Q-10) at the last
+  // edge before the visitor, whatever produced them.
+  const text = typographicPass(stripDashes(outcome.text));
   const autonomy = effectiveAutonomy(input.hole.nameKey, input.hole.autonomy);
   if (!amiSendsAlone(autonomy)) {
     // CH-1: Draft only and Ask first store the reply as a pending draft the

@@ -231,6 +231,35 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
   });
 
+  it('the chat edge curls Ami prose and leaves embedded code straight (Q-10, todo_zEkbFRpT)', async () => {
+    // The double hands back straight-apostrophe prose with a fenced block,
+    // exactly the model output the Dec 10 retest flagged. The edge at the
+    // widget — the last road a visitor's words travel — must curl the
+    // prose and pass the fence byte-identical, whatever produced the text.
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    ami.setDraftText(
+      [
+        "It looks like the retry didn't reach our side.",
+        '',
+        '```',
+        'stripe charges list --limit 5',
+        '```',
+        '',
+        "If it's still missing, we'll refund the duplicate.",
+      ].join('\n'),
+    );
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-q10',
+      text: 'I was charged twice.',
+    });
+    const amiBubble = state.messages.find((message) => message.role === 'ami');
+    expect(amiBubble?.body).toContain('didn’t');
+    expect(amiBubble?.body).toContain('we’ll');
+    expect(amiBubble?.body).toContain('stripe charges list --limit 5');
+    expect(amiBubble?.body).not.toContain("'");
+  });
+
   it('stores the chat subject as the first line up to 120 characters (D-15)', async () => {
     // The old 60-char cut left the conversation H1 mid-thought
     // ("[Pigeon test, Draft only le\u2026"); the stored subject now keeps
