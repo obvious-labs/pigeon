@@ -29,6 +29,20 @@ function patternParts(sentence: string): { happened: boolean; cost: boolean; act
 }
 
 describe('the error wording pattern (woc_er7)', () => {
+  it('falls back to the designed words when the reason is raw (woc_er7 defect 1)', () => {
+    const words = notSentWords('Gmail has no thread 0dffa1e2-9e0a-4c11-b00c-1234567890ab.');
+    expect(words).not.toContain('Gmail has no thread');
+    expect(words).not.toContain('0dffa1e2');
+    expect(words.startsWith('Gmail did not accept the reply.')).toBe(true);
+    expect(words).toContain('Your draft is still here. Try again.');
+  });
+
+  it('keeps a designed connector reason as the lead (W-39)', () => {
+    expect(
+      notSentWords('The mailbox is over quota.').startsWith('The mailbox is over quota.'),
+    ).toBe(true);
+  });
+
   it('keeps one Try again label for the retry affordance', () => {
     expect(TRY_AGAIN).toBe('Try again');
   });

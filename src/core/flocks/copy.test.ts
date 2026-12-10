@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hunchBannerLine, returnFlightDisarmedLine } from './copy';
+import { hunchBannerLine, returnFlightDisarmedLine, updateResultWords } from './copy';
 
 /**
  * The UTC rule (core/shared/dates.ts): all calendar work is explicit UTC.
@@ -18,6 +18,24 @@ describe('returnFlightDisarmedLine', () => {
     expect(returnFlightDisarmedLine('Wren', AT, NOW)).toBe(
       'Switched off by Wren, today at 2:00 AM. Switch it on to arm it again.',
     );
+  });
+});
+
+describe('updateResultWords', () => {
+  it('announces the sent count when every note went out', () => {
+    expect(updateResultWords(3, 0)).toBe('Update sent to 3 people.');
+  });
+
+  it('uses curly apostrophes on a partial send', () => {
+    const words = updateResultWords(3, 1);
+    expect(words).toBe('Update sent to 3 people. 1 note wasn’t delivered.');
+    expect(words).not.toContain("'");
+  });
+
+  it('never claims a send when nothing went out (woc_er7 defect 2)', () => {
+    const words = updateResultWords(0, 3);
+    expect(words).toBe('The update did not go out. No one was told. Try writing it again.');
+    expect(words).not.toContain('sent');
   });
 });
 
