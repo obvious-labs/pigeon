@@ -173,10 +173,29 @@
   gap: var(--space-1h);
 }
 
+/* The Gmail card's Sync now footer (DB-3): the quiet button on its own
+   line, the hint a muted caption under it, and the sync result (status or
+   alert) on its own line. Nothing here flows inline around the button. */
+.ob-gmail-sync-now {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--form-gap-control-hint); /* the control-to-caption gap */
+}
+
+.ob-gmail-sync-hint,
+.ob-gmail-sync-result {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-meta);
+  color: var(--text-secondary);
+  max-width: 100%;
+}
+
 .ob-connector-error {
   margin: 0;
   font-size: var(--text-xs);
-  color: #b3261e;
+  color: var(--red);
 }
 
 /* The nest box: the prototype draws the whole section as one wash card
