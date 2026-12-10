@@ -1,6 +1,6 @@
 /**
- * Static pins for the build-owner dialog directive (Dec 10 2026,
- * todo_B9zKPdtC): full-width dialog fields with an explicit narrow
+ * Static pins for the build-owner dialog directive (Dec 10 2026):
+ * full-width dialog fields with an explicit narrow
  * exception, the named stacked-form gaps, and the primary-rightmost action
  * row. The rules are caller conventions, not enforced markup, so the pins
  * read the pattern sources themselves — the same files the Storybook story

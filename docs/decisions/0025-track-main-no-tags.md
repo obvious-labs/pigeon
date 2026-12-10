@@ -1,7 +1,7 @@
-# 0025: Track main — no tags or release notes for now (Phase 0, item 0.7)
+# 0025: Track main — no tags or release notes for now (open-source Phase 0)
 
-**Status:** accepted 2026-12-10 (open-source Phase 0; decided by Ashley Tomblin,
-build owner)
+**Status:** accepted 2026-12-10 (open-source Phase 0; decided by the build
+owner)
 
 **Context:** Self-hosting docs currently tell operators to read release notes
 for manual upgrade steps, but the open-source TODO in `docs/self-hosting.md`

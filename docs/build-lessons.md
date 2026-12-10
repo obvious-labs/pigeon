@@ -4,7 +4,7 @@ The full build notes and the design-system extraction pipeline are preserved at
 git tag `archive/design-extraction` (the commit just before the repo cleanup).
 What follows are the lessons that keep applying to this repo.
 
-- **A dark surface must name its text color in the same rule** (todo_6pOK42Sz). `menu.css` painted the
+- **A dark surface must name its text color in the same rule.** `menu.css` painted the
   aria-current menu row `--raised` dark and left the text inheriting `--ink` — 1.34:1, axe serious on the
   phone Pages sheet at 390px. The prototype's ground-on-raised pairing existed only inside `.pg-phone-sheet`
   (the design-system Sheet's class), a class the app's Pages sheet never renders, so the fix belongs on the
@@ -68,7 +68,7 @@ What follows are the lessons that keep applying to this repo.
 - **Some runtimes' `FormData` constructor rejects entry iterables**
   (`new FormData([['k','v']])` throws) — build test form data with
   `new FormData()` plus `.set()`.
-- **A JSX comment only works *inside* JSX (todo_HOnD9Evg).** Above the root
+- **A JSX comment only works *inside* JSX.** Above the root
   element the braces parse as an object literal followed by a second expression
   ("Expected `,` or `)` but found `Identifier`"); a comment that explains a whole
   element belongs above `return (` as plain `//` lines, and `{/* … */}` belongs
@@ -85,7 +85,7 @@ What follows are the lessons that keep applying to this repo.
   it is a refusal wearing a costume — Resend rejects the domain outright. When a
   fallback chain ends, end it: return "nothing sent," write no marker, and let
   the next call try again.
-- **A failure sentence is never allowed to quote the machine (woc_er7 · todo_73XtgkNm).**
+- **A failure sentence is never allowed to quote the machine (woc_er7).**
   The reply-send alert led with whatever the provider adapter returned — the checker caught
   "Gmail has no thread 0dffa1e2-…" on screen. `notSentWords` now refuses any reason
   carrying an internal id and falls back to the designed sentence; and a record line that
@@ -101,7 +101,7 @@ What follows are the lessons that keep applying to this repo.
   override masking the miss. Port the rule to the real nesting (scope
   desktop/phone explicitly), then pin the nesting-to-rule contract in a static
   CSS test, so the next restructure cannot silently strand a reference rule.
-- **A validated credential that is not stored is validation theater (todo_PPTzostF).**
+- **A validated credential that is not stored is validation theater.**
   The Stripe paste flow proved the restricted key against Stripe's API and then threw it
   away — the row's `accessToken` stayed null, and the real-mode lookup the very next merge
   built read exactly that column, so the Stripe leg stayed a silent skip on every workspace
@@ -109,7 +109,7 @@ What follows are the lessons that keep applying to this repo.
   connect flow's existing upsert (`connect.ts`); the test walks paste → row →
   `createConnectorLookup` → facts with the key captured against every console sink and
   every response body, because a secret's leak surface is the whole path, not its writer.
-- **A composite popover body opts out of the popover's own focus contract, so the call site must carry it (menus package · D-25 to D-27 · todo_SDCe7bcK).**
+- **A composite popover body opts out of the popover's own focus contract, so the call site must carry it (menus package · D-25 to D-27).**
   The phone Menu sheet renders with `contentRole="none"` — its own menu runs and person card cannot sit
   inside one `role="menu"` — which also stands down MenuPopover's focus-on-open effect. The sheet opened
   with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every
@@ -120,24 +120,24 @@ What follows are the lessons that keep applying to this repo.
   item still focused. When a library component's convenience prop disables behavior the call site relies
   on, the call site owns that behavior — and re-checks it against the record, not the assumption.
 
-- **A base64url segment cannot carry a literal `|` (AL-10 · todo_Ub1s2Vnm).** Appending a replay
+- **A base64url segment cannot carry a literal `|` (AL-10).** Appending a replay
   marker outside the encoded claim (`claim + '|replay'`) failed the signed-state verifier's
   alphabet check, so every replay-trip state died at verify time with nothing said. Encode the
   marker inside the base64url payload and strip it after decoding; legacy address-only states
   still decode unchanged.
 - **The page's "Connected" and the sync's workspace selection must read one predicate
-  (item 4 · todo_Ub1s2Vnm).** Both read the connector table, but the sync selects connected
+  (connector sync work).** Both read the connector table, but the sync selects connected
   Gmail rows WITH an access token while the card rendered any `state='connected'` row — one
   tokenless-but-stamped row is the "disconnected while working" lie. `honestConnectorState`
   (`core/shared/connector-state.ts`) now drives the cards and both counts: deployed mode
   demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing —
   emulated CI rows and the demo reseed's display row are legitimately tokenless.
-- **The OD10-10 contract test walks every `'use server'` export with the TS compiler API
-  (OD10-10 · todo_Ub1s2Vnm).** A new form-action taking FormData must reference a Zod schema
+- **The server-actions contract test walks every `'use server'` export with the TS
+  compiler API.** A new form-action taking FormData must reference a Zod schema
   (`z.`/`.safeParse(`/`*Input.`) in its body or the whole suite fails. Reuse the edge's
   existing schema — the address dialog parses with the same `SupportAddressInput` setup
   step 1 uses — rather than a hand-rolled predicate.
-- **A control that renders but is not wired into the submit is a decoration (todo_Zk6pNNbX).**
+- **A control that renders but is not wired into the submit is a decoration.**
   The New pigeonhole dialog drew the Autonomy segmented control and its save called
   `addPigeonhole` without the level, the server action accepted no autonomy field, and the
   domain hardcoded `autonomy: 'draft_only'` — three layers each assuming another carried
@@ -146,7 +146,7 @@ What follows are the lessons that keep applying to this repo.
   (dialog → action → domain, the level validated against `AUTONOMY_LEVELS` at the edge).
   When a form control misbehaves, diff its submit payload against a sibling that works
   before theorizing about state.
-- **A native `<dialog>`'s Escape never reaches React's `onCancel` (todo_sQCeAbVK).**
+- **A native `<dialog>`'s Escape never reaches React's `onCancel`.**
   The dialog's `cancel` event does not bubble, so React's delegated prop silently
   never fires and the browser closes the element behind React's back — the scrim
   stayed mounted, intercepting every click, and a deep-link param survived a
@@ -154,7 +154,7 @@ What follows are the lessons that keep applying to this repo.
   hand the gesture to the close owner; and check that a dialog call site
   actually passes its `onClose` — the pigeonhole dialog rendered the component
   without it, so even a correctly owned Escape had nothing to call.
-- **A chat's stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20 · todo_Y2m0y9AI).**
+- **A chat's stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20).**
   A chat has no subject line, so the stored subject is derived from the first message — and every place
   that derived it at a different width showed the same words twice or cut mid-thought. The durable fix
   is one derivation (`chatSubjectFromText`, first line to 120 chars) used at write time, with each
@@ -163,7 +163,7 @@ What follows are the lessons that keep applying to this repo.
   panel through a mapper that did not filter it, and unknown facts rendered as placeholders because
   the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam
   decides plumbing vs. displayable once, and every consumer trusts that answer.
-- **A server-render crash is a client React #441 (S-1 · todo_nmZYkAdE).** The settings screen's recurring
+- **A server-render crash is a client React #441 (S-1).** The settings screen's recurring
   minified #441 was never a client bug: the first-workspace create raced itself (two requests in the
   sign-in's redirect chain each read no workspace, each picked the same first free slug), and the loser's
   Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the
@@ -173,7 +173,7 @@ What follows are the lessons that keep applying to this repo.
   no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing
   the client tree.
 - **The public marketing site is the one place that does not use the design
-  system (owner direction, PR #258 · todo_xPj7zDvr).** The sweep's drift
+  system (owner direction, PR #258).** The sweep's drift
   finding (S-2) read the site's hand-rolled buttons, cards and chips as a
   refactor target, but the owner ruled the marketing pages may keep their own
   `pg-*` rules and layout CSS — the site's fidelity bar is the prototype, not
@@ -184,3 +184,122 @@ What follows are the lessons that keep applying to this repo.
   layout (the 404 in the app shell), the component imports its own
   stylesheets — layout CSS cannot reach a route Next renders without the
   group layout.
+
+- **The self-host mode lever is one env's presence, judged in one predicate.**
+  There is no SITE_MODE (research confirmed it never existed). Self-hosted
+  means `appEnv === 'production' && siteWidgetKey === undefined`
+  (`isSelfHostedLanding` in src/env.ts) — the same SITE_WIDGET_KEY whose
+  presence gates the widget script. Hosted sets the key, so its landing page
+  and widget are unchanged; a fork sets none, so `/` redirects to /sign-in.
+  Do not add a second mode env; extend the predicate if a third behavior ever
+  needs the lever.
+- **Gateway auth fails at request time, not at boot.** The real Ami adapter no
+  longer throws when AI_GATEWAY_API_KEY/AI_GATEWAY_MODEL are unset: the fetch
+  falls back to `getVercelOidcToken()` per request (never cache it — tokens
+  rotate within the hour) and the model id defaults in gateway.ts. Off Vercel
+  there is no OIDC token, so the refusal names the fix. If you add another
+  gateway call, it inherits this for free; never cache the token at module
+  scope.
+- **Sender identity is one env-sourced constant, not a string to copy.** Five
+  send sites carried their own `'Pigeon <hello@trypigeon.app>'` (auth's magic
+  link, team invitations, and three billing emails); a self-hoster's
+  EMAIL_FROM would have followed none of them. All five now read
+  `pigeonSender()` (src/emails/pigeon.tsx) → `getEnv().emailFrom`, validated
+  by `parseEmailFrom` in src/env.ts. New senders: import `pigeonSender`, never
+  hardcode.
+- **Optional providers hide, they don't block boot.** The deployed-env guard
+  demanded the Google pair; a fork without it couldn't start at all. Now only
+  BETTER_AUTH_SECRET and RESEND_API_KEY are required on a deploy, `getEnv()`
+  warns once per process about the omission (never per request), and the
+  sign-in screen takes `googleEnabled` from the page. If you add a third
+  optional provider, follow the same three pieces: env field optional, one
+  line in `providerOmissionWarnings`, prop from the page. Note: the join
+  screen's "Join with Google" anchor still renders without the flag — same
+  treatment there is follow-up work.
+- **The pipeline's beat is the request, not the clock.** Vercel Hobby allows a
+  cron at most once a day, so every freshness-sensitive sweep (send dispatch,
+  flock landings) rides `after()` off the requests that already exist: intake
+  (Slack, widget), a draft approval, the composer send, Sync now. The daily
+  `ami-catch-up` cron is the only safety net, now with the due-send dispatch
+  folded in. If you add a sweep that must run "soon after X", ask what request
+  accompanies X — do not add a schedule (decision 0027).
+- **`scripts/vercel/config.ts` is the cron source of truth; run
+  `pnpm vercel:sync` after editing it**, or `vercel.json` and the deployed
+  schedules drift. The unit test (`src/vercel-cron.test.ts`) reads the config
+  module and fails on any schedule more frequent than daily.
+- **A sign-in link minted on Vercel must point at a URL that still exists
+  tomorrow.** `deriveAppUrl` (src/env.ts) prefers `APP_URL`, then
+  `VERCEL_PROJECT_PRODUCTION_URL` in production, then the branch/deployment
+  URLs — before this, production could build sign-in links on a deployment
+  URL that stops resolving the moment the next deploy lands.
+- **A phase promise made in the widget is only kept if the queue, the chip
+  and the pipeline all read it the same way.** The widget can say "A person
+  will answer here." while the conversation still sits in its sorted hole
+  ("Sent by Ami", absent from the Needs you count, sortable by the catch-up
+  pipeline) — the promise lives in UI copy, the state in five other places.
+  The fix threads one fact (handed off, last outgoing is Ami) through all of
+  them: the visitor handoff moves non-paused leashed chats into Needs a
+  human, the Needs you predicate counts a handed-off thread owed a person's
+  reply, the status chip derives Needs you from the same inputs, the catch-up
+  answerer skips the Needs a human hole outright (Trypigeon runs it at Draft
+  only, which is how Ami drafted for a handoff that had no words), and the
+  widget goes quiet once a person has replied — the person-phase rule must
+  bind after a person's reply, not only at the handoff. A conversation's
+  owner of record is the queue, never the string the visitor last saw.
+- **A gate belongs with the other gates, and its reason names itself (AL-3,
+  amendments 2–4).** The chat Send path first grew a standalone W-29 block
+  that moved the thread and wrote a note but skipped the holding line — the
+  visitor got silence and the copy was generic. Folding the deterministic
+  matcher into `replyWithinLeash`'s gated set routes it through
+  `fileHoldingReply` (message, move, note, activity in one place), and the
+  rule's own `HandoffReason` rides along as an override so the chip and the
+  note carry "Prices and contracts always go to a person" instead of a
+  manufactured step-back. Separately: chat's send-alone path must not write a
+  `sent` draft — `ami_draft_sent_unique` (W-32) reserves that row for the
+  dispatch pipeline, so decision-record parity for a chat send is the
+  send-dispatch work's, not the chat edge's.
+- **A clock that follows a person cannot trust a geo header.** Vercel's
+  `x-vercel-ip-timezone` is the egress IP's geo zone, not the browser's — and it is
+  not always there. The edge derives it from a geo lookup of the connecting IP (it
+  also overwrites any client-supplied value, so it cannot be spoofed), and a
+  datacenter or VPN egress geolocates to the wrong region or gets no header at all
+  (the checker's Eastern browser behind an Oregon egress read exactly UTC-8), while
+  `Intl.DateTimeFormat().resolvedOptions().timeZone` inside a Vercel function is UTC
+  regardless. When a page's clocks must follow the person, render with the header
+  zone as the hydration-safe start and adopt the browser's own Intl zone in a client
+  effect (features/ami/viewer-zone.ts) — never during the hydration render.
+- **A PR number is not stored anywhere, so the PR read discovers it.** The
+  linked-issue row keeps only repo + issue number; GitHub ties a pull request to
+  its issue with a `cross-referenced` event on the issue's timeline, whose source
+  number is the PR's (issues and PRs share one numbering). `findPullRequestForIssue`
+  (src/integrations/github/api.ts) reads the timeline, filters same-repo
+  references, and takes the first merged PR (else the first candidate) through the
+  existing `getPullRequest`. The scripted double models the association explicitly:
+  a fixture PR's `forIssueNumber` field, and the default fixture ties PR 219 to
+  issue 212. If you ever add a stored PR number, this discovery read is the thing
+  to retire.
+- **Exactly-once for the landing comment lives in the return-flight ledger, not
+  in GitHub.** `commentOnLandedIssue` (core/flocks/landings.ts) writes a
+  `landing_comment` ledger row before the send and a `landing_comment_sent` row
+  after; any retry finds the sent row and sends nothing. The accepted caveat: a
+  crash between send and mark-sent can still double-comment on a cold retry — the
+  db test covers that path. A faulted or refused comment is a named partial case
+  in the ledger (K-11 convention); the landing still succeeds. Unknown errors
+  rethrow — they are bugs. New ledger event kinds join the union in
+  `recordReturnFlightEvent` (data-access/flocks.ts).
+- **Landing is now PR-driven as well as checker-driven.** `checkFlockLandings`
+  asks the workspace's GitHub connector whether the linked issue's PR has merged;
+  a merged PR writes the same `shipped` status the checker's simulation route
+  writes, and the flock lands through the one existing path. A missing read (no
+  connector, no PR, or a faulted call — faults are caught) skips the flock until
+  the next sweep. A workspace whose issues are linked but has no GitHub connector
+  never lands by PR; the stored `shipped` status still lands it.
+- **Slack's bot token is a per-workspace row everywhere.**
+  `flockLiveConnectors(db, organizationId)` now reads the workspace's Slack
+  connector row (the optionalConnector pattern, mirroring
+  `flockLandingsConnectors`); a workspace without one gets `slack: undefined`
+  instead of a synchronous `AdapterNotImplementedError` — which is what made the
+  merge-simulation route 500. Emulated mode still returns the double with no row
+  and no token. The org is only known inside `simulateFlockMerge`'s builder
+  callback, so the route builds delivery there, not before the call.
+

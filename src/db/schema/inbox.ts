@@ -382,7 +382,7 @@ export const conversationLoopIn = pgTable(
 /**
  * The activity log (W-42). Append only: every action Ami or a person takes
  * on a conversation adds one line saying who did it. Lines are never edited
- * or removed — treat any UPDATE or DELETE here as a defect (BUILD-NOTES).
+ * or removed — treat any UPDATE or DELETE here as a defect.
  */
 export const activityLog = pgTable(
   'activity_log',

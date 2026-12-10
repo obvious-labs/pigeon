@@ -25,8 +25,7 @@ import { GITHUB_URL, DOCS_URL, SELF_HOSTING_URL, repoIsPublic } from './links';
  *
  * Buttons that are links compose the design library's buttonClass; the card,
  * chip and tile markup mirrors the prototype's classes exactly (the library's
- * Card and Chip render <div>/<span> without the site modifiers yet; see
- * docs/BUILD-NOTES.md).
+ * Card and Chip render <div>/<span> without the site modifiers yet).
  */
 
 const WALL_BOXES = [

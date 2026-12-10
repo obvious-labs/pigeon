@@ -1,6 +1,6 @@
 # 0022: Keep invite-based joining (S-3) — no code change
 
-**Status:** accepted 2026-12-09 (OD-9 work order, defect S-3)
+**Status:** accepted 2026-12-09 (defect S-3)
 
 **Decision:** Team joining stays invitation-based exactly as it is: an owner
 invites a teammate by email (W-61), the magic link lands at
@@ -9,7 +9,7 @@ sign-up path, no workspace-creation-per-person beyond the auto-created
 first workspace (W-5), and no join-by-domain flow. S-3's fix is the
 decision to change nothing.
 
-**Context:** The OD-9 defect review raised whether the open-invite flow is
+**Context:** The defect review raised whether the open-invite flow is
 itself the defect — a member's invite link reaching the wrong inbox. The
 verification showed the flow already refuses every weak point: the invite
 email is addressed to one mailbox, the acceptance route re-checks the

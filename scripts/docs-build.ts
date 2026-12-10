@@ -8,7 +8,7 @@
  *
  * Allowlist (this generator and the route both read it, via _allowlist.ts):
  * only the top-level files and folders listed there render on the site.
- * BUILD-NOTES.md, docs/decisions/ and bug or audit reports are internal and
+ * Internal notes, docs/decisions/ and bug or audit reports are internal and
  * stay off the site by not being listed (never a blocklist).
  */
 import { existsSync } from 'node:fs';
@@ -208,8 +208,8 @@ async function main() {
   // A README entry whose target is not a rendered page must not link a
   // site 404. When the file exists on disk (unallowlisted, like
   // product/acceptance-criteria.md) the entry reads on GitHub instead;
-  // when the file is gone (BUILD-NOTES.md was removed in #246) the entry
-  // is dropped — a GitHub blob link would be dead too. GitHub entries
+  // when the file is gone (a removed doc, like the former build notes) the
+  // entry is dropped — a GitHub blob link would be dead too. GitHub entries
   // (no slug) keep their classification.
   for (const section of sidebar) {
     section.entries = section.entries.filter((entry) => {

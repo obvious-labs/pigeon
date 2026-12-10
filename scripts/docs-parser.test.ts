@@ -1,6 +1,6 @@
 /**
- * Regression tests for the docs parser's inline passes (see task
- * todo_l1CZuYqC): a soft-wrapped list continuation line and a table cell
+ * Regression tests for the docs parser's inline passes: a soft-wrapped list
+ * continuation line and a table cell
  * must run the same inline parse as a first line or paragraph, so a link
  * there renders as a link instead of literal markdown.
  */
@@ -139,7 +139,7 @@ describe('parseBlocks bold containing italic', () => {
   it('parses the build-lessons JSX-comment bullet: bold lead-in containing italic and code', () => {
     const blocks = parseBlocks(
       [
-        '- **A JSX comment only works *inside* JSX (todo_HOnD9Evg).** Above the root',
+        '- **A JSX comment only works *inside* JSX (an earlier draft).** Above the root',
         '  element the braces parse as an object literal followed by a second expression',
         '  ("Expected `,` or `)` but found `Identifier`"); a comment that explains a whole',
         '  element belongs above `return (` as plain `//` lines, and `{/* … */}` belongs',
@@ -154,7 +154,7 @@ describe('parseBlocks bold containing italic', () => {
     // The bold run parses: lead-in text, nested italic, and trailing text all bold.
     expect(item[0]).toMatchObject({ kind: 'text', text: 'A JSX comment only works ', bold: true });
     expect(item).toContainEqual({ kind: 'text', text: 'inside', bold: true, italic: true });
-    expect(item).toContainEqual({ kind: 'text', text: ' JSX (todo_HOnD9Evg).', bold: true });
+    expect(item).toContainEqual({ kind: 'text', text: ' JSX (an earlier draft).', bold: true });
     // No literal asterisks or backticks survive anywhere in the item.
     expect(
       item.some((s) => s.kind === 'text' && (s.text.includes('*') || s.text.includes('`'))),
@@ -260,7 +260,7 @@ describe('parseBlocks images (OD-11 deploy badge)', () => {
 });
 
 describe('parseBlocks tables', () => {
-  it('keeps a link in a table cell (latent OD-11 part 2 blocker)', () => {
+  it('keeps a link in a table cell', () => {
     const blocks = parseBlocks(
       [
         '| Connector | Callback URL |',

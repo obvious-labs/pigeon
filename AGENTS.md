@@ -6,8 +6,8 @@ people approve, edit, take over or undo. v1 is defined by `docs/product/acceptan
 the user-agentic-nextjs-app skill's conventions and is deliberately **one package**:
 layers are folders under `src/`, held apart by lint rules, not workspace walls.
 
-Decisions live in `docs/decisions/0001-0010` — read them before relitigating a
-choice. Build-wide norms: `docs/build-lessons.md`.
+Decisions live in `docs/decisions/` — read the relevant one before
+relitigating a choice. Build-wide norms: `docs/build-lessons.md`.
 
 ## Commands
 

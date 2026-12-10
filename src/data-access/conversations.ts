@@ -580,7 +580,7 @@ export async function setConversationSort(
 /**
  * Append one line to the activity log (W-42). There is deliberately no
  * update or delete here: the log is append only, and any UPDATE or DELETE
- * against it is a defect (BUILD-NOTES, W-42). The id is always generated
+ * against it is a defect (W-42). The id is always generated
  * here — the schema has no DB-side defaults.
  */
 export async function recordActivity(

@@ -173,7 +173,7 @@ usage, never invented.
 
 ## Dialog forms and action rows
 
-**Build-owner directive, Dec 10 2026 (todo_B9zKPdtC, owner's words in chat):
+**Build-owner directive, Dec 10 2026 (the owner's words in chat):
 these three rules outrank the prototypes.** The prototypes draw 360px fields,
 primary-left confirm rows and eyeballed gaps; where they disagree with this
 section, this section wins. The design-fidelity sweep (woc_fidelity1) must not

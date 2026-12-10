@@ -216,7 +216,7 @@ describe('the evidence card (W-22, the Dec 10 Notion facts)', () => {
   });
 });
 
-describe('the draft card action row (dialog directive, Dec 10 2026, todo_B9zKPdtC)', () => {
+describe('the draft card action row (dialog directive, Dec 10 2026)', () => {
   const readyCard = {
     kind: 'ready',
     heading: 'Renewal terms',

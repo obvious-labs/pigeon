@@ -1,8 +1,8 @@
 # 0024: Open-source Phase 0 — license, free tier, history, contacts, versioning, contributor terms
 
-**Status:** accepted 2026-12-10 (build owner decisions, TODO 0.1/0.2/0.6/0.7/0.8).
-Decision 3 (full history) is accepted **conditional on TODO 1.10** — a clean secret
-scan before the history is published.
+**Status:** accepted 2026-12-10 (build-owner decisions; the full-history
+choice is accepted **conditional on a clean secret scan** before the
+history is published).
 
 **Context:** Pigeon is preparing an open-source edition. These six decisions fix
 the hard-to-undo parts of that move so the later preparation work (docs, branch
@@ -26,9 +26,10 @@ are marked for revisit.
    model, resetting monthly; usage is unlimited with a customer's own AI key;
    seats are unlimited. Self-hosted is free with no limits.
 3. **Full history: published only if the secret scan is clean.** The Git history
-   ships with the open-source repo on the condition that TODO 1.10's secret scan
-   finds no secrets; if the scan is not clean, history is not published as-is and
-   this decision is revisited (scrub or fresh-start options).
+   ships with the open-source repo on the condition that the pre-publication
+   secret scan finds no secrets; if the scan is not clean, history is not
+   published as-is and this decision is revisited (scrub or fresh-start
+   options).
 4. **Contacts: ashley@obvious.ai for both security and conduct.** The owner
    explicitly accepted being the single point of contact for both reports at
    launch.
@@ -47,14 +48,14 @@ tier caps usage on Pigeon's model, steering heavy usage toward bring-your-own-ke
 rather than metered billing.
 
 **Confirmation:** A `pnpm check` run at the merge commit of this PR confirms the
-record and `LICENSE` land without touching app behavior. TODO 1.10's secret scan
-is the confirming evidence for decision 3 and is tracked separately.
+record and `LICENSE` land without touching app behavior. The pre-publication
+secret scan is the confirming evidence for decision 3 and is tracked separately.
 
 **Revisit when:**
 - Decision 1: when a relicensing or corporate-contributor need appears (see
   decision 6).
-- Decision 3: if TODO 1.10's secret scan is not clean, or when a scrub decision
-  is made.
+- Decision 3: if the pre-publication secret scan is not clean, or when a scrub
+  decision is made.
 - Decision 4: when a security-incident load justifies a second contact or a
   dedicated security address.
 - Decision 5: when self-hosters need tagged releases to pin upgrades.

@@ -337,8 +337,8 @@ describe('email intake (PGlite)', () => {
   });
 
   it('answers a replay by message id when the mail opens a thread (no thread id)', async () => {
-    // The BUILD-NOTES recipe's shape: the round trip sends one mail with a
-    // fixed --message-id and no --thread-id, twice.
+    // The round-trip recipe's shape: one mail with a fixed --message-id
+    // and no --thread-id, sent twice.
     const event = {
       from: 'Viktor Lendvai <viktor.lendvai@larkspur.example>',
       to: 'support@birdseed.example',
