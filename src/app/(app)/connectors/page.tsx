@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { ConnectorActions } from './connector-buttons';
 import './connectors.css';
 import { Card } from '@design/components/Card';
@@ -24,6 +26,8 @@ import {
 import { loadConnectorsPageData } from '@/core/connectors/page';
 import { buildConnectorsView } from '@/core/connectors/view';
 import { getEnv } from '@/env';
+
+export const metadata: Metadata = { title: 'Connectors' };
 
 /** The copy for the callback routes' one-word result flags. */
 const CONNECT_FLAGS: Record<string, string> = {

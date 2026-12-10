@@ -55,7 +55,7 @@ function toLimit(value: string | undefined): number {
 export async function generateMetadata({ params }: QueuePageProps): Promise<Metadata> {
   const { hole } = await params;
   const name = hole === 'all' ? 'Inbox' : hole;
-  return { title: `${name} - Pigeon` };
+  return { title: name };
 }
 
 export default async function QueuePage({ params, searchParams }: QueuePageProps) {

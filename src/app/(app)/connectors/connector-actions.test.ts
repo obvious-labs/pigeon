@@ -22,6 +22,9 @@ vi.mock('@/core/connectors/page', () => ({
   loadSupportAddress: async () => 'support@birdseed.example',
 }));
 vi.mock('@/core/setup/service', () => ({
+  // the cached wrapper in @/auth/workspace imports this binding at module
+  // scope, so the factory must define it even though these tests never call it
+  ensureWorkspaceForUser: vi.fn(),
   startGmailConsent: async () => ({
     ok: true,
     url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=gmail&state=consent-state',

@@ -11,6 +11,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const cookieValue = vi.hoisted(() => ({ value: undefined as string | undefined }));
 const startTrial = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+// The layout defers the trial write with after() (OD10-08). Next runs the
+// callback after the response; the test runs it inline so the gate — who
+// startTrial sees — stays synchronous to assert.
+const after = vi.hoisted(() =>
+  vi.fn((callback: () => unknown) => {
+    void callback();
+  }),
+);
+
+vi.mock('next/server', () => ({ after }));
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({ get: () => ({ value: cookieValue.value }) })),

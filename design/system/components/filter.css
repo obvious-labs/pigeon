@@ -24,7 +24,8 @@
   background: var(--surface);
 }
 
-.pg-filter[aria-pressed='true'] span {
+.pg-filter[aria-pressed='true'] span,
+.pg-filter[aria-current='page'] span {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--ground);

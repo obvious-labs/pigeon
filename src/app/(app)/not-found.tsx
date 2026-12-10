@@ -6,6 +6,7 @@
  */
 import { EmptyState } from '@design/components/EmptyState';
 import { buttonClass } from '@design/components/Button';
+import Link from 'next/link';
 
 export default function AppNotFound() {
   return (
@@ -13,9 +14,9 @@ export default function AppNotFound() {
       title="That page isn’t here"
       titleAs="h1"
       actions={
-        <a className={buttonClass('primary')} href="/inbox/all">
+        <Link className={buttonClass('primary')} href="/inbox/all">
           Back to the inbox
-        </a>
+        </Link>
       }
     >
       The link may be old, or the page was moved.

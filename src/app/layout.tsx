@@ -3,7 +3,12 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Pigeon',
+  // OD10-11: every page's title composes through this template; pages set
+  // their own plain titles, the default covers pages that set none.
+  title: {
+    template: '%s · Pigeon',
+    default: 'Pigeon',
+  },
 };
 
 /**
