@@ -31,7 +31,7 @@ import { fingerprintFromText, isHunchWorthy } from './fingerprint';
  * decision shares: clustering (what can raise), "Make it a flock" (what
  * can be built), and the banner's render decision (what may show).
  */
-export function isWrittenEvidence(row: { channel: string; body: string }): boolean {
+function isWrittenEvidence(row: { channel: string; body: string }): boolean {
   return !(row.channel === 'chat' && isWidgetStarterTap(row.body));
 }
 

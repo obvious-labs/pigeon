@@ -154,7 +154,6 @@ export {
   dismissHunchForever,
   makeFlockFromHunch,
   firstRenderableHunch,
-  isWrittenEvidence,
   hunchSampleIsAllKnownIdentities,
 } from './hunches';
 export { sendFlockUpdate } from './updates';
