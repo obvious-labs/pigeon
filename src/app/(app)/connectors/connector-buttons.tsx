@@ -5,7 +5,7 @@
  * prototype draws them: manage, disconnect, the Stripe and GitHub
  * permission dialogs, and the chat widget's manage view.
  */
-import { useActionState, useState, useTransition } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 
 import { Button, buttonClass } from '@design/components/Button';
 import { Dialog } from '@design/components/Dialog';
@@ -299,6 +299,13 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
  */
 function GmailAddressDialog({ onClose }: { onClose: () => void }) {
   const [state, formAction, pending] = useActionState(connectGmailWithAddressAction, undefined);
+  // A success returns the consent URL at the envelope's top level (W-56):
+  // navigate to it whole-page — Google's consent in real mode, the local
+  // callback in emulated mode. Without this the dialog just sat there on a
+  // silent success (the dialog had the URL in state and never left).
+  useEffect(() => {
+    if (state?.ok && state.url) window.location.assign(state.url);
+  }, [state]);
   return (
     <Dialog
       title={GMAIL_DIALOG_TITLE}
