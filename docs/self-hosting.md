@@ -4,17 +4,46 @@ Self-hosted Pigeon runs on **Vercel with Neon Postgres**, and only there.
 The build, the cron jobs, the AI Gateway and the database all come from your
 own Vercel account, so there are no servers to run and no scheduler to set up.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CAI_GATEWAY_API_KEY%2CAI_GATEWAY_MODEL%2CAPP_URL%2CBETTER_AUTH_TRUSTED_ORIGINS%2CCRON_SECRET%2CEMAIL_FROM%2CFEEDBACK_ISSUE_REPO%2CGITHUB_APP_CLIENT_ID%2CGITHUB_APP_CLIENT_SECRET%2CGITHUB_APP_ID%2CGITHUB_APP_SLUG%2CGITHUB_PRIVATE_KEY%2CGOOGLE_OAUTH_CLIENT_ID%2CGOOGLE_OAUTH_CLIENT_SECRET%2CNOTION_OAUTH_CLIENT_ID%2CNOTION_OAUTH_CLIENT_SECRET%2CSLACK_CLIENT_ID%2CSLACK_CLIENT_SECRET%2CSLACK_FEEDBACK_WEBHOOK_URL%2CSLACK_SIGNING_SECRET%2CSLACK_SIGNUP_WEBHOOK_URL%2CSTRIPE_SECRET_KEY%2CSTRIPE_WEBHOOK_SECRET)
+## Deploy Pigeon to Vercel in a few minutes
 
-The button clones Pigeon into your GitHub account, creates a Neon Postgres
-database, and runs the migrations in the build. You fill in the two required
-variables during the flow, and a few minutes later your own Pigeon is live on
-your own Vercel account. Sign in at your domain with a magic link to finish
-setup.
+The Deploy with Vercel button is the recommended way to self-host. One click
+clones Pigeon into your GitHub account, creates a Neon Postgres database, and
+runs the migrations in the build. It asks for the two values below and
+nothing else, and a few minutes later your own Pigeon is live on your own
+Vercel account, on the free Hobby plan: the frequent work happens when a
+message arrives, and one daily catch-up cron keeps everything current.
 
-It runs on Vercel's Hobby plan: the frequent work happens when a message
-arrives, and one daily catch-up cron keeps everything current. No Pro plan
-required.
+[![Deploy with Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)%20in%20Project%20Settings%20when%20you%20connect%20each%20service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)
+
+### Before you click: what to gather
+
+The button asks for exactly two values; everything else is added later in
+your project's settings, when you connect each service.
+
+1. **`BETTER_AUTH_SECRET`**: generate one in your terminal with
+   `openssl rand -base64 32`. It signs your workspace's sessions.
+2. **`RESEND_API_KEY`**: from the Resend dashboard, under API keys. It powers
+   magic-link sign-in and outbound email.
+
+The other credentials can wait until you want the feature each one unlocks.
+When you do, here is where they are issued, and you add them to your Vercel
+project's Environment Variables in Project Settings:
+
+- **Google Cloud OAuth client**: the Google Cloud console, under APIs &
+  Services → Credentials. Unlocks "Continue with Google" and the Gmail
+  connector.
+- **Slack app**: [api.slack.com/apps](https://api.slack.com/apps). Unlocks the
+  Slack connector.
+- **GitHub App**: your GitHub settings, under Developer settings → GitHub
+  Apps. Unlocks the GitHub connector, flocks, and feedback delivery.
+- **Notion integration**: [notion.so/my-integrations](https://www.notion.so/my-integrations).
+  Unlocks the Notion connector.
+- **Stripe test keys**: the Stripe dashboard, in test mode. Unlocks the
+  billing screens.
+
+The [environment-variables table](#environment-variables) further down this
+page is the per-variable reference, including what Pigeon does when each one
+is unset.
 
 ## What you need
 
@@ -39,9 +68,10 @@ required.
 2. **Add a database.** Install Neon from the Vercel Marketplace, which injects
    `DATABASE_URL` per environment. Migrations run on every deploy, before the
    build, so the first deploy creates the schema.
-3. **Set the environment variables** below for Production (and Preview, if you
-   use preview deploys). The Deploy button pre-creates all of them; only the
-   two marked **boot** are required.
+3. **Set the environment variables** below for Production (and Preview, if
+   you use preview deploys). The two **boot** values were entered in the
+   deploy flow; add the optionals here in Project Settings as you connect
+   each service, using the table below as the reference.
 4. **Deploy.** Then register the callbacks and webhooks (next sections).
 5. **Sign in** at your domain with a magic link or Google. A first sign-in walks
    the setup that creates a workspace.

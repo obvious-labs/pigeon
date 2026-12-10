@@ -3437,13 +3437,17 @@ export const DOCS_PAGES: DocsPage[] = [
         ]
       },
       {
+        "kind": "heading",
+        "level": 2,
+        "text": "Deploy Pigeon to Vercel in a few minutes",
+        "id": "deploy-pigeon-to-vercel-in-a-few-minutes"
+      },
+      {
         "kind": "paragraph",
         "spans": [
           {
-            "kind": "image",
-            "src": "https://vercel.com/button",
-            "alt": "Deploy with Vercel",
-            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY%2CAI_GATEWAY_API_KEY%2CAI_GATEWAY_MODEL%2CAPP_URL%2CBETTER_AUTH_TRUSTED_ORIGINS%2CCRON_SECRET%2CEMAIL_FROM%2CFEEDBACK_ISSUE_REPO%2CGITHUB_APP_CLIENT_ID%2CGITHUB_APP_CLIENT_SECRET%2CGITHUB_APP_ID%2CGITHUB_APP_SLUG%2CGITHUB_PRIVATE_KEY%2CGOOGLE_OAUTH_CLIENT_ID%2CGOOGLE_OAUTH_CLIENT_SECRET%2CNOTION_OAUTH_CLIENT_ID%2CNOTION_OAUTH_CLIENT_SECRET%2CSLACK_CLIENT_ID%2CSLACK_CLIENT_SECRET%2CSLACK_FEEDBACK_WEBHOOK_URL%2CSLACK_SIGNING_SECRET%2CSLACK_SIGNUP_WEBHOOK_URL%2CSTRIPE_SECRET_KEY%2CSTRIPE_WEBHOOK_SECRET"
+            "kind": "text",
+            "text": "The Deploy with Vercel button is the recommended way to self-host. One click clones Pigeon into your GitHub account, creates a Neon Postgres database, and runs the migrations in the build. It asks for the two values below and nothing else, and a few minutes later your own Pigeon is live on your own Vercel account, on the free Hobby plan: the frequent work happens when a message arrives, and one daily catch-up cron keeps everything current."
           }
         ]
       },
@@ -3451,9 +3455,65 @@ export const DOCS_PAGES: DocsPage[] = [
         "kind": "paragraph",
         "spans": [
           {
+            "kind": "link",
+            "href": "https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fobvious-labs%2Fpigeon&project-name=pigeon&env=BETTER_AUTH_SECRET%2CRESEND_API_KEY&envDescription=Only+the+two+values+are+required+to+boot.+Add+optional+keys+%28Google%2C+Slack%2C+Stripe+and+the+rest%29+in+Project+Settings+when+you+connect+each+service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables",
+            "text": "![Deploy with Vercel"
+          },
+          {
             "kind": "text",
-            "text": "The button clones Pigeon into your GitHub account, creates a Neon Postgres database, and runs the migrations in the build. You fill in the two required variables during the flow, and a few minutes later your own Pigeon is live on your own Vercel account. Sign in at your domain with a magic link to finish setup."
+            "text": "%20in%20Project%20Settings%20when%20you%20connect%20each%20service.&envLink=%2Fdocs%2Fself-hosting%23environment-variables)"
           }
+        ]
+      },
+      {
+        "kind": "heading",
+        "level": 3,
+        "text": "Before you click: what to gather",
+        "id": "before-you-click-what-to-gather"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The button asks for exactly two values; everything else is added later in your project’s settings, when you connect each service."
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": true,
+        "items": [
+          [
+            {
+              "kind": "code",
+              "text": "BETTER_AUTH_SECRET",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": generate one in your terminal with "
+            },
+            {
+              "kind": "code",
+              "text": "openssl rand -base64 32"
+            },
+            {
+              "kind": "text",
+              "text": ". It signs your workspace’s sessions."
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "text": "RESEND_API_KEY",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": from the Resend dashboard, under API keys. It powers magic-link sign-in and outbound email."
+            }
+          ]
         ]
       },
       {
@@ -3461,7 +3521,104 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "It runs on Vercel’s Hobby plan: the frequent work happens when a message arrives, and one daily catch-up cron keeps everything current. No Pro plan required."
+            "text": "The other credentials can wait until you want the feature each one unlocks. When you do, here is where they are issued, and you add them to your Vercel project’s Environment Variables in Project Settings:"
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": false,
+        "items": [
+          [
+            {
+              "kind": "text",
+              "text": "Google Cloud OAuth client",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": the Google Cloud console, under APIs & Services → Credentials. Unlocks \"Continue with Google\" and the Gmail connector."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Slack app",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": "
+            },
+            {
+              "kind": "link",
+              "href": "https://api.slack.com/apps",
+              "text": "api.slack.com/apps"
+            },
+            {
+              "kind": "text",
+              "text": ". Unlocks the Slack connector."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "GitHub App",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": your GitHub settings, under Developer settings → GitHub Apps. Unlocks the GitHub connector, flocks, and feedback delivery."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Notion integration",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": "
+            },
+            {
+              "kind": "link",
+              "href": "https://www.notion.so/my-integrations",
+              "text": "notion.so/my-integrations"
+            },
+            {
+              "kind": "text",
+              "text": ". Unlocks the Notion connector."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Stripe test keys",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ": the Stripe dashboard, in test mode. Unlocks the billing screens."
+            }
+          ]
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The "
+          },
+          {
+            "kind": "link",
+            "href": "#environment-variables",
+            "text": "environment-variables table"
+          },
+          {
+            "kind": "text",
+            "text": " further down this page is the per-variable reference, including what Pigeon does when each one is unset."
           }
         ]
       },
@@ -3740,7 +3897,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " below for Production (and Preview, if you use preview deploys). The Deploy button pre-creates all of them; only the two marked "
+              "text": " below for Production (and Preview, if you use preview deploys). The two "
             },
             {
               "kind": "text",
@@ -3749,7 +3906,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " are required."
+              "text": " values were entered in the deploy flow; add the optionals here in Project Settings as you connect each service, using the table below as the reference."
             }
           ],
           [
@@ -6273,12 +6430,12 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A dark surface must name its text color in the same rule",
+              "text": "A dark surface must name its text color in the same rule.",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " (todo_6pOK42Sz). "
+              "text": " "
             },
             {
               "kind": "code",
@@ -6689,7 +6846,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " JSX (todo_HOnD9Evg).",
+              "text": " JSX.",
               "bold": true
             },
             {
@@ -6799,7 +6956,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A failure sentence is never allowed to quote the machine (woc_er7 · todo_73XtgkNm).",
+              "text": "A failure sentence is never allowed to quote the machine (woc_er7).",
               "bold": true
             },
             {
@@ -6869,7 +7026,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A validated credential that is not stored is validation theater (todo_PPTzostF).",
+              "text": "A validated credential that is not stored is validation theater.",
               "bold": true
             },
             {
@@ -6904,7 +7061,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A composite popover body opts out of the popover’s own focus contract, so the call site must carry it (menus package · D-25 to D-27 · todo_SDCe7bcK).",
+              "text": "A composite popover body opts out of the popover’s own focus contract, so the call site must carry it (menus package · D-25 to D-27).",
               "bold": true
             },
             {
@@ -6947,7 +7104,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (AL-10 · todo_Ub1s2Vnm).",
+              "text": " (AL-10).",
               "bold": true
             },
             {
@@ -6966,7 +7123,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "The page’s \"Connected\" and the sync’s workspace selection must read one predicate (item 4 · todo_Ub1s2Vnm).",
+              "text": "The page’s \"Connected\" and the sync’s workspace selection must read one predicate (connector sync work).",
               "bold": true
             },
             {
@@ -7001,7 +7158,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "The OD10-10 contract test walks every ",
+              "text": "The server-actions contract test walks every ",
               "bold": true
             },
             {
@@ -7011,7 +7168,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " export with the TS compiler API (OD10-10 · todo_Ub1s2Vnm).",
+              "text": " export with the TS compiler API.",
               "bold": true
             },
             {
@@ -7054,7 +7211,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A control that renders but is not wired into the submit is a decoration (todo_Zk6pNNbX).",
+              "text": "A control that renders but is not wired into the submit is a decoration.",
               "bold": true
             },
             {
@@ -7117,7 +7274,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (todo_sQCeAbVK).",
+              "text": ".",
               "bold": true
             },
             {
@@ -7160,7 +7317,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A chat’s stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20 · todo_Y2m0y9AI).",
+              "text": "A chat’s stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20).",
               "bold": true
             },
             {
@@ -7179,7 +7336,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A server-render crash is a client React #441 (S-1 · todo_nmZYkAdE).",
+              "text": "A server-render crash is a client React #441 (S-1).",
               "bold": true
             },
             {
@@ -7190,7 +7347,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "The public marketing site is the one place that does not use the design system (owner direction, PR #258 · todo_xPj7zDvr).",
+              "text": "The public marketing site is the one place that does not use the design system (owner direction, PR #258).",
               "bold": true
             },
             {
@@ -7204,6 +7361,517 @@ export const DOCS_PAGES: DocsPage[] = [
             {
               "kind": "text",
               "text": " rules and layout CSS — the site’s fidelity bar is the prototype, not the component library. Sweep fixes there still ship, as site CSS (the hero’s full-width button stack below 480px) and shared markup (one 404 screen both sessions draw). Check which fidelity bar governs a surface before refactoring it; and when a shared screen must render outside its layout (the 404 in the app shell), the component imports its own stylesheets — layout CSS cannot reach a route Next renders without the group layout."
+            }
+          ]
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": false,
+        "items": [
+          [
+            {
+              "kind": "text",
+              "text": "The self-host mode lever is one env’s presence, judged in one predicate.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " There is no SITE_MODE (research confirmed it never existed). Self-hosted means "
+            },
+            {
+              "kind": "code",
+              "text": "appEnv === 'production' && siteWidgetKey === undefined"
+            },
+            {
+              "kind": "text",
+              "text": " ("
+            },
+            {
+              "kind": "code",
+              "text": "isSelfHostedLanding"
+            },
+            {
+              "kind": "text",
+              "text": " in src/env.ts) — the same SITE_WIDGET_KEY whose presence gates the widget script. Hosted sets the key, so its landing page and widget are unchanged; a fork sets none, so "
+            },
+            {
+              "kind": "code",
+              "text": "/"
+            },
+            {
+              "kind": "text",
+              "text": " redirects to /sign-in. Do not add a second mode env; extend the predicate if a third behavior ever needs the lever."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Gateway auth fails at request time, not at boot.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The real Ami adapter no longer throws when AI_GATEWAY_API_KEY/AI_GATEWAY_MODEL are unset: the fetch falls back to "
+            },
+            {
+              "kind": "code",
+              "text": "getVercelOidcToken()"
+            },
+            {
+              "kind": "text",
+              "text": " per request (never cache it — tokens rotate within the hour) and the model id defaults in gateway.ts. Off Vercel there is no OIDC token, so the refusal names the fix. If you add another gateway call, it inherits this for free; never cache the token at module scope."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Sender identity is one env-sourced constant, not a string to copy.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " Five send sites carried their own "
+            },
+            {
+              "kind": "code",
+              "text": "'Pigeon <hello@trypigeon.app>'"
+            },
+            {
+              "kind": "text",
+              "text": " (auth’s magic link, team invitations, and three billing emails); a self-hoster’s EMAIL_FROM would have followed none of them. All five now read "
+            },
+            {
+              "kind": "code",
+              "text": "pigeonSender()"
+            },
+            {
+              "kind": "text",
+              "text": " (src/emails/pigeon.tsx) → "
+            },
+            {
+              "kind": "code",
+              "text": "getEnv().emailFrom"
+            },
+            {
+              "kind": "text",
+              "text": ", validated by "
+            },
+            {
+              "kind": "code",
+              "text": "parseEmailFrom"
+            },
+            {
+              "kind": "text",
+              "text": " in src/env.ts. New senders: import "
+            },
+            {
+              "kind": "code",
+              "text": "pigeonSender"
+            },
+            {
+              "kind": "text",
+              "text": ", never hardcode."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Optional providers hide, they don’t block boot.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The deployed-env guard demanded the Google pair; a fork without it couldn’t start at all. Now only BETTER_AUTH_SECRET and RESEND_API_KEY are required on a deploy, "
+            },
+            {
+              "kind": "code",
+              "text": "getEnv()"
+            },
+            {
+              "kind": "text",
+              "text": " warns once per process about the omission (never per request), and the sign-in screen takes "
+            },
+            {
+              "kind": "code",
+              "text": "googleEnabled"
+            },
+            {
+              "kind": "text",
+              "text": " from the page. If you add a third optional provider, follow the same three pieces: env field optional, one line in "
+            },
+            {
+              "kind": "code",
+              "text": "providerOmissionWarnings"
+            },
+            {
+              "kind": "text",
+              "text": ", prop from the page. Note: the join screen’s \"Join with Google\" anchor still renders without the flag — same treatment there is follow-up work."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "The pipeline’s beat is the request, not the clock.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " Vercel Hobby allows a cron at most once a day, so every freshness-sensitive sweep (send dispatch, flock landings) rides "
+            },
+            {
+              "kind": "code",
+              "text": "after()"
+            },
+            {
+              "kind": "text",
+              "text": " off the requests that already exist: intake (Slack, widget), a draft approval, the composer send, Sync now. The daily "
+            },
+            {
+              "kind": "code",
+              "text": "ami-catch-up"
+            },
+            {
+              "kind": "text",
+              "text": " cron is the only safety net, now with the due-send dispatch folded in. If you add a sweep that must run \"soon after X\", ask what request accompanies X — do not add a schedule (decision 0027)."
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "text": "scripts/vercel/config.ts",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " is the cron source of truth; run ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "pnpm vercel:sync",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " after editing it",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ", or "
+            },
+            {
+              "kind": "code",
+              "text": "vercel.json"
+            },
+            {
+              "kind": "text",
+              "text": " and the deployed schedules drift. The unit test ("
+            },
+            {
+              "kind": "code",
+              "text": "src/vercel-cron.test.ts"
+            },
+            {
+              "kind": "text",
+              "text": ") reads the config module and fails on any schedule more frequent than daily."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A sign-in link minted on Vercel must point at a URL that still exists tomorrow.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " "
+            },
+            {
+              "kind": "code",
+              "text": "deriveAppUrl"
+            },
+            {
+              "kind": "text",
+              "text": " (src/env.ts) prefers "
+            },
+            {
+              "kind": "code",
+              "text": "APP_URL"
+            },
+            {
+              "kind": "text",
+              "text": ", then "
+            },
+            {
+              "kind": "code",
+              "text": "VERCEL_PROJECT_PRODUCTION_URL"
+            },
+            {
+              "kind": "text",
+              "text": " in production, then the branch/deployment URLs — before this, production could build sign-in links on a deployment URL that stops resolving the moment the next deploy lands."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A phase promise made in the widget is only kept if the queue, the chip and the pipeline all read it the same way.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The widget can say \"A person will answer here.\" while the conversation still sits in its sorted hole (\"Sent by Ami\", absent from the Needs you count, sortable by the catch-up pipeline) — the promise lives in UI copy, the state in five other places. The fix threads one fact (handed off, last outgoing is Ami) through all of them: the visitor handoff moves non-paused leashed chats into Needs a human, the Needs you predicate counts a handed-off thread owed a person’s reply, the status chip derives Needs you from the same inputs, the catch-up answerer skips the Needs a human hole outright (Trypigeon runs it at Draft only, which is how Ami drafted for a handoff that had no words), and the widget goes quiet once a person has replied — the person-phase rule must bind after a person’s reply, not only at the handoff. A conversation’s owner of record is the queue, never the string the visitor last saw."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A gate belongs with the other gates, and its reason names itself (AL-3, amendments 2–4).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The chat Send path first grew a standalone W-29 block that moved the thread and wrote a note but skipped the holding line — the visitor got silence and the copy was generic. Folding the deterministic matcher into "
+            },
+            {
+              "kind": "code",
+              "text": "replyWithinLeash"
+            },
+            {
+              "kind": "text",
+              "text": "’s gated set routes it through "
+            },
+            {
+              "kind": "code",
+              "text": "fileHoldingReply"
+            },
+            {
+              "kind": "text",
+              "text": " (message, move, note, activity in one place), and the rule’s own "
+            },
+            {
+              "kind": "code",
+              "text": "HandoffReason"
+            },
+            {
+              "kind": "text",
+              "text": " rides along as an override so the chip and the note carry \"Prices and contracts always go to a person\" instead of a manufactured step-back. Separately: chat’s send-alone path must not write a "
+            },
+            {
+              "kind": "code",
+              "text": "sent"
+            },
+            {
+              "kind": "text",
+              "text": " draft — "
+            },
+            {
+              "kind": "code",
+              "text": "ami_draft_sent_unique"
+            },
+            {
+              "kind": "text",
+              "text": " (W-32) reserves that row for the dispatch pipeline, so decision-record parity for a chat send is the send-dispatch work’s, not the chat edge’s."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A clock that follows a person cannot trust a geo header.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " Vercel’s "
+            },
+            {
+              "kind": "code",
+              "text": "x-vercel-ip-timezone"
+            },
+            {
+              "kind": "text",
+              "text": " is the egress IP’s geo zone, not the browser’s — and it is not always there. The edge derives it from a geo lookup of the connecting IP (it also overwrites any client-supplied value, so it cannot be spoofed), and a datacenter or VPN egress geolocates to the wrong region or gets no header at all (the checker’s Eastern browser behind an Oregon egress read exactly UTC-8), while "
+            },
+            {
+              "kind": "code",
+              "text": "Intl.DateTimeFormat().resolvedOptions().timeZone"
+            },
+            {
+              "kind": "text",
+              "text": " inside a Vercel function is UTC regardless. When a page’s clocks must follow the person, render with the header zone as the hydration-safe start and adopt the browser’s own Intl zone in a client effect (features/ami/viewer-zone.ts) — never during the hydration render."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A PR number is not stored anywhere, so the PR read discovers it.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The linked-issue row keeps only repo + issue number; GitHub ties a pull request to its issue with a "
+            },
+            {
+              "kind": "code",
+              "text": "cross-referenced"
+            },
+            {
+              "kind": "text",
+              "text": " event on the issue’s timeline, whose source number is the PR’s (issues and PRs share one numbering). "
+            },
+            {
+              "kind": "code",
+              "text": "findPullRequestForIssue"
+            },
+            {
+              "kind": "text",
+              "text": " (src/integrations/github/api.ts) reads the timeline, filters same-repo references, and takes the first merged PR (else the first candidate) through the existing "
+            },
+            {
+              "kind": "code",
+              "text": "getPullRequest"
+            },
+            {
+              "kind": "text",
+              "text": ". The scripted double models the association explicitly: a fixture PR’s "
+            },
+            {
+              "kind": "code",
+              "text": "forIssueNumber"
+            },
+            {
+              "kind": "text",
+              "text": " field, and the default fixture ties PR 219 to issue 212. If you ever add a stored PR number, this discovery read is the thing to retire."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Exactly-once for the landing comment lives in the return-flight ledger, not in GitHub.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " "
+            },
+            {
+              "kind": "code",
+              "text": "commentOnLandedIssue"
+            },
+            {
+              "kind": "text",
+              "text": " (core/flocks/landings.ts) writes a "
+            },
+            {
+              "kind": "code",
+              "text": "landing_comment"
+            },
+            {
+              "kind": "text",
+              "text": " ledger row before the send and a "
+            },
+            {
+              "kind": "code",
+              "text": "landing_comment_sent"
+            },
+            {
+              "kind": "text",
+              "text": " row after; any retry finds the sent row and sends nothing. The accepted caveat: a crash between send and mark-sent can still double-comment on a cold retry — the db test covers that path. A faulted or refused comment is a named partial case in the ledger (K-11 convention); the landing still succeeds. Unknown errors rethrow — they are bugs. New ledger event kinds join the union in "
+            },
+            {
+              "kind": "code",
+              "text": "recordReturnFlightEvent"
+            },
+            {
+              "kind": "text",
+              "text": " (data-access/flocks.ts)."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Landing is now PR-driven as well as checker-driven.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " "
+            },
+            {
+              "kind": "code",
+              "text": "checkFlockLandings"
+            },
+            {
+              "kind": "text",
+              "text": " asks the workspace’s GitHub connector whether the linked issue’s PR has merged; a merged PR writes the same "
+            },
+            {
+              "kind": "code",
+              "text": "shipped"
+            },
+            {
+              "kind": "text",
+              "text": " status the checker’s simulation route writes, and the flock lands through the one existing path. A missing read (no connector, no PR, or a faulted call — faults are caught) skips the flock until the next sweep. A workspace whose issues are linked but has no GitHub connector never lands by PR; the stored "
+            },
+            {
+              "kind": "code",
+              "text": "shipped"
+            },
+            {
+              "kind": "text",
+              "text": " status still lands it."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Slack’s bot token is a per-workspace row everywhere.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " "
+            },
+            {
+              "kind": "code",
+              "text": "flockLiveConnectors(db, organizationId)"
+            },
+            {
+              "kind": "text",
+              "text": " now reads the workspace’s Slack connector row (the optionalConnector pattern, mirroring "
+            },
+            {
+              "kind": "code",
+              "text": "flockLandingsConnectors"
+            },
+            {
+              "kind": "text",
+              "text": "); a workspace without one gets "
+            },
+            {
+              "kind": "code",
+              "text": "slack: undefined"
+            },
+            {
+              "kind": "text",
+              "text": " instead of a synchronous "
+            },
+            {
+              "kind": "code",
+              "text": "AdapterNotImplementedError"
+            },
+            {
+              "kind": "text",
+              "text": " — which is what made the merge-simulation route 500. Emulated mode still returns the double with no row and no token. The org is only known inside "
+            },
+            {
+              "kind": "code",
+              "text": "simulateFlockMerge"
+            },
+            {
+              "kind": "text",
+              "text": "’s builder callback, so the route builds delivery there, not before the call."
             }
           ]
         ]
