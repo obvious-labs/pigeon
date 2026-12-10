@@ -5,7 +5,11 @@
  * `snoozedUntil` at read time, so a snooze returns exactly when it ends.
  */
 import type { AnyDb, QueueFilter } from '@/data-access/types';
-import { countQueueRows, listQueueRows } from '@/data-access/queue';
+import {
+  countQueueRows,
+  countWorkspaceConversations as countWorkspaceConversationsData,
+  listQueueRows,
+} from '@/data-access/queue';
 import { getPigeonholeByNameKey, listPigeonholesWithCounts } from '@/data-access/inbox';
 import type { QueueRowRaw } from '@/data-access/queue';
 
@@ -108,6 +112,18 @@ export async function countPigeonholeRows(
     handoffPigeonholeId: await handoffHoleIdOf(db, organizationId),
     filter,
   });
+}
+
+/**
+ * Day one (woc_empty1, woc_empty2): whether the workspace has ever held a
+ * conversation — the one test the day-one screens make. Re-exported from
+ * the data layer so the core module stays the app's only door to it.
+ */
+export async function countWorkspaceConversations(
+  db: AnyDb,
+  organizationId: string,
+): Promise<number> {
+  return countWorkspaceConversationsData(db, organizationId);
 }
 
 export async function getInboxSidebar(db: AnyDb, organizationId: string): Promise<InboxSidebar> {

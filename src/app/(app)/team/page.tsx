@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { Card } from '@design/components/Card';
 import { Avatar } from '@design/components/Avatar';
 import { PersonRow } from '@design/patterns/team/person-row/PersonRow';
@@ -9,6 +11,8 @@ import { listMembersWithUsers, listPendingInvitations } from '@/core/team/data';
 import { InviteForm } from './invite-form';
 import { sendInviteAction } from './send-invite-action';
 import './team.css';
+
+export const metadata: Metadata = { title: 'Team' };
 
 /**
  * The Team page (track 8, W-60): the roster and the invite card, the

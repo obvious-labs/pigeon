@@ -6,7 +6,7 @@
  * and the email fallback goes out when the visitor left an address and
  * closed the page (C-9) — twice-fired pagehide included.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
@@ -33,6 +33,7 @@ import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createEmailDouble } from '@/emulated/email-double';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   amiDraft,
@@ -66,11 +67,14 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
   let needsHumanId: string;
   const widgetKey = 'wk-test-birdseed';
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
 
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgRows = await db
       .insert(organization)
       .values(buildOrganization({ name: 'Bird Seed' }))

@@ -9,9 +9,12 @@ import { SideFind } from '@design/components/SideFind';
 import { SideItem } from '@design/components/SideItem';
 import { DEMO_PERSON, type ShellPerson } from './account';
 import {
+  AMI_READY_DETAIL,
+  AMI_READY_TITLE,
   NAV_VIEWS,
   PIGEONHOLES,
   amiStatusDetail,
+  holeCountWords,
   liveView,
   markerForSlug,
   sidebarAmiPaused,
@@ -114,7 +117,7 @@ export function Sidebar({
             href={`/inbox/${hole.slug}`}
             current={hole.slug === activePigeonholeSlug}
             marker={<Marker kind={markerForSlug(hole.slug)} />}
-            count={String(hole.open)}
+            count={holeCountWords(hole.open, counts?.firstDay)}
           >
             {hole.name}
           </SideItem>
@@ -143,11 +146,14 @@ export function Sidebar({
       ) : (
         <AmiStatus
           state={counts && activeHole && !activeHole.amiMayDraft ? 'paused' : 'working'}
+          title={counts?.firstDay ? AMI_READY_TITLE : undefined}
           detail={
             counts
-              ? activeHole && !activeHole.amiMayDraft
-                ? sidebarAmiPaused(activeHole.name)
-                : amiStatusDetail(counts)
+              ? counts.firstDay
+                ? AMI_READY_DETAIL
+                : activeHole && !activeHole.amiMayDraft
+                  ? sidebarAmiPaused(activeHole.name)
+                  : amiStatusDetail(counts)
               : '38 answered alone today. 6 drafts wait for you.'
           }
         />

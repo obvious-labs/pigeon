@@ -4,6 +4,8 @@
  * refusals billing and the seat lockout need. Every edge resolves the
  * workspace server-side here; the client never supplies an organization id.
  */
+import { cache } from 'react';
+
 import { requireAuthSession, readAuthSession } from '@/auth/session';
 import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
 import { isMemberLockedOut } from '@/core/billing/state-machine';
@@ -11,10 +13,10 @@ import { WorkspaceMissingError, resolveWorkspaceId } from '@/core/workspace';
 import { findMemberByUser, listMembersWithUsers } from '@/data-access/team';
 import { getWorkspaceIdForUser } from '@/data-access/workspace';
 import { getSubscription } from '@/data-access/billing';
+import { ensureWorkspaceForUser as ensureWorkspaceForUserUncached } from '@/core/setup/service';
 import type { AnyDb } from '@/data-access/types';
 import type { member } from '@/db/schema';
 import { getDb } from '@/db';
-import { ensureWorkspaceForUser } from '@/core/setup/service';
 
 /** The member row of the signed-in person, as the edges and checks read it. */
 type WorkspaceMember = typeof member.$inferSelect;
@@ -51,11 +53,30 @@ export class SeatLockedError extends Error {
  * The signed-in edge's preamble, once: the session (redirecting a signed-out
  * visitor to /sign-in), the workspace (throwing the setup flow's own error
  * when none exists) and the person's member row in it.
+ *
+ * Wrapped in cache() (OD10-08): the layout and the page — or several leaves
+ * on one screen — share the one resolution per request, so the S-1 parallel
+ * render resolves once and the create-on-miss runs at most once per request.
+ * Outside a server render (route handlers, tests) cache() calls straight
+ * through.
  */
-export async function requireWorkspaceContext(): Promise<WorkspaceContext> {
-  const session = await requireAuthSession();
-  return workspaceContext(session, { createOnMiss: true });
-}
+export const requireWorkspaceContext = cache(
+  async function requireWorkspaceContext(): Promise<WorkspaceContext> {
+    const session = await requireAuthSession();
+    return workspaceContext(session, { createOnMiss: true });
+  },
+);
+
+/**
+ * The request-scoped cache() wrapper for setup's workspace bootstrap
+ * (OD10-08): the layout and any page that also ensures the workspace share
+ * the one resolution per request, and the bootstrap is idempotent — repeated
+ * calls with the same person and db hit the same transaction once. The
+ * wrapper lives here, not in core, because core stays framework-free (the
+ * boundary rule). Outside a server render (route handlers, tests) cache()
+ * calls straight through, so tests keep their fresh behavior.
+ */
+export const ensureWorkspaceForUser = cache(ensureWorkspaceForUserUncached);
 
 /**
  * The same context for API edges whose clients parse JSON only: a signed-out

@@ -14,7 +14,7 @@ export default {
   render: frame,
   // Only the props from patterns.json are controls; which sample to show is internal.
   argTypes: {"sample":{"table":{"disable":true},"control":false}},
-  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"A person's initials in a colored circle.\n\n**Rules.** Initials, never photos. The color pair is set per person.\n\n**When to use something else.** To identify someone, show their name; use an avatar alone only where the name is already on screen or in its accessible name.\n\n**Do**\n\n- Show initials when there is no photo, in a color that meets contrast.\n\n**Don't**\n\n- Don't make it the only target for opening a profile.\n\n**Accessibility.** aria-hidden when the name is beside it; labelled with the name when alone.\n\n**Keyboard.** Not focusable on its own.\n\n**Roles and names.** Decorative (alt=\"\") when the name is next to it; otherwise alt text with the name.\n\n*Draft guidance: \"When to use something else\", Do, Don't, Keyboard and Roles are general guidance for a avatar (see Foundations, Sources), not yet confirmed for this product. The build owner confirms them, or writes this product's own \"do\" and \"dont\" in patterns.json.*"}, components: { Controls: () => null }}},
+  parameters: {"layout":"padded","controls":{"disable":true},"docs":{"description":{"component":"A person's initials in a colored circle.\n\n**Rules.** Initials, never photos. The color pair is set per person.\n\n**Accessibility.** aria-hidden when the name is beside it; labelled with the name when alone."}, components: { Controls: () => null }}},
 };
 
 export const Default = {

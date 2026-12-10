@@ -63,9 +63,13 @@ describe('the widget Manage dialog Escape contract', () => {
   });
 
   it('listens for Escape only on closable, non-alert dialogs', () => {
-    expect(dialog).toContain("event.key === 'Escape'");
-    // An alertdialog holds for the decision; Escape must not close it.
-    expect(dialog).toMatch(/if \(alert \|\| !onClose\) return;/);
+    // Native dialogs fire `cancel` on Escape; the Dialog always prevents the
+    // default dismissal (React owns the mount/unmount) and hands the gesture
+    // to its owner only when the dialog is closable and not an alert — an
+    // alertdialog holds for the decision, so Escape must not close it.
+    expect(dialog).toContain('onCancel={handleCancel}');
+    expect(dialog).toContain('event.preventDefault()');
+    expect(dialog).toMatch(/if \(!alert && onClose\) onClose\(\);/);
   });
 
   it('returns focus to the trigger on close', () => {

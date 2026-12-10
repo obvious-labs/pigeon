@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   answerConversation,
@@ -36,6 +36,7 @@ import {
   buildUser,
   buildActivityLogEntry,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   activityLog,
@@ -67,10 +68,14 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
   let stripe: ReturnType<typeof createStripeDouble>;
   let gmail: ReturnType<typeof createGmailDouble>;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values([buildUser()]).returning();
     userId = must(users[0], 'user').id;
     const orgs = await db
@@ -915,10 +920,14 @@ describe('the composer reply never crosses workspaces (audit finding 2)', () => 
   let userId: string;
   let otherCustomerId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values([buildUser()]).returning();
     userId = must(users[0], 'user').id;
     const orgs = await db

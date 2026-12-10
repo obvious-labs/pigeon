@@ -197,6 +197,8 @@ describe('shell counts are scoped to their workspace (W-63)', () => {
       connectorsTotal: 0,
       amiAnsweredToday: 0,
       amiPaused: false,
+      // The workspace holds one open conversation, so day one is over.
+      firstDay: false,
     });
   });
 

@@ -4,7 +4,7 @@
  * with the same thread id join it (C-3), redelivery changes nothing, and
  * an unmapped address (or a disconnected connector) lands nowhere.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { eq } from 'drizzle-orm';
 
@@ -17,6 +17,7 @@ import {
 } from './email-intake';
 import { createEmailIntakeMessage } from '@/data-access/email-intake';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { conversation, connector, customer, message, organization, pigeonhole } from '@/db/schema';
 
@@ -29,11 +30,21 @@ function must<T>(value: T | undefined, what: string): T {
 
 describe('email intake (PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;
 
-  beforeEach(async () => {
-    db = (await testDb()).db;
+  beforeAll(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
 
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgRows = await db
       .insert(organization)
       .values(buildOrganization({ supportAddress: 'support@birdseed.example' }))

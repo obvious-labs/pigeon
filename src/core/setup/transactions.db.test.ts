@@ -5,12 +5,13 @@
  * if any write were outside the transaction, its row would survive the
  * abort. Test setup only — no migration (decision 0010).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { ensureWorkspaceForUser } from './service';
 import { listPigeonholes } from '@/data-access/setup';
 import { buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { member, organization as organizationSchema, user } from '@/db/schema';
 
@@ -36,13 +37,24 @@ describe('workspace creation is transactional (OD4-03, W-5)', () => {
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let userId: string;
 
-  beforeEach(async () => {
+  // The probe table and its constraint trigger are created once; TRUNCATE
+  // empties rows but keeps DDL, so each test re-arms the probe row.
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
     await client.exec(PROBE_DDL);
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
+    await client.exec('INSERT INTO rollback_probe (armed) VALUES (false)');
     const users = await db.insert(user).values(buildUser()).returning();
     userId = users[0]!.id;
+  });
+
+  afterAll(async () => {
+    await client.close();
   });
 
   it('creates the org, the owner membership and all eight pigeonholes together', async () => {

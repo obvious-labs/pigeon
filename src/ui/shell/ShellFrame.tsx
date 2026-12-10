@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { AppLinkProvider } from '../app-link';
 import { AppShell } from './AppShell';
 import type { AppShellProps } from './AppShell';
 import type { ShellPerson } from './account';
@@ -10,10 +11,12 @@ import type { ActionResult } from '@/core/shared/action-result';
 /**
  * The client bridge between the App Router and the shell: layouts do not
  * receive the pathname, so this frame reads it and hands it to AppShell,
- * which marks the current sidebar item and pigeonhole. `onSignOut` arrives
- * from the app layout as a server action; after it resolves the frame does a
- * full navigation to /sign-in so no cached app view survives the session
- * (W-11: the back button must not resurrect the inbox). The shell's other
+ * which marks the current sidebar item and pigeonhole. It mounts the app's
+ * link provider (OD10-07), so every design-system link in the shell and its
+ * screens client-navigates through next/link. `onSignOut` arrives from the
+ * app layout as a server action; after it resolves the frame does a full
+ * navigation to /sign-in so no cached app view survives the session (W-11:
+ * the back button must not resurrect the inbox). The shell's other
  * workspace actions — resume Ami (W-43) and rename the workspace (W-49) —
  * arrive the same way, so both menus work at both widths.
  */
@@ -43,17 +46,19 @@ export function ShellFrame({
     });
 
   return (
-    <AppShell
-      pathname={pathname}
-      onSignOut={signOutAndLeave}
-      sidebar={sidebar}
-      find={find}
-      findSheet={findSheet}
-      person={person}
-      onResumeAmi={onResumeAmi}
-      onRenameWorkspace={onRenameWorkspace}
-    >
-      {children}
-    </AppShell>
+    <AppLinkProvider>
+      <AppShell
+        pathname={pathname}
+        onSignOut={signOutAndLeave}
+        sidebar={sidebar}
+        find={find}
+        findSheet={findSheet}
+        person={person}
+        onResumeAmi={onResumeAmi}
+        onRenameWorkspace={onRenameWorkspace}
+      >
+        {children}
+      </AppShell>
+    </AppLinkProvider>
   );
 }
