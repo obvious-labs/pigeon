@@ -141,8 +141,8 @@ export const DOCS_SIDEBAR: SidebarSection[] = [
         "slug": [
           "build-lessons"
         ],
-        "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/build-lessons.md",
-        "onSite": false,
+        "href": "/docs/build-lessons",
+        "onSite": true,
         "summary": "what was learned during the v1 build that still applies; the full build diary is archived at the git tag archive/design-extraction."
       }
     ]
@@ -344,7 +344,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "link",
-              "href": "https://github.com/obvious-labs/pigeon/blob/main/docs/build-lessons.md",
+              "href": "/docs/build-lessons",
               "text": "Build lessons"
             },
             {
@@ -382,7 +382,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "This guide takes you from a fresh clone to a running Pigeon, signed in to a demo workspace full of conversations. You won't need an account with any provider: locally, every third party (Gmail, Slack, Stripe, Notion, GitHub, email, and the AI model) runs as a scripted double."
+            "text": "This guide takes you from a fresh clone to a running Pigeon, signed in to a demo workspace full of conversations. You won’t need an account with any provider: locally, every third party (Gmail, Slack, Stripe, Notion, GitHub, email, and the AI model) runs as a scripted double."
           }
         ]
       },
@@ -431,7 +431,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " from your Vercel project's Neon integration: copy its connection string into "
+            "text": " from your Vercel project’s Neon integration: copy its connection string into "
           },
           {
             "kind": "code",
@@ -707,7 +707,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "kind": "table",
         "head": [
           "Path",
-          "What's there"
+          "What’s there"
         ],
         "rows": [
           [
@@ -720,7 +720,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "/ami",
-            "Ami's drafts and activity"
+            "Ami’s drafts and activity"
           ],
           [
             "/flocks",
@@ -740,7 +740,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "/widget",
-            "The chat widget's own page, loaded by public/widget.js"
+            "The chat widget’s own page, loaded by public/widget.js"
           ]
         ]
       },
@@ -1009,7 +1009,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " embeds the widget the way a customer's site would. The seeded allow-list ("
+            "text": " embeds the widget the way a customer’s site would. The seeded allow-list ("
           },
           {
             "kind": "code",
@@ -1089,7 +1089,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Tests don't need your Postgres at all: they run on PGlite in memory, with no network and no secrets."
+            "text": "Tests don’t need your Postgres at all: they run on PGlite in memory, with no network and no secrets."
           }
         ]
       },
@@ -1142,7 +1142,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " `.env.local`, that you restarted `pnpm dev`, and that `VERCEL_ENV` isn't set"
+              "text": " `.env.local`, that you restarted `pnpm dev`, and that `VERCEL_ENV` isn’t set"
             },
             {
               "kind": "text",
@@ -1175,7 +1175,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "The inbox counts don't match the criteria.",
+              "text": "The inbox counts don’t match the criteria.",
               "bold": true
             },
             {
@@ -1196,7 +1196,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " seed's dates are fixed."
+              "text": " seed’s dates are fixed."
             }
           ]
         ]
@@ -1255,7 +1255,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Pigeon is one Next.js app in one package. There's no monorepo: its layers are folders under "
+            "text": "Pigeon is one Next.js app in one package. There’s no monorepo: its layers are folders under "
           },
           {
             "kind": "code",
@@ -1312,7 +1312,7 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "heading",
         "level": 2,
-        "text": "Words you'll meet",
+        "text": "Words you’ll meet",
         "id": "words-youll-meet"
       },
       {
@@ -1324,7 +1324,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "rows": [
           [
             "Workspace",
-            "One company's Pigeon. Stored as an organization; every tenant row carries its id."
+            "One company’s Pigeon. Stored as an organization; every tenant row carries its id."
           ],
           [
             "Conversation",
@@ -1403,7 +1403,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "src/core/<area>/",
-            "The domain: services, policies, Zod schemas, and each area's data.ts facade",
+            "The domain: services, policies, Zod schemas, and each area’s data.ts facade",
             "data-access, integrations"
           ],
           [
@@ -1522,7 +1522,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " each integration's `index.ts`."
+              "text": " each integration’s `index.ts`."
             }
           ]
         ]
@@ -1611,7 +1611,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " builds the workspace's"
+              "text": " builds the workspace’s"
             },
             {
               "kind": "text",
@@ -1619,7 +1619,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " pigeonhole with a confidence, and draft if the pigeonhole's autonomy and"
+              "text": " pigeonhole with a confidence, and draft if the pigeonhole’s autonomy and"
             },
             {
               "kind": "text",
@@ -1939,7 +1939,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Migrations run during each deploy's build, before the new code goes live, so"
+              "text": "Migrations run during each deploy’s build, before the new code goes live, so"
             },
             {
               "kind": "text",
@@ -2024,7 +2024,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "React Server Components by default, with client components only where there is interaction. Styling comes from the design system's tokens ("
+            "text": "React Server Components by default, with client components only where there is interaction. Styling comes from the design system’s tokens ("
           },
           {
             "kind": "code",
@@ -2172,8 +2172,8 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "Vercel AI Gateway key",
-            "Ami's model calls",
-            "Yes, or Ami can't sort or draft"
+            "Ami’s model calls",
+            "Yes, or Ami can’t sort or draft"
           ],
           [
             "Slack app",
@@ -2192,7 +2192,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "Stripe (test mode)",
-            "Pigeon's own subscription billing",
+            "Pigeon’s own subscription billing",
             "Only for the billing screens"
           ]
         ]
@@ -2305,7 +2305,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " compares the live project's settings with "
+            "text": " compares the live project’s settings with "
           },
           {
             "kind": "code",
@@ -2362,11 +2362,11 @@ export const DOCS_PAGES: DocsPage[] = [
         "rows": [
           [
             "DATABASE_URL",
-            "Postgres connection string (pooled). Can't be localhost in production."
+            "Postgres connection string (pooled). Can’t be localhost in production."
           ],
           [
             "APP_URL",
-            "Public base URL. Derived from Vercel's URLs when unset."
+            "Public base URL. Derived from Vercel’s URLs when unset."
           ],
           [
             "BETTER_AUTH_SECRET boot",
@@ -2386,7 +2386,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "AI_GATEWAY_API_KEY, AI_GATEWAY_MODEL",
-            "Ami's model, through the Vercel AI Gateway."
+            "Ami’s model, through the Vercel AI Gateway."
           ],
           [
             "EMAIL_INTAKE_WEBHOOK_SECRET",
@@ -2414,15 +2414,15 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET",
-            "Pigeon's own billing. Test-mode keys only; sk_live_ is refused."
+            "Pigeon’s own billing. Test-mode keys only; sk_live_ is refused."
           ],
           [
             "SLACK_SIGNUP_WEBHOOK_URL",
-            "Optional: posts to your team's Slack when someone signs up."
+            "Optional: posts to your team’s Slack when someone signs up."
           ],
           [
             "SLACK_FEEDBACK_WEBHOOK_URL",
-            "Optional: posts feedback notes to your team's Slack."
+            "Optional: posts feedback notes to your team’s Slack."
           ]
         ]
       },
@@ -2481,17 +2481,17 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             "Inbound email",
             "/api/integrations/email/events",
-            "Your email provider's inbound route, signed with EMAIL_INTAKE_WEBHOOK_SECRET"
+            "Your email provider’s inbound route, signed with EMAIL_INTAKE_WEBHOOK_SECRET"
           ],
           [
             "Slack",
             "/api/integrations/slack/events",
-            "The Slack app's Event Subscriptions"
+            "The Slack app’s Event Subscriptions"
           ],
           [
             "Stripe",
             "/api/webhooks/stripe",
-            "The Stripe dashboard for now. scripts/stripe/setup-webhook.ts --dry-run prints the plan, but registration isn't wired up yet"
+            "The Stripe dashboard for now. scripts/stripe/setup-webhook.ts --dry-run prints the plan, but registration isn’t wired up yet"
           ]
         ]
       },
@@ -2574,7 +2574,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (they're ignored on Vercel"
+              "text": " (they’re ignored on Vercel"
             },
             {
               "kind": "text",
@@ -2630,11 +2630,11 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": " first if you haven't. The short version: "
+            "text": " first if you haven’t. The short version: "
           },
           {
             "kind": "text",
-            "text": "the provider's API is called only from `src/integrations/<provider>/`, and every adapter has an emulated double so tests and local dev never touch the real service.",
+            "text": "the provider’s API is called only from `src/integrations/<provider>/`, and every adapter has an emulated double so tests and local dev never touch the real service.",
             "bold": true
           }
         ]
@@ -2711,7 +2711,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and on failure. Copy is part of the product: match the existing cards' tone."
+              "text": " and on failure. Copy is part of the product: match the existing cards’ tone."
             }
           ]
         ]
@@ -2765,7 +2765,7 @@ export const DOCS_PAGES: DocsPage[] = [
         "rows": [
           [
             "src/integrations/acme/types.ts",
-            "The connector interface, in Pigeon's words. No SDK types leak out."
+            "The connector interface, in Pigeon’s words. No SDK types leak out."
           ],
           [
             "src/emulated/acme-double.ts (+ .test.ts)",
@@ -2773,7 +2773,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "src/integrations/acme/real.ts (+ .test.ts)",
-            "The real implementation over the provider's API"
+            "The real implementation over the provider’s API"
           ],
           [
             "src/integrations/acme/index.ts",
@@ -2781,7 +2781,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "src/core/shared/enums.ts",
-            "Add 'acme' to CONNECTOR_KINDS"
+            "Add ’acme’ to CONNECTOR_KINDS"
           ],
           [
             "src/core/connectors/",
@@ -2793,7 +2793,7 @@ export const DOCS_PAGES: DocsPage[] = [
           ],
           [
             "src/env.ts and .env.example",
-            "The provider's credentials, all optional"
+            "The provider’s credentials, all optional"
           ]
         ]
       },
@@ -3000,7 +3000,7 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": ", add the provider's variables as "
+            "text": ", add the provider’s variables as "
           },
           {
             "kind": "text",
@@ -3255,7 +3255,7 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "[ ] Tenancy: one workspace's connection is never visible to another"
+              "text": "[ ] Tenancy: one workspace’s connection is never visible to another"
             }
           ],
           [
@@ -3301,6 +3301,936 @@ export const DOCS_PAGES: DocsPage[] = [
             "kind": "text",
             "text": ". Note that the acceptance criteria pin some counts (for example \"Connectors 6 of 6\"), so a new connector changes what the criteria expect. Raise that in your issue."
           }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": [
+      "build-lessons"
+    ],
+    "repoPath": "docs/build-lessons.md",
+    "title": "Build lessons that outlast the build diary",
+    "blocks": [
+      {
+        "kind": "heading",
+        "level": 1,
+        "text": "Build lessons that outlast the build diary",
+        "id": "build-lessons-that-outlast-the-build-diary"
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "The full build notes and the design-system extraction pipeline are preserved at git tag "
+          },
+          {
+            "kind": "code",
+            "text": "archive/design-extraction"
+          },
+          {
+            "kind": "text",
+            "text": " (the commit just before the repo cleanup). What follows are the lessons that keep applying to this repo."
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": false,
+        "items": [
+          [
+            {
+              "kind": "text",
+              "text": "A dark surface must name its text color in the same rule",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " (todo_6pOK42Sz). "
+            },
+            {
+              "kind": "code",
+              "text": "menu.css"
+            },
+            {
+              "kind": "text",
+              "text": " painted the"
+            },
+            {
+              "kind": "text",
+              "text": " aria-current menu row `--raised` dark and left the text inheriting `--ink` — 1.34:1, axe serious on the"
+            },
+            {
+              "kind": "text",
+              "text": " phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside `.pg-phone-sheet`"
+            },
+            {
+              "kind": "text",
+              "text": " (the design-system Sheet’s class), a class the app’s Pages sheet never renders, so the fix belongs on the"
+            },
+            {
+              "kind": "text",
+              "text": " source rule, and a contrast test now pins the token pair. When a rule sets a background, pair the"
+            },
+            {
+              "kind": "text",
+              "text": " foreground in that rule — not in a narrower scope that only some renderers inherit."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Prototype media queries are load-bearing when porting.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " A collapse that only"
+            },
+            {
+              "kind": "text",
+              "text": " applies at `min-width: 800px` must be ported with its media query, not"
+            },
+            {
+              "kind": "text",
+              "text": " unconditionally — flattening it once defeated the shared 44px touch target at"
+            },
+            {
+              "kind": "text",
+              "text": " every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "No flexbox in email HTML — table layout only.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " Gmail strips "
+            },
+            {
+              "kind": "code",
+              "text": "display: flex"
+            },
+            {
+              "kind": "text",
+              "text": ","
+            },
+            {
+              "kind": "text",
+              "text": " `gap` and CSS shorthands like `font`, so layouts built on them collapse in the"
+            },
+            {
+              "kind": "text",
+              "text": " inbox even when previews and Storybook render fine."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Never run `pnpm db:reset` against the production database.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " It truncates every"
+            },
+            {
+              "kind": "text",
+              "text": " table, and the shared Neon carries other live workspaces. Demo reseeds are"
+            },
+            {
+              "kind": "text",
+              "text": " workspace-scoped, and re-run right before a demo walk: live intake re-drifts the"
+            },
+            {
+              "kind": "text",
+              "text": " demo within minutes."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Q-6’s demo numbers are load-bearing everywhere",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " (inbox counts, pigeonhole"
+            },
+            {
+              "kind": "text",
+              "text": " counts, daily numbers, invoice dates). Change nothing in the seed without"
+            },
+            {
+              "kind": "text",
+              "text": " checking every count it feeds. The activity log is append-only with who and"
+            },
+            {
+              "kind": "text",
+              "text": " what; treat any UPDATE or DELETE on it as a defect."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Copy rules:",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " no em dashes and no banned words (\"ticket\", \"tag\", \"label\","
+            },
+            {
+              "kind": "text",
+              "text": " \"chatbot\", \"AI assistant\", \"undefined\") in visible text. The prototypes embed"
+            },
+            {
+              "kind": "text",
+              "text": " the ban list themselves; grep hits on those arrays are not violations."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "ESLint `no-restricted-imports` groups are gitignore matchers:",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " a plain "
+            },
+            {
+              "kind": "code",
+              "text": "*"
+            },
+            {
+              "kind": "text",
+              "text": " crosses `/`, so `@/core/*` bans nested paths; negation inside one group object"
+            },
+            {
+              "kind": "text",
+              "text": " (`[’@/core/*’, ’!@/core/shared/**’]`) carves out exceptions; extglobs"
+            },
+            {
+              "kind": "text",
+              "text": " (`@/core/!(shared)*`) silently match nothing."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**A person-directed action must not borrow the intake pipeline’s verdict"
+            },
+            {
+              "kind": "text",
+              "text": " steps.** \"Ask Ami for a starting point\" ran the full answer pipeline and"
+            },
+            {
+              "kind": "text",
+              "text": " re-sorted the conversation it was asked about (95% → 78%); gate sort,"
+            },
+            {
+              "kind": "text",
+              "text": " re-route and counter side effects behind the mode, and persist the"
+            },
+            {
+              "kind": "text",
+              "text": " distinction a row renderer needs at the write site (the holding line rides"
+            },
+            {
+              "kind": "text",
+              "text": " `message.is_holding_reply`, so the queue can say \"Ami stepped back\" instead"
+            },
+            {
+              "kind": "text",
+              "text": " of \"Sent by Ami\")."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**Verification mechanisms (test sign-in, clock override, fault switches) are"
+            },
+            {
+              "kind": "text",
+              "text": " off-production only**, with stated boundaries the deploy-parity check proves"
+            },
+            {
+              "kind": "text",
+              "text": " (decision 0010)."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**Never put an unbounded lock-taking statement ahead of a streamed boundary’s"
+            },
+            {
+              "kind": "text",
+              "text": " first byte.** An unbounded `failStaleSendingDrafts` UPDATE before the detail"
+            },
+            {
+              "kind": "text",
+              "text": " page’s first chunk is how the pane reached a forever-Loading state; flush"
+            },
+            {
+              "kind": "text",
+              "text": " under a short budget that logs and proceeds, and keep unbounded catch-up on"
+            },
+            {
+              "kind": "text",
+              "text": " the scheduled sweep."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**A catch’s "
+            },
+            {
+              "kind": "code",
+              "text": "error instanceof Error ? error.message : <sentence>"
+            },
+            {
+              "kind": "text",
+              "text": " ternary is"
+            },
+            {
+              "kind": "text",
+              "text": " a leak, not a guard** — it only covers the non-Error branch, so provider"
+            },
+            {
+              "kind": "text",
+              "text": " status lines sail through to query params. The failure sentence is a named"
+            },
+            {
+              "kind": "text",
+              "text": " constant in `src/core/shared/text.ts`, the catch always takes it, and the"
+            },
+            {
+              "kind": "text",
+              "text": " raw error goes to `console.error` first."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "When a loop’s iteration is an upsert, its return belongs after the loop.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " A clustering pass that upserted and returned on its first threshold hit"
+            },
+            {
+              "kind": "text",
+              "text": " always matched the already-live hunch, so no second distinct problem could"
+            },
+            {
+              "kind": "text",
+              "text": " ever raise one."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Drizzle migration numbers are a shared race.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " Two branches generating"
+            },
+            {
+              "kind": "text",
+              "text": " migrations from the same base both claim the next `NNNN_*.sql` slot; the"
+            },
+            {
+              "kind": "text",
+              "text": " first to merge wins and the loser must renumber the SQL file, its"
+            },
+            {
+              "kind": "text",
+              "text": " `meta/<n>_snapshot.json`, and the journal entry, repointing `prevId` at the"
+            },
+            {
+              "kind": "text",
+              "text": " winner’s snapshot."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**On a Node-20 machine the repo’s Vitest default reporter crashes when"
+            },
+            {
+              "kind": "text",
+              "text": " printing failures** (`Map.groupBy is not a function`) — the run is fine,"
+            },
+            {
+              "kind": "text",
+              "text": " only the formatter dies; `--reporter=json --outputFile=…` shows the real"
+            },
+            {
+              "kind": "text",
+              "text": " details. The repo pins Node 24; CI runs 24."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Some runtimes’ `FormData` constructor rejects entry iterables",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " (`new FormData([[’k’,’v’]])` throws) — build test form data with"
+            },
+            {
+              "kind": "text",
+              "text": " `new FormData()` plus `.set()`."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "*"
+            },
+            {
+              "kind": "text",
+              "text": "A JSX comment only works ",
+              "italic": true
+            },
+            {
+              "kind": "text",
+              "text": "inside"
+            },
+            {
+              "kind": "text",
+              "text": " JSX (todo_HOnD9Evg).",
+              "italic": true
+            },
+            {
+              "kind": "text",
+              "text": "* Above the root"
+            },
+            {
+              "kind": "text",
+              "text": " element the braces parse as an object literal followed by a second expression"
+            },
+            {
+              "kind": "text",
+              "text": " (\"Expected `,` or `)` but found `Identifier`\"); a comment that explains a whole"
+            },
+            {
+              "kind": "text",
+              "text": " element belongs above `return (` as plain `//` lines, and `{/* … */}` belongs"
+            },
+            {
+              "kind": "text",
+              "text": " between children. The same trap in reverse: a raw `//` line inside JSX needs"
+            },
+            {
+              "kind": "text",
+              "text": " conversion to `{/* … */}` when moved across the root."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**A connector built \"per workspace\" must still check that the workspace"
+            },
+            {
+              "kind": "text",
+              "text": " connected anything.** In emulated mode the scripted double answers every call,"
+            },
+            {
+              "kind": "text",
+              "text": " so a builder that hands it out unconditionally makes \"no Gmail connected\""
+            },
+            {
+              "kind": "text",
+              "text": " untestable and the honest fallback unreachable. `gmailConnectorForWorkspace`"
+            },
+            {
+              "kind": "text",
+              "text": " reads the connector row first and returns `undefined` when the workspace holds"
+            },
+            {
+              "kind": "text",
+              "text": " no connected Gmail — in every mode — so callers fall to their next channel"
+            },
+            {
+              "kind": "text",
+              "text": " instead of riding a connection that does not exist. Related: a sender address"
+            },
+            {
+              "kind": "text",
+              "text": " invented from the workspace name (`support@<slug>.example`) is not a fallback,"
+            },
+            {
+              "kind": "text",
+              "text": " it is a refusal wearing a costume — Resend rejects the domain outright. When a"
+            },
+            {
+              "kind": "text",
+              "text": " fallback chain ends, end it: return \"nothing sent,\" write no marker, and let"
+            },
+            {
+              "kind": "text",
+              "text": " the next call try again."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A failure sentence is never allowed to quote the machine (woc_er7 · todo_73XtgkNm).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The reply-send alert led with whatever the provider adapter returned — the checker caught"
+            },
+            {
+              "kind": "text",
+              "text": " \"Gmail has no thread 0dffa1e2-…\" on screen. `notSentWords` now refuses any reason"
+            },
+            {
+              "kind": "text",
+              "text": " carrying an internal id and falls back to the designed sentence; and a record line that"
+            },
+            {
+              "kind": "text",
+              "text": " reports a count must know whether that count is zero: `flockUpdateLine` said \"Sent to"
+            },
+            {
+              "kind": "text",
+              "text": " all 0\" for a failed update because the same line template serves every tally. Copy that"
+            },
+            {
+              "kind": "text",
+              "text": " counts things needs its zero case worded separately — the honest failure words"
+            },
+            {
+              "kind": "text",
+              "text": " (`UPDATE_NOT_SENT_WORDS`) and the count words are not two tones of one message, they are"
+            },
+            {
+              "kind": "text",
+              "text": " two messages."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**A reference selector that assumes a different nesting is dead code, not a"
+            },
+            {
+              "kind": "text",
+              "text": " safety net.** The sweep’s missing list padding (D-4) traced to the reference’s"
+            },
+            {
+              "kind": "text",
+              "text": " `.pg-shell-main:has(.pg-inbox) > .pg-queue` rule never matching production’s"
+            },
+            {
+              "kind": "text",
+              "text": " `.pg-inbox > .pg-inbox-list > .pg-queue` nesting, with a local `padding: 0`"
+            },
+            {
+              "kind": "text",
+              "text": " override masking the miss. Port the rule to the real nesting (scope"
+            },
+            {
+              "kind": "text",
+              "text": " desktop/phone explicitly), then pin the nesting-to-rule contract in a static"
+            },
+            {
+              "kind": "text",
+              "text": " CSS test, so the next restructure cannot silently strand a reference rule."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A validated credential that is not stored is validation theater (todo_PPTzostF).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it"
+            },
+            {
+              "kind": "text",
+              "text": " away — the row’s `accessToken` stayed null, and the real-mode lookup the very next merge"
+            },
+            {
+              "kind": "text",
+              "text": " built read exactly that column, so the Stripe leg stayed a silent skip on every workspace"
+            },
+            {
+              "kind": "text",
+              "text": " that had connected Stripe (decision 0025’s revisit-when). The fix is one field on the"
+            },
+            {
+              "kind": "text",
+              "text": " connect flow’s existing upsert (`connect.ts`); the test walks paste → row →"
+            },
+            {
+              "kind": "text",
+              "text": " `createConnectorLookup` → facts with the key captured against every console sink and"
+            },
+            {
+              "kind": "text",
+              "text": " every response body, because a secret’s leak surface is the whole path, not its writer."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A composite popover body opts out of the popover’s own focus contract, so the call site must carry it (menus package · D-25 to D-27 · todo_SDCe7bcK).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The phone Menu sheet renders with `contentRole=\"none\"` — its own menu runs and person card cannot sit"
+            },
+            {
+              "kind": "text",
+              "text": " inside one `role=\"menu\"` — which also stands down MenuPopover’s focus-on-open effect. The sheet opened"
+            },
+            {
+              "kind": "text",
+              "text": " with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every"
+            },
+            {
+              "kind": "text",
+              "text": " other menu is a plain run. The fix belongs at the call site, and one frame late: the body’s mount effect"
+            },
+            {
+              "kind": "text",
+              "text": " runs before the popover’s opener record (child effects fire first), so a synchronous focus would make"
+            },
+            {
+              "kind": "text",
+              "text": " the popover record the sheet’s first item as \"where focus was\" and return focus, on Escape, to a node it"
+            },
+            {
+              "kind": "text",
+              "text": " then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the"
+            },
+            {
+              "kind": "text",
+              "text": " item still focused. When a library component’s convenience prop disables behavior the call site relies"
+            },
+            {
+              "kind": "text",
+              "text": " on, the call site owns that behavior — and re-checks it against the record, not the assumption."
+            }
+          ]
+        ]
+      },
+      {
+        "kind": "list",
+        "ordered": false,
+        "items": [
+          [
+            {
+              "kind": "text",
+              "text": "A base64url segment cannot carry a literal `|` (AL-10 · todo_Ub1s2Vnm).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " Appending a replay"
+            },
+            {
+              "kind": "text",
+              "text": " marker outside the encoded claim (`claim + ’|replay’`) failed the signed-state verifier’s"
+            },
+            {
+              "kind": "text",
+              "text": " alphabet check, so every replay-trip state died at verify time with nothing said. Encode the"
+            },
+            {
+              "kind": "text",
+              "text": " marker inside the base64url payload and strip it after decoding; legacy address-only states"
+            },
+            {
+              "kind": "text",
+              "text": " still decode unchanged."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**The page’s \"Connected\" and the sync’s workspace selection must read one predicate"
+            },
+            {
+              "kind": "text",
+              "text": " (item 4 · todo_Ub1s2Vnm).** Both read the connector table, but the sync selects connected"
+            },
+            {
+              "kind": "text",
+              "text": " Gmail rows WITH an access token while the card rendered any `state=’connected’` row — one"
+            },
+            {
+              "kind": "text",
+              "text": " tokenless-but-stamped row is the \"disconnected while working\" lie. `honestConnectorState`"
+            },
+            {
+              "kind": "text",
+              "text": " (`core/shared/connector-state.ts`) now drives the cards and both counts: deployed mode"
+            },
+            {
+              "kind": "text",
+              "text": " demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing —"
+            },
+            {
+              "kind": "text",
+              "text": " emulated CI rows and the demo reseed’s display row are legitimately tokenless."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**The OD10-10 contract test walks every "
+            },
+            {
+              "kind": "code",
+              "text": "'use server'"
+            },
+            {
+              "kind": "text",
+              "text": " export with the TS compiler API"
+            },
+            {
+              "kind": "text",
+              "text": " (OD10-10 · todo_Ub1s2Vnm).** A new form-action taking FormData must reference a Zod schema"
+            },
+            {
+              "kind": "text",
+              "text": " (`z.`/`.safeParse(`/`*Input.`) in its body or the whole suite fails. Reuse the edge’s"
+            },
+            {
+              "kind": "text",
+              "text": " existing schema — the address dialog parses with the same `SupportAddressInput` setup"
+            },
+            {
+              "kind": "text",
+              "text": " step 1 uses — rather than a hand-rolled predicate."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A control that renders but is not wired into the submit is a decoration (todo_Zk6pNNbX).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The New pigeonhole dialog drew the Autonomy segmented control and its save called"
+            },
+            {
+              "kind": "text",
+              "text": " `addPigeonhole` without the level, the server action accepted no autonomy field, and the"
+            },
+            {
+              "kind": "text",
+              "text": " domain hardcoded `autonomy: ’draft_only’` — three layers each assuming another carried"
+            },
+            {
+              "kind": "text",
+              "text": " the picker’s value, so every new hole landed at Draft only however it was picked. The"
+            },
+            {
+              "kind": "text",
+              "text": " edit path worked because its save passed `level` end to end; create now does the same"
+            },
+            {
+              "kind": "text",
+              "text": " (dialog → action → domain, the level validated against `AUTONOMY_LEVELS` at the edge)."
+            },
+            {
+              "kind": "text",
+              "text": " When a form control misbehaves, diff its submit payload against a sibling that works"
+            },
+            {
+              "kind": "text",
+              "text": " before theorizing about state."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A native `<dialog>`’s Escape never reaches React’s `onCancel` (todo_sQCeAbVK).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The dialog’s `cancel` event does not bubble, so React’s delegated prop silently"
+            },
+            {
+              "kind": "text",
+              "text": " never fires and the browser closes the element behind React’s back — the scrim"
+            },
+            {
+              "kind": "text",
+              "text": " stayed mounted, intercepting every click, and a deep-link param survived a"
+            },
+            {
+              "kind": "text",
+              "text": " reload. Listen for `cancel` on the element itself (`addEventListener`) and"
+            },
+            {
+              "kind": "text",
+              "text": " hand the gesture to the close owner; and check that a dialog call site"
+            },
+            {
+              "kind": "text",
+              "text": " actually passes its `onClose` — the pigeonhole dialog rendered the component"
+            },
+            {
+              "kind": "text",
+              "text": " without it, so even a correctly owned Escape had nothing to call."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A chat’s stored subject is its first message, so every duplication is a truncation mismatch (chat presentation package · D-11, D-15 to D-18, D-20 · todo_Y2m0y9AI).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " A chat has no subject line, so the stored subject is derived from the first message — and every place"
+            },
+            {
+              "kind": "text",
+              "text": " that derived it at a different width showed the same words twice or cut mid-thought. The durable fix"
+            },
+            {
+              "kind": "text",
+              "text": " is one derivation (`chatSubjectFromText`, first line to 120 chars) used at write time, with each"
+            },
+            {
+              "kind": "text",
+              "text": " display layer cutting its own view (the list clamps two lines, the H1 wraps) — never a second cut"
+            },
+            {
+              "kind": "text",
+              "text": " stored anywhere. The same shape drove the other finds: a synthetic visitor address reaching the"
+            },
+            {
+              "kind": "text",
+              "text": " panel through a mapper that did not filter it, and unknown facts rendered as placeholders because"
+            },
+            {
+              "kind": "text",
+              "text": " the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam"
+            },
+            {
+              "kind": "text",
+              "text": " decides plumbing vs. displayable once, and every consumer trusts that answer."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A server-render crash is a client React #441 (S-1 · todo_nmZYkAdE).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " The settings screen’s recurring"
+            },
+            {
+              "kind": "text",
+              "text": " minified #441 was never a client bug: the first-workspace create raced itself (two requests in the"
+            },
+            {
+              "kind": "text",
+              "text": " sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s"
+            },
+            {
+              "kind": "text",
+              "text": " Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the"
+            },
+            {
+              "kind": "text",
+              "text": " server message. The fix belongs at the create’s transaction boundary — catch the unique violation,"
+            },
+            {
+              "kind": "text",
+              "text": " re-read membership, resolve to the winner — and the regression test is a db test that commits a"
+            },
+            {
+              "kind": "text",
+              "text": " concurrent winner between the loser’s read and its insert. When a production-only minified error has"
+            },
+            {
+              "kind": "text",
+              "text": " no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing"
+            },
+            {
+              "kind": "text",
+              "text": " the client tree."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "**The public marketing site is the one place that does not use the design"
+            },
+            {
+              "kind": "text",
+              "text": " system (owner direction, PR #258 · todo_xPj7zDvr).** The sweep’s drift"
+            },
+            {
+              "kind": "text",
+              "text": " finding (S-2) read the site’s hand-rolled buttons, cards and chips as a"
+            },
+            {
+              "kind": "text",
+              "text": " refactor target, but the owner ruled the marketing pages may keep their own"
+            },
+            {
+              "kind": "text",
+              "text": " `pg-*` rules and layout CSS — the site’s fidelity bar is the prototype, not"
+            },
+            {
+              "kind": "text",
+              "text": " the component library. Sweep fixes there still ship, as site CSS (the"
+            },
+            {
+              "kind": "text",
+              "text": " hero’s full-width button stack below 480px) and shared markup (one 404"
+            },
+            {
+              "kind": "text",
+              "text": " screen both sessions draw). Check which fidelity bar governs a surface"
+            },
+            {
+              "kind": "text",
+              "text": " before refactoring it; and when a shared screen must render outside its"
+            },
+            {
+              "kind": "text",
+              "text": " layout (the 404 in the app shell), the component imports its own"
+            },
+            {
+              "kind": "text",
+              "text": " stylesheets — layout CSS cannot reach a route Next renders without the"
+            },
+            {
+              "kind": "text",
+              "text": " group layout."
+            }
+          ]
         ]
       }
     ]

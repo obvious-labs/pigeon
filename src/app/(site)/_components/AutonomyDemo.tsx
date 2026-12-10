@@ -39,7 +39,7 @@ export function AutonomyDemo() {
   return (
     <div className="site-autonomy-card">
       <div className="site-autonomy-head">
-        <span className="site-autonomy-title">Ami&apos;s autonomy</span>
+        <span className="site-autonomy-title">Ami&rsquo;s autonomy</span>
         <span className="site-autonomy-where">Settings / Agent</span>
       </div>
       {AUTONOMY_ROWS.map((row) => {

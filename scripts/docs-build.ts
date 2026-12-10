@@ -67,11 +67,22 @@ function slugify(text: string): string {
 
 /** Inline markdown to plain text (code spans, links, emphasis flattened). */
 function inlineText(text: string): string {
-  return text
-    .replace(/\[([^\]]*)\]\(([^)]+)\)/g, '$1')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/`/g, '');
+  return typographic(
+    text
+      .replace(/\[([^\]]*)\]\(([^)]+)\)/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/`/g, ''),
+  );
+}
+
+/**
+ * Prose apostrophes render curly (Q-10): every straight U+0027 in doc prose
+ * becomes U+2019. Applied to text spans, link labels, headings and summaries
+ * only — code spans and code blocks stay verbatim, byte for byte.
+ */
+function typographic(text: string): string {
+  return text.replace(/'/g, '’');
 }
 
 /**
@@ -105,7 +116,7 @@ function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > last) {
-      spans.push({ kind: 'text', text: text.slice(last, match.index) });
+      spans.push({ kind: 'text', text: typographic(text.slice(last, match.index)) });
     }
     if (match[2] !== undefined) {
       const href = resolveRelativeLink(match[2]!, fileDir);
@@ -113,13 +124,13 @@ function parseInlineSpans(text: string, fileDir: string): InlineSpan[] {
     } else if (match[3] !== undefined) {
       spans.push({ kind: 'code', text: match[3]! });
     } else if (match[4] !== undefined) {
-      spans.push({ kind: 'text', text: match[4]!, bold: true });
+      spans.push({ kind: 'text', text: typographic(match[4]!), bold: true });
     } else if (match[5] !== undefined) {
-      spans.push({ kind: 'text', text: match[5]!, italic: true });
+      spans.push({ kind: 'text', text: typographic(match[5]!), italic: true });
     }
     last = match.index + match[0].length;
   }
-  if (last < text.length) spans.push({ kind: 'text', text: text.slice(last) });
+  if (last < text.length) spans.push({ kind: 'text', text: typographic(text.slice(last)) });
   return spans;
 }
 
@@ -192,7 +203,10 @@ function parseBlocks(markdown: string, fileDir: string): ParsedBlock[] {
         } else {
           // Soft-wrapped continuation: append as text, keeping the spans
           // (and their links) already parsed for this item.
-          items[items.length - 1]!.push({ kind: 'text', text: ` ${lines[i]!.trim()}` });
+          items[items.length - 1]!.push({
+            kind: 'text',
+            text: typographic(` ${lines[i]!.trim()}`),
+          });
         }
         i += 1;
       }
