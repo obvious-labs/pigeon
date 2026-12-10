@@ -1,6 +1,8 @@
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 
 import { hasSessionHeaders } from '@/auth/session';
+import { getEnv, selfHostedLanding } from '@/env';
 import { buttonClass } from '@design/components/Button';
 import { chipClass } from '@design/components/Chip';
 import { PigeonMark } from '@design/components/Brand';
@@ -146,6 +148,14 @@ function Tile({
 }
 
 export default async function HomePage() {
+  // The self-hosted landing gate (DB-5, D-06): a fork serves production
+  // without SITE_WIDGET_KEY, and its / is the sign-in, not the hosted
+  // marketing page. Hosted sets the key, so this never fires there — and
+  // the same getEnv() read keeps the layout's widget line consistent with
+  // the redirect: one lever, two behaviors.
+  if (selfHostedLanding(getEnv())) {
+    redirect('/sign-in');
+  }
   const signedIn = hasSessionHeaders(await headers());
   const startHref = '/sign-in?intent=start';
   const openPigeon = signedIn;

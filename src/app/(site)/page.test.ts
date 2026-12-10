@@ -5,7 +5,7 @@
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { setRepoIsPublicForTests } from '@/env';
+import { setRepoIsPublicForTests, setSelfHostedLandingForTests } from '@/env';
 
 // connection() throws outside a request scope; the home page only reads
 // the session cookie's presence, and the session module drags in
@@ -15,6 +15,16 @@ vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/auth/session', () => ({ hasSessionHeaders: async () => false }));
 vi.mock('@/db', () => ({ getDb: vi.fn() }));
+
+// The landing gate's redirect: recorded, not thrown, so the hosted render
+// path keeps exercising the real component tree.
+let redirectTarget: string | undefined;
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => {
+    redirectTarget = url;
+    throw new Error(`redirect to ${url}`);
+  },
+}));
 
 async function renderHomePage(): Promise<string> {
   const { default: HomePage } = await import('./page');
@@ -180,5 +190,27 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     // quietly reintroduce a straight apostrophe.
     const text = html.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;|&#\d+;/g, ' ');
     expect(text.match(/[A-Za-z]'[A-Za-z]/) ?? []).toEqual([]);
+  });
+});
+
+describe('the self-hosted landing gate (DB-5, D-06)', () => {
+  it('redirects / to /sign-in when the deployment is a fork', async () => {
+    setSelfHostedLandingForTests(true);
+    try {
+      await expect(renderHomePage()).rejects.toThrow();
+      expect(redirectTarget).toBe('/sign-in');
+    } finally {
+      setSelfHostedLandingForTests(undefined);
+    }
+  });
+
+  it('renders the marketing page when the widget key is set (hosted, unchanged)', async () => {
+    setSelfHostedLandingForTests(false);
+    try {
+      const html = await renderHomePage();
+      expect(html).toContain('The open-source shared inbox for software teams');
+    } finally {
+      setSelfHostedLandingForTests(undefined);
+    }
   });
 });

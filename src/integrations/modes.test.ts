@@ -141,9 +141,15 @@ describe('adapter factories', () => {
     void adapter;
   });
 
-  it('refuses a real Ami model without the gateway key and model id', () => {
-    expect(() => createAmiModel('development')).toThrow(/AI_GATEWAY_API_KEY/);
-    expect(() => createAmiModel('production')).toThrow(/AI_GATEWAY_API_KEY/);
+  it('builds a real Ami model with no credentials at all: the OIDC fallback and default model cover both (DB-6, D-07)', () => {
+    // The work order's revision: the adapter is a hand-rolled fetch, so a
+    // fork deploys without AI_GATEWAY_API_KEY and rides Vercel OIDC; the
+    // model id defaults (AI_GATEWAY_MODEL stays the only AI setting).
+    expect(() => createAmiModel('development')).not.toThrow();
+    expect(() => createAmiModel('production')).not.toThrow();
+    expect(() =>
+      createAmiModel('production', undefined, { apiKey: 'key', model: undefined }),
+    ).not.toThrow();
   });
 
   it('drives the real Ami model from the gateway configuration', () => {

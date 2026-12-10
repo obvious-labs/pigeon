@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   EMAIL_FROM_DEFAULT,
   EnvError,
   deriveAppUrl,
+  isSelfHostedLanding,
   parseEmailFrom,
   parseEnv,
   parseTrustedOrigins,
   providerOmissionWarnings,
+  repoIsPublic,
+  setRepoIsPublicForTests,
 } from './env';
 
 describe('parseEnv', () => {
@@ -333,5 +336,53 @@ describe('deriveAppUrl (DB-4)', () => {
   it('ci and the sandbox stay on localhost', () => {
     expect(deriveAppUrl({}, 'ci')).toBe('http://localhost:3000');
     expect(deriveAppUrl({}, 'sandbox')).toBe('http://localhost:3000');
+  });
+});
+
+describe('isSelfHostedLanding (the SITE_WIDGET_KEY lever, DB-5 / D-06)', () => {
+  const hosted = {
+    BETTER_AUTH_SECRET: 's3cret',
+    RESEND_API_KEY: 're_abc123',
+    GOOGLE_OAUTH_CLIENT_ID: 'id',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
+  };
+
+  it('is true for a production deploy with no widget key (a fork)', () => {
+    expect(
+      isSelfHostedLanding(
+        parseEnv({ VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon', ...hosted }),
+      ),
+    ).toBe(true);
+  });
+
+  it('is false when the widget key is set (hosted) or outside production (fork dev/preview)', () => {
+    const raw = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://db/pigeon', ...hosted };
+    expect(isSelfHostedLanding(parseEnv({ ...raw, SITE_WIDGET_KEY: 'k' }))).toBe(false);
+    expect(
+      isSelfHostedLanding(
+        parseEnv({
+          VERCEL_ENV: 'preview',
+          VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app',
+          ...hosted,
+        }),
+      ),
+    ).toBe(false);
+    expect(isSelfHostedLanding(parseEnv({}))).toBe(false);
+  });
+});
+
+describe('repoIsPublic (the NEXT_PUBLIC_REPO_IS_PUBLIC gate, DB-7 / D-08)', () => {
+  afterEach(() => setRepoIsPublicForTests(undefined));
+
+  it('is off when the flag is unset: the render gate starts closed', () => {
+    setRepoIsPublicForTests(undefined);
+    expect(repoIsPublic()).toBe(false);
+  });
+
+  it('is on when the flag is set, and flips through the one hook every repo-link consumer reads', () => {
+    setRepoIsPublicForTests(undefined);
+    expect(repoIsPublic()).toBe(false);
+    setRepoIsPublicForTests('1');
+    expect(repoIsPublic()).toBe(true);
   });
 });
