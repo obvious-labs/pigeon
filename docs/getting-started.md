@@ -148,12 +148,9 @@ process-wide faults, such as the model being down
 deployment.
 
 **Try the chat widget.** `public/widget-test.html` embeds the widget the way a
-customer's site would.
-
-<!-- TODO(open-source): the seeded allow-list (CHAT_WIDGET_SITES in
-src/db/seed/data.ts) doesn't include http://localhost:3000, so the widget test
-page refuses locally. Add localhost to the seed for sandbox runs, then update
-this paragraph. -->
+customer's site would. The seeded allow-list (`CHAT_WIDGET_SITES` in
+`src/db/seed/data.ts`) includes `http://localhost:3000`, so the page works
+against a local dev server out of the box.
 
 ## Everyday commands
 
