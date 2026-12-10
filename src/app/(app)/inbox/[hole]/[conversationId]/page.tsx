@@ -10,13 +10,16 @@ import {
   snoozedNotice,
   sortAttributionChip,
 } from '@/core/conversations/copy';
-import { replyAddresseeOf } from '@/core/conversations/format';
+import { formatSnoozedUntil, replyAddresseeOf } from '@/core/conversations/format';
 import { getConversationDetail } from '@/core/conversations/detail';
 import { listMembersWithUsers } from '@/core/team/data';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { FILTERS, parseFilter } from '@/core/conversations/filters';
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { firstNameOf } from '@/core/shared/names';
+import { isSyntheticVisitorEmail } from '@/core/shared/visitor-identity';
+import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
+import { headers } from 'next/headers';
 import { amiLiveConnectorsForOrganization } from '@/core/ami/connectors';
 import { flushDueDraftForConversationWithinBudget } from '@/core/ami/send';
 import type { AnswerAreaProps } from '@/features/inbox/AnswerArea';
@@ -117,12 +120,21 @@ export default async function ConversationPage({ params, searchParams }: Convers
   const filterUrlKey = FILTERS.find((choice) => choice.key === filter)!.urlKey;
   const filterQuery = filter === 'all' ? '' : `?filter=${filterUrlKey}`;
   const listHref = `/inbox/${holeParam}${filterQuery}`;
-  const queueRows = rows.slice(0, QUEUE_LIMIT).map((row) =>
-    toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now, {
-      listKey: holeParam,
-      filter: filterUrlKey,
-    }),
-  );
+  // The words render in the viewer's zone (the request's region, per
+  // Vercel's header) so "Later today" means the reader's today; off
+  // Vercel the demo workspace's UTC stands, as the fake clock expects.
+  const timeZone = viewerTimeZoneFromHeader((await headers()).get('x-vercel-ip-timezone'));
+  const queueRows = rows
+    .slice(0, QUEUE_LIMIT)
+    .map((row) =>
+      toQueueRowView(
+        row,
+        holesById.get(row.pigeonholeId) ?? holeView,
+        now,
+        { listKey: holeParam, filter: filterUrlKey },
+        timeZone,
+      ),
+    );
 
   // The notices under the thread and the header chips, worded at request
   // time so the snooze stays honest whenever the page renders.
@@ -131,7 +143,7 @@ export default async function ConversationPage({ params, searchParams }: Convers
       ? detail.snoozedUntil
       : null;
 
-  const snoozeChoices = snoozeOptions(now).map((choice) => ({
+  const snoozeChoices = snoozeOptions(now, timeZone).map((choice) => ({
     key: choice.key,
     label: choice.label,
   }));
@@ -199,20 +211,40 @@ export default async function ConversationPage({ params, searchParams }: Convers
           detail.lastPersonMove?.movedByName ?? null,
         ),
         assigneeName: assigneeChipOf(detail.assignedTo?.name ?? null),
+        // A snoozed header says so beside the subject (CK-5) — the notice
+        // alone sat at the bottom, where the state was easy to miss.
+        snoozedChip: snoozedUntil
+          ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now, timeZone)}`
+          : null,
         promisedChip: promisedReplyChip(detail.holdingReplySentAt, humanReply !== null),
         sentByChip: humanReply ? AMI_COPY.sentByChip(humanReply.who) : null,
         messages: toThreadMessageViews(detail),
         logLines,
         handoffNote: toHandoffNoteView(detail),
         isDone: detail.status === 'done',
+        // A synthesized "Chat visitor …" row is not a name to quote back;
+        // the notices read the product's word for an unnamed visitor (CK-5).
         snoozedNotice: snoozedUntil
-          ? snoozedNotice(snoozedUntil, now, detail.pigeonhole.name, detail.customer.name)
+          ? snoozedNotice(
+              snoozedUntil,
+              now,
+              detail.pigeonhole.name,
+              isSyntheticVisitorEmail(detail.customer.email) ? null : detail.customer.name,
+              timeZone,
+            )
           : null,
-        doneNotice: detail.status === 'done' ? doneNotice(detail.customer.name) : null,
+        doneNotice:
+          detail.status === 'done'
+            ? doneNotice(
+                isSyntheticVisitorEmail(detail.customer.email) ? null : detail.customer.name,
+              )
+            : null,
         answer,
       }}
       tools={{
         conversationId: detail.id,
+        isSnoozed: snoozedUntil !== null,
+        isAssigned: detail.assignedTo !== null,
         snoozeChoices,
         moveTargets,
         assignTargets: members.map((member) => ({ id: member.userId, name: member.name })),

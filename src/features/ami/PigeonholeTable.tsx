@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
@@ -43,6 +44,17 @@ export function PigeonholeTable({
   const [dialog, setDialog] = useState<'new' | PigeonholeRowView | null>(openNew ? 'new' : null);
   // CK-9: the save confirmation outlives the dialog that drew it.
   const { saved, onSaved } = useSavedPigeonholeToast();
+
+  // Closing a dialog also drops the ?new=1 deep link from the address
+  // (CK-7): a reload after Cancel would otherwise reopen the dialog. The
+  // replace keeps the back button's history intact.
+  const router = useRouter();
+  const close = () => {
+    setDialog(null);
+    if (openNew) {
+      router.replace('/pigeonhole-settings', { scroll: false });
+    }
+  };
 
   return (
     <>
@@ -102,7 +114,7 @@ export function PigeonholeTable({
           goesToOptions={goesToOptions}
           addPigeonhole={addPigeonhole}
           editPigeonhole={editPigeonhole}
-          onClose={() => setDialog(null)}
+          onClose={close}
           onSaved={onSaved}
         />
       ) : null}

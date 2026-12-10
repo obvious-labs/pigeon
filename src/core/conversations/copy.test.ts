@@ -71,6 +71,22 @@ describe('the snoozed notice (#inbox-snoozed)', () => {
     expect(notice.title).toBe('Snoozed until tomorrow, 9:00 AM');
     expect(notice.words).toBe('It comes back to Billing then, or sooner if Malin writes again.');
   });
+
+  // CK-5: the notice must never quote the synthesized "Chat visitor …" row
+  // name — the product's word for an unnamed visitor stands in.
+  it("reads the product's word for a visitor with no real name", () => {
+    const notice = snoozedNotice(new Date('2026-12-09T09:00:00Z'), NOW, 'How-to', null);
+    expect(notice.words).toBe(
+      'It comes back to How-to then, or sooner if the visitor writes again.',
+    );
+  });
+
+  it('words the title in the viewer zone, not the server zone', () => {
+    const now = new Date('2026-12-08T22:23:00Z'); // 5:23 PM EST
+    const until = new Date('2026-12-09T01:23:00Z'); // 8:23 PM EST
+    const notice = snoozedNotice(until, now, 'Billing', 'Malin Ostrander', 'America/New_York');
+    expect(notice.title).toBe('Snoozed until today, 8:23 PM');
+  });
 });
 
 describe('the done notice (#inbox-done-reopen)', () => {
@@ -78,6 +94,13 @@ describe('the done notice (#inbox-done-reopen)', () => {
     expect(doneNotice('Agnes Bellweather')).toEqual({
       title: 'Marked done',
       words: 'It opens again in the inbox if Agnes Bellweather writes back.',
+    });
+  });
+
+  it("uses the visitor's word when no real name exists (CK-5)", () => {
+    expect(doneNotice(null)).toEqual({
+      title: 'Marked done',
+      words: 'It opens again in the inbox if the visitor writes back.',
     });
   });
 });

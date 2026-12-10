@@ -14,6 +14,7 @@ import {
   recordActivity,
   reopenConversation,
   snoozeConversation,
+  unsnoozeConversation,
   setDraftAside,
   editDraft,
   retryDraftForSend,
@@ -174,6 +175,18 @@ describe('inbox data access (seeded PGlite)', () => {
       expect(await countQueue(db, orgId, holeId)).toBe(0);
       const log = await listActivity(db, orgId, row.id);
       expect(log.some((e) => e.action === 'snoozed')).toBe(true);
+
+      // CK-5: Unsnooze pulls the conversation back at once — the snooze
+      // clears, the row returns to the queue, and the act is logged.
+      const unsnoozed = await unsnoozeConversation(db, {
+        organizationId: orgId,
+        conversationId: row.id,
+        unsnoozedById: userId,
+      });
+      expect(unsnoozed?.snoozedUntil).toBeNull();
+      expect(await countQueue(db, orgId, holeId)).toBe(1);
+      const logAfter = await listActivity(db, orgId, row.id);
+      expect(logAfter.some((e) => e.action === 'unsnoozed')).toBe(true);
     });
 
     it('a holding-line conversation still shows under Needs you (A-13, W-14)', async () => {

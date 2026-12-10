@@ -5,7 +5,7 @@
  * a time. All calendar work is explicit UTC: the demo workspace's times
  * are UTC and determinism beats a viewer's zone for v1's fake clock.
  */
-import { shiftUtcDays, utcDateKey } from '@/core/shared/dates';
+import { shiftUtcDays, utcDateKey, zonedDateKey, zonedParts, zonedTime } from '@/core/shared/dates';
 import { DAY_MS } from '@/core/shared/time';
 import { firstNameOf } from '@/core/shared/names';
 import { isRawSlackUserId } from './slack-intake';
@@ -18,7 +18,6 @@ function formatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
 const clock = formatter({ hour: 'numeric', minute: '2-digit', hour12: true });
 const monthDay = formatter({ month: 'short', day: 'numeric' });
 const monthDayYear = formatter({ month: 'short', day: 'numeric', year: 'numeric' });
-const weekday = formatter({ weekday: 'long' });
 const monthYear = formatter({ month: 'short', year: 'numeric' });
 
 /** A row's time (W-15): a clock time today, "Yesterday", else a date. */
@@ -53,15 +52,35 @@ export function formatMonthDay(at: Date): string {
 
 /**
  * A snooze's end in words (W-17): "today, 5:00 PM", "tomorrow, 9:00 AM",
- * the weekday inside a week ("Monday, 9:00 AM"), else the date.
+ * the weekday inside a week ("Monday, 9:00 AM"), else the date. The words
+ * answer to `timeZone`'s calendar (the workspace's local zone) — a 5:23 PM
+ * Eastern snooze that lands at 1:23 AM UTC is "today, 8:23 PM", never
+ * "tomorrow". The default 'UTC' keeps the demo's fake clock deterministic.
  */
-export function formatSnoozedUntil(until: Date, now: Date): string {
+export function formatSnoozedUntil(until: Date, now: Date, timeZone = 'UTC'): string {
+  const clock = new Intl.DateTimeFormat(TIME, {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone,
+  });
+  const weekday = new Intl.DateTimeFormat(TIME, { weekday: 'long', timeZone });
+  const monthDayYear = new Intl.DateTimeFormat(TIME, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone,
+  });
   const time = clock.format(until);
-  const key = utcDateKey(until);
-  if (key === utcDateKey(now)) {
+  const key = zonedDateKey(until, timeZone);
+  if (key === zonedDateKey(now, timeZone)) {
     return `today, ${time}`;
   }
-  if (key === utcDateKey(shiftUtcDays(now, 1))) {
+  // Tomorrow's key comes from the zone's own calendar (noon, off the DST
+  // edge), not now + 24h, which a spring-forward hour can misdate.
+  const nowParts = zonedParts(now, timeZone);
+  const tomorrow = zonedTime({ ...nowParts, day: nowParts.day + 1, hour: 12, minute: 0 }, timeZone);
+  if (key === zonedDateKey(tomorrow, timeZone)) {
     return `tomorrow, ${time}`;
   }
   if (until.getTime() - now.getTime() < 7 * DAY_MS) {

@@ -367,6 +367,37 @@ export async function snoozeConversation(
   });
 }
 
+/** Unsnooze (W-17): the conversation returns to its queue at once. */
+export async function unsnoozeConversation(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; unsnoozedById: string },
+): Promise<typeof conversation.$inferSelect | undefined> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ snoozedUntil: null })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const unsnoozed = rows[0];
+    if (!unsnoozed) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: unsnoozed.id,
+      action: 'unsnoozed',
+      actorType: 'user',
+      actorUserId: input.unsnoozedById,
+    });
+    return unsnoozed;
+  });
+}
+
 /** Mark done (W-17); the Done filter can reopen it. */
 export async function markConversationDone(
   db: AnyDb,
@@ -478,6 +509,41 @@ export async function assignConversation(
       actorUserId: input.assignedById,
     });
     return assigned;
+  });
+}
+
+/**
+ * Unassign (CK-6): a mistaken assignment is not permanent — clearing the
+ * assignee returns the conversation to Nobody, and the act is logged like
+ * every other person action (W-42).
+ */
+export async function unassignConversation(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; unassignedById: string },
+): Promise<typeof conversation.$inferSelect | undefined> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(conversation)
+      .set({ assignedToId: null })
+      .where(
+        and(
+          eq(conversation.organizationId, input.organizationId),
+          eq(conversation.id, input.conversationId),
+        ),
+      )
+      .returning();
+    const unassigned = rows[0];
+    if (!unassigned) {
+      return undefined;
+    }
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: unassigned.id,
+      action: 'unassigned',
+      actorType: 'user',
+      actorUserId: input.unassignedById,
+    });
+    return unassigned;
   });
 }
 
