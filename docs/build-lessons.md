@@ -4,6 +4,12 @@ The full build notes and the design-system extraction pipeline are preserved at
 git tag `archive/design-extraction` (the commit just before the repo cleanup).
 What follows are the lessons that keep applying to this repo.
 
+- **A dark surface must name its text color in the same rule** (todo_6pOK42Sz). `menu.css` painted the
+  aria-current menu row `--raised` dark and left the text inheriting `--ink` — 1.34:1, axe serious on the
+  phone Pages sheet at 390px. The prototype's ground-on-raised pairing existed only inside `.pg-phone-sheet`
+  (the design-system Sheet's class), a class the app's Pages sheet never renders, so the fix belongs on the
+  source rule, and a contrast test now pins the token pair. When a rule sets a background, pair the
+  foreground in that rule — not in a narrower scope that only some renderers inherit.
 - **Prototype media queries are load-bearing when porting.** A collapse that only
   applies at `min-width: 800px` must be ported with its media query, not
   unconditionally — flattening it once defeated the shared 44px touch target at
