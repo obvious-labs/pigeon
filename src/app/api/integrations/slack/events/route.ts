@@ -6,11 +6,13 @@
  * without a signing secret; every deployed environment refuses one), call
  * one core function, shape the response.
  */
+import { after } from 'next/server';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 import { intakeSlackEvent } from '@/core/conversations/slack-intake';
 import { verifySlackRequest } from '@/core/intake/slack';
 import { autoJoinFlock, clusterHunches } from '@/core/flocks/service';
+import { runIntakeKicks } from '@/core/jobs/kicks';
 
 export async function POST(request: Request): Promise<Response> {
   const body = await request.text();
@@ -42,6 +44,11 @@ export async function POST(request: Request): Promise<Response> {
   // a third different customer with the same problem raises the hunch.
   // A failed or skipped step never fails the intake itself.
   if (outcome.action === 'received') {
+    // The intake kick (DB-3): this request is the pipeline's beat on
+    // Vercel Hobby — the send sweeps and the flock landing check ride
+    // it through after(), never blocking the response. A failed kick
+    // logs its own error; the daily catch-up cron covers the rest.
+    after(() => runIntakeKicks(getDb()));
     const event = (payload as { event?: { text?: string } }).event;
     if (event?.text) {
       try {

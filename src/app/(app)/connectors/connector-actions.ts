@@ -10,6 +10,10 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { after } from 'next/server';
+import { syncGmailWorkspace } from '@/core/gmail-sync/service';
+import { runSendKick } from '@/core/jobs/kicks';
+import { SYNC_NOW_ERROR } from '@/core/connectors/copy';
 import {
   actionFail,
   actionFailLogged,
@@ -291,4 +295,28 @@ export async function revokeConnectorAction(
   await markConnectorNeedsAttention(db, { organizationId, kind: parsedKind.data });
   revalidatePath('/connectors');
   return actionOk({});
+}
+
+/**
+ * Sync now (DB-3, OD-11 decision D-04): pull the connected Gmail support
+ * address's new mail on demand. On Vercel Hobby the poll runs once a
+ * day, so this is the freshness lever a person holds — the card's copy
+ * says mail imports on demand and once a day. The send sweep rides the
+ * same request through the kick: a person actively asking for mail is
+ * also the moment a due reply should go out.
+ */
+export async function syncGmailNowAction(): Promise<ActionResult<{ stored: number }>> {
+  const { db, organizationId } = await requireWorkspaceContext();
+  try {
+    const result = await syncGmailWorkspace(db, organizationId);
+    after(() => runSendKick(db));
+    revalidatePath('/connectors');
+    return actionOk({ stored: result.stored });
+  } catch (error) {
+    // The failure is the person's to retry, so it is logged here and
+    // answered with the card's plain words — never swallowed, never a
+    // raw error in the toast.
+    console.error('sync now: the Gmail sync failed.', error);
+    return actionFail(SYNC_NOW_ERROR);
+  }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMAIL_FROM_DEFAULT,
   EnvError,
+  deriveAppUrl,
   parseEmailFrom,
   parseEnv,
   parseTrustedOrigins,
@@ -217,5 +218,66 @@ describe('parseTrustedOrigins (BETTER_AUTH_TRUSTED_ORIGINS)', () => {
     expect(() => parseTrustedOrigins('trypigeon.app')).toThrow(/not a URL/);
     expect(() => parseTrustedOrigins('https://trypigeon.app/sign-in')).toThrow(/bare origin/);
     expect(() => parseTrustedOrigins('javascript:alert(1)')).toThrow(/bare origin/);
+  });
+});
+
+describe('deriveAppUrl (DB-4)', () => {
+  it('an explicit APP_URL wins, so a self-hosted fork pins its own domain', () => {
+    expect(
+      deriveAppUrl(
+        {
+          APP_URL: 'https://inbox.acme.dev',
+          VERCEL_PROJECT_PRODUCTION_URL: 'pigeon fork.example',
+          VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app',
+          VERCEL_URL: 'pigeon-abc.vercel.app',
+        },
+        'production',
+      ),
+    ).toBe('https://inbox.acme.dev');
+  });
+
+  it('production prefers VERCEL_PROJECT_PRODUCTION_URL before the branch and deployment URLs', () => {
+    expect(
+      deriveAppUrl(
+        {
+          VERCEL_PROJECT_PRODUCTION_URL: 'trypigeon.app',
+          VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app',
+          VERCEL_URL: 'pigeon-abc.vercel.app',
+        },
+        'production',
+      ),
+    ).toBe('https://trypigeon.app');
+    expect(
+      deriveAppUrl(
+        { VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app', VERCEL_URL: 'pigeon-abc.vercel.app' },
+        'production',
+      ),
+    ).toBe('https://pigeon-git-main.vercel.app');
+    expect(deriveAppUrl({ VERCEL_URL: 'pigeon-abc.vercel.app' }, 'production')).toBe(
+      'https://pigeon-abc.vercel.app',
+    );
+  });
+
+  it('a preview or branch deployment keeps its own URL, never the production domain', () => {
+    expect(
+      deriveAppUrl(
+        {
+          VERCEL_PROJECT_PRODUCTION_URL: 'trypigeon.app',
+          VERCEL_BRANCH_URL: 'pigeon-git-main.vercel.app',
+        },
+        'preview',
+      ),
+    ).toBe('https://pigeon-git-main.vercel.app');
+    expect(
+      deriveAppUrl(
+        { VERCEL_PROJECT_PRODUCTION_URL: 'trypigeon.app', VERCEL_URL: 'pigeon-abc.vercel.app' },
+        'preview',
+      ),
+    ).toBe('https://pigeon-abc.vercel.app');
+  });
+
+  it('ci and the sandbox stay on localhost', () => {
+    expect(deriveAppUrl({}, 'ci')).toBe('http://localhost:3000');
+    expect(deriveAppUrl({}, 'sandbox')).toBe('http://localhost:3000');
   });
 });

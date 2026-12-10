@@ -14,6 +14,7 @@
  * components carry no `router.refresh()` of their own.
  */
 import { refresh } from 'next/cache';
+import { after } from 'next/server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -26,6 +27,7 @@ import {
   takeOverDraft,
   undoDraftWithinWindow,
 } from '@/core/ami/send';
+import { runSendKick } from '@/core/jobs/kicks';
 import { answerConversation, askAmiOutcome } from '@/core/ami/answer';
 import { amiModelForWorkspace } from '@/core/ami/connectors';
 import {
@@ -256,6 +258,10 @@ export async function approveDraftAction(input: {
     approvedById: userId,
     refundApproved: parsed.data.refundApproved,
   });
+  // The send kick (DB-3): the approval is the pipeline's beat on Vercel
+  // Hobby — due sends flush now and again when this one's undo window
+  // closes, instead of waiting for a clock Hobby does not allow.
+  after(() => runSendKick(db));
   refresh();
   return actionOk(outcome === 'pending' ? 'ok' : outcome);
 }

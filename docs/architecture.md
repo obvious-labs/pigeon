@@ -84,7 +84,10 @@ The rules that matter most:
    Approve, edit, take over, or hand off. Screens stay current by polling a
    revision number (`/api/inbox/revision`).
 4. **Send, with an undo window.** An approved draft waits out its undo window,
-   then the `ami-dispatch` cron sends it through the channel it came from.
+   then a send sweep dispatches it through the channel it came from. On
+   Vercel Hobby the sweep rides the requests that already exist — intake,
+   an approval, the composer send (the kicks, `src/core/jobs/kicks.ts`) —
+   and the daily `ami-catch-up` cron is the safety net (decision 0027).
 5. **Flocks.** `src/core/flocks/` fingerprints problems across customers, raises
    hunches, and, when a linked pull request merges, `flock-landings` sends Return flight.
 
@@ -111,14 +114,17 @@ Scheduled work is plain HTTP routes under `src/app/api/cron/`, declared in
 `scripts/vercel/config.ts` and rendered to `vercel.json` by `pnpm vercel:sync`.
 Each route passes through `cronGuard` (a constant-time bearer check that
 returns 503 when `CRON_SECRET` is unset) and calls one core function. Every job
-is idempotent, because delivery is at-least-once.
+is idempotent, because delivery is at-least-once. Every schedule is daily or
+slower — the Vercel Hobby ceiling (decision 0027) — and the freshness-sensitive
+work rides the intake and approval requests through the kicks
+(`src/core/jobs/kicks.ts`) instead of the clock.
 
 | Job                       | Schedule     | Does                                                  |
 | ------------------------- | ------------ | ----------------------------------------------------- |
-| `ami-dispatch`            | every minute | Sends approved drafts whose undo window has closed    |
-| `ami-catch-up`            | every minute | Re-runs Ami over messages left unsorted by a failure  |
-| `gmail-sync`              | every minute | Pulls new mail from connected Gmail accounts          |
-| `flock-landings`          | every 5 min  | Lands flocks whose linked PR merged; sends Return flight |
+| `ami-dispatch`            | on demand    | Sends approved drafts whose undo window has closed (no schedule; checkers trigger it) |
+| `ami-catch-up`            | daily        | Re-runs Ami over messages left unsorted by a failure, and dispatches sends a quiet day left pending |
+| `gmail-sync`              | daily        | Pulls new mail from connected Gmail accounts (plus Sync now, on demand) |
+| `flock-landings`          | daily        | Lands flocks whose linked PR merged; sends Return flight |
 | `billing-trial-reminders` | daily        | Emails workspaces three days before the trial ends    |
 | `billing-retry-expiry`    | daily        | Closes 14-day payment-retry windows                   |
 | `billing-monthly-reset`   | monthly      | Resets the monthly conversation count                 |

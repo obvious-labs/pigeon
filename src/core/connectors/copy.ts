@@ -59,6 +59,20 @@ export const CARD_DESCRIPTION: Record<ConnectorKind, string> = {
   github: 'When the fix merges and deploys, Return flight tells everyone who asked.',
 };
 
+/**
+ * The Gmail card's Sync now controls (DB-3, OD-11 decision D-04): on
+ * Vercel Hobby the poll runs once a day, so the person holds the
+ * freshness lever. The hint states the trade-off plainly — mail
+ * imports on demand and once a day, nothing newer waits in line.
+ */
+export const SYNC_NOW_LABEL = 'Sync now';
+export const SYNC_NOW_HINT =
+  'Mail arrives when you press Sync now, and Pigeon checks once a day on its own.';
+export const SYNC_NOW_ERROR = "The sync didn't run just now. Try again in a minute.";
+export function syncNowDoneWords(stored: number): string {
+  return stored === 0 ? 'No new mail just now.' : `Imported ${stored} just now.`;
+}
+
 /** W-59: a revoked or expired connector. The prototype draws Stripe's. */
 export function needsAttentionLine(kind: ConnectorKind): string {
   const where = kind === 'chat_widget' ? 'the widget' : CONNECTOR_NAMES[kind];
