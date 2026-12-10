@@ -51,12 +51,20 @@ export const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24;
  */
 const PRODUCTION_ORIGINS = ['https://trypigeon.app'] as const;
 
-/** Deployed environments trust the canonical origins; local ones need nothing. */
-export function trustedOriginsFor(env: Pick<Env, 'appEnv' | 'appUrl'>): string[] {
-  if (env.appEnv === 'production') {
-    return [env.appUrl, ...PRODUCTION_ORIGINS];
-  }
-  return [env.appUrl];
+/**
+ * The one trusted-origin list (decision 0021): the deploy's derived appUrl,
+ * the canonical production origin in production, and — in every environment
+ * — the BETTER_AUTH_TRUSTED_ORIGINS env override (parsed in src/env.ts) for
+ * hosts a deployment serves but code cannot name. Hosts the app no longer
+ * serves belong on neither half: mail.trypigeon.app was removed as a Vercel
+ * domain (Dec 10), so it is deliberately not trusted here, and its requests
+ * fail closed with Better Auth's INVALID_ORIGIN.
+ */
+export function trustedOriginsFor(
+  env: Pick<Env, 'appEnv' | 'appUrl' | 'authTrustedOrigins'>,
+): string[] {
+  const coded = env.appEnv === 'production' ? [env.appUrl, ...PRODUCTION_ORIGINS] : [env.appUrl];
+  return [...new Set([...coded, ...env.authTrustedOrigins])];
 }
 
 export interface AuthWiring {

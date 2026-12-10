@@ -17,6 +17,14 @@ const appEnvSchema = z.enum(['sandbox', 'ci', 'preview', 'production']);
 const envSchema = z.object({
   appEnv: appEnvSchema,
   appUrl: z.string().url(),
+  /**
+   * Extra trusted auth origins, parsed from BETTER_AUTH_TRUSTED_ORIGINS
+   * (comma separated). The deploy-time override for hosts a deployment
+   * serves but code cannot name — a preview domain checker sign-ins run
+   * on, say. Validated at boot: a malformed entry fails the deploy, never
+   * silently half-trusts an origin.
+   */
+  authTrustedOrigins: z.array(z.string().url()),
   envId: z.string().min(1),
   databaseUrl: z.string().min(1),
   betterAuthSecret: z.string().min(1).optional(),
@@ -146,6 +154,37 @@ function deriveAppEnv(raw: Record<string, string | undefined>): AppEnv {
 }
 
 /**
+ * Pure parse of BETTER_AUTH_TRUSTED_ORIGINS (comma separated origins) — the
+ * deploy-time half of the trusted-origin list (src/auth/index.ts holds the
+ * code half). A trailing slash is normalized away; anything that is not a
+ * bare http(s) origin throws EnvError at boot, naming the bad entry, per the
+ * env.ts contract (fail loudly before any request is served).
+ */
+export function parseTrustedOrigins(raw: string | undefined): string[] {
+  if (raw === undefined || raw.trim() === '') return [];
+  return raw.split(',').map((entry) => {
+    const origin = entry.trim().replace(/\/+$/, '');
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      throw new EnvError(`BETTER_AUTH_TRUSTED_ORIGINS entry "${origin}" is not a URL`);
+    }
+    if (
+      (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+      url.pathname !== '/' ||
+      url.search !== '' ||
+      url.hash !== ''
+    ) {
+      throw new EnvError(
+        `BETTER_AUTH_TRUSTED_ORIGINS entry "${origin}" must be a bare origin like https://trypigeon.app`,
+      );
+    }
+    return origin;
+  });
+}
+
+/**
  * Pure parse of a raw environment, so guards are unit-testable without
  * touching real process.env. Throws EnvError naming what is wrong.
  */
@@ -214,6 +253,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
   const parsed = envSchema.safeParse({
     appEnv,
     appUrl,
+    authTrustedOrigins: parseTrustedOrigins(raw.BETTER_AUTH_TRUSTED_ORIGINS),
     envId: raw.ENV_ID ?? (appEnv === 'sandbox' ? 'local' : appEnv),
     databaseUrl,
     betterAuthSecret: raw.BETTER_AUTH_SECRET,
