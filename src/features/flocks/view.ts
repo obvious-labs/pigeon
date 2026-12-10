@@ -6,6 +6,7 @@
 import type { StepItem } from '@design/patterns/flocks/steps/Steps';
 
 import { DAY_MS } from '@/core/shared/time';
+import { runtimeTimeZone, zoneDayName, zoneDayShort, zoneDaysBetween } from '@/core/shared/dates';
 
 import {
   NO_ISSUE_META,
@@ -57,17 +58,28 @@ function dayName(date: Date, now: Date): string {
 /**
  * The prototype's "Since" word for a date: yesterday, then the day name
  * within the week ("Since Monday"), otherwise the short date ("Since
- * Sep 22").
+ * Sep 22"). Day names resolve in the workspace's zone (U-16) — the
+ * server runtime's on self-hosted deployments — so the chip never names
+ * a day that has not happened where the workspace is; callers pass an
+ * explicit IANA zone to pin it, defaulting to the runtime's.
  */
-export function sinceChipWord(createdAt: Date, now: Date): string {
-  const days = Math.floor((now.getTime() - createdAt.getTime()) / DAY_MS);
+export function sinceChipWord(
+  createdAt: Date,
+  now: Date,
+  timeZone: string = runtimeTimeZone(),
+): string {
+  const days = zoneDaysBetween(createdAt, now, timeZone);
   if (days === 1) {
     return 'yesterday';
   }
   if (days >= 0 && days < 7) {
-    return DAY_NAMES[createdAt.getUTCDay()]!;
+    return zoneDayName(createdAt, timeZone);
   }
-  return createdAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone,
+  }).format(createdAt);
 }
 
 /** "Gmail, Thu" — the channel the person wrote on, and the day. */
@@ -102,6 +114,32 @@ export function arrivalCounts(lastMessages: Date[], now: Date): number[] {
 export function miniBarHeights(counts: number[]): number[] {
   const peak = Math.max(...counts, 1);
   return counts.map((count) => (count === 0 ? 8 : Math.max(Math.round((count / peak) * 100), 8)));
+}
+
+/**
+ * The arrivals chart's four day labels, oldest first, with `today` on
+ * the last (the prototype's ", so far" bar). Names resolve in the
+ * workspace's zone (U-16) — the server runtime's on self-hosted
+ * deployments — so the last bar never names a day that has not
+ * happened where the workspace is.
+ */
+export function arrivalDayLabels(
+  now: Date,
+  timeZone: string = runtimeTimeZone(),
+): { full: string; short: string; today: boolean }[] {
+  return [3, 2, 1, 0].map((back) => {
+    // Shift the instant, not a host-zone calendar date: the label
+    // formatters re-derive the calendar day in the target zone, so the
+    // result never depends on the server's own zone (a whole 24h step
+    // can straddle a DST shift in the target zone, which only ever
+    // affects the exact boundary hour, not the day names' ordering).
+    const day = new Date(now.getTime() - back * DAY_MS);
+    return {
+      full: zoneDayName(day, timeZone),
+      short: zoneDayShort(day, timeZone),
+      today: back === 0,
+    };
+  });
 }
 
 /**
