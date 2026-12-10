@@ -57,6 +57,11 @@ function currentKey(pathname: string | undefined): AccountMenuItem['key'] | null
   if (pathname.startsWith('/team')) return 'team';
   if (pathname.startsWith('/billing')) return 'billing';
   if (pathname.startsWith('/onboarding')) return 'replay';
+  // /settings is the Rename workspace page (W-49): a button row that opens
+  // the same dialog, so the current-page mark rides MenuItem's button
+  // variant — menu.css keys the current-row styling on aria-current, not
+  // on the element type (#267).
+  if (pathname.startsWith('/settings')) return 'rename';
   return null;
 }
 
