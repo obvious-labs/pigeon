@@ -212,7 +212,7 @@ export function PigeonholeDialog({
               <div className="pg-autonomy-reserved">
                 <Chip tone="solid">{autonomyLabel(reservedAutonomy)}</Chip>
                 <p className="pg-t-meta">
-                  {autonomyLabel(reservedAutonomy)} is this hole's behavior: Ami never drafts or
+                  {autonomyLabel(reservedAutonomy)} is this hole’s behavior: Ami never drafts or
                   sends here, so there is no autonomy level to set.
                 </p>
               </div>
