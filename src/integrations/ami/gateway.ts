@@ -6,6 +6,7 @@
  */
 import { AdapterNotImplementedError } from '../errors';
 import { fetchWithDeadline } from '../deadline';
+import { getVercelOidcToken } from '@vercel/oidc';
 import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
 import type { AdapterMode } from '../modes';
 import type {
@@ -19,15 +20,34 @@ import type {
 } from './types';
 
 export interface GatewayAmiOptions {
-  apiKey: string;
-  /** Model id from the gateway's catalog, pinned in configuration. */
-  model: string;
+  /**
+   * The AI Gateway key (AI_GATEWAY_API_KEY). Optional (DB-6, OD-11 D-07):
+   * unset, every request falls back to the deployment's Vercel OIDC token,
+   * fetched per request — tokens rotate within the hour, so the token is
+   * never cached at module scope. A self-host running off Vercel (the OIDC
+   * token exists only on Vercel) must set the key.
+   */
+  apiKey?: string;
+  /**
+   * Model id from the gateway's catalog. Optional (DB-6, D-07):
+   * DEFAULT_GATEWAY_MODEL covers it, so AI_GATEWAY_MODEL stays the only AI
+   * setting a self-hoster may need to think about — and even that one has a
+   * default.
+   */
+  model?: string;
   /** The workspace's pigeonholes, so a sort can answer with a real id. */
   pigeonholes: { id: string; name: string; description: string }[];
   fetchImpl?: typeof fetch;
 }
 
 const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+
+/**
+ * The model id used when AI_GATEWAY_MODEL is unset (DB-6, D-07). A chat
+ * model from the gateway's catalog, read from https://ai-gateway.vercel.sh/v1/models
+ * in December 2026; the hosted deployment pins its own id explicitly.
+ */
+const DEFAULT_GATEWAY_MODEL = 'openai/gpt-4.1-mini';
 
 /**
  * The gateway call deadline (the /onboarding 504, T7, 2026-12-08): a hung
@@ -331,10 +351,13 @@ async function complete(
     {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${options.apiKey}`,
+        // DB-6 (D-07): the explicit key wins; without one, this deployment's
+        // Vercel OIDC token is fetched per request (never cached — tokens
+        // rotate within the hour).
+        authorization: `Bearer ${await gatewayBearer(options)}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ model: options.model, messages }),
+      body: JSON.stringify({ model: options.model ?? DEFAULT_GATEWAY_MODEL, messages }),
     },
     GATEWAY_TIMEOUT_MS,
     () => new Error(`The AI gateway did not answer within ${GATEWAY_TIMEOUT_MS / 1000}s.`),
@@ -348,6 +371,25 @@ async function complete(
     throw new Error('The AI gateway returned no completion content.');
   }
   return content;
+}
+
+/**
+ * The request's bearer token (DB-6, D-07): the explicit AI_GATEWAY_API_KEY
+ * when set, else the deployment's Vercel OIDC token. Neither available — a
+ * non-Vercel self-host without a key, or a Vercel deployment whose OIDC
+ * environment is broken — refuses loudly before any request leaves.
+ */
+async function gatewayBearer(options: GatewayAmiOptions): Promise<string> {
+  if (options.apiKey) return options.apiKey;
+  try {
+    return await getVercelOidcToken();
+  } catch (error) {
+    throw new Error(
+      'No AI gateway credentials: set AI_GATEWAY_API_KEY, or run on Vercel where the ' +
+        'deployment OIDC token signs gateway requests instead.',
+      { cause: error },
+    );
+  }
 }
 
 /** The model answers JSON, sometimes fenced; take the first balanced object. */

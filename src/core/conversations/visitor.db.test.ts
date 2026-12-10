@@ -30,6 +30,7 @@ import {
   getConversation,
   moveConversationState,
 } from '@/data-access/inbox';
+import { getHandoffForConversation } from '@/data-access/conversations';
 import { getSubscription, updateSubscription } from '@/data-access/billing';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createEmailDouble } from '@/emulated/email-double';
@@ -1193,5 +1194,73 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     );
     expect(result.sent).toBe(false);
     expect(emailDouble.outbox).toHaveLength(0);
+  });
+
+  it('hands a price question to a person instead of answering it (AL-3, W-29)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-w29',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(state.phase).toBe('ami');
+
+    // The follow-up asks about money: the W-29 rule binds the chat path
+    // exactly as it binds email intake — no ungated answer, a handoff
+    // whose reason names the rule, and no draft Ami wrote.
+    const after = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-w29',
+      text: 'What does a renewal cost? And can you refund the last invoice?',
+    });
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(needsHumanId);
+    expect(row?.handoffReason).toBe('contract_question');
+    expect(after.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
+    });
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(0);
+
+    // The note names the rule it tripped, and the facts carry the
+    // visitor's words (retest defect 2) — not the subject again.
+    const note = await getHandoffForConversation(db, orgId, state.conversationId);
+    expect(note?.theRule).toContain('prices, contracts, or legal matters');
+    expect(note?.theFacts).toContain('renewal cost');
+  });
+
+  it('at Send, answers from the full thread and its facts, writing no draft row (AL-3, W-32)', async () => {
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: 'how-to', confidence: 95 },
+      facts: [{ provider: 'stripe', summary: 'Plan: Studio, 2 seats, $24.99 a month.' }],
+    });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-send-records',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(state.phase).toBe('ami');
+
+    // The gate set ran (paused, floor, handoff rule, autonomy) and the
+    // draft step saw the full thread with the lookup's facts (W-4, W-22):
+    // the reply is the grounded draft the double wrote, posted straight
+    // to the chat.
+    expect(state.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Here is a starting point for your reply.',
+    });
+
+    // No draft row: W-32's one-sent-draft-per-conversation index reserves
+    // 'sent' for the dispatch pipeline, so the chat's send-alone path
+    // posts the message directly (the decision-record side is the
+    // send-dispatch task's, todo_MS0BdZ0F).
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(0);
+
+    // The thread stays in its sorted hole, unhandoffed.
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(howToId);
+    expect(row?.handoffReason).toBeNull();
   });
 });

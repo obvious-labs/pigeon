@@ -76,7 +76,7 @@ describe('the Dialog Escape path (the library owns Escape)', () => {
     expect(host.querySelector('.pg-scrim')).toBeNull();
   });
 
-  it('never lets Escape dismiss an alert dialog', () => {
+  it('closes an alert dialog on Escape exactly as Cancel does (PR #255 re-walk)', () => {
     const onClose = vi.fn();
     render(
       <Dialog title="Cancel Flock?" alert onClose={onClose}>
@@ -84,7 +84,27 @@ describe('the Dialog Escape path (the library owns Escape)', () => {
       </Dialog>,
     );
     expect(pressEscapeOnDialog(host)).toBe(true);
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounts an alert dialog subtree — scrim included — on Escape', () => {
+    function Host() {
+      const [open, setOpen] = useState(true);
+      if (!open) return null;
+      return (
+        <>
+          <DialogScrim />
+          <Dialog title="Disconnect Slack?" alert onClose={() => setOpen(false)}>
+            <p>body</p>
+          </Dialog>
+        </>
+      );
+    }
+    render(<Host />);
+    expect(host.querySelector('.pg-scrim')).toBeTruthy();
+    act(() => pressEscapeOnDialog(host));
+    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.querySelector('.pg-scrim')).toBeNull();
   });
 
   it('does nothing on Escape when no owner is wired (closes only through its buttons)', () => {

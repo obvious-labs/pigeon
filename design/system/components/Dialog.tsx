@@ -11,7 +11,13 @@ export function DialogScrim() {
 export interface DialogProps {
   /** The question or the task, e.g. "Cancel Flock?". */
   title: string;
-  /** A confirmation that holds for the decision: Escape does not dismiss it. */
+  /**
+   * A confirmation that holds for the decision. Marks the dialog as an
+   * alert-style confirmation; the Escape contract is the library's and does
+   * not bend for it — Escape closes an alert exactly as Cancel does (the
+   * Dec 9 owner decision: the library owns Escape for every closable
+   * dialog, the 2026-12-10 re-walk's Disconnect Slack drift).
+   */
   alert?: boolean;
   /** Keep the title for screen readers only, as the phone Find dialog does. */
   titleHidden?: boolean;
@@ -63,7 +69,8 @@ export function Dialog({
 
   // Native dialogs fire `cancel` on Escape. The dialog's visibility is
   // owned by React (mount/unmount), so the default dismissal is always
-  // prevented; a closable dialog hands the gesture to its owner instead.
+  // prevented; a closable dialog hands the gesture to its owner instead —
+  // an alert dialog included: Escape closes it exactly as Cancel does.
   // The listener is attached to the element itself because the dialog's
   // `cancel` event does not bubble — React's delegated onCancel prop never
   // sees it, so Escape used to close the native dialog behind React's
@@ -74,16 +81,17 @@ export function Dialog({
     if (!dialog) return;
     const handleCancel = (event: Event) => {
       event.preventDefault();
-      if (!alert && onClose) onClose();
+      if (onClose) onClose();
     };
     dialog.addEventListener('cancel', handleCancel);
     return () => dialog.removeEventListener('cancel', handleCancel);
-  }, [alert, onClose]);
+  }, [onClose]);
 
   return (
     <dialog
       ref={dialogRef}
       className="pg-dialog"
+      role={alert ? 'alertdialog' : undefined}
       aria-labelledby={titleId}
       aria-describedby={describedBy}
     >
