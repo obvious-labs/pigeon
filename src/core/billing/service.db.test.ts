@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   cancelFlock,
@@ -24,6 +24,7 @@ import {
   putCard,
 } from '@/data-access/billing';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
@@ -68,10 +69,14 @@ describe('billing service over PGlite with the emulated Stripe Billing', () => {
   let email: EmailDouble;
   let orgId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     double = createBillingDouble();
     billing = createBillingConnector('emulated', double);
     email = createEmailDouble();

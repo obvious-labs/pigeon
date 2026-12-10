@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   approveDraft,
@@ -34,6 +34,7 @@ import {
   buildPigeonhole,
   buildUser,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   amiDraft,
@@ -67,10 +68,14 @@ describe('inbox data access (seeded PGlite)', () => {
   let otherUserId: string;
   let otherCustomerId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values([buildUser(), buildUser()]).returning();
     userId = must(users[0], 'user').id;
     otherUserId = must(users[1], 'user').id;
@@ -713,10 +718,14 @@ describe('a member with two memberships (W-76)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
   });
 
   afterAll(async () => {

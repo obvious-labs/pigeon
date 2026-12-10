@@ -12,7 +12,7 @@
  * - W-44 (honesty): a model outage is its own Ask-Ami outcome, never
  *   dressed up as "That can't be done now".
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 
 import { intakeEmail } from '@/core/conversations/email-intake';
@@ -23,6 +23,7 @@ import { createLoopIn } from '@/data-access/inbox';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createGatewayAmiModel } from '@/integrations/ami/gateway';
 import { buildOrganization, buildPigeonhole } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import {
   activityLog,
@@ -44,13 +45,23 @@ function must<T>(value: T | undefined, what: string): T {
 
 describe('Ami obeys its controls from the next message (T6 regressions)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let orgId: string;
   let holeId: string;
   let wrenId: string;
 
-  beforeEach(async () => {
-    db = (await testDb()).db;
+  beforeAll(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
 
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgRows = await db
       .insert(organization)
       .values(

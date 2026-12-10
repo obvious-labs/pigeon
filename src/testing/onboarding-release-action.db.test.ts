@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -18,6 +18,7 @@ import { RoleRefusedError } from '@/auth/workspace';
 import { ensureWorkspaceForUser, getSetupState } from '@/core/setup/service';
 import { listPigeonholes, updatePigeonholeAutonomy } from '@/data-access/setup';
 import { buildUser, buildMember } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { member, user } from '@/db/schema';
 
@@ -28,11 +29,21 @@ import { member, user } from '@/db/schema';
  */
 describe('onboarding release action (OD-9 S-2)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
   let userId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const users = await db.insert(user).values(buildUser()).returning();
     userId = users[0]!.id;
     requireWorkspaceContext.mockReset();

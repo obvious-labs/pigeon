@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { applyBillingEvent, applyStripeWebhook } from './webhook-events';
 import { completeCardCheckout, startTrial } from './service';
@@ -8,6 +8,7 @@ import { member, organization, user } from '@/db/schema';
 import { createBillingConnector } from '@/integrations/billing';
 import type { BillingAdapter, CompletedCheckout } from '@/integrations/billing/types';
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 import { createBillingDouble } from '@/emulated/billing-double';
 import { createEmailDouble, type EmailDouble } from '@/emulated/email-double';
@@ -52,10 +53,14 @@ describe('Stripe webhook events over PGlite with the emulated providers', () => 
   let email: EmailDouble;
   let orgId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     billing = createBillingConnector('emulated', createBillingDouble());
     email = createEmailDouble();
     const orgs = await db.insert(organization).values(buildOrganization()).returning();
