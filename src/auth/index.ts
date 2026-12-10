@@ -95,6 +95,14 @@ async function workspaceNameForEmail(db: AnyDb, email: string): Promise<string |
   return rows[0]?.name;
 }
 
+const STRIPPED_ACCOUNT_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+} as const;
+
 export function createAuth(wiring: AuthWiring): Auth {
   const options: BetterAuthOptions = {
     appName: 'Pigeon',
@@ -102,6 +110,11 @@ export function createAuth(wiring: AuthWiring): Auth {
     secret: wiring.secret,
     trustedOrigins: wiring.trustedOrigins,
     database: drizzleAdapter(wiring.db, { provider: 'pg', schema }),
+    account: {
+      // Google sign-in only proves identity (W-4); never refresh or persist
+      // provider tokens on subsequent sign-ins.
+      updateAccountOnSignIn: false,
+    },
     session: {
       expiresIn: SESSION_LIFETIME_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
@@ -110,6 +123,20 @@ export function createAuth(wiring: AuthWiring): Auth {
       cookieCache: { enabled: false },
     },
     databaseHooks: {
+      account: {
+        create: {
+          // Sign-in only needs the provider identity link; strip OAuth and ID
+          // tokens before any account row is persisted.
+          before: async (account) => ({
+            data: { ...account, ...STRIPPED_ACCOUNT_TOKENS },
+          }),
+        },
+        update: {
+          before: async (account) => ({
+            data: { ...account, ...STRIPPED_ACCOUNT_TOKENS },
+          }),
+        },
+      },
       user: {
         create: {
           // Magic-link verify creates users with `name: name || ""` when the
@@ -142,6 +169,7 @@ export function createAuth(wiring: AuthWiring): Auth {
     plugins: [
       magicLink({
         expiresIn: SIGN_IN_LINK_TTL_SECONDS,
+        storeToken: 'hashed',
         sendMagicLink: async ({ email, url }) => {
           const workspaceName = await workspaceNameForEmail(wiring.db, email);
           const rendered = await renderEmail(

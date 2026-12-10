@@ -5,7 +5,7 @@
  */
 import { and, asc, eq, sql } from 'drizzle-orm';
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import type { AnyDb } from './types';
 import { newestMembershipFirst } from './scoping';
@@ -304,11 +304,20 @@ export async function findUserIdByEmail(
 }
 
 /**
+ * Matches Better Auth's magic-link `storeToken: 'hashed'` key hasher:
+ * unpadded base64url SHA-256 digest of the UTF-8 token.
+ */
+function hashMagicLinkToken(token: string): string {
+  return createHash('sha256').update(token, 'utf8').digest('base64url');
+}
+
+/**
  * The dev-only test sign-in's single-use verification row (decision 0010):
- * the same shape the magic-link plugin's email flow writes — the raw token
- * in the identifier, the plugin's JSON record in the value — so the checker's
- * browser passes through the real verify endpoint and gets a real session.
- * The row is consumed on first use; every sign-in mints a fresh one.
+ * the same shape the magic-link plugin's email flow writes — the SHA-256
+ * base64url hash of the token in the identifier, the plugin's JSON record in
+ * the value — so the checker's browser passes through the real verify
+ * endpoint and gets a real session. The row is consumed on first use; every
+ * sign-in mints a fresh one.
  */
 export async function insertMagicLinkVerification(
   db: AnyDb,
@@ -316,7 +325,7 @@ export async function insertMagicLinkVerification(
 ): Promise<void> {
   await db.insert(verification).values({
     id: randomUUID(),
-    identifier: `magic-link:${input.token}`,
+    identifier: `magic-link:${hashMagicLinkToken(input.token)}`,
     value: JSON.stringify({ type: 'magic-link', email: input.email, name: input.name }),
     expiresAt: input.expiresAt,
   });

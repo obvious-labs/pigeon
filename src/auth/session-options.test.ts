@@ -25,15 +25,17 @@ describe('the createAuth session options', () => {
     expect(SESSION_UPDATE_AGE_SECONDS).toBe(60 * 60 * 24);
   });
 
-  it('sets the session block explicitly, with cookieCache off', () => {
+  it('sets the session block explicitly, with cookieCache off and updateAccountOnSignIn off', () => {
     const auth = createAuth(wiring);
     const options = auth.options as {
+      account?: { updateAccountOnSignIn?: boolean };
       session?: {
         expiresIn?: number;
         updateAge?: number;
         cookieCache?: { enabled?: boolean };
       };
     };
+    expect(options.account?.updateAccountOnSignIn).toBe(false);
     expect(options.session?.expiresIn).toBe(60 * 60 * 24 * 7);
     expect(options.session?.updateAge).toBe(60 * 60 * 24);
     expect(options.session?.cookieCache?.enabled).toBe(false);
