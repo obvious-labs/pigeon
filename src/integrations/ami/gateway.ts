@@ -236,8 +236,9 @@ const VISITOR_WORDS =
  * autonomy level. Every D-1 guarantee rides unchanged.
  */
 export const DRAFT_HONESTY_WORDS_VISITOR =
-  'When you don’t know the answer, say so plainly and give the visitor their next step, ' +
-  'for example: I don’t know this one, but a person is one tap away: tap Talk to a person ' +
+  'When you don’t know the answer, say so plainly and name the visitor’s next step: the Talk ' +
+  'to a person control below, where a person on the team will answer them. For example: ' +
+  'I don’t know this one, but a person is one tap away: tap Talk to a person ' +
   'below and someone on the team will answer you right here. Do not claim an ' +
   'action nobody takes: never write that you are handing the question to a person, passing ' +
   'it along, or escalating it, and never promise to follow up, to check with the team, or ' +
