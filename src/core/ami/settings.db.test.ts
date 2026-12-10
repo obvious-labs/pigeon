@@ -188,6 +188,24 @@ describe('Ami settings domain actions (PGlite)', () => {
     expect(log[0]?.detail).toBe('Pigeonhole Partnerships added. It starts at Draft only.');
   });
 
+  it('addPigeonhole honors the level the Autonomy picker chose (W-47, Dec 10 decision)', async () => {
+    const created = await addPigeonhole(db, {
+      organizationId: orgId,
+      name: 'Escalations',
+      description: 'Upset visitors',
+      goesTo: userId,
+      autonomy: 'ask_first',
+      userId,
+    });
+
+    const [row] = await db.select().from(pigeonhole).where(eq(pigeonhole.id, created.id));
+    const hole = must(row, 'created pigeonhole');
+    expect(hole.autonomy).toBe('ask_first');
+
+    const log = await activityRows();
+    expect(log[0]?.detail).toBe('Pigeonhole Escalations added. It starts at Ask first.');
+  });
+
   it('addPigeonhole refuses a name that differs only in case or spacing (W-47)', async () => {
     await expect(
       addPigeonhole(db, {

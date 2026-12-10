@@ -85,7 +85,7 @@ export function PigeonholeDialog({
     setSaving(true);
     try {
       const result = isNew
-        ? await addPigeonhole({ name, description, goesTo })
+        ? await addPigeonhole({ name, description, goesTo, autonomy: level })
         : await editPigeonhole({
             pigeonholeId: hole.id,
             name,

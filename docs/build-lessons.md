@@ -130,3 +130,13 @@ What follows are the lessons that keep applying to this repo.
   (`z.`/`.safeParse(`/`*Input.`) in its body or the whole suite fails. Reuse the edge's
   existing schema — the address dialog parses with the same `SupportAddressInput` setup
   step 1 uses — rather than a hand-rolled predicate.
+- **A control that renders but is not wired into the submit is a decoration (todo_Zk6pNNbX).**
+  The New pigeonhole dialog drew the Autonomy segmented control and its save called
+  `addPigeonhole` without the level, the server action accepted no autonomy field, and the
+  domain hardcoded `autonomy: 'draft_only'` — three layers each assuming another carried
+  the picker's value, so every new hole landed at Draft only however it was picked. The
+  edit path worked because its save passed `level` end to end; create now does the same
+  (dialog → action → domain, the level validated against `AUTONOMY_LEVELS` at the edge).
+  When a form control misbehaves, diff its submit payload against a sibling that works
+  before theorizing about state.
+

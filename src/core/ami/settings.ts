@@ -540,6 +540,9 @@ export async function addPigeonhole(
     description: string;
     /** A member id, a special destination, or null (the owner handles it). */
     goesTo: string | null;
+    /** The level the Autonomy picker shows; untouched, the hole starts at
+     * Draft only (W-47, Dec 10 decision: the picker is honored on create). */
+    autonomy?: AutonomyLevel;
     userId: string | null;
   },
 ): Promise<{ id: string; name: string }> {
@@ -552,6 +555,9 @@ export async function addPigeonhole(
     throw new PigeonholeNameTakenError();
   }
   const sortOrder = await nextPigeonholeSortOrder(db, input.organizationId);
+  // W-47 (Dec 10 decision): a new hole starts at the level the Autonomy
+  // picker shows; the picker untouched means Draft only, the old default.
+  const autonomy: AutonomyLevel = input.autonomy ?? 'draft_only';
   // A member destination owns the hole (goesTo null, ownerId set); a
   // special destination (Ami, Everyone, Nobody) leaves it ownerless.
   const goesTo = input.goesTo !== null && isGoesToSpecial(input.goesTo) ? input.goesTo : null;
@@ -568,7 +574,7 @@ export async function addPigeonhole(
       description: input.description.trim(),
       ownerId,
       goesTo,
-      autonomy: 'draft_only',
+      autonomy,
       color: 'custom',
       sortOrder,
     });
@@ -576,7 +582,7 @@ export async function addPigeonhole(
       organizationId: input.organizationId,
       conversationId: null,
       action: 'edited',
-      detail: `Pigeonhole ${name} added. It starts at Draft only.`,
+      detail: `Pigeonhole ${name} added. It starts at ${autonomyLabel(autonomy)}.`,
       actorType: input.userId ? 'user' : 'ami',
       actorUserId: input.userId,
     });
