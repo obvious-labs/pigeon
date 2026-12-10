@@ -43,7 +43,7 @@ const base: AnswerAreaProps = {
   paused: true,
   handoff: true,
   moveTargets: [],
-  customerFirstName: 'Viktor',
+  replyAddressee: 'Viktor',
   personFirstName: 'Wren',
   holeName: 'Needs a human',
   humanReply: null,

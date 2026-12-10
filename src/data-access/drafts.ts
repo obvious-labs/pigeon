@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { draftConversationJoin } from './scoping';
 import { recordActivity } from './conversations';
 
-import { amiDecision, amiDraft, amiFact, conversation, message } from '@/db/schema';
+import { amiDecision, amiDraft, amiFact, conversation, handoff, message } from '@/db/schema';
 import type { AnyDb } from './types';
 
 /**
@@ -607,6 +607,16 @@ export async function countAmiSentSince(
         // "Answered alone" excludes a person-approved send: that reply is
         // the person's answer Ami wrote (W-41's stat semantics).
         sql`${message.approvedByUserId} is null`,
+        // W-8: a handoff's holding reply is a handoff, not an answer. The
+        // conversation's handoff note carries the reply's words (its
+        // holding_reply_body), and the seed and the pipeline both pair the
+        // bodies exactly; the two inserts' timestamps can drift apart, so
+        // the body is the honest join.
+        sql`not exists (
+          select 1 from ${handoff} h
+          where h.conversation_id = ${message.conversationId}
+            and h.holding_reply_body = ${message.body}
+        )`,
         gte(message.createdAt, since),
       ),
     );

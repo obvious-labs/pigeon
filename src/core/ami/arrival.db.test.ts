@@ -452,10 +452,50 @@ describe('Ami obeys its controls from the next message (T6 regressions)', () => 
       createdAt: day(12),
     });
 
+    // W-8: a handoff's holding reply is a handoff, not an answer. The
+    // handoff carries the reply's words and the Ami message says them; the
+    // two inserts' timestamps can drift apart (the pipeline writes the
+    // message and the note in separate statements), so the bodies pair.
+    const holdingRows = await db
+      .insert(conversation)
+      .values({
+        id: 'cnv-holding',
+        organizationId: orgId,
+        pigeonholeId: holeId,
+        customerId: nellId,
+        subject: 'Holding',
+        handoffReason: 'ami_stepped_back',
+        createdAt: day(13),
+      })
+      .returning();
+    await db.insert(handoff).values({
+      id: 'hnd-holding',
+      conversationId: must(holdingRows[0], 'holding conversation').id,
+      organizationId: orgId,
+      theRule: 'Ami promised a person would follow up.',
+      theFacts: 'The facts.',
+      holdingReplySentAt: day(13, 1),
+      holdingReplyBody: 'A person will answer here today.',
+      createdAt: day(13),
+    });
+    await db.insert(message).values({
+      id: 'msg-holding',
+      conversationId: must(holdingRows[0], 'holding conversation').id,
+      organizationId: orgId,
+      direction: 'outgoing',
+      channel: 'gmail',
+      body: 'A person will answer here today.',
+      sentByType: 'ami',
+      // Two minutes after arrival, like every reply in this day's set —
+      // the typical-first-reply mean must not move.
+      createdAt: day(13, 2),
+    });
+
     const stats = await getAmiDayStats(db, orgId, new Date('2026-12-09T12:00:00Z'));
+    // The holding reply raises handedOff (2), never answeredAlone (still 1).
     expect(stats.answeredAlone).toBe(1);
     expect(stats.drafted).toBe(2);
-    expect(stats.handedOff).toBe(1);
+    expect(stats.handedOff).toBe(2);
     // The anchor is the latest day Ami worked, not today's zeros.
     expect(stats.anchorDay.toISOString().slice(0, 10)).toBe('2026-12-08');
     expect(stats.firstReplyMinutes).toBe(2);
