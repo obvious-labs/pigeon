@@ -77,11 +77,10 @@ The rules that matter most:
 One conversation, three possible lanes. The pigeonhole it is sorted into
 decides which lane it takes.
 
-1. **Intake.** A message arrives through one of three doors:
-   - Email: the `gmail-sync` job reads a connected Gmail account, daily and
-     whenever someone presses Sync now.
-   - Slack: the events route at `/api/integrations/slack/events`.
-   - Chat widget: `/api/widget/*`.
+1. **Intake.** A message arrives through one of three doors: the `gmail-sync`
+   job reading a connected Gmail account (daily, plus Sync now), the Slack
+   events route at `/api/integrations/slack/events`, and the chat widget at
+   `/api/widget/*`.
 
    Each verifies its signature or key, then files the message into a
    conversation in one transaction (`src/core/intake/`, `src/core/conversations/`).

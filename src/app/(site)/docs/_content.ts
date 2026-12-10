@@ -2640,7 +2640,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A message arrives through one of three doors: - Email: the "
+              "text": " A message arrives through one of three doors: the "
             },
             {
               "kind": "code",
@@ -2648,7 +2648,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " job reads a connected Gmail account, daily and whenever someone presses Sync now. - Slack: the events route at "
+              "text": " job reading a connected Gmail account (daily, plus Sync now), the Slack events route at "
             },
             {
               "kind": "code",
@@ -2656,7 +2656,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ". - Chat widget: "
+              "text": ", and the chat widget at "
             },
             {
               "kind": "code",
