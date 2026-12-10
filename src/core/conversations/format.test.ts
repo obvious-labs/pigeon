@@ -63,6 +63,22 @@ describe('formatSnoozedUntil', () => {
   it('says the date further out', () => {
     expect(formatSnoozedUntil(new Date('2027-01-04T09:00:00Z'), NOW)).toBe('Jan 4, 2027');
   });
+
+  // CK-5: a 5:23 PM Eastern snooze (the +3h Later today) ends at 1:23 AM
+  // UTC the next day — the words must follow New York, not the server zone.
+  it('says today in the viewer zone when UTC has already rolled over', () => {
+    const now = new Date('2026-12-08T22:23:00Z'); // 5:23 PM EST
+    const until = new Date('2026-12-09T01:23:00Z'); // 8:23 PM EST, 1:23 AM UTC
+    expect(formatSnoozedUntil(until, now, 'America/New_York')).toBe('today, 8:23 PM');
+    // The default zone keeps the demo workspace's UTC behavior.
+    expect(formatSnoozedUntil(until, now)).toBe('tomorrow, 1:23 AM');
+  });
+
+  it('words the clock in the viewer zone', () => {
+    const now = new Date('2026-12-08T10:00:00Z');
+    const until = new Date('2026-12-09T14:00:00Z'); // 9:00 AM EST
+    expect(formatSnoozedUntil(until, now, 'America/New_York')).toBe('tomorrow, 9:00 AM');
+  });
 });
 
 describe('displayCustomerName', () => {

@@ -3,6 +3,7 @@ import type { ChipTone } from '@design/components/Chip';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
 import { EmptyState } from '@design/components/EmptyState';
+
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { createFeedbackNoteAction } from './new-note-action';
 import { NOTE_ISSUE_LINK_LABEL } from '@/core/feedback/copy';
@@ -60,7 +61,9 @@ export default async function FeedbackPage() {
   const now = new Date();
 
   return (
-    <section className="fb-page">
+    // The app shell owns the page's one main landmark (CK-11); this is a
+    // plain region, not a second main inside it.
+    <section className="fb-page" aria-label="Feedback">
       <FeedbackRefresher />
       <header className="fb-head">
         <h1 className="fb-page-title">Feedback</h1>

@@ -6,8 +6,15 @@
  * drift from it. Statically pinned here (the suite renders with
  * react-dom/server, no DOM).
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+
+// The table reads the router for the (CK-7) ?new=1 cleanup on close; the
+// static render needs a stub, like the other component suites.
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace, refresh: vi.fn(), push: vi.fn() }),
+}));
 
 import { PigeonholeTable } from './PigeonholeTable';
 import type { PigeonholeRowView } from './PigeonholeSettingsScreen';

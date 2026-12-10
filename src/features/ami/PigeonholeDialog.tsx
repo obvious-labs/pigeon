@@ -116,6 +116,9 @@ export function PigeonholeDialog({
       <Dialog
         title={isNew ? 'New pigeonhole' : `Edit ${hole.name}`}
         alert={error !== null}
+        // Escape closes, like Cancel (CK-7); the library owns the listener.
+        // (Held while alert: an error keeps the decision open.)
+        onClose={onClose}
         describedBy={error ? `${nameId}-error` : undefined}
         actions={
           // The dialog directive (Dec 10 2026, DESIGN-SYSTEM.md): cancel/

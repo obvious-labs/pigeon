@@ -67,6 +67,9 @@ export function NewNoteDialog({ sendNote }: NewNoteDialogProps) {
       <DialogScrim />
       <Dialog
         title="New note"
+        // Escape joins Cancel (CK-7): the library Dialog fires onClose on
+        // the key; without this prop the press reached nobody.
+        onClose={close}
         actions={
           <>
             <Button tone="quiet" onClick={close}>

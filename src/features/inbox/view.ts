@@ -51,6 +51,7 @@ export function toQueueRowView(
   // heading. Omitted, the row falls back to its own hole's address (the
   // pre-D-1 spelling, kept for any caller that renders rows standalone).
   address?: { listKey: string; filter?: string },
+  timeZone = 'UTC',
 ): QueueRowView {
   const rowHref = address
     ? `/inbox/${address.listKey}/${row.id}` +
@@ -62,9 +63,10 @@ export function toQueueRowView(
       ? row.snoozedUntil
       : null;
   // The prototype's #inbox-snoozed row keeps the message snippet and turns
-  // the chip into the snooze's words: "Snoozed until tomorrow, 9:00 AM".
+  // the chip into the snooze's words: "Snoozed until tomorrow, 9:00 AM" —
+  // worded in the viewer's zone like the notice on the open thread.
   const chipLabel = snoozedUntil
-    ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now)}`
+    ? `Snoozed until ${formatSnoozedUntil(snoozedUntil, now, timeZone)}`
     : row.chip;
   // The handoff rows carry a second, solid chip saying why (W-34); it
   // renders next to the status chip on the row.

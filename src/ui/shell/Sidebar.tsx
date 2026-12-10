@@ -72,8 +72,11 @@ export function Sidebar({
 
   const [renaming, setRenaming] = useState(false);
 
+  // The sidebar sits on the ink surface; pg-on-ink flips the priority
+  // markers to their on-ink variants, so Urgent keeps a visible dot (CK-9)
+  // instead of the ink-on-ink one it renders without the class.
   return (
-    <aside className="shell-side">
+    <aside className="shell-side pg-on-ink">
       {/* Sticky shell (Dec 10 build-owner request): the brand and the account
           trigger stay pinned while the middle — Find, views, pigeonholes, the
           Ami status line, Feedback — scrolls in .shell-side-scroll. The

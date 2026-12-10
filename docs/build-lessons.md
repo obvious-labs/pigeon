@@ -62,6 +62,12 @@ What follows are the lessons that keep applying to this repo.
 - **Some runtimes' `FormData` constructor rejects entry iterables**
   (`new FormData([['k','v']])` throws) — build test form data with
   `new FormData()` plus `.set()`.
+- **A JSX comment only works *inside* JSX (todo_HOnD9Evg).** Above the root
+  element the braces parse as an object literal followed by a second expression
+  ("Expected `,` or `)` but found `Identifier`"); a comment that explains a whole
+  element belongs above `return (` as plain `//` lines, and `{/* … */}` belongs
+  between children. The same trap in reverse: a raw `//` line inside JSX needs
+  conversion to `{/* … */}` when moved across the root.
 - **A connector built "per workspace" must still check that the workspace
   connected anything.** In emulated mode the scripted double answers every call,
   so a builder that hands it out unconditionally makes "no Gmail connected"

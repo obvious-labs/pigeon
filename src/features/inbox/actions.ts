@@ -14,6 +14,7 @@
  * components carry no `router.refresh()` of their own.
  */
 import { refresh } from 'next/cache';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
@@ -34,9 +35,12 @@ import {
   reopen,
   queueAddressForConversation,
   snooze,
+  unassign,
+  unsnooze,
   loopInTeammate,
 } from '@/core/conversations/actions';
 import { snoozeChoice } from '@/core/conversations/snooze';
+import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { getHandoffForConversation } from '@/core/inbox/data';
 import { actionOk, actionInputFail, type ActionResult } from '@/core/shared/action-result';
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
@@ -92,7 +96,11 @@ export async function snoozeConversationAction(input: {
   if (!parsed.success) return actionInputFail();
 
   const { db, organizationId, userId } = await requireWorkspaceContext();
-  const picked = snoozeChoice(parsed.data.choice, new Date());
+  // The target instant is computed in the viewer's zone (the one the menu's
+  // words promise — "Later today" means the reader's today), falling back to
+  // the demo workspace's UTC off Vercel.
+  const timeZone = viewerTimeZoneFromHeader((await headers()).get('x-vercel-ip-timezone'));
+  const picked = snoozeChoice(parsed.data.choice, new Date(), timeZone);
   if (!picked) {
     throw new Error(`unknown snooze choice "${parsed.data.choice}"`);
   }
@@ -105,6 +113,24 @@ export async function snoozeConversationAction(input: {
   refresh();
   // Follow the write to the conversation's current address (CK-1, from main);
   // when it is gone the refresh above has already updated the screen.
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
+}
+
+/** Unsnooze (W-17): the conversation returns to its queue at once. */
+export async function unsnoozeConversationAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<null>> {
+  const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
+
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  await unsnooze(db, {
+    organizationId,
+    conversationId: parsed.data.conversationId,
+    userId,
+  });
+  refresh();
   await redirectAfterAction(db, organizationId, parsed.data.conversationId);
   return actionOk(null);
 }
@@ -154,6 +180,24 @@ export async function assignConversationAction(input: {
     organizationId,
     conversationId: parsed.data.conversationId,
     assignedToId: parsed.data.assignedToId,
+    userId,
+  });
+  refresh();
+  await redirectAfterAction(db, organizationId, parsed.data.conversationId);
+  return actionOk(null);
+}
+
+/** Unassign (CK-6): the Assign menu's way back to Nobody. */
+export async function unassignConversationAction(input: {
+  conversationId: string;
+}): Promise<ActionResult<null>> {
+  const parsed = z.object({ conversationId: ConversationId }).safeParse(input);
+  if (!parsed.success) return actionInputFail();
+
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  await unassign(db, {
+    organizationId,
+    conversationId: parsed.data.conversationId,
     userId,
   });
   refresh();
