@@ -22,12 +22,14 @@ describe('resolveAdapterMode', () => {
   it('derives the mode from a raw environment the way src/env.ts parses it', () => {
     expect(resolveAdapterMode(parseEnv({ VITEST: 'true' }))).toBe('emulated');
     expect(resolveAdapterMode(parseEnv({ VERCEL_ENV: 'development' }))).toBe('emulated');
+    const credentialEncryptionKeys = `1:${Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64')}`;
     expect(
       resolveAdapterMode(
         parseEnv({
           VERCEL_ENV: 'preview',
           BETTER_AUTH_SECRET: 's3cret',
           RESEND_API_KEY: 're_abc123',
+          CREDENTIAL_ENCRYPTION_KEYS: credentialEncryptionKeys,
           GOOGLE_OAUTH_CLIENT_ID: 'id',
           GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
         }),
@@ -40,6 +42,7 @@ describe('resolveAdapterMode', () => {
           DATABASE_URL: 'postgres://db/pigeon',
           BETTER_AUTH_SECRET: 's3cret',
           RESEND_API_KEY: 're_abc123',
+          CREDENTIAL_ENCRYPTION_KEYS: credentialEncryptionKeys,
           GOOGLE_OAUTH_CLIENT_ID: 'id',
           GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
         }),

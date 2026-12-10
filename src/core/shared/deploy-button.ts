@@ -12,12 +12,12 @@
 export const PUBLIC_REPO_URL = 'https://github.com/obvious-labs/pigeon';
 
 /**
- * The env variables the clone flow pre-creates: the two boot-required keys
- * (DB-2), in that order. Only these need values at deploy time; Vercel
- * treats every env= key as a required field in the deploy flow, so listing
- * the optional keys would force self-hosters through fields they do not
- * need. They add those later in Project Settings per service, pointed at by
- * the button's envLink. Deliberately absent:
+ * The env variables the clone flow pre-creates: the three boot-required keys,
+ * in that order. Only these need values at deploy time; Vercel treats every
+ * env= key as a required field in the deploy flow, so listing the optional
+ * keys would force self-hosters through fields they do not need. They add
+ * those later in Project Settings per service, pointed at by the button's
+ * envLink. Deliberately absent:
  * - every optional key (AI_GATEWAY_*, APP_URL, CRON_SECRET, the connector
  *   credentials, STRIPE_*) is added in Project Settings when each service is
  *   connected, per the self-hosting doc's environment-variables table.
@@ -29,7 +29,11 @@ export const PUBLIC_REPO_URL = 'https://github.com/obvious-labs/pigeon';
  *   mechanisms (decision 0010), never for a deployment.
  * - `ENV_ID` and the `VERCEL_*` variables — derived, never entered.
  */
-export const DEPLOY_ENV_KEYS = ['BETTER_AUTH_SECRET', 'RESEND_API_KEY'] as const;
+export const DEPLOY_ENV_KEYS = [
+  'BETTER_AUTH_SECRET',
+  'RESEND_API_KEY',
+  'CREDENTIAL_ENCRYPTION_KEYS',
+] as const;
 
 /**
  * What the clone flow tells the deployer about the fields it asks for.
@@ -37,7 +41,7 @@ export const DEPLOY_ENV_KEYS = ['BETTER_AUTH_SECRET', 'RESEND_API_KEY'] as const
  * description (plus envLink below) is the only affordance the button has.
  */
 export const DEPLOY_ENV_DESCRIPTION =
-  'Only the two values are required to boot. Add optional keys (Google, Slack, Stripe and the rest) in Project Settings when you connect each service.';
+  'Only the three values are required to boot. Add optional keys (Google, Slack, Stripe and the rest) in Project Settings when you connect each service.';
 
 /**
  * Where the deployer reads about every variable the app validates: the

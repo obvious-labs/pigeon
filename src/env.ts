@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { CredentialKeyEntry } from '@/core/connectors/crypto';
+
 /**
  * The only file in the repo that reads process.env (enforced by lint).
  *
@@ -35,6 +37,20 @@ const envSchema = z.object({
    */
   emailFrom: z.string().min(1),
   betterAuthSecret: z.string().min(1).optional(),
+  /**
+   * AES-256-GCM key ring for connector credentials at rest, parsed from
+   * CREDENTIAL_ENCRYPTION_KEYS (`<id>:<base64-32-bytes>`, comma-separated).
+   * Required in preview and production; sandbox and CI fall back to
+   * DEV_ONLY_CREDENTIAL_KEY. The first entry encrypts; all entries decrypt.
+   */
+  credentialEncryptionKeys: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        key: z.instanceof(Buffer),
+      }),
+    )
+    .min(1),
   resendApiKey: z.string().min(1).optional(),
   googleClientId: z.string().min(1).optional(),
   googleClientSecret: z.string().min(1).optional(),
@@ -249,6 +265,72 @@ export function parseEmailFrom(raw: string | undefined): string {
 }
 
 /**
+ * Fixed 32-byte fallback key for sandbox and CI only (matching the
+ * DEV_ONLY_AUTH_SECRET precedent in src/auth/index.ts). Preview and
+ * production require CREDENTIAL_ENCRYPTION_KEYS at boot.
+ */
+export const DEV_ONLY_CREDENTIAL_KEY: CredentialKeyEntry = {
+  id: 'dev',
+  key: Buffer.from('pigeon-dev-only-credential-key!!', 'utf8'),
+};
+
+const CREDENTIAL_KEY_ID_RE = /^[A-Za-z0-9_-]+$/;
+const CREDENTIAL_KEY_BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const CREDENTIAL_KEY_BYTES = 32;
+
+/**
+ * Pure parse of CREDENTIAL_ENCRYPTION_KEYS (`<id>:<base64-32-bytes>`,
+ * comma-separated). Validates unique key IDs and exact 32-byte decoded key
+ * lengths, throwing EnvError without leaking key material on failure.
+ */
+export function parseCredentialEncryptionKeys(raw: string): CredentialKeyEntry[] {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    throw new EnvError('CREDENTIAL_ENCRYPTION_KEYS must contain at least one <id>:<base64> entry');
+  }
+
+  const seenIds = new Set<string>();
+  return trimmed.split(',').map((segment, index) => {
+    const entry = segment.trim();
+    const colonIndex = entry.indexOf(':');
+    if (colonIndex <= 0 || colonIndex !== entry.lastIndexOf(':')) {
+      throw new EnvError(
+        `CREDENTIAL_ENCRYPTION_KEYS entry #${index + 1} must use the format <id>:<base64>`,
+      );
+    }
+
+    const id = entry.slice(0, colonIndex).trim();
+    const encodedKey = entry.slice(colonIndex + 1).trim();
+
+    if (!CREDENTIAL_KEY_ID_RE.test(id)) {
+      throw new EnvError(
+        `CREDENTIAL_ENCRYPTION_KEYS entry #${index + 1} has an invalid key ID "${id}"`,
+      );
+    }
+    if (seenIds.has(id)) {
+      throw new EnvError(`CREDENTIAL_ENCRYPTION_KEYS contains duplicate key ID "${id}"`);
+    }
+    seenIds.add(id);
+
+    if (!CREDENTIAL_KEY_BASE64_RE.test(encodedKey)) {
+      throw new EnvError(`CREDENTIAL_ENCRYPTION_KEYS key "${id}" is not valid base64`);
+    }
+
+    const key = Buffer.from(encodedKey, 'base64');
+    if (
+      key.length !== CREDENTIAL_KEY_BYTES ||
+      key.toString('base64').replace(/=+$/, '') !== encodedKey.replace(/=+$/, '')
+    ) {
+      throw new EnvError(
+        `CREDENTIAL_ENCRYPTION_KEYS key "${id}" must decode to exactly ${CREDENTIAL_KEY_BYTES} bytes`,
+      );
+    }
+
+    return { id, key };
+  });
+}
+
+/**
  * Pure parse of a raw environment, so guards are unit-testable without
  * touching real process.env. Throws EnvError naming what is wrong.
  */
@@ -295,8 +377,12 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
    * not mid-request — is the env.ts contract.
    */
   if (appEnv === 'preview' || appEnv === 'production') {
-    for (const name of ['BETTER_AUTH_SECRET', 'RESEND_API_KEY'] as const) {
-      if (raw[name] === undefined || raw[name] === '') {
+    for (const name of [
+      'BETTER_AUTH_SECRET',
+      'RESEND_API_KEY',
+      'CREDENTIAL_ENCRYPTION_KEYS',
+    ] as const) {
+      if (raw[name] === undefined || raw[name].trim() === '') {
         throw new EnvError(`${name} is required when APP_ENV is ${appEnv}`);
       }
     }
@@ -304,6 +390,11 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     // when either credential is unset, and the omission is logged once at
     // boot (providerOmissionWarnings, via getEnv) — never per request.
   }
+
+  const credentialEncryptionKeys =
+    raw.CREDENTIAL_ENCRYPTION_KEYS !== undefined && raw.CREDENTIAL_ENCRYPTION_KEYS !== ''
+      ? parseCredentialEncryptionKeys(raw.CREDENTIAL_ENCRYPTION_KEYS)
+      : [DEV_ONLY_CREDENTIAL_KEY];
 
   const parsed = envSchema.safeParse({
     appEnv,
@@ -313,6 +404,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     databaseUrl,
     emailFrom: parseEmailFrom(raw.EMAIL_FROM),
     betterAuthSecret: raw.BETTER_AUTH_SECRET,
+    credentialEncryptionKeys,
     resendApiKey: raw.RESEND_API_KEY,
     googleClientId: raw.GOOGLE_OAUTH_CLIENT_ID,
     googleClientSecret: raw.GOOGLE_OAUTH_CLIENT_SECRET,
