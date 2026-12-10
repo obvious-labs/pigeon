@@ -176,6 +176,31 @@ describe('the linked-issue card with a pull request (W-56b, D-4)', () => {
     expect(noPr.at(-1)).toMatchObject({ title: 'Shipped' });
   });
 
+  it('the trailing step never reads Not yet once the fix has shipped (drift D1)', () => {
+    // Drift D1 (art_yMAg2b8E): with the stored status shipped and no live
+    // merged-PR read, the trailing step still read "Not yet." — a
+    // contradiction with the shipped state the same page shows. D-4: once
+    // shipped, the trailing step composes the shipped state honestly.
+    const noPr = issueProgressStepsFromDates(
+      'shipped',
+      { reported: MONDAY_0200Z, linked: MONDAY_0200Z },
+      TUESDAY_NOONZ,
+      null,
+    );
+    expect(noPr.at(-1)).toMatchObject({ title: 'Shipped', state: 'done' });
+    expect(noPr.at(-1)?.detail).not.toContain('Not yet');
+
+    // The same honesty holds when the live read finds the PR still open.
+    const openPr = issueProgressStepsFromDates(
+      'shipped',
+      { reported: MONDAY_0200Z, linked: MONDAY_0200Z },
+      TUESDAY_NOONZ,
+      { number: 219, state: 'open' },
+    );
+    expect(openPr.at(-1)).toMatchObject({ title: 'Shipped', state: 'done' });
+    expect(openPr.at(-1)?.detail).not.toContain('Not yet');
+  });
+
   it('the meta line words the PR state and hands back a real link', () => {
     expect(
       pullRequestMeta({
