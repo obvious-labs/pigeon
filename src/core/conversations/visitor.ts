@@ -376,6 +376,14 @@ async function fileHoldingReply(
     handoffHoleId: string | undefined;
   },
 ): Promise<void> {
+  // Once a person has replied, the thread is theirs (retest defect 3): no
+  // Ami line rides on the visitor's follow-up, whatever the hole's leash
+  // says — the quiet rule must respect a person's reply, not only the
+  // handoff marker.
+  const prior = await listMessages(db, input.organizationId, input.conversation.id);
+  if (prior.some((row) => row.direction === 'outgoing' && row.sentByType === 'user')) {
+    return;
+  }
   await db.transaction(async (tx) => {
     // W-3: the promise and the move commit together — a holding line on a
     // conversation still sitting in How-to is exactly the production bug:
@@ -579,17 +587,23 @@ async function replyWithinLeash(
 }
 
 /** The Ami bubble a handoff leaves in the chat, naming the hole's person. */
-function handoffChatLine(personFirstName: string | undefined): string {
+function handoffChatLine(personFirstName: string | undefined, visitorWroteWords: boolean): string {
   const who = personFirstName ?? 'the team';
+  // The empty handoff (retest defect 8) carries nothing to pass along, so
+  // the words must not claim words the visitor never sent.
+  if (!visitorWroteWords) {
+    return `Of course. I have let ${who} know you would like a person; they will follow up here.`;
+  }
   return `Of course. I have passed this to ${who} with everything so far, so you will not need to repeat yourself.`;
 }
 
 /**
  * The subject of a thread a visitor opens by choosing "Talk to a person"
  * before writing anything: the tapped control is the visitor's only
- * utterance, and it is what the team should see the thread about.
+ * utterance, and the row says so plainly (retest defect 7) — no customer
+ * words exist to carry, so the row never reads as if it held them.
  */
-const EMPTY_HANDOFF_SUBJECT = 'Talk to a person';
+const EMPTY_HANDOFF_SUBJECT = 'Asked for a person, no message yet';
 
 /**
  * The empty-state handoff (customer.html: "Choose Talk to a person at any
@@ -652,6 +666,15 @@ export async function handVisitorToPerson(
   }
   const owner = hole.ownerId ? await getUserById(db, hole.ownerId) : undefined;
   const personName = owner?.name.split(' ')[0] ?? undefined;
+  // Whether the visitor ever wrote a word on this thread — a re-tap on a
+  // thread an earlier empty handoff created has a row but no visitor
+  // message, and the line must not claim to carry words that do not exist
+  // (retest defect 8).
+  const visitorWroteWords = input.conversationId
+    ? (await listMessages(db, input.organizationId, conversationRow.id)).some(
+        (row) => row.direction === 'incoming',
+      )
+    : false;
   // The handoff's message and its log line commit together or not at all.
   await db.transaction(async (tx) => {
     await addMessage(tx, {
@@ -660,7 +683,7 @@ export async function handVisitorToPerson(
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
-      body: handoffChatLine(personName),
+      body: handoffChatLine(personName, visitorWroteWords),
       sentByType: 'ami',
     });
     await recordActivity(tx, {

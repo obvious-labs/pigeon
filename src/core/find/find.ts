@@ -32,7 +32,7 @@ export async function findInWorkspace(
     findPigeonholesByName(db, organizationId, text),
   ]);
   return {
-    conversations: conversationRows.map(toConversationRow),
+    conversations: conversationRows.map((row) => toConversationRow(row)),
     pigeonholes: pigeonholeRows.map((hole) => ({
       id: hole.id,
       name: hole.name,

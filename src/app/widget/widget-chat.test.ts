@@ -10,7 +10,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { WidgetChat, replyToastCopy, widgetLabel, widgetTagline } from './WidgetChat';
+import {
+  WidgetChat,
+  emailPrompt,
+  replyToastCopy,
+  waitingNote,
+  widgetLabel,
+  widgetTagline,
+} from './WidgetChat';
 
 function render(
   authorization:
@@ -72,6 +79,22 @@ describe('"Talk to a person" (C-8)', () => {
   it('carries the empty state the prototype reads against', () => {
     const html = render({ allowed: true });
     expect(html).toContain('Ami answers first. Choose Talk to a person at any time.');
+  });
+});
+
+describe('the person phase after a person reply (retest defects 4, 5)', () => {
+  it('drops the waiting line once a person has replied', () => {
+    expect(waitingNote(false)).toBe('A person will answer here.');
+    expect(waitingNote(true)).toBeNull();
+  });
+
+  it('tells the visitor the reply can also reach them by email', () => {
+    expect(emailPrompt(false)).toBe(
+      'If you leave your email, the answer can reach you after you close this page.',
+    );
+    expect(emailPrompt(true)).toBe(
+      'If you leave your email, the next reply can also reach you by email.',
+    );
   });
 });
 

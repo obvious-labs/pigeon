@@ -14,6 +14,7 @@ import { getPigeonholeByNameKey, listPigeonholesWithCounts } from '@/data-access
 import type { QueueRowRaw } from '@/data-access/queue';
 
 import { toConversationRow, type ConversationRow } from './rows';
+import { findNeedsHumanHole } from './intake-handoff';
 
 export type { QueueFilter };
 
@@ -22,6 +23,12 @@ export type { QueueFilter };
  * conversations never appear in the main inbox, only in its own queue.
  */
 export const SHOOED_NAME_KEY = 'shooed';
+
+/** The Needs a human hole's id in a workspace, undefined when none exists. */
+async function handoffHoleIdOf(db: AnyDb, organizationId: string): Promise<string | undefined> {
+  const hole = await findNeedsHumanHole(db, organizationId);
+  return hole?.id;
+}
 
 /** One pigeonhole as the sidebar draws it (W-12). */
 export interface PigeonholeSummary {
@@ -48,15 +55,17 @@ export async function listInboxRows(
   limit?: number,
 ): Promise<ConversationRow[]> {
   const shooed = await getPigeonholeByNameKey(db, organizationId, SHOOED_NAME_KEY);
+  const handoffHoleId = await handoffHoleIdOf(db, organizationId);
   const rows = await listQueueRows(db, {
     organizationId,
     excludePigeonholeId: shooed?.id,
+    handoffPigeonholeId: handoffHoleId,
     filter,
     // The queue's SQL LIMIT (OD10-05): the page asks for a page size,
     // the database stops there.
     limit,
   });
-  return rows.map(toConversationRow);
+  return rows.map((row) => toConversationRow(row));
 }
 
 export async function listPigeonholeRows(
@@ -66,13 +75,15 @@ export async function listPigeonholeRows(
   filter: QueueFilter = 'all',
   limit?: number,
 ): Promise<ConversationRow[]> {
+  const handoffHoleId = await handoffHoleIdOf(db, organizationId);
   const rows: QueueRowRaw[] = await listQueueRows(db, {
     organizationId,
     pigeonholeId,
+    handoffPigeonholeId: handoffHoleId,
     filter,
     limit,
   });
-  return rows.map(toConversationRow);
+  return rows.map((row) => toConversationRow(row));
 }
 
 export async function countInboxRows(
@@ -84,6 +95,7 @@ export async function countInboxRows(
   return countQueueRows(db, {
     organizationId,
     excludePigeonholeId: shooed?.id,
+    handoffPigeonholeId: await handoffHoleIdOf(db, organizationId),
     filter,
   });
 }
@@ -94,7 +106,12 @@ export async function countPigeonholeRows(
   pigeonholeId: string,
   filter: QueueFilter = 'all',
 ): Promise<number> {
-  return countQueueRows(db, { organizationId, pigeonholeId, filter });
+  return countQueueRows(db, {
+    organizationId,
+    pigeonholeId,
+    handoffPigeonholeId: await handoffHoleIdOf(db, organizationId),
+    filter,
+  });
 }
 
 /**

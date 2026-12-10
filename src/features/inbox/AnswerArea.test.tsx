@@ -31,8 +31,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {} }),
 }));
 
-import { AnswerArea } from './AnswerArea';
+import { AnswerArea, personCanReply } from './AnswerArea';
 import type { AnswerAreaProps } from './AnswerArea';
+import type { DraftCardView } from './view';
 import { AMI_COPY } from '@/core/ami/copy';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
 
@@ -69,6 +70,36 @@ describe('AnswerArea on the handoff screen (W-37)', () => {
     expect(html).toContain('<textarea');
     expect(html).not.toContain('Write the reply');
     expect(html).toContain('Ami is paused. Write this one yourself.');
+  });
+});
+
+describe('the answer surface after a person has replied (defect 9)', () => {
+  const personSentCard: DraftCardView = { kind: 'sent', sentBy: 'user', refundNotice: null };
+  const amiSentCard: DraftCardView = { kind: 'sent', sentBy: 'ami', refundNotice: null };
+
+  it('stays open to the person whose reply was the last word (W-39)', () => {
+    expect(personCanReply(null)).toBe(true);
+    expect(personCanReply(personSentCard)).toBe(true);
+    // Ami's own sent card still owns the surface — nobody re-replies to Ami.
+    expect(personCanReply(amiSentCard)).toBe(false);
+  });
+
+  it('keeps the reply bar — and with it the composer — reachable after a person reply', () => {
+    // The W-39 defect: Write the reply was visible but the composer keyed
+    // on `!card`, so the bar hid and no textarea ever rendered. Both
+    // surfaces now derive from personCanReply; this pins the bar on a
+    // person-replied thread, the state that must open the composer again.
+    const html = renderToStaticMarkup(
+      <AnswerArea
+        {...base}
+        card={personSentCard}
+        paused={false}
+        handoff={false}
+        humanReply={{ who: 'Wren', time: '2:04 PM' }}
+      />,
+    );
+    expect(html).toContain('Write the reply');
+    expect(html).not.toContain('<textarea');
   });
 });
 

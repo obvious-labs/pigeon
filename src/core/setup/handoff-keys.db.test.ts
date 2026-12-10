@@ -50,7 +50,10 @@ describe('visitor handoff against the built-in pigeonholes (W-2, A-1)', () => {
     expect(handed.phase).toBe('person');
     expect(handed.messages).toHaveLength(1);
     expect(handed.messages[0]?.role).toBe('ami');
-    expect(handed.messages[0]?.body).toContain('passed this to the team');
+    // No visitor words exist yet (retest defect 8): the line must not claim
+    // to carry "everything so far" — it says what actually happened.
+    expect(handed.messages[0]?.body).toContain('let the team know you would like a person');
+    expect(handed.messages[0]?.body).not.toContain('everything so far');
   });
 
   it('answers a first message from How-to by its canonical key (W-34/W-67 fallback)', async () => {

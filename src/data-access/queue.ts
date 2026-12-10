@@ -91,6 +91,11 @@ export interface QueueOptions {
   pigeonholeId?: string;
   /** Exclude one pigeonhole (the main inbox excludes Shooed, W-13). */
   excludePigeonholeId?: string;
+  /**
+   * The workspace's Needs a human hole, when resolved: the Needs you
+   * filter counts a handed-off thread owed a person's reply (W-3).
+   */
+  handoffPigeonholeId?: string;
   filter?: QueueFilter;
   /**
    * The page size, pushed into SQL as LIMIT (OD10-05): "Show more" re-requests
@@ -101,13 +106,26 @@ export interface QueueOptions {
 }
 
 /** The SQL predicate for one filter pill (W-14). */
-function filterPredicate(filter: QueueFilter): SQL {
+function filterPredicate(filter: QueueFilter, handoffPigeonholeId: string | undefined): SQL {
   switch (filter) {
     case 'all':
       return inQueue;
-    case 'needs_you':
-      // No draft and no reply yet: nobody has touched it (W-14).
-      return sql`${inQueue} and not ${activeDraftExists} and not ${outgoingExists}`;
+    case 'needs_you': {
+      // No draft and no reply yet: nobody has touched it (W-14) — and a
+      // thread handed to a person whose last outgoing is Ami's promise
+      // line is still owed a person's reply: the promise is not an answer
+      // (W-3). Handoff means the Needs a human hole, or a W-34 step-back
+      // reason on a thread still in its sorted hole.
+      const handoffOwed = sql`(${lastOutgoingSender} = 'ami' and (
+        ${conversation.handoffReason} is not null
+        ${
+          handoffPigeonholeId !== undefined
+            ? sql`or ${conversation.pigeonholeId} = ${handoffPigeonholeId}`
+            : sql``
+        }
+      ))`;
+      return sql`${inQueue} and not ${activeDraftExists} and (not ${outgoingExists} or ${handoffOwed})`;
+    }
     case 'ami_handled':
       // Ami drafted a reply, or Ami's reply went out (W-14).
       return sql`${inQueue} and (${activeDraftExists} or ${lastOutgoingSender} = 'ami')`;
@@ -121,7 +139,7 @@ function filterPredicate(filter: QueueFilter): SQL {
 function queueWhere(options: QueueOptions): SQL {
   const parts: SQL[] = [
     eq(conversation.organizationId, options.organizationId),
-    filterPredicate(options.filter ?? 'all'),
+    filterPredicate(options.filter ?? 'all', options.handoffPigeonholeId),
   ];
   if (options.pigeonholeId !== undefined) {
     parts.push(eq(conversation.pigeonholeId, options.pigeonholeId));

@@ -25,7 +25,7 @@ export type IntakeHandoff =
  * demo workspace writes them dash-shaped (`needs-a-human`). A workspace
  * built either way hands off to the same hole.
  */
-const HANDOFF_HOLE_NAME_KEYS = ['needs-a-human', 'needs_a_human'] as const;
+const HANDOFF_HOLE_NAME_KEYS: readonly string[] = ['needs-a-human', 'needs_a_human'];
 
 export async function findNeedsHumanHole(
   db: AnyDb,
