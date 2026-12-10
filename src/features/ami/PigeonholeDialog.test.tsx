@@ -1,3 +1,7 @@
+// The create-flow behavior tests run in happy-dom (per-file environment)
+// because choosing a picker level and saving are DOM events; the static
+// render assertions below keep working under the same environment.
+// @vitest-environment happy-dom
 /**
  * The edit dialog's reserved-hole contract (A-11, walked on the 2026-12-10
  * preview): a reserved hole — Shooed, Needs a human — used to render the
@@ -13,6 +17,12 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createRoot } from 'react-dom/client';
+import { act } from 'react';
+
+// React 19 only treats act() as a test environment when this flag is set;
+// without it every act call warns (the render still works).
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {} }),
@@ -20,6 +30,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { PigeonholeDialog } from './PigeonholeDialog';
+import type { AutonomyLevel } from '@/core/ami/settings';
+import type { ActionResult } from '@/core/shared/action-result';
 import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
 
 const members = [{ id: 'm1', name: 'Wren Castellanos' }];
@@ -149,5 +161,86 @@ describe('the edit dialog on a reserved hole (A-11)', () => {
     expect(markup).toContain('Draft only');
     expect(markup).toContain('Ask first');
     expect(markup).toContain('Send');
+  });
+});
+
+describe('the create flow honors the Autonomy picker (W-47, Dec 10 decision)', () => {
+  // The Dec 10 bug: the New dialog rendered the picker but its save never
+  // sent the chosen level, so every new hole landed at Draft only. Pinned
+  // here at the dialog's edge: the create save passes exactly the level
+  // the picker shows, and the untouched picker means Draft only.
+  function renderDialog(
+    addPigeonhole: (input: {
+      name: string;
+      description: string;
+      goesTo: string | null;
+      autonomy: AutonomyLevel;
+    }) => Promise<ActionResult<null>>,
+  ) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <PigeonholeDialog
+          hole={null}
+          members={members}
+          goesToOptions={[{ value: 'm1', label: 'Wren Castellanos' }]}
+          addPigeonhole={addPigeonhole}
+          editPigeonhole={noopAction}
+          onClose={noop}
+          onSaved={noop}
+        />,
+      );
+    });
+    return {
+      clickLevel(label: string) {
+        const button = [...container.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === label,
+        );
+        if (!button) throw new Error(`no picker button labeled ${label}`);
+        act(() => {
+          button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+      },
+      save() {
+        const button = [...container.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === 'Add pigeonhole',
+        );
+        if (!button) throw new Error('no Add pigeonhole button');
+        act(() => {
+          button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+      },
+      unmount() {
+        act(() => root.unmount());
+        container.remove();
+      },
+    };
+  }
+
+  it('creating with Ask first selected saves the hole at Ask first', async () => {
+    const sent: Array<{ autonomy: AutonomyLevel }> = [];
+    const dialog = renderDialog(async (input) => {
+      sent.push({ autonomy: input.autonomy });
+      return { ok: true as const, data: null };
+    });
+    dialog.clickLevel('Ask first');
+    dialog.save();
+    await act(async () => {});
+    dialog.unmount();
+    expect(sent).toEqual([{ autonomy: 'ask_first' }]);
+  });
+
+  it('creating with the picker untouched saves the hole at Draft only', async () => {
+    const sent: Array<{ autonomy: AutonomyLevel }> = [];
+    const dialog = renderDialog(async (input) => {
+      sent.push({ autonomy: input.autonomy });
+      return { ok: true as const, data: null };
+    });
+    dialog.save();
+    await act(async () => {});
+    dialog.unmount();
+    expect(sent).toEqual([{ autonomy: 'draft_only' }]);
   });
 });

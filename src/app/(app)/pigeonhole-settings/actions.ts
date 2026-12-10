@@ -17,6 +17,7 @@ import {
   type ActionResult,
 } from '@/core/shared/action-result';
 import {
+  AUTONOMY_LEVELS,
   addPigeonhole,
   editPigeonhole,
   PigeonholeNameTakenError,
@@ -52,12 +53,17 @@ export async function addPigeonholeAction(input: {
   name: string;
   description: string;
   goesTo: string | null;
+  /** The level the Autonomy picker shows; omitted means the untouched
+   * picker's Draft only default (W-47, Dec 10 decision). */
+  autonomy?: string;
 }): Promise<ActionResult<null>> {
   const parsed = z
     .object({
       name: HoleNameInput,
       description: HoleDescriptionInput,
       goesTo: HoleGoesToInput,
+      // The picker's level, validated against the domain's own enum (OD10-10).
+      autonomy: z.enum(AUTONOMY_LEVELS).optional(),
     })
     .safeParse(input);
   if (!parsed.success) return actionInputFail();
@@ -68,6 +74,7 @@ export async function addPigeonholeAction(input: {
       name: parsed.data.name,
       description: parsed.data.description,
       goesTo: parsed.data.goesTo,
+      autonomy: parsed.data.autonomy,
       userId: userId,
     });
   } catch (error) {
