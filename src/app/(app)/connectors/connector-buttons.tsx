@@ -28,6 +28,9 @@ import {
   GITHUB_DIALOG_TITLE,
   GITHUB_WILL_ASK,
   GITHUB_WILL_ASK_TITLE,
+  GMAIL_ADDRESS_HINT,
+  GMAIL_ADDRESS_LABEL,
+  GMAIL_DIALOG_TITLE,
   MANAGE_LABEL,
   MANAGE_NOTES,
   manageDoesFor,
@@ -62,6 +65,7 @@ import type { ActionResult } from '@/core/shared/action-result';
 import {
   connectChatWidgetAction,
   connectGmailAction,
+  connectGmailWithAddressAction,
   connectGithubAction,
   connectNotionAction,
   connectSlackAction,
@@ -126,6 +130,13 @@ export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appU
       setOpen({ kind: card.kind, which: 'connect' });
       return;
     }
+    // AL-9: the Gmail card asks for the support address in place when the
+    // workspace skipped setup — the same field, the same button words as
+    // setup step 1 — instead of refusing with a sentence pointing at setup.
+    if (card.kind === 'gmail') {
+      setOpen({ kind: 'gmail', which: 'connect' });
+      return;
+    }
     connect(directAction);
   };
 
@@ -167,6 +178,9 @@ export function ConnectorActions({ card, appUrl }: { card: ConnectorCardVm; appU
       ) : null}
       {open?.which === 'connect' && card.kind === 'stripe' ? (
         <StripeDialog onClose={() => setOpen(null)} />
+      ) : null}
+      {open?.which === 'connect' && card.kind === 'gmail' ? (
+        <GmailAddressDialog onClose={() => setOpen(null)} />
       ) : null}
       {open?.which === 'connect' && card.kind === 'github' ? (
         <GithubDialog
@@ -270,6 +284,61 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
             <li key={line}>{line}</li>
           ))}
         </ul>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * The Gmail card's in-place address ask (AL-9): the dialog the Connect
+ * Gmail button opens. The field and the submit carry setup step 1's exact
+ * words — "Support address", then "Connect Gmail" — so connecting from
+ * here is the same flow as setup step 1, not a dead end pointing at it.
+ * A refusal draws in the field the way the Stripe dialog draws its own;
+ * a success redirects to Google's consent and closes the dialog.
+ */
+function GmailAddressDialog({ onClose }: { onClose: () => void }) {
+  const [state, formAction, pending] = useActionState(connectGmailWithAddressAction, undefined);
+  return (
+    <Dialog
+      title={GMAIL_DIALOG_TITLE}
+      alert={false}
+      onClose={onClose}
+      actions={
+        <>
+          <Button tone="quiet" onClick={onClose}>
+            {CANCEL_LABEL}
+          </Button>
+          <button
+            className={buttonClass()}
+            type="submit"
+            form="ob-gmail-connect"
+            disabled={pending}
+          >
+            {GMAIL_DIALOG_TITLE}
+          </button>
+        </>
+      }
+    >
+      <div className="ob-connector-dialog-body">
+        <form id="ob-gmail-connect" action={formAction}>
+          <Field
+            label={GMAIL_ADDRESS_LABEL}
+            id="ob-gmail-address-input"
+            state={state?.ok === false ? 'error' : 'default'}
+            error={state?.ok === false ? state.error : undefined}
+          >
+            <input
+              id="ob-gmail-address-input"
+              className="pg-input"
+              type="email"
+              name="address"
+              autoComplete="email"
+              placeholder="support@example.com"
+            />
+          </Field>
+          <p className="ob-connector-note">{GMAIL_ADDRESS_HINT}</p>
+        </form>
       </div>
     </Dialog>
   );
