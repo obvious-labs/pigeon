@@ -6,7 +6,10 @@ import { GITHUB_URL } from '../links';
  * two of its words carry the links instead of a separate link row, so the bar
  * stays one sentence. Those two links take a dotted underline — an aside
  * rather than one of the site's standard solid-underlined links — with the
- * brand accent on the ink surface. The call to action sits under the sentence.
+ * brand accent on the ink surface. The call to action shares the sentence's row
+ * wherever one row fits, and drops beneath it as one unbroken line when it does
+ * not, so the bar reads as a single line at width and as the accepted stack on a
+ * phone.
  *
  * It sits at the very top of the page, above the header, so it is the first
  * thing the page says. It is in normal document flow — not fixed, not sticky —
