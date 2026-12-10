@@ -522,8 +522,8 @@ img {
    sentence is wider than the screen (a phone), it scrolls sideways instead of
    wrapping, so the bar never grows taller than one line. */
 .site-announce {
-  background: var(--ink);
-  border-bottom: var(--hairline) solid var(--dark-line);
+  background: var(--surface);
+  border-bottom: var(--hairline) solid var(--line);
 }
 .site-announce-inner {
   text-align: center;
@@ -541,24 +541,23 @@ img {
 .site-announce-sentence {
   margin: 0;
   white-space: nowrap;
-  color: var(--dark-text-secondary);
+  color: var(--text-secondary);
   font-size: var(--text-md-plus);
   font-weight: var(--weight-medium);
   line-height: var(--leading-meta);
 }
-/* Inline, in-flow links: a dotted underline in the on-dark accent, so they
-   read as asides inside the sentence. The underline is not the only affordance
-   — the accent colour separates them from the sentence, and hover brightens
-   it — and it is drawn at underline-offset so the dots stay legible on ink. */
+/* Inline, in-flow links: a dotted underline in the accent, so they read as
+   asides inside the sentence. The underline is not the only affordance: the
+   accent color separates them from the sentence, and hover darkens it. */
 .site-announce-inline {
-  color: var(--violet-on-dark);
+  color: var(--violet);
   text-decoration: underline dotted;
   text-decoration-thickness: var(--hairline);
   text-underline-offset: 0.18em;
   font-weight: var(--weight-semibold);
 }
 .site-announce-inline:hover {
-  color: var(--ground);
+  color: var(--ink);
   text-decoration-thickness: 0.125rem;
 }
 .site-hero {
