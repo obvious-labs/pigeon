@@ -82,6 +82,13 @@ What follows are the lessons that keep applying to this repo.
   counts things needs its zero case worded separately — the honest failure words
   (`UPDATE_NOT_SENT_WORDS`) and the count words are not two tones of one message, they are
   two messages.
+- **A reference selector that assumes a different nesting is dead code, not a
+  safety net.** The sweep's missing list padding (D-4) traced to the reference's
+  `.pg-shell-main:has(.pg-inbox) > .pg-queue` rule never matching production's
+  `.pg-inbox > .pg-inbox-list > .pg-queue` nesting, with a local `padding: 0`
+  override masking the miss. Port the rule to the real nesting (scope
+  desktop/phone explicitly), then pin the nesting-to-rule contract in a static
+  CSS test, so the next restructure cannot silently strand a reference rule.
 - **A validated credential that is not stored is validation theater (todo_PPTzostF).**
   The Stripe paste flow proved the restricted key against Stripe's API and then threw it
   away — the row's `accessToken` stayed null, and the real-mode lookup the very next merge

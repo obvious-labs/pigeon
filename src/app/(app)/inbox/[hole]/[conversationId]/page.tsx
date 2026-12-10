@@ -14,6 +14,7 @@ import { replyAddresseeOf } from '@/core/conversations/format';
 import { getConversationDetail } from '@/core/conversations/detail';
 import { listMembersWithUsers } from '@/core/team/data';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
+import { FILTERS, parseFilter } from '@/core/conversations/filters';
 import { snoozeOptions } from '@/core/conversations/snooze';
 import { firstNameOf } from '@/core/shared/names';
 import { amiLiveConnectorsForOrganization } from '@/core/ami/connectors';
@@ -42,9 +43,15 @@ import { AMI_COPY } from '@/core/ami/copy';
  * The conversation page (W-16, W-17): the open thread beside the queue it
  * came from. Snooze wording is computed at request time, so "Later today"
  * stays honest whenever the page renders.
+ *
+ * D-1 (Dec 9 sweep): the address carries the list's own hole segment and
+ * the current filter, so the queue beside the thread is the same list the
+ * person was scanning — /inbox/all/<id>?filter=needs-you keeps the Inbox
+ * list and its heading, never swaps to the row's pigeonhole queue.
  */
 interface ConversationPageProps {
   params: Promise<{ hole: string; conversationId: string }>;
+  searchParams: Promise<{ filter?: string }>;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -53,8 +60,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const QUEUE_LIMIT = 50;
 
-export default async function ConversationPage({ params }: ConversationPageProps) {
+export default async function ConversationPage({ params, searchParams }: ConversationPageProps) {
   const { hole: holeParam, conversationId } = await params;
+  const { filter: filterParam } = await searchParams;
+  const filter = parseFilter(filterParam);
   const { db, organizationId } = await requireWorkspaceContext();
   // The composer's "Sends from ..." note words the signed-in person's
   // name — the one field the workspace context deliberately does not carry.
@@ -91,8 +100,8 @@ export default async function ConversationPage({ params }: ConversationPageProps
   }
 
   const rows = await (isAll
-    ? listInboxRows(db, organizationId, 'all')
-    : listPigeonholeRows(db, organizationId, holeSummary!.id, 'all'));
+    ? listInboxRows(db, organizationId, filter)
+    : listPigeonholeRows(db, organizationId, holeSummary!.id, filter));
   const holesById = new Map(sidebar.pigeonholes.map((candidate) => [candidate.id, candidate]));
   const holeView = holeSummary ?? {
     id: '',
@@ -102,9 +111,18 @@ export default async function ConversationPage({ params }: ConversationPageProps
     open: 0,
   };
   const now = new Date();
-  const queueRows = rows
-    .slice(0, QUEUE_LIMIT)
-    .map((row) => toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now));
+  // D-1: the rows beside the thread carry this list's own hole segment and
+  // filter, so every row here re-opens in place, and the back link names
+  // the list you came from, filter included.
+  const filterUrlKey = FILTERS.find((choice) => choice.key === filter)!.urlKey;
+  const filterQuery = filter === 'all' ? '' : `?filter=${filterUrlKey}`;
+  const listHref = `/inbox/${holeParam}${filterQuery}`;
+  const queueRows = rows.slice(0, QUEUE_LIMIT).map((row) =>
+    toQueueRowView(row, holesById.get(row.pigeonholeId) ?? holeView, now, {
+      listKey: holeParam,
+      filter: filterUrlKey,
+    }),
+  );
 
   // The notices under the thread and the header chips, worded at request
   // time so the snooze stays honest whenever the page renders.
@@ -159,14 +177,19 @@ export default async function ConversationPage({ params }: ConversationPageProps
 
   return (
     <ConversationScreen
-      backHref={isAll ? '/inbox/all' : `/inbox/${holeParam}`}
+      backHref={listHref}
       queue={{
         title: isAll ? 'Inbox' : holeView.name,
         count: `${holeView.open} open`,
         sub: holeSummary?.nameKey === 'needs-a-human' ? NEEDS_A_HUMAN_QUEUE_SUB : undefined,
-        filters: [],
+        filters: FILTERS.map((choice) => ({
+          key: choice.key,
+          label: choice.label,
+          pressed: choice.key === filter,
+          href: `/inbox/${holeParam}?filter=${choice.urlKey}`,
+        })),
         rows: queueRows,
-        activeHref: `/inbox/${holeParam}/${detail.id}`,
+        activeHref: `/inbox/${holeParam}/${detail.id}${filterQuery}`,
       }}
       conversation={{
         subject: detail.subject,
