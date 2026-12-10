@@ -255,6 +255,81 @@ describe('the create flow honors the Autonomy picker (W-47, Dec 10 decision)', (
   });
 });
 
+describe("the New dialog's Goes to starts Unassigned (todo_wpWBWhoh, Dec 10 retest after #253)", () => {
+  // The retest defect: the New dialog preselected the first member (the
+  // creating user), so saving silently assigned every new queue to them,
+  // while every existing row reads Unassigned. Pinned at the dialog's edge:
+  // the untouched select shows the Unassigned special, its guide line says
+  // no one is assigned, and the untouched save sends 'nobody' — which the
+  // domain stores ownerless, so the saved row reads Unassigned.
+  function renderNewDialog(addPigeonhole: PigeonholeSettingsScreenProps['addPigeonhole']) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <PigeonholeDialog
+          hole={null}
+          members={members}
+          goesToOptions={[
+            { value: 'm1', label: 'Wren Castellanos' },
+            { value: 'ami', label: 'Ami' },
+            { value: 'everyone', label: 'Everyone' },
+            { value: 'nobody', label: 'Unassigned' },
+          ]}
+          addPigeonhole={addPigeonhole}
+          editPigeonhole={noopAction}
+          onClose={noop}
+          onSaved={noop}
+        />,
+      );
+    });
+    return {
+      select(): HTMLSelectElement {
+        const select = container.querySelector('#pigeonhole-settings-goes-to');
+        if (!select) throw new Error('no Goes to select');
+        return select as HTMLSelectElement;
+      },
+      save() {
+        const button = [...container.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === 'Add pigeonhole',
+        );
+        if (!button) throw new Error('no Add pigeonhole button');
+        act(() => {
+          button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+      },
+      unmount() {
+        act(() => root.unmount());
+        container.remove();
+      },
+    };
+  }
+
+  it('the untouched dialog shows Unassigned, with the no-one guide line', () => {
+    const dialog = renderNewDialog(noopAction);
+    const select = dialog.select();
+    expect(select.value).toBe('nobody');
+    expect(select.selectedOptions[0]?.textContent).toBe('Unassigned');
+    expect(document.getElementById('pigeonhole-settings-goes-to-guide')?.textContent).toBe(
+      'No one is assigned new conversations here.',
+    );
+    dialog.unmount();
+  });
+
+  it('saving untouched sends the Unassigned destination, not the first member', async () => {
+    const sent: Array<{ goesTo: string | null }> = [];
+    const dialog = renderNewDialog(async (input) => {
+      sent.push({ goesTo: input.goesTo });
+      return { ok: true as const, data: null };
+    });
+    dialog.save();
+    await act(async () => {});
+    dialog.unmount();
+    expect(sent).toEqual([{ goesTo: 'nobody' }]);
+  });
+});
+
 describe('the Description note after cancel-then-save (Dec 10 production report)', () => {
   // The Dec 10 report from production: after Cancel then Save, the note under
   // the Description field showed the wrong line instead of reflecting the
