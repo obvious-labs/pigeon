@@ -141,7 +141,7 @@ describe('migration 0027: re-arm backfill claims re-stranded after the 0026 re-a
     rmSync(truncatedFolder, { recursive: true, force: true });
   });
 
-  it("applies 0027 as the journal's last entry and re-arms the re-stranded claim", async () => {
+  it('applies 0027, not skipped by the stock migrator, and re-arms the re-stranded claim', async () => {
     // The hazard, live: the claim time stands where a completion stamp
     // should be — what the deployed gate reads as "already ran".
     expect(await markerFor(strandedId)).toEqual(RESTRANDED_CLAIM_AT);
@@ -152,10 +152,10 @@ describe('migration 0027: re-arm backfill claims re-stranded after the 0026 re-a
       `SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at`,
     );
     const createdAts = journal.rows.map((row) => BigInt(row.created_at));
-    // 0027 applied. (It was the journal's last entry when this test was
-    // written; later migrations — 0029's reserved-hole backfill — now
-    // follow it, so position is not asserted.)
     expect(createdAts).toContain(REPAIR_0027_WHEN);
+    // 0027's own row must stand; later migrations may follow in the
+    // ledger — "applied", not "newest", is the invariant (0026's test
+    // says the same: an entry needs its own row, not the last one).
 
     // The re-stranded marker is cleared: the next sweep's rerun re-claims
     // and finishes the window under the deployed bounded logic.

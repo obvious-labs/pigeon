@@ -152,8 +152,8 @@ export default async function HomePage() {
 
   return (
     <>
-      <SiteHeader variant="home" signedIn={signedIn} />
       <SiteAnnouncement />
+      <SiteHeader variant="home" signedIn={signedIn} />
       <main>
         <section className="site-hero" id="top">
           <div className="site-frame site-hero-inner">

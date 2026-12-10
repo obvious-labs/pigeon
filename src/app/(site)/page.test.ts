@@ -29,11 +29,27 @@ async function renderHomePage(): Promise<string> {
   return html;
 }
 
-/** The announcement bar's own markup, from its opening tag to the hero. */
+/**
+ * The announcement bar's own markup, from its opening tag to the header.
+ * Matched on the class token, not `class="site-announce"`, because the bar
+ * carries `pg-on-ink` too and an exact-string match would silently miss it.
+ */
 function sliceBanner(html: string): string {
-  const start = html.indexOf('class="site-announce"');
+  const start = html.search(/class="[^"]*\bsite-announce\b/);
   if (start === -1) throw new Error('the announcement bar is not on the page');
-  return html.slice(start, html.indexOf('class="site-hero"'));
+  const end = html.indexOf('class="site-header"');
+  if (end === -1) throw new Error('the header is not on the page');
+  if (end < start) throw new Error('the announcement bar is not above the header');
+  return html.slice(start, end);
+}
+
+/** The bar's visible text with the tags stripped, so the sentence reads as one. */
+function textOf(markup: string): string {
+  return markup
+    .replace(/<[^>]*>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 describe('the home page after the open-source launch (P-1, P-7)', () => {
@@ -64,30 +80,51 @@ describe('the home page after the open-source launch (P-1, P-7)', () => {
     expect(html).not.toContain('Five people in Brooklyn');
   });
 
-  it('announces the autonomous open-source product between the header and the hero', () => {
-    expect(html).toContain('Pigeon is an autonomous, open-source product, managed by Obvious.');
-    // Above the hero, below the header: the banner is the first thing the page
-    // says after the brand.
-    const banner = html.indexOf('Pigeon is an autonomous, open-source product');
-    expect(banner).toBeGreaterThan(html.indexOf('class="site-header"'));
-    expect(banner).toBeLessThan(html.indexOf('class="site-hero"'));
+  it('announces the autonomous open-source product above the header', () => {
+    // The very top of the page: the banner comes before the header, and the
+    // header before the hero. Putting the bar back below the header — where it
+    // used to sit — fails here.
+    const banner = html.search(/class="[^"]*\bsite-announce\b/);
+    const header = html.indexOf('class="site-header"');
+    const hero = html.indexOf('class="site-hero"');
+    expect(banner).toBeGreaterThan(-1);
+    expect(header).toBeGreaterThan(-1);
+    expect(hero).toBeGreaterThan(-1);
+    expect(banner).toBeLessThan(header);
+    expect(header).toBeLessThan(hero);
   });
 
-  it('links the announcement to Obvious, the repository, and the explainer', () => {
-    // Sliced to the banner: both the repository and obvious.ai already appear
-    // elsewhere on the page, so a page-wide toContain would pass with the
-    // banner's own links deleted.
+  it('keeps the announcement to the one sentence, with its two words carrying the links', () => {
+    // Read as text, the bar is the plain sentence: the links are inline words,
+    // so nothing is duplicated into a separate link row.
     const banner = sliceBanner(html);
-    expect(banner).toContain('>Obvious</a>');
-    expect(banner).toContain('>The source repository</a>');
-    expect(banner).toContain('>What an autonomous product is</a>');
-    for (const href of [
-      'href="https://obvious.ai"',
-      'href="https://github.com/obvious-labs/pigeon"',
-      'href="https://obvious.ai/autonomous-faq"',
-    ]) {
-      expect(banner).toContain(href);
-    }
+    expect(textOf(banner)).toContain(
+      'Pigeon is an autonomous, open-source product, managed by Obvious.',
+    );
+    expect(banner).not.toContain('site-announce-slash');
+    expect(banner).not.toContain('The source repository');
+    expect(banner).not.toContain('What an autonomous product is');
+  });
+
+  it("links the sentence's own words to the explainer and to Obvious", () => {
+    const banner = sliceBanner(html);
+    // The anchor's text is exactly the sentence's word, and it is an inline
+    // <a> — not a block or a list item.
+    expect(banner).toMatch(
+      /<a [^>]*href="https:\/\/obvious\.ai\/autonomous-faq"[^>]*>autonomous<\/a>/,
+    );
+    expect(banner).toMatch(/<a [^>]*href="https:\/\/obvious\.ai"[^>]*>Obvious<\/a>/);
+    // No aria-label may overwrite the visible text as the accessible name.
+    expect(banner).not.toMatch(/<a [^>]*href="https:\/\/obvious\.ai[^"]*"[^>]*aria-label/);
+  });
+
+  it('offers the new-issue form as the call to action', () => {
+    const banner = sliceBanner(html);
+    expect(banner).toMatch(
+      /<a [^>]*href="https:\/\/github\.com\/obvious-labs\/pigeon\/issues\/new"[^>]*>Request features on Github<\/a>/,
+    );
+    // The label as the build owner wrote it: "Github", not "GitHub".
+    expect(banner).not.toContain('GitHub');
   });
 
   it('gates every repository link except the banner (gated until launch)', async () => {

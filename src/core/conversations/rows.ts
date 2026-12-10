@@ -106,6 +106,13 @@ function handoffReasonChip(reason: string | null): string | null {
 
 /** Maps a joined data-access row onto the display shape. */
 export function toConversationRow(raw: QueueRowRaw): ConversationRow {
+  const chip = deriveStatusChip({
+    hasActiveDraft: raw.hasActiveDraft,
+    lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
+    lastOutgoingSenderName: raw.lastOutgoingSenderName,
+    lastOutgoingIsHolding: raw.lastOutgoingIsHolding,
+  });
+  const reason = handoffReasonChip(raw.conversation.handoffReason);
   return {
     id: raw.conversation.id,
     pigeonholeId: raw.conversation.pigeonholeId,
@@ -113,13 +120,13 @@ export function toConversationRow(raw: QueueRowRaw): ConversationRow {
     at: raw.conversation.lastMessageAt,
     subject: raw.conversation.subject,
     messageStart: raw.messageStart ?? '',
-    chip: deriveStatusChip({
-      hasActiveDraft: raw.hasActiveDraft,
-      lastOutgoingSender: toSenderKind(raw.lastOutgoingSender),
-      lastOutgoingSenderName: raw.lastOutgoingSenderName,
-      lastOutgoingIsHolding: raw.lastOutgoingIsHolding,
-    }),
-    reasonChip: handoffReasonChip(raw.conversation.handoffReason),
+    chip,
+    // AL-7: on a holding-line row the status chip already says "Ami
+    // stepped back" — the ami_stepped_back reason chip would repeat the
+    // row's own words as a second chip beside it. One chip per story:
+    // the reason chip renders only when it adds words the status chip
+    // lacks (a "Contract question" beside the step-back still does).
+    reasonChip: reason === chip ? null : reason,
     snoozedUntil: raw.conversation.snoozedUntil,
     // The visitor token exists on chat-widget conversations only (C-6) —
     // the data's own marker of "this row's subject is its first message".

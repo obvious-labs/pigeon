@@ -66,6 +66,13 @@ body {
   display: flex;
 }
 
+/* The 404's shared content (S-4) reuses the site sheet's hero-scale heading;
+   inside the shell it takes the app's page-title scale instead. Scoped to
+   .shell-page, so the signed-out site 404 keeps the hero scale. */
+.shell-page .cl-h1 {
+  font-size: clamp(30px, 3.4vw, 44px);
+}
+
 .side-head {
   justify-content: space-between;
   align-items: center;
