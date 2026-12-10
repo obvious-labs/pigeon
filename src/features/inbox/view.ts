@@ -39,6 +39,13 @@ export interface QueueRowView {
   chipTone: ChipTone;
   /** Why Ami stepped back, chip-worded (W-34); null on ordinary rows. */
   reasonChip: string | null;
+  /**
+   * The reason chip's tone: the step-back words wear the holding line's
+   * orange (the fresh-row shape renders them beside an "Ami drafted"
+   * status chip — a handoff never renders the solid Needs-you black),
+   * every other reason keeps the W-34 solid chip.
+   */
+  reasonChipTone: ChipTone;
 }
 
 export function toQueueRowView(
@@ -90,6 +97,9 @@ export function toQueueRowView(
     chipLabel,
     chipTone: snoozedUntil ? 'neutral' : chipToneFor(row.chip),
     reasonChip: row.reasonChip,
+    // AL-7: the step-back words wear the holding line's orange whichever
+    // chip carries them; the other handoff reasons keep the W-34 solid.
+    reasonChipTone: row.reasonChip === 'Ami stepped back' ? 'orange' : 'solid',
   };
 }
 

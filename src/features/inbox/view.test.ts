@@ -90,6 +90,29 @@ describe('toQueueRowView with a holding-line row (AL-7, one orange chip)', () =>
     expect(row.chipLabel).toBe('Ami stepped back');
     expect(row.chipTone).toBe('orange');
     expect(row.reasonChip).toBe('Contract question');
+    expect(row.reasonChipTone).toBe('solid');
+  });
+
+  it('wears the holding orange on the fresh-row shape, where a draft beats the reply', () => {
+    // The checker's Dec 10 drift (visitor 4a3a0250, head adac512): a fresh
+    // chat row's status chip reads "Ami drafted" (draft beats reply), so
+    // the step-back words survive on the reason chip — which the queue
+    // rendered hardcoded solid, the Needs-you black. The words carry the
+    // holding tone wherever they render: the handoff never wears that
+    // solid, whichever chip speaks it.
+    const row = toQueueRowView(
+      {
+        ...baseRow,
+        chip: 'Ami drafted',
+        reasonChip: 'Ami stepped back',
+      },
+      { name: 'Needs a human', nameKey: 'needs-a-human' },
+      NOW,
+    );
+    expect(row.chipLabel).toBe('Ami drafted');
+    expect(row.chipTone).toBe('violet');
+    expect(row.reasonChip).toBe('Ami stepped back');
+    expect(row.reasonChipTone).toBe('orange');
   });
 });
 
