@@ -171,8 +171,14 @@ export function AnswerArea({
   }
 
   function draftActions(draftId: string, failed: boolean) {
+    // Build-owner directive (Dec 10 2026): the primary action sits rightmost
+    // in every action row, secondary actions to its left. Cancel first keeps
+    // the tab order the row always had.
     return editing ? (
       <>
+        <Button tone="secondary" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
         <Button
           onClick={() => {
             const next = editBodyRef.current?.value.trim();
@@ -181,12 +187,20 @@ export function AnswerArea({
         >
           Save
         </Button>
-        <Button tone="secondary" onClick={() => setEditing(false)}>
-          Cancel
-        </Button>
       </>
     ) : (
       <>
+        <Button tone="secondary" onClick={() => setEditing(true)}>
+          {AMI_COPY.editAction}
+        </Button>
+        <Button tone="secondary" onClick={() => void run(() => takeOverAction({ draftId }))}>
+          {AMI_COPY.takeOverAction}
+        </Button>
+        {failed ? (
+          <Button tone="secondary" onClick={() => void run(() => retryDraftAction({ draftId }))}>
+            {AMI_COPY.retryAction}
+          </Button>
+        ) : null}
         <Button
           onClick={() => {
             // The refund checkbox is the person's tick (W-29); read it at
@@ -199,17 +213,6 @@ export function AnswerArea({
         >
           {AMI_COPY.approveAction}
         </Button>
-        <Button tone="secondary" onClick={() => setEditing(true)}>
-          {AMI_COPY.editAction}
-        </Button>
-        <Button tone="secondary" onClick={() => void run(() => takeOverAction({ draftId }))}>
-          {AMI_COPY.takeOverAction}
-        </Button>
-        {failed ? (
-          <Button tone="secondary" onClick={() => void run(() => retryDraftAction({ draftId }))}>
-            {AMI_COPY.retryAction}
-          </Button>
-        ) : null}
       </>
     );
   }

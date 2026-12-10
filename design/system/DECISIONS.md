@@ -124,3 +124,15 @@ before asking the same question again.
   (grid minimums, single-use flex bases and max-widths, media breakpoints)
   stay literal by allowance — see DESIGN-SYSTEM.md, "One-off structural
   dimensions".
+
+- **2026-12-10 — Dialog form directive outranks the prototypes (build
+  owner, in chat, todo_B9zKPdtC).** Three new rules in DESIGN-SYSTEM.md,
+  "Dialog forms and action rows": form controls inside a dialog span the
+  dialog's full content width (`.pg-field--narrow` is the explicit opt-out);
+  stacked-form gaps are the named `--form-gap-*` tokens (label→control 8px,
+  control→helper 6px, group→group 24px); the primary action sits rightmost
+  in every dialog and action row, cancel/secondary to its left, passed in
+  that DOM order so the tab order is unchanged. The prototypes draw 360px
+  fields, eyeballed gaps and primary-left confirm rows — recorded in
+  DESIGN-SYSTEM.md as superseded in app code, not fixed in the reference.
+

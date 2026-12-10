@@ -73,9 +73,6 @@ export function UpdateComposer({
         />
       </Field>
       <div className="fl-actions">
-        <Button disabled={busy} onClick={sendUpdate}>
-          {busy ? 'Sending…' : 'Send the update'}
-        </Button>
         <Button
           tone="quiet"
           disabled={busy}
@@ -85,6 +82,9 @@ export function UpdateComposer({
           }}
         >
           Cancel
+        </Button>
+        <Button disabled={busy} onClick={sendUpdate}>
+          {busy ? 'Sending…' : 'Send the update'}
         </Button>
       </div>
     </div>

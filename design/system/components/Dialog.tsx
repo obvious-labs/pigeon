@@ -17,7 +17,9 @@ export interface DialogProps {
   titleHidden?: boolean;
   /** id of the element that describes the dialog, for aria-describedby. */
   describedBy?: string;
-  /** The buttons, right-aligned; pass Button components here. */
+  /** The buttons, right-aligned; pass Button components here. The primary
+   * action comes last (rightmost), cancel and secondary to its left — DOM
+   * order is the tab order, so the row reads Cancel, then primary. */
   actions?: ReactNode;
   /**
    * Closes the dialog on Escape. Omitted for any dialog that closes only

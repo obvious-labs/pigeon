@@ -54,11 +54,11 @@ export function RenameWorkspaceDialog({
         describedBy={error ? `${fieldId}-error` : undefined}
         actions={
           <>
-            <Button onClick={() => void save()} disabled={saving}>
-              Save name
-            </Button>
             <Button tone="quiet" onClick={onClose}>
               Cancel
+            </Button>
+            <Button onClick={() => void save()} disabled={saving}>
+              Save name
             </Button>
           </>
         }

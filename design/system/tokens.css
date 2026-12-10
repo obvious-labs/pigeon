@@ -147,6 +147,14 @@
   --space-10: 48px;
   --space-12: 56px;
 
+  /* -- Stacked form rhythm (build-owner directive, Dec 10 2026) --------------
+     The vertical gaps inside a stacked form, named per relationship. Each
+     points at the base scale above — no parallel scale. The written rule
+     lives in DESIGN-SYSTEM.md, "Dialog forms and action rows". */
+  --form-gap-label-control: var(--space-2); /* 8px — a label to its control */
+  --form-gap-control-hint: var(--space-1h); /* 6px — a control to its helper text (hint or error) */
+  --form-gap-group: var(--space-6); /* 24px — group to group, and helper text to the next group heading */
+
   /* -- Sizes ---------------------------------------------------------------------- */
   --size-icon-xs: 34px; /* site header mark (site.css) */
   --size-icon-sm: 36px; /* small tile icon (site.css) */
