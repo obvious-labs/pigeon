@@ -35,7 +35,7 @@ import { pigeonhole } from '@/db/schema/inbox';
 import type { AnyDb } from '@/data-access/types';
 import {
   CHAT_WIDGET_SITES,
-  CONNECTORS,
+  connectorsForSeed,
   FLOCKS,
   FEEDBACK_NOTES,
   HOUSE_RULES,
@@ -65,9 +65,21 @@ export type { SeedSummary } from './helpers';
 /**
  * Fill an empty database with the demo workspace. With an empty database it
  * is idempotent by construction; to redo it, truncate first (resetWorkspace).
+ *
+ * `deployedConnectors` is the mode-aware switch (GH-1, todo_OYwI6hF9):
+ * false (the default, every test and emulated run) writes the full demo
+ * draw with GitHub connected to birdseed/app; true — for a seed or reseed
+ * deliberately run against a deployed database, where the gateway calls
+ * real GitHub — writes the GitHub row honestly as not_connected. A caller
+ * unsure which side it is on should pass
+ * isDeployedAppEnv(getEnv().appEnv) (core/shared/connector-state).
  */
-export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
+export async function seedWorkspace(
+  db: AnyDb,
+  opts?: { deployedConnectors?: boolean },
+): Promise<SeedSummary> {
   const ctx = createSeedContext();
+  const connectors = connectorsForSeed(opts?.deployedConnectors ?? false);
 
   // Workspace and team (W-5: a workspace named after the company).
   await db.insert(organization).values({
@@ -116,11 +128,12 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     })),
   );
 
-  // Connectors, all six connected (W-50), plus the widget's allowed sites.
-  // The prototype's manage dialog draws the provenance line: "Connected
-  // Sep 14, 9:05 AM by Wren."
+  // Connectors (W-50), plus the widget's allowed sites. Mode-aware (GH-1):
+  // in a deployed environment the GitHub row is written not_connected —
+  // see connectorsForSeed. The prototype's manage dialog draws the
+  // provenance line: "Connected Sep 14, 9:05 AM by Wren."
   await db.insert(connector).values(
-    CONNECTORS.map((c) => ({
+    connectors.map((c) => ({
       id: `cnx-${c.kind}`,
       organizationId: ORGANIZATION_ID,
       kind: c.kind,
@@ -189,14 +202,17 @@ export async function seedWorkspace(db: AnyDb): Promise<SeedSummary> {
     drafts: ctx.draftRows.length,
     flocks: FLOCKS.length,
     flockMembers: ctx.flockMemberRows.length,
-    connectors: CONNECTORS.length,
+    connectors: connectors.length,
     activityEntries: ctx.activityRows.length,
     feedbackNotes: FEEDBACK_NOTES.length,
   };
 }
 
 /** A reset in one call: wipe everything, seed again. Under 20 seconds. */
-export async function resetWorkspace(db: AnyDb): Promise<SeedSummary> {
+export async function resetWorkspace(
+  db: AnyDb,
+  opts?: { deployedConnectors?: boolean },
+): Promise<SeedSummary> {
   await truncateAll(db);
-  return seedWorkspace(db);
+  return seedWorkspace(db, opts);
 }

@@ -126,6 +126,21 @@ export const NO_ISSUE_LINKED = 'No issue linked.';
 /** The refusal when GitHub does not know the number (K-6), the double's copy. */
 export const UNKNOWN_ISSUE_COPY = 'No issue has that number. Check it in GitHub, like #212.';
 
+/**
+ * The refusal when the repository itself does not resolve (GH-1,
+ * todo_OYwI6hF9): GitHub 404'd the repo probe, so the number was never the
+ * problem. Q-5: American English, the curly apostrophe, no em dashes.
+ */
+export function unreachableRepoWords(repo: string): string {
+  return `Pigeon can’t reach ${repo}. Reconnect GitHub on the Connectors page.`;
+}
+
+/** The refusal when the form is submitted with no repository named (GH-1). */
+export const EMPTY_REPO_COPY = 'Name a repository first, like owner/repo.';
+
+/** The repository the emulated double serves (the demo draw, K-6). */
+export const EMULATED_GITHUB_REPO = 'birdseed/app';
+
 /** The issue's progress labels, from the statuses the seed stores. */
 const ISSUE_STATUS_LABELS: Record<string, string> = {
   investigating: 'Investigating',

@@ -9,6 +9,7 @@ import { DAY_MS } from '@/core/shared/time';
 import { runtimeTimeZone, zoneDayName, zoneDayShort, zoneDaysBetween } from '@/core/shared/dates';
 
 import {
+  EMULATED_GITHUB_REPO,
   NO_ISSUE_META,
   RETURN_FLIGHT_NO_ISSUE_WORDS,
   UPDATE_NOT_SENT_WORDS,
@@ -31,6 +32,18 @@ const STATUS_TONES: Record<string, 'neutral' | 'violet' | 'green' | 'solid'> = {
   in_review: 'solid',
   shipped: 'green',
 };
+
+/**
+ * The link form's opening repo (GH-1, todo_OYwI6hF9): the flock's linked
+ * repo — validated when it was linked — or, only where the emulated double
+ * actually serves reads, the demo draw's repo. A deployed workspace with no
+ * linked issue gets an empty field with honest guidance, never a fabricated
+ * default the form would then refuse every number against.
+ */
+export function linkFormDefaultRepo(linkedRepo: string | null, emulated: boolean): string {
+  if (linkedRepo) return linkedRepo;
+  return emulated ? EMULATED_GITHUB_REPO : '';
+}
 
 /** The Return flight card's view, as the detail page draws it (K-7, K-8). */
 interface ReturnFlightView {

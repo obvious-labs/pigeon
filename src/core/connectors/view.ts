@@ -186,9 +186,9 @@ function connectedScopeLine(
   return account ?? scopes;
 }
 
-/** The "Connected … by …." meta line, or null when the row is not connected. */
-function connectedMetaLine(row: ConnectorRowInput): string | null {
-  if (row.state !== 'connected' || row.createdAt === null) return null;
+/** The "Connected … by …." meta line, or null when the card is not honestly connected. */
+function connectedMetaLine(row: ConnectorRowInput, state: ConnectorCardState): string | null {
+  if (state !== 'connected' || row.createdAt === null) return null;
   // The prototype names the person by first name: "Connected … by Wren."
   const name = row.connectedByName?.split(' ')[0] ?? 'a workspace member';
   return `Connected ${formatConnectedAt(row.createdAt)} by ${name}.`;
@@ -231,18 +231,23 @@ function cardFor(
 ): ConnectorCardVm {
   const kind = row.kind as ConnectorKind;
   const isWidget = kind === 'chat_widget';
+  // GH-1 (todo_OYwI6hF9): every slot on the card reads the HONEST state, not
+  // the raw row — a row the honest rule demotes must not keep its Connected
+  // scope line, its "Connected … by …" meta, or the account it never really
+  // served reads for. Demoted is the same shape as a never-connected card.
+  const state = stateFor(row, deployed);
   return {
     kind,
     name: CONNECTOR_NAMES[kind] ?? row.kind,
-    state: stateFor(row, deployed),
-    account: row.externalAccount,
+    state,
+    account: state === 'not_connected' ? null : row.externalAccount,
     scopeLine:
-      row.state === 'connected'
+      state === 'connected'
         ? connectedScopeLine(row, widgetSites, channelNames.length, now)
-        : row.state === 'needs_attention'
+        : state === 'needs_attention'
           ? needsAttentionScopeLine(row, now)
           : null,
-    connectedMeta: connectedMetaLine(row),
+    connectedMeta: connectedMetaLine(row, state),
     channelNames: kind === 'slack' ? channelNames : [],
     widgetKey: isWidget ? widgetKey : null,
     widgetSites: isWidget ? widgetSites : [],

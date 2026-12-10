@@ -47,6 +47,7 @@ import {
   flockUpdateLine,
   issueChipForPullRequest,
   issueProgressStepsFromDates,
+  linkFormDefaultRepo,
   memberVia,
   miniBarHeights,
   pullRequestMeta,
@@ -55,6 +56,7 @@ import {
   teamsChipLabel,
   trendWord,
 } from '@/features/flocks/view';
+import { isDeployedAppEnv } from '@/core/shared/connector-state';
 import { linkIssueAction } from '../link-issue-action';
 import { retryMissedNotesAction } from '../retry-missed-notes-action';
 // The prototype styles for this screen live in the shared Flocks sheet;
@@ -290,7 +292,13 @@ export default async function FlockDetailPage({
             ) : null}
             <LinkIssueForm
               flockId={flockId}
-              defaultRepo={issue?.repo ?? 'birdseed/app'}
+              defaultRepo={linkFormDefaultRepo(
+                issue?.repo ?? null,
+                // The demo draw's repo is only honest where the emulated
+                // double serves reads; a deployed workspace gets an empty
+                // field with guidance (GH-1, todo_OYwI6hF9).
+                !isDeployedAppEnv(getEnv().appEnv),
+              )}
               link={linkIssueAction}
             />
           </Card>

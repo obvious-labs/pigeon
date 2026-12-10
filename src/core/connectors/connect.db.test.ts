@@ -72,7 +72,10 @@ function githubFetch(options: {
         return Response.json({ message: 'boom' }, { status: 500 });
       }
       return Response.json({
-        installations: options.userInstallations.map((id) => ({ id })),
+        installations: options.userInstallations.map((id) => ({
+          id,
+          account: { login: 'imanipigeon' },
+        })),
       });
     }
     if (path === `/app/installations/${INSTALLATION_ID}/access_tokens`) {
@@ -345,5 +348,9 @@ describe('the GitHub connect flow (finding 3: installation ownership)', () => {
     const row = await connectorRow(db, organizationId);
     expect(row?.state).toBe('connected');
     expect(row?.accessToken).toBe(INSTALLATION_ID);
+    // GH-1 (todo_OYwI6hF9): the card's account line is what GitHub named —
+    // the installation's real account login, never the demo draw's
+    // birdseed/app label.
+    expect(row?.externalAccount).toBe('imanipigeon');
   });
 });

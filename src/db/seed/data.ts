@@ -94,8 +94,17 @@ export const TEAM = [
 
 type UserKey = (typeof TEAM)[number]['key'];
 
+/** The connector rows the seed writes, in the card's own shape. The unions
+ * stay literal so the drizzle insert keeps the schema's column types. */
+export type SeedConnectorRow = {
+  kind: 'gmail' | 'slack' | 'chat_widget' | 'stripe' | 'notion' | 'github';
+  state: 'connected' | 'not_connected' | 'needs_attention' | 'refused';
+  scopes: string | null;
+  externalAccount: string | null;
+};
+
 /** The six connectors, all connected (W-50), worded as the cards say them. */
-export const CONNECTORS = [
+const CONNECTORS = [
   {
     kind: 'gmail',
     state: 'connected',
@@ -118,6 +127,32 @@ export const CONNECTORS = [
     externalAccount: 'birdseed/app',
   },
 ] as const;
+
+/**
+ * The connector rows for a seed run, mode-aware (GH-1, todo_OYwI6hF9).
+ *
+ * Where the emulated double actually serves reads (CI, sandbox, the checker
+ * venues and local db:seed), the demo draw is exact: all six connected,
+ * GitHub at birdseed/app — the W-12 sidebar count stays 6 of 6 there.
+ *
+ * In a deployed environment (preview, production) the gateway calls real
+ * GitHub and birdseed/app does not exist, so the seeded GitHub row is
+ * written honestly as not_connected: no account line, no scope line, a
+ * Connect button. The row is still written (the summary stays 6 rows), but
+ * the page and sidebar count it through the honest-state rule
+ * (core/shared/connector-state), so the demo workspace in a deployed
+ * environment reads Connectors 5 of 6 — the truthful count while no real
+ * repository is connected. W-12's 6 of 6 keeps holding wherever the demo is
+ * actually drawn from the emulated double.
+ */
+export function connectorsForSeed(deployed: boolean): SeedConnectorRow[] {
+  if (!deployed) return CONNECTORS.map((c) => ({ ...c }));
+  return CONNECTORS.map((c) =>
+    c.kind === 'github'
+      ? { kind: c.kind, state: 'not_connected', scopes: null, externalAccount: null }
+      : { ...c },
+  );
+}
 
 /**
  * The chat widget's allowed sites ("Installed on app and docs", W-57), plus the

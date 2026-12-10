@@ -30,8 +30,17 @@ const DEMO_SLUG = 'bird-seed';
 /**
  * Remove only the demo workspace's rows and seed it again, in one
  * transaction. Every other workspace in the same database is untouched.
+ *
+ * `deployedConnectors` passes through to seedWorkspace (GH-1): run against
+ * a deployed database (preview, production), pass true so the seeded
+ * GitHub row is written not_connected instead of claiming the fictional
+ * birdseed/app connection. The default false keeps the emulated demo draw
+ * for CI, venues and local databases.
  */
-export async function reseedDemoWorkspace(db: Parameters<typeof seedWorkspace>[0]) {
+export async function reseedDemoWorkspace(
+  db: Parameters<typeof seedWorkspace>[0],
+  opts?: { deployedConnectors?: boolean },
+) {
   // Preflight (read-only): the demo org must exist with the expected slug,
   // and no seed user may belong to any other workspace.
   const orgRows = await db.execute(
@@ -71,7 +80,7 @@ export async function reseedDemoWorkspace(db: Parameters<typeof seedWorkspace>[0
     // per-conversation activity entries).
     await tx.execute(sql`delete from conversation where organization_id = ${DEMO_ORGANIZATION_ID}`);
     await tx.execute(sql`delete from organization where id = ${DEMO_ORGANIZATION_ID}`);
-    return seedWorkspace(tx);
+    return seedWorkspace(tx, opts);
   });
 }
 

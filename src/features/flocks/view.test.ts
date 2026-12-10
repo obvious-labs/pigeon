@@ -6,6 +6,7 @@ import {
   flockUpdateLine,
   issueChipForPullRequest,
   issueProgressStepsFromDates,
+  linkFormDefaultRepo,
   memberVia,
   pullRequestMeta,
   sinceChipWord,
@@ -195,5 +196,31 @@ describe('the linked-issue card with a pull request (W-56b, D-4)', () => {
         url: 'https://github.com/birdseed/app/pull/219',
       }).words,
     ).toBe('Pull request #219 was closed without merging.');
+  });
+});
+
+/**
+ * GH-1 (todo_OYwI6hF9): the link form must not default to a repository
+ * that is not actually connected and readable. An existing linked repo
+ * stays selected; only where the emulated double serves reads does the
+ * field open on birdseed/app; a deployed workspace opens empty and the
+ * form's hint carries the honest guidance.
+ */
+describe('linkFormDefaultRepo (GH-1)', () => {
+  it('keeps an existing linked repository selected everywhere', () => {
+    expect(linkFormDefaultRepo('imanipigeon/pigeon-empty-test', false)).toBe(
+      'imanipigeon/pigeon-empty-test',
+    );
+    expect(linkFormDefaultRepo('birdseed/app', true)).toBe('birdseed/app');
+  });
+
+  it('defaults to the emulated double fixture only in emulated mode', () => {
+    expect(linkFormDefaultRepo(null, true)).toBe('birdseed/app');
+  });
+
+  it('leaves the field empty in a deployed workspace without a linked repo', () => {
+    // The form renders its "A repository the workspace's GitHub connection
+    // can read." hint and an owner/repo placeholder for the empty default.
+    expect(linkFormDefaultRepo(null, false)).toBe('');
   });
 });

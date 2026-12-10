@@ -41,10 +41,7 @@ import {
 } from '@/integrations/slack/real';
 import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
-import {
-  exchangeGithubUserCode,
-  userCanAccessGithubInstallation,
-} from '@/integrations/github/oauth';
+import { accessibleGithubInstallation, exchangeGithubUserCode } from '@/integrations/github/oauth';
 import { DeadlineError } from '@/integrations/deadline';
 import { SignedStateError, buildSignedState, verifySignedState } from '@/integrations/signed-state';
 import {
@@ -591,13 +588,22 @@ export async function completeGithubConnect(
       reason: error instanceof Error ? error.message : 'GitHub refused the user authorization.',
     };
   }
+  // Set once GitHub names the installation's account; the row write below
+  // reads it after the guarded blocks.
+  let accountLogin: string | null = null;
   try {
-    const ownsInstallation = await userCanAccessGithubInstallation({
+    // GH-1 (todo_OYwI6hF9): the check also returns the installation's real
+    // account login, so the row records the account GitHub actually named —
+    // the connect flow never stamps the demo draw's birdseed/app onto a
+    // real connection again. (The OAuth mechanism itself is untouched;
+    // this is the card's account line, read from the response we already
+    // hold.)
+    const access = await accessibleGithubInstallation({
       userToken,
       installationId: input.installationId,
       fetchImpl: input.fetchImpl,
     });
-    if (!ownsInstallation) {
+    if (!access.accessible) {
       return {
         ok: false,
         code: 'installation_not_listed',
@@ -605,6 +611,7 @@ export async function completeGithubConnect(
           'GitHub did not authorize your account for that installation. Install the app yourself, or ask its administrator to connect this workspace.',
       };
     }
+    accountLogin = access.accountLogin;
   } catch (error) {
     if (error instanceof DeadlineError) {
       return { ok: false, code: 'installation_check_timeout', reason: error.message };
@@ -637,7 +644,11 @@ export async function completeGithubConnect(
   await upsertConnectedConnector(db, input.organizationId, 'github', {
     state: 'connected',
     scopes: 'issues, pull requests',
-    externalAccount: 'birdseed/app',
+    // The installation's real account login — what GitHub named at connect
+    // time. When GitHub's response somehow carries no login, the honest
+    // fallback names the installation itself, never a fictional repo.
+    externalAccount:
+      accountLogin === null ? `GitHub installation ${input.installationId}` : accountLogin,
     accessToken: input.installationId,
     connectedById: input.connectedById,
   });

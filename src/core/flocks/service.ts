@@ -19,7 +19,7 @@ import { getConversation } from '@/data-access/inbox';
 import type { AnyDb } from '@/data-access/types';
 import { isWidgetStarterTap } from '@/core/conversations/widget-starters';
 import { fingerprintsMatch, fingerprintFromText } from './fingerprint';
-import { UNKNOWN_ISSUE_COPY } from './copy';
+import { unreachableRepoWords, UNKNOWN_ISSUE_COPY } from './copy';
 import type { GithubConnector } from '@/integrations/github/types';
 import type { IssueStatus } from '@/core/shared/enums';
 
@@ -99,7 +99,15 @@ export async function linkIssue(
   }
   const found = await github.getIssue(input.repo, input.issueNumber);
   if (!found.ok) {
-    return { ok: false, reason: UNKNOWN_ISSUE_COPY };
+    // GH-1 (todo_OYwI6hF9): the two refusals are different sentences. When
+    // the REAL adapter's repo probe 404'd, the repository is the problem —
+    // say so and point at the Connectors page. A reachable repo with a
+    // wrong number keeps the K-6 copy. The emulated double never sets the
+    // flag, so the demo draw keeps its exact K-6 behavior.
+    return {
+      ok: false,
+      reason: found.repoUnreachable ? unreachableRepoWords(input.repo) : UNKNOWN_ISSUE_COPY,
+    };
   }
   const linked = await linkFlockIssue(db, {
     organizationId: input.organizationId,

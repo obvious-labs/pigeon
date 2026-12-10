@@ -62,7 +62,7 @@ export async function exchangeGithubUserCode(
 }
 
 interface InstallationsResponse {
-  installations?: Array<{ id: number }>;
+  installations?: Array<{ id: number; account?: { login?: string } }>;
 }
 
 /**
@@ -78,18 +78,21 @@ const INSTALLATION_CHECK_ATTEMPTS = 3;
 const INSTALLATION_CHECK_RETRY_DELAY_MS = 750;
 
 /**
- * The real gate: true only when GitHub lists the installation among the ones
- * the user's own account may access. A user token from the exchanged code
- * speaks for the user; the app JWT or an installation token cannot answer it.
+ * The real gate, plus the account the connection belongs to (GH-1,
+ * todo_OYwI6hF9): true only when GitHub lists the installation among the
+ * ones the user's own account may access, with the installation's account
+ * login so the connector row records the REAL account — never the demo
+ * draw's birdseed/app label. A user token from the exchanged code speaks
+ * for the user; the app JWT or an installation token cannot answer it.
  */
-export async function userCanAccessGithubInstallation(request: {
+export async function accessibleGithubInstallation(request: {
   userToken: string;
   installationId: string;
   fetchImpl?: typeof fetch;
   /** Test seam: pin the retry count and pacing; defaults are production's. */
   attempts?: number;
   retryDelayMs?: number;
-}): Promise<boolean> {
+}): Promise<{ accessible: true; accountLogin: string | null } | { accessible: false }> {
   const attempts = request.attempts ?? INSTALLATION_CHECK_ATTEMPTS;
   const retryDelayMs = request.retryDelayMs ?? INSTALLATION_CHECK_RETRY_DELAY_MS;
   const response = await fetchWithDeadline(
@@ -109,16 +112,20 @@ export async function userCanAccessGithubInstallation(request: {
     throw new Error(`GitHub refused the installation check (HTTP ${response.status}).`);
   }
   const data = (await response.json().catch(() => undefined)) as InstallationsResponse | undefined;
-  const ids = data?.installations?.map((installation) => String(installation.id)) ?? [];
-  if (ids.includes(request.installationId)) return true;
+  const installation = data?.installations?.find(
+    (candidate) => String(candidate.id) === request.installationId,
+  );
+  if (installation) {
+    return { accessible: true, accountLogin: installation.account?.login ?? null };
+  }
   // Not listed: the fresh-installation race is still live — look again
   // before concluding the user is not authorized.
   if (attempts > 1) {
     await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-    return userCanAccessGithubInstallation({
+    return accessibleGithubInstallation({
       ...request,
       attempts: attempts - 1,
     });
   }
-  return false;
+  return { accessible: false };
 }

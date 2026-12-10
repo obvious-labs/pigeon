@@ -39,7 +39,17 @@ if (mode !== 'seed' && mode !== 'reset') {
 const sql = postgres(getEnv().databaseUrl, { max: 1 });
 const db = drizzle(sql, { schema });
 await migrate(db, { migrationsFolder: 'drizzle' });
-const summary = mode === 'reset' ? await resetWorkspace(db) : await seedWorkspace(db);
+// GH-1 (todo_OYwI6hF9): the connector draw is mode-aware. This CLI is
+// documented for disposable databases, but if it is ever pointed at a
+// deployed one the GitHub row must not claim the fictional birdseed/app
+// connection. Inline the two-line deployed check (this layer cannot import
+// core/shared); the source of truth is isDeployedAppEnv in
+// src/core/shared/connector-state.ts.
+const deployedConnectors = getEnv().appEnv === 'preview' || getEnv().appEnv === 'production';
+const summary =
+  mode === 'reset'
+    ? await resetWorkspace(db, { deployedConnectors })
+    : await seedWorkspace(db, { deployedConnectors });
 await sql.end();
 
 process.stdout.write(
