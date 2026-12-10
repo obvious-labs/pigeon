@@ -14,6 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { chatSubjectFromText } from './subject';
 import {
   addMessage,
+  createAmiDraft,
+  createAmiFacts,
   createConversation,
   getConnectorByWidgetKey,
   getConversation,
@@ -59,8 +61,15 @@ import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
 import type { amiDraft, pigeonhole } from '@/db/schema';
-import { conversationText, gatherFacts } from '@/core/ami/answer';
+import {
+  conversationText,
+  gatherFacts,
+  PIGEON_DOCS_SOURCE,
+  PIGEON_DOCS_URL,
+} from '@/core/ami/answer';
+import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from '@/core/ami/autonomy';
 import type { LookupProvider } from '@/integrations/ami/types';
+import { stripDashes } from '@/integrations/ami/gateway';
 import { findNeedsHumanHole } from './intake-handoff';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
@@ -427,7 +436,10 @@ async function fileHoldingReply(
  *  never past the meter's limit (W-67), never while Ami is paused (W-43),
  *  never on a handed-off conversation, and never below the hole's
  *  confidence floor (W-30) — the same gates the answer pipeline enforces
- *  (A-9); anything else holds with the standing line. */
+ *  (A-9). CH-1: at Draft only and Ask first Ami drafts and waits for a
+ *  person to send it, exactly what the sort tester promises — the email
+ *  pipeline's behavior (W-28), not a handoff to Needs a human. Anything
+ *  else holds with the standing line. */
 async function replyWithinLeash(
   db: AnyDb,
   ami: AmiModel,
@@ -446,13 +458,14 @@ async function replyWithinLeash(
   const floor = input.hole.confidenceThreshold ?? 60;
   const sortedBelowFloor =
     input.conversation.sortConfidence !== null && input.conversation.sortConfidence < floor;
+  const mayDraft = amiMayDraft(effectiveAutonomy(input.hole.nameKey, input.hole.autonomy));
   const gated =
     input.paused ||
     input.sortFailed === true ||
     org?.amiPausedAt != null ||
     input.conversation.handoffReason != null ||
     sortedBelowFloor ||
-    input.hole.autonomy !== 'send';
+    !mayDraft;
   if (gated) {
     // W-3: the holding promise moves the thread to the handoff hole in the
     // same transaction, so the queue owes a person the reply the words
@@ -483,7 +496,7 @@ async function replyWithinLeash(
   // A model that fails the draft holds with the standing line, never a 503
   // (the A-8 shape, extended to the draft call): the visitor still gets an
   // honest promise, the thread lands in the queue, and a person answers.
-  let outcome: { text: string };
+  let outcome: { text: string; productHelpSteps?: string[] };
   try {
     outcome = await ami.draft({
       conversationId: input.conversation.id,
@@ -504,6 +517,46 @@ async function replyWithinLeash(
     });
     return;
   }
+  // Q-5's backstop at the chat edge: the draft path strips in the gateway,
+  // but a test double or a future adapter may not — no dash reaches the
+  // visitor or the composer whatever wrote the words.
+  const text = stripDashes(outcome.text);
+  const autonomy = effectiveAutonomy(input.hole.nameKey, input.hole.autonomy);
+  if (!amiSendsAlone(autonomy)) {
+    // CH-1: Draft only and Ask first store the reply as a pending draft the
+    // person sends — the sort tester's promise ("Ami writes a draft and
+    // waits for a person to send it."). No holding line, no handoff: the
+    // thread stays in its sorted hole. The draft, its grounding facts and
+    // the log line commit together, the answer pipeline's shape (W-22).
+    await db.transaction(async (tx) => {
+      const created = await createAmiDraft(tx, {
+        organizationId: input.organizationId,
+        conversationId: input.conversation.id,
+        body: text,
+      });
+      await createAmiFacts(tx, [
+        ...facts.map((fact) => ({
+          draftId: created.id,
+          source: fact.source,
+          text: fact.text,
+          ...(fact.sourceUrl ? { sourceUrl: fact.sourceUrl } : {}),
+        })),
+        ...(outcome.productHelpSteps ?? []).map((step) => ({
+          draftId: created.id,
+          source: PIGEON_DOCS_SOURCE,
+          text: step,
+          sourceUrl: PIGEON_DOCS_URL,
+        })),
+      ]);
+      await recordActivity(tx, {
+        organizationId: input.organizationId,
+        conversationId: input.conversation.id,
+        action: 'drafted',
+        actorType: 'ami',
+      });
+    });
+    return;
+  }
   // The reply and its log line commit together or not at all.
   await db.transaction(async (tx) => {
     await addMessage(tx, {
@@ -512,7 +565,7 @@ async function replyWithinLeash(
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
-      body: outcome.text,
+      body: text,
       sentByType: 'ami',
     });
     await recordActivity(tx, {

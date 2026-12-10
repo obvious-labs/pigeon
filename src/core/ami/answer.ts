@@ -40,7 +40,7 @@ const CONFIDENCE_FLOOR = 60;
  * the site's links module (the layer rule).
  */
 export const PIGEON_DOCS_URL = 'https://github.com/obvious-labs/pigeon/tree/main/docs';
-const PIGEON_DOCS_SOURCE = 'pigeon-docs';
+export const PIGEON_DOCS_SOURCE = 'pigeon-docs';
 
 /**
  * How the pipeline was invoked (audit A-10): `arrival` is intake and the

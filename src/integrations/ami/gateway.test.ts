@@ -174,6 +174,15 @@ describe('the gateway sort prompt (todo_G7zCw97E, W-29)', () => {
     expect(outcome.pigeonholeId).toBe('hole-human');
   });
 
+  it('an em dash in the sort reason is stripped like the draft text (Q-5)', async () => {
+    const { outcome } = await sortWithModelReply({
+      pigeonholeId: 'hole-how-to',
+      confidence: 97,
+      reason: 'It asks how to add a teammate \u2014 a product question',
+    });
+    expect(outcome.reason).toBe('It asks how to add a teammate - a product question');
+  });
+
   it('a sort naming an unknown pigeonhole still refuses loudly', async () => {
     const { fetchImpl } = recordingFetch({
       choices: [{ message: { content: JSON.stringify({ pigeonholeId: 'nope', confidence: 50 }) } }],

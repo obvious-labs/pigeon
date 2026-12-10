@@ -42,7 +42,6 @@ import {
   connector,
   conversation,
   member,
-  message,
   organization,
   pigeonhole,
   user,
@@ -285,7 +284,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(after?.customer.email).toBe('imani@birdseed.example');
   });
 
-  it('leaves the holding line instead of drafting when the hole is not at Send (W-28)', async () => {
+  it('stores a draft instead of the holding line when the hole is Draft only (CH-1)', async () => {
     const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
     const state = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
@@ -294,37 +293,84 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.phase).toBe('ami');
 
-    // Second message on a hole downgraded below Send: the leash holds.
+    // Second message on a hole downgraded below Send: Ami drafts and waits
+    // for a person to send it — the sort tester's promise — instead of the
+    // holding line and the move to Needs a human the chat path used to do.
     await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
     const after = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
       visitorToken: 'visitor-token-1',
       text: 'And how do I export it?',
     });
+    // No holding line: the last bubble is still the visitor's own message;
+    // the reply waits in the composer as a draft.
+    expect(after.messages.at(-1)).toMatchObject({
+      role: 'visitor',
+      body: 'And how do I export it?',
+    });
+
+    // The draft is stored, pending, in the sorted hole — no handoff.
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      conversationId: state.conversationId,
+      body: 'Here is a starting point for your reply.',
+      status: 'draft',
+      senderType: 'ami',
+    });
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(howToId);
+    expect(row?.handoffReason).toBeNull();
+
+    // The queue row shows a draft is waiting, not a step back.
+    const inboxRows = await listInboxRows(db, orgId);
+    const thisRow = inboxRows.find((inboxRow) => inboxRow.id === state.conversationId);
+    expect(thisRow?.chip).not.toBe('Ami stepped back');
+  });
+
+  it('still holds with the standing line when the hole is Never Ami (W-28)', async () => {
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-never',
+      text: 'How do I import my seed catalog?',
+    });
+    expect(state.phase).toBe('ami');
+
+    await db.update(pigeonhole).set({ autonomy: 'never' }).where(eq(pigeonhole.id, howToId));
+    const after = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-never',
+      text: 'And how do I export it?',
+    });
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
       body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
     });
+    // W-3: the holding promise moves the thread to Needs a human, and no
+    // draft is written for a hole Ami may not touch.
+    const row = await getConversation(db, orgId, state.conversationId);
+    expect(row?.pigeonholeId).toBe(needsHumanId);
+    expect(row?.handoffReason).toBe('ami_stepped_back');
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(0);
+  });
 
-    // AL-7: the holding line is persisted as a step back, not an answer —
-    // the marker the queue row reads, so scanning the list cannot mistake
-    // this handoff for a send.
-    const holdingRow = await db
-      .select()
-      .from(message)
-      .where(
-        and(eq(message.conversationId, state.conversationId), eq(message.isHoldingReply, true)),
-      );
-    expect(holdingRow).toHaveLength(1);
-    expect(holdingRow[0]?.body).toBe(
-      'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
-    );
-
-    // And the queue row says what happened: Ami stepped back, never
-    // "Sent by Ami" for a conversation Ami never answered.
-    const inboxRows = await listInboxRows(db, orgId);
-    const thisRow = inboxRows.find((row) => row.id === state.conversationId);
-    expect(thisRow?.chip).toBe('Ami stepped back');
+  it('strips em dashes from the chat draft whatever the adapter wrote (Q-5)', async () => {
+    const ami = createAmiDouble({
+      sorting: { pigeonholeId: 'how-to', confidence: 95 },
+      draftText: 'Sure — open Settings \u2014 Team – and add them',
+    });
+    await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-dashes',
+      text: 'How do I add a teammate?',
+    });
+    void state;
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]?.body).toBe('Sure - open Settings - Team - and add them');
   });
 
   it('at the Fledgling limit the chat still arrives — unsorted, held, and counted (W-67)', async () => {
