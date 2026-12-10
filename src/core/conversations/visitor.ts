@@ -12,8 +12,10 @@
 import { randomUUID } from 'node:crypto';
 
 import { chatSubjectFromText } from './subject';
+import { HANDOFF_RULE_WORDS, handoffReasonFor, type HandoffReason } from '@/core/shared/handoff';
 import {
   addMessage,
+  createAmiDecision,
   createAmiDraft,
   createAmiFacts,
   createConversation,
@@ -390,6 +392,9 @@ async function fileHoldingReply(
     organizationId: string;
     conversation: typeof conversation.$inferSelect;
     handoffHoleId: string | undefined;
+    /** The deterministic rule's own reason (W-29): a price/contract/legal
+     *  handoff names the rule it tripped, not a generic step-back. */
+    reasonOverride?: HandoffReason;
   },
 ): Promise<void> {
   // Once a person has replied, the thread is theirs (retest defect 3): no
@@ -420,7 +425,7 @@ async function fileHoldingReply(
         handoffReason:
           input.conversation.pigeonholeId === input.handoffHoleId
             ? input.conversation.handoffReason
-            : (input.conversation.handoffReason ?? 'ami_stepped_back'),
+            : (input.reasonOverride ?? input.conversation.handoffReason ?? 'ami_stepped_back'),
       });
     }
     await addMessage(tx, {
@@ -438,11 +443,22 @@ async function fileHoldingReply(
     });
     // CK-4: the promise writes its note in the same transaction, so the
     // "handed to a human, with notes" stat counts this handoff too.
+    // Retest defect 2: the note names the rule it tripped — a
+    // price/contract/legal handoff carries the rule's own words, Ami's
+    // own step back the step-back words — and "The facts" carry the
+    // visitor's words, never a repeat of the cut-off subject.
+    const lastIncoming = prior.filter((row) => row.direction === 'incoming').at(-1);
+    const noteReason = handoffReasonFor({
+      subject: input.conversation.subject ?? '',
+      latestIncomingBody: lastIncoming?.body ?? null,
+    });
     await upsertHandoffNote(tx, {
       organizationId: input.organizationId,
       conversationId: input.conversation.id,
-      theRule: 'Ami promised a person would follow up; a person owes the reply.',
-      theFacts: input.conversation.subject ?? '',
+      theRule: noteReason
+        ? HANDOFF_RULE_WORDS
+        : 'Ami promised a person would follow up; a person owes the reply.',
+      theFacts: lastIncoming?.body ?? input.conversation.subject ?? '',
       holdingReplySentAt: new Date(),
       holdingReplyBody: HOLDING_LINE,
     });
@@ -483,22 +499,34 @@ async function replyWithinLeash(
   const sortedBelowFloor =
     input.conversation.sortConfidence !== null && input.conversation.sortConfidence < floor;
   const mayDraft = amiMayDraft(effectiveAutonomy(input.hole.nameKey, input.hole.autonomy));
+  // W-29/A-3 at the chat edge: prices, contracts and legal matters always
+  // go to a person, whatever the hole's leash says — the same
+  // deterministic guard email intake runs before Ami is ever asked
+  // (intake-handoff.ts). A visitor asking for a refund gets the handoff,
+  // never an ungated answer.
+  const topicReason = handoffReasonFor({
+    subject: input.conversation.subject ?? '',
+    latestIncomingBody: input.text,
+  });
   const gated =
     input.paused ||
     input.sortFailed === true ||
     org?.amiPausedAt != null ||
     input.conversation.handoffReason != null ||
     sortedBelowFloor ||
+    topicReason != null ||
     !mayDraft;
   if (gated) {
     // W-3: the holding promise moves the thread to the handoff hole in the
     // same transaction, so the queue owes a person the reply the words
-    // already promised.
+    // already promised. A rule tripped by this message names itself
+    // (retest defect 2): the reason and the note carry the rule's words.
     const handoffHole = await findNeedsHumanHole(db, input.organizationId);
     await fileHoldingReply(db, {
       organizationId: input.organizationId,
       conversation: input.conversation,
       handoffHoleId: handoffHole?.id,
+      reasonOverride: topicReason ?? undefined,
     });
     return;
   }
@@ -548,6 +576,7 @@ async function replyWithinLeash(
   // edge before the visitor, whatever produced them.
   const text = typographicPass(stripDashes(outcome.text));
   const autonomy = effectiveAutonomy(input.hole.nameKey, input.hole.autonomy);
+  const confidence = input.conversation.sortConfidence ?? 60;
   if (!amiSendsAlone(autonomy)) {
     // CH-1: Draft only and Ask first store the reply as a pending draft the
     // person sends — the sort tester's promise ("Ami writes a draft and
@@ -580,10 +609,24 @@ async function replyWithinLeash(
         action: 'drafted',
         actorType: 'ami',
       });
+      // W-28: the decision record rides the draft, the answer pipeline's
+      // shape — a draft without its decision is a draft nobody can
+      // account for.
+      await createAmiDecision(tx, {
+        draftId: created.id,
+        autonomy,
+        confidence,
+        actedOn: 'drafted',
+      });
     });
     return;
   }
-  // The reply and its log line commit together or not at all.
+  // The reply and its log line commit together or not at all. AL-3: the
+  // gates above are the answer pipeline's gate set (A-9) and the draft
+  // step ran on the full thread with its facts (W-4, W-22); the sent body
+  // posts straight to the chat because W-32's one-sent-draft index
+  // reserves the draft row for the dispatch pipeline (the decision-record
+  // side of a chat send is the send-dispatch task's, todo_MS0BdZ0F).
   await db.transaction(async (tx) => {
     await addMessage(tx, {
       id: randomUUID(),
