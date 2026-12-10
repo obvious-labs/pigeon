@@ -41,9 +41,11 @@ const SLACK_TIMEOUT_MS = 10_000;
  * conversations.list and conversations.info need channels:read (public)
  * and groups:read (private) on the bot token, and without the map intake
  * refuses every real message as unknown_channel. The Slack app config
- * must allow these scopes too — a console person step.
+ * must allow these scopes too — the reviewed copy lives in
+ * scripts/slack-app-manifest.json (OD12-D1), and its drift test asserts
+ * this list and the manifest never part ways.
  */
-const SLACK_SCOPES = [
+export const SLACK_SCOPES = [
   'channels:read',
   'channels:history',
   'groups:read',

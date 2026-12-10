@@ -16,6 +16,54 @@ describe('parseEnv', () => {
     expect(env.appUrl).toBe('http://localhost:3000');
   });
 
+  // OD12-2: the Slack connect credentials are read and validated here, the
+  // one file that reads process.env. They are optional at boot (a fork
+  // boots without them); the fail-closed posture on deployed environments
+  // lives at the connect flow (decision 0016, pinned in
+  // src/core/connectors/slack-connect.db.test.ts) — parseEnv's job is to
+  // surface whichever spelling the deployment uses, cleanly, to that gate.
+  it('surfaces the Slack connect credentials from either spelling, plain winning (OD12-2)', () => {
+    expect(parseEnv({}).slackClientId).toBeUndefined();
+    expect(parseEnv({}).slackClientSecret).toBeUndefined();
+    expect(
+      parseEnv({
+        SLACK_CLIENT_ID: '1234.pigeon',
+        SLACK_CLIENT_SECRET: 'plain-spelling-secret',
+      }),
+    ).toMatchObject({ slackClientId: '1234.pigeon', slackClientSecret: 'plain-spelling-secret' });
+    expect(
+      parseEnv({
+        SECRET_SLACK_CLIENT_ID: '5678.pigeon',
+        SECRET_SLACK_CLIENT_SECRET: 'prefixed-spelling-secret',
+      }),
+    ).toMatchObject({
+      slackClientId: '5678.pigeon',
+      slackClientSecret: 'prefixed-spelling-secret',
+    });
+    expect(
+      parseEnv({
+        SLACK_CLIENT_ID: '1234.pigeon',
+        SLACK_CLIENT_SECRET: 'plain-wins',
+        SECRET_SLACK_CLIENT_ID: '5678.pigeon',
+        SECRET_SLACK_CLIENT_SECRET: 'prefixed-loses',
+      }),
+    ).toMatchObject({ slackClientId: '1234.pigeon', slackClientSecret: 'plain-wins' });
+  });
+
+  it('still parses production without the optional Slack credentials (OD12-2)', () => {
+    // The deploy refuses the connect, not the boot: a production without
+    // Slack credentials must come up and honestly refuse, per decision 0016.
+    const env = parseEnv({
+      VERCEL_ENV: 'production',
+      DATABASE_URL: 'postgres://db.example.com:5432/pigeon',
+      BETTER_AUTH_SECRET: 'secret',
+      RESEND_API_KEY: 're_abc123',
+    });
+    expect(env.appEnv).toBe('production');
+    expect(env.slackClientId).toBeUndefined();
+    expect(env.slackClientSecret).toBeUndefined();
+  });
+
   it('derives ci from the test runner even with a sandbox marker set', () => {
     const env = parseEnv({ VITEST: 'true', SANDBOX_MARKER: 'abc123' });
     expect(env.appEnv).toBe('ci');
