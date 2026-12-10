@@ -78,7 +78,17 @@ export function ChatWidgetFrame({
         <b>{title}</b>
         <span>{tagline}</span>
       </div>
-      <div className="pg-widget-body" role="log" aria-live="polite">
+      {/* tabIndex=0: the body is the transcript's scroll container, and a
+          scrollable region with no focusable content is unreachable by
+          keyboard (axe scrollable-region-focusable, the #344 walk's one
+          not-met-yet row). The label names it on the log role. */}
+      <div
+        className="pg-widget-body"
+        role="log"
+        aria-live="polite"
+        aria-label="Chat transcript"
+        tabIndex={0}
+      >
         {children}
       </div>
       {panel}
