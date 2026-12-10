@@ -40,9 +40,9 @@ export const Default = {
         onSubmit={stop}
         onClose={() => {}}
       >
-        <div style={{ margin: 'auto 0', alignSelf: 'center', textAlign: 'center' }}>
-          <b style={{ display: 'block', fontSize: 16 }}>Ask a question</b>
-          <span style={{ color: 'var(--text-secondary)' }}>
+        <div className="pg-widget-empty">
+          <b className="pg-widget-empty-title">Ask a question</b>
+          <span className="pg-widget-empty-line">
             Ami answers first. Choose Talk to a person at any time.
           </span>
           <div className="pg-widget-starters">
@@ -80,12 +80,8 @@ export const Conversation = {
           </Button>
         }
       >
-        <p className="pg-widget-me" style={{ margin: 0, overflowWrap: 'anywhere' }}>
-          How do I get started?
-        </p>
-        <p className="pg-widget-ami" style={{ alignSelf: 'flex-start', margin: 0 }}>
-          Ami is writing
-        </p>
+        <p className="pg-widget-me">How do I get started?</p>
+        <p className="pg-widget-ami">Ami is writing</p>
       </ChatWidgetFrame>
     </div>
   ),

@@ -801,6 +801,21 @@ GlobalErrorState (`components/GlobalErrorState` + `components/global-error.css`)
 | `FocusedAtRest` | At rest, nothing focused; its `play` presses Tab and checks it shows | | `answer.html#inbox` | 149×60 |
 | `Focused` | On keyboard focus |  | `answer.html#inbox` | 149×60 |
 
+## Components/Mascot
+
+*component.* Ami, the Pigeon mascot — the illustration art, wherever a prototype draws her.
+
+**Rules.** The perched variant keeps the illustration's own colors (first-run.html's rail bird, also shipped as `assets/ami-mascot.svg`); the badge variant draws with tokens (the tune prototype's header bird), preserving its recorded `var(--gray)` drift.
+
+**When to use something else.** For the pigeon mark in a header or sidebar, use Brand. The mascot is illustration, not a logo or a button.
+
+**Accessibility.** The perched variant is role="img" with the label "Ami, the Pigeon mascot"; the badge is decorative (aria-hidden), as the prototype draws it.
+
+| Export | Shows | Args | Prototype | Size |
+| --- | --- | --- | --- | --- |
+| `Perched` | Perched, in the onboarding rail |  | `first-run.html .pg-rail-art` | 200×167 |
+| `Badge` | Badge, in the Ami page header | `variant: badge` | `tune.html` header | 72×72 |
+
 ## Components/Brand
 
 *component.* The pigeon mark and wordmark, wherever Pigeon introduces itself.

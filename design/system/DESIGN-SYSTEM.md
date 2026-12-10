@@ -118,8 +118,23 @@ usage, never invented.
 - **Body sizes without tokens:** 15px (564), 17px (73), 18px (89), 20px
   (69), 21px (68) appear too rarely to name; use the nearest scale step or
   the prototype's value in the reference only.
+  Superseded in app code (Dec 9, rev 11): site.css and connectors.css now
+  carry 17/18/20px as the `--text-xl/--text-2xl/--text-3xl` tokens; the
+  note still describes the reference sheets.
 - **Website display sizes:** 26, 30, 32, 34, 36, 40, 44, 52, 56, 64, 88,
-  100, 110px appear only on the website and changelog pages.
+  100, 110px appear only on the website and changelog pages. Superseded in
+  part (Dec 9, rev 11): 26px is now `--display-xs`; the rest appear only
+  as clamp() endpoints, which the token scale treats as measured values,
+  not declarations.
+- **One-off structural dimensions** (rev 11 allowance): values a layout
+  needs once, with no token and no scale behind them, stay as literals in
+  site.css and connectors.css — grid `minmax()` minimums (120–300px),
+  single-use flex bases (150–520px), single-use max-widths (460–800px),
+  the collage's 132px offset and 170px picture, the 118px wall-box
+  minimum, the 9px tile radius, and the 800px/799px media-query
+  breakpoints (custom properties cannot reach a media condition). They are
+  enumerated so the list is auditable; a new use of any of them is a
+  signal to name a token.
 - **Circular avatars:** 375 elements use `border-radius: 50%` (avatars,
   status dots) rather than the pill token; on non-square elements 999px and
   50% differ, so avatars keep 50%.

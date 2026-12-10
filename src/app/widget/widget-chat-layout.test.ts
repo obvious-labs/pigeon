@@ -64,12 +64,21 @@ describe('ChatWidgetFrame panel slot (C-8 overlap regression)', () => {
   it('keeps the log body the scroll container with a shrink license', () => {
     // The scroll license belongs to the body (min-height:0), not to the log
     // wrapper inside it: a shrinkable wrapper overdraws the panel beneath it.
-    const frame = readFileSync(
-      new URL('../../../design/system/patterns/chat-widget/ChatWidgetFrame.tsx', import.meta.url),
+    // The styles moved from the component into chat-widget.css, so both pins
+    // now read the stylesheet.
+    const css = readFileSync(
+      new URL('../../../design/system/patterns/chat-widget/chat-widget.css', import.meta.url),
       'utf8',
     );
-    expect(frame).toMatch(/pg-widget-body[\s\S]{0,200}overflowY:\s*'auto'/);
-    expect(frame).toMatch(/pg-widget-body[\s\S]{0,200}minHeight:\s*0/);
+    const body = css.match(/\.pg-widget-body\s*{[^}]*}/)?.[0] ?? '';
+    expect(body, 'the body rule must exist').not.toBe('');
+    expect(body).toContain('overflow-y: auto');
+    expect(body).toContain('min-height: 0');
+    const log = css.match(/\.pg-widget-log\s*{[^}]*}/)?.[0] ?? '';
+    expect(log, 'the log wrapper rule must exist').not.toBe('');
+    expect(log, 'the log wrapper must not carry a shrink license (min-height: 0)').not.toContain(
+      'min-height',
+    );
   });
 });
 
@@ -88,8 +97,9 @@ describe('WidgetChat email form placement (C-8 overlap regression)', () => {
   });
 
   it('gives the log wrapper no shrink license to overdraw the panel', () => {
-    const wrapper = source.match(/flexDirection: 'column',[\s\S]{0,200}/)?.[0] ?? '';
-    expect(wrapper, 'the log wrapper must not set minHeight: 0').not.toContain('minHeight: 0');
+    // The wrapper's own styles moved to chat-widget.css as .pg-widget-log;
+    // the no-shrink-license pin there covers this regression.
+    expect(source).toContain('pg-widget-log');
   });
 
   it('keeps the reply poll alive when no message changes (C-8)', () => {
