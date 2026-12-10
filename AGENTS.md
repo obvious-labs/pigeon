@@ -1,14 +1,13 @@
 # AGENTS.md
 
 Pigeon is a shared inbox for software companies: Ami (the AI) sorts and drafts,
-people approve, edit, take over or undo. v1 is defined by `acceptance-criteria.md`
+people approve, edit, take over or undo. v1 is defined by `docs/product/acceptance-criteria.md`
 (125 criteria) and `design/prototypes/` (the only design input). The repo follows
 the user-agentic-nextjs-app skill's conventions and is deliberately **one package**:
 layers are folders under `src/`, held apart by lint rules, not workspace walls.
 
 Decisions live in `docs/decisions/0001-0010` — read them before relitigating a
-choice. Build-wide norms: `docs/BUILD-NOTES.md`. Team norms (who checks, stop
-rules, honest status) come from the build's greenfield-team-norms skill.
+choice. Build-wide norms: `docs/build-lessons.md`.
 
 ## Commands
 
@@ -22,7 +21,6 @@ rules, honest status) come from the build's greenfield-team-norms skill.
 | `pnpm db:check`                       | Fails when schema and committed migrations disagree.                                                                                                                                                                                        |
 | `pnpm vercel:sync`                    | Renders `scripts/vercel/config.ts` → committed `vercel.json`.                                                                                                                                                                               |
 | `pnpm vercel:doctor`                  | Read-only drift check: manifest vs `scripts/vercel/config.ts`, live Vercel project vs `scripts/vercel/expected-settings.ts`. Needs `VERCEL_TOKEN` for the live half.                                                                        |
-| `pnpm dev`                            | Plain `next dev` with no database; only the placeholder page renders. A full `dev:up` (private Postgres, emulators) arrives with the first package that needs one.                                                                          |
 
 ## Principles
 
@@ -215,21 +213,6 @@ Every shared helper, one line each. Search here before writing a new one.
 - `src/core/billing/dates.ts` — `nextMonthlyPeriodEnd`: the UTC calendar-month billing period.
 - `src/testing/factories.ts` — `buildUser`, `buildOrganization`, `buildConversation`, …: the row factories tests and the seed share.
 - `src/emulated/fault-gate.ts` — `createFaultGate(provider)`: the checker's fault switches.
-
-## Installed companion skills (2026-12-08)
-
-`.claude/skills/` holds the vendored skills (installed via `npx skills add`,
-recorded in `skills-lock.json`): the **vercel/vercel-plugin** set (workflow,
-queues, vercel-functions, vercel-schedules, ai-sdk, ai-gateway, flags-sdk,
-vercel-flags, vercel-storage, vercel-sandbox, env-vars, vercel-cli,
-deployments-cicd, access-protected-vercel-deployment, verification, …), the
-**vercel/next.js** set (next-dev-loop, next-cache-components-*, …), and
-**vercel-labs/agent-skills** + **vercel-labs/agent-browser** (vercel-react-best-practices,
-vercel-composition-patterns, web-design-guidelines, agent-browser).
-
-Precedence rule: these skills win on tool API detail; this file and the skill's
-own principles win on repo structure and policy. Load the matching skill when
-you write code against that tool.
 
 ## Live flags
 
