@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { readAuthSession } from '@/auth/session';
 import { personDisplayName } from '@/core/shared/names';
 import { getInvitationDetail } from '@/core/team/data';
@@ -5,6 +7,8 @@ import { getDb } from '@/db';
 
 import { JoinScreen } from './join-screen';
 import './join.css';
+
+export const metadata: Metadata = { title: 'Join the workspace' };
 
 /**
  * /join/[id] — the invitation link's landing page (W-61, W-79): the emails'

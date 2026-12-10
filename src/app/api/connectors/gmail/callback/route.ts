@@ -7,7 +7,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { requireAuthSession } from '@/auth/session';
-import { completeGmailConsent, ensureWorkspaceForUser } from '@/core/setup/service';
+import { completeGmailConsent } from '@/core/setup/service';
+import { ensureWorkspaceForUser } from '@/auth/workspace';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 

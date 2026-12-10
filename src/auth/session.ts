@@ -4,6 +4,8 @@
  * pages. requireAuthSession redirects signed-out visitors to /sign-in (W-10's
  * signed-out half).
  */
+import { cache } from 'react';
+
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -11,10 +13,15 @@ import { getSessionCookie } from 'better-auth/cookies';
 
 import { getAuth } from './index';
 
-/** The full session with its user, or null when nobody is signed in. */
-async function getAuthSession() {
+/**
+ * The full session with its user, or null when nobody is signed in.
+ * Wrapped in cache() (OD10-08): the layout and the page on one request
+ * share the single read instead of paying Better Auth's session lookup
+ * twice per navigation.
+ */
+const getAuthSession = cache(async function getAuthSession() {
   return getAuth().api.getSession({ headers: await headers() });
-}
+});
 
 /** The session, or a redirect to /sign-in when there is none. */
 export async function requireAuthSession() {

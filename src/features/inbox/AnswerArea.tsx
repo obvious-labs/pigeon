@@ -9,11 +9,13 @@
  * holes Ami may not act in (W-28). Drawn in design/prototypes/answer.html.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AmiDraft } from '@design/patterns/inbox/ami-draft/AmiDraft';
 import { AmiWaiting } from '@design/patterns/inbox/ami-waiting/AmiWaiting';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
 import { Button } from '@design/components/Button';
 import { AMI_COPY } from '@/core/ami/copy';
+import { SESSION_ENDED } from '@/core/shared/error-words';
 import type { DraftCardView, EvidenceView, LoopInView } from './view';
 import type { HumanReplyView } from './view';
 import {
@@ -88,39 +90,58 @@ export function AnswerArea({
   const [conflict, setConflict] = useState(false);
   const [modelDown, setModelDown] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
-  // The undo countdown lives client-side; at zero the banner loses its Undo
-  // and a refresh picks up the sent state once the cron has dispatched.
-  const [undoSeconds, setUndoSeconds] = useState<number | null>(
-    card?.kind === 'sending' ? card.undoSeconds : null,
-  );
+  const router = useRouter();
+  // A composer send that threw (a session that ended mid-compose): the
+  // notice's words come from SESSION_ENDED, and the draft stays in the
+  // field because the composer never unmounts on failure.
+  const [sendNotice, setSendNotice] = useState(false);
   const editBodyRef = useRef<HTMLTextAreaElement>(null);
   const composerId = `pg-composer-${conversationId}`;
 
+  // The undo countdown derives from the persisted deadline (OD10-09): the
+  // server hands over the instant the undo window closes, and every tick
+  // re-derives the seconds against the client's own clock — a slow render
+  // or a background tab cannot make the count drift the way mirrored
+  // seconds did. The server-computed seed only paints the first frame,
+  // before the client has read its clock (a serialized value, so the
+  // server HTML and the first client paint agree).
+  const deadlineMs =
+    card?.kind === 'sending' && card.undoDeadline !== null ? Date.parse(card.undoDeadline) : null;
+  const [seedSeconds, setSeedSeconds] = useState<number | null>(
+    card?.kind === 'sending' ? card.undoSeconds : null,
+  );
+  const [now, setNow] = useState<number | null>(null);
+
   // An approve re-renders this component in place, and useState keeps the
-  // ready state's null — resync the countdown from every card the server
-  // hands over (each render recomputes it from the deadline, so this is
-  // also the drift correction while the local interval ticks).
+  // ready state's null — resync the seed from every card the server hands
+  // over.
   useEffect(() => {
-    setUndoSeconds(card?.kind === 'sending' ? card.undoSeconds : null);
+    setSeedSeconds(card?.kind === 'sending' ? card.undoSeconds : null);
   }, [card]);
+
+  useEffect(() => {
+    if (deadlineMs === null) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [deadlineMs]);
+
+  const undoSeconds =
+    deadlineMs !== null && now !== null
+      ? Math.max(0, Math.ceil((deadlineMs - now) / 1000))
+      : seedSeconds;
 
   const undoing = card?.kind === 'sending' && undoSeconds !== null && undoSeconds > 0;
 
-  useEffect(() => {
-    if (!undoing) return;
-    const timer = setInterval(() => {
-      setUndoSeconds((seconds) => (seconds === null ? null : Math.max(0, seconds - 1)));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [undoing]);
-
   // The dispatch happens server-side (the cron or the page's flush); once
-  // the countdown lands, fetch the true state instead of guessing.
+  // the countdown lands, refresh the server components to fetch the true
+  // state instead of guessing — a router refresh, not a window reload
+  // (OD10-09).
   useEffect(() => {
     if (undoing || undoSeconds !== 0) return;
-    const refresh = setTimeout(() => window.location.reload(), 3000);
+    const refresh = setTimeout(() => router.refresh(), 3000);
     return () => clearTimeout(refresh);
-  }, [undoing, undoSeconds]);
+  }, [undoing, undoSeconds, router]);
 
   async function run(
     action: () => Promise<Outcome>,
@@ -135,6 +156,7 @@ export function AnswerArea({
       if (outcome === 'ok') {
         setConflict(false);
         setModelDown(false);
+        setSendNotice(false);
         setEditing(false);
         setComposerOpen(false);
       }
@@ -212,7 +234,22 @@ export function AnswerArea({
         const field = document.getElementById(composerId) as HTMLTextAreaElement | null;
         const body = field?.value.trim() ?? '';
         if (!body) return 'not_found';
-        return sendReplyAction({ conversationId, body });
+        try {
+          return await sendReplyAction({ conversationId, body });
+        } catch (error) {
+          // A session that ends mid-compose throws here (woc_er6): say the
+          // pattern's three parts and keep the draft in the field. A
+          // framework redirect is not a failure — rethrow it so the
+          // router still navigates.
+          const digest =
+            typeof error === 'object' && error !== null && 'digest' in error
+              ? String((error as { digest: unknown }).digest)
+              : '';
+          if (digest.startsWith('NEXT_REDIRECT')) throw error;
+          console.warn('composer send failed.', error);
+          setSendNotice(true);
+          return 'not_found';
+        }
       });
     };
   }
@@ -302,6 +339,15 @@ export function AnswerArea({
       {/* While Ami works on the ask and nothing of the answer has arrived,
           the waiting card shows the progress in the draft's place. */}
       {asking && !card ? <AmiWaiting /> : null}
+
+      {sendNotice ? (
+        <p className="pg-notice" role="alert" data-testid="session-notice">
+          <b>{SESSION_ENDED.title}</b> {SESSION_ENDED.words}{' '}
+          <a href="/sign-in" className="pg-notice-link">
+            {SESSION_ENDED.action}
+          </a>
+        </p>
+      ) : null}
 
       {card && (card.kind === 'ready' || card.kind === 'failed') ? (
         <div data-testid="draft-card">

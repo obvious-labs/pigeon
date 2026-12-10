@@ -1,0 +1,195 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+import { Button } from '@design/components/Button';
+import { Dialog, DialogScrim } from '@design/components/Dialog';
+import { Field } from '@design/components/Field';
+import { Segmented } from '@design/components/Segmented';
+import { Select } from '@design/components/Select';
+import { Textarea } from '@design/components/Textarea';
+import {
+  RULE_MAX_LENGTH,
+  autonomyGuide,
+  autonomyPickGuide,
+  autonomyLabel,
+  isAutonomyLevel,
+  type AutonomyLevel,
+} from '@/core/ami/settings';
+import type { PigeonholeRowView } from './PigeonholeSettingsScreen';
+import type { PigeonholeSettingsScreenProps } from './PigeonholeSettingsScreen';
+
+/**
+ * The "New pigeonhole" and "Edit <name>" dialogs (W-45..W-47), the tune
+ * prototype's exact fields: Name with its hint, Description with its live
+ * count and sorting note, Goes to with the member and special destinations,
+ * and the autonomy segmented control with its guide lines. A client leaf
+ * (OD10-09): the settings screen composes it from the server.
+ */
+export function PigeonholeDialog({
+  hole,
+  members,
+  goesToOptions,
+  addPigeonhole,
+  editPigeonhole,
+  onClose,
+}: {
+  hole: PigeonholeRowView | null;
+  members: Array<{ id: string; name: string }>;
+  goesToOptions: PigeonholeSettingsScreenProps['goesToOptions'];
+  addPigeonhole: PigeonholeSettingsScreenProps['addPigeonhole'];
+  editPigeonhole: PigeonholeSettingsScreenProps['editPigeonhole'];
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const isNew = hole === null;
+  const [name, setName] = useState(hole?.name ?? '');
+  const [description, setDescription] = useState(hole?.description ?? '');
+  // The prototype preselects the first member (Wren); a hole keeps its own
+  // destination, and an unassigned hole starts on the special "Nobody".
+  const [goesTo, setGoesTo] = useState<string>(
+    hole ? (hole.goesToValue ?? 'nobody') : (members[0]?.id ?? 'ami'),
+  );
+  const [level, setLevel] = useState<AutonomyLevel>(
+    hole && isAutonomyLevel(hole.autonomyValue) ? hole.autonomyValue : 'draft_only',
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const nameId = 'pigeonhole-name';
+  const descriptionId = 'pigeonhole-description';
+  const goesToId = 'pigeonhole-settings-goes-to';
+
+  const goesToGuide = (() => {
+    const member = members.find((m) => m.id === goesTo);
+    if (member) return `${member.name} is assigned each new conversation here.`;
+    if (goesTo === 'ami') return 'Ami handles each new conversation here.';
+    if (goesTo === 'everyone') return 'Every new conversation here is for the whole team.';
+    if (goesTo === 'nobody') return 'Nobody is assigned new conversations here.';
+    return null;
+  })();
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const result = isNew
+        ? await addPigeonhole({ name, description, goesTo })
+        : await editPigeonhole({
+            pigeonholeId: hole.id,
+            name,
+            description,
+            goesTo: goesTo === '' ? null : goesTo,
+            autonomy: level,
+          });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onClose();
+      router.refresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <DialogScrim />
+      <Dialog
+        title={isNew ? 'New pigeonhole' : `Edit ${hole.name}`}
+        alert={error !== null}
+        describedBy={error ? `${nameId}-error` : undefined}
+        actions={
+          <>
+            <Button onClick={() => void save()} disabled={saving}>
+              {isNew ? 'Add pigeonhole' : 'Save pigeonhole'}
+            </Button>
+            <Button tone="quiet" onClick={onClose}>
+              Cancel
+            </Button>
+          </>
+        }
+      >
+        <div className="pigeonhole-settings-dialog">
+          <Field
+            label="Name"
+            id={nameId}
+            state={error ? 'error' : 'default'}
+            error={error ?? undefined}
+            hint="A word or two your team already says, like Billing."
+          >
+            <input
+              id={nameId}
+              className="pg-input"
+              value={name}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${nameId}-error ${nameId}-hint` : `${nameId}-hint`}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError(null);
+              }}
+            />
+          </Field>
+
+          <Field label="Description" id={descriptionId}>
+            <Textarea
+              id={descriptionId}
+              rows={3}
+              value={description}
+              maxLength={RULE_MAX_LENGTH}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </Field>
+          <div className="pigeonhole-settings-description-meta">
+            <span className="pg-t-meta">
+              Ami sorts by this description, so changing the words changes the sorting.
+            </span>
+          </div>
+
+          <div className="pg-field">
+            <label className="pg-t-ui" htmlFor={goesToId}>
+              Goes to
+            </label>
+            <Select
+              id={goesToId}
+              value={goesTo}
+              aria-describedby={goesToGuide ? `${goesToId}-guide` : undefined}
+              onChange={(event) => setGoesTo(event.target.value)}
+            >
+              {goesToOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            {goesToGuide ? (
+              <p
+                id={`${goesToId}-guide`}
+                className="pg-t-meta pigeonhole-settings-guide"
+                aria-live="polite"
+              >
+                {goesToGuide}
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <Segmented
+              label="Autonomy"
+              options={SEGMENTED_LEVELS.map((levelValue) => autonomyLabel(levelValue))}
+              selected={SEGMENTED_LEVELS.indexOf(level)}
+              onSelect={(index) => setLevel(SEGMENTED_LEVELS[index] ?? 'draft_only')}
+            />
+            <p className="pg-t-meta" aria-live="polite">
+              {autonomyGuide(level)}
+              <br />
+              <span className="pg-autonomy-guide">{autonomyPickGuide(level)}</span>
+            </p>
+          </div>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+const SEGMENTED_LEVELS: AutonomyLevel[] = ['draft_only', 'ask_first', 'send'];
