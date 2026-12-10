@@ -47,6 +47,8 @@ export interface AmiDouble extends AmiModel {
   lastSortText(): string | undefined;
   /** The text the last draft request carried (A-4's test seam). */
   lastDraftText(): string | undefined;
+  /** The open question the last draft request carried (AMI-2's test seam). */
+  lastOpenQuestion(): string | undefined;
   /** The query the last lookup request carried (A-4's test seam). */
   lastLookupQuery(): string | undefined;
   /** How many times sort() ran (AL-6's seam: an ask must not sort at all). */
@@ -255,6 +257,7 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
   let lastHouseRules: string[] | undefined;
   let lastSortText: string | undefined;
   let lastDraftText: string | undefined;
+  let lastOpenQuestion: string | undefined;
   let lastLookupQuery: string | undefined;
   let sortCallCount = 0;
   if (sorting) assertValidSorting(sorting);
@@ -292,6 +295,9 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
     lastDraftText() {
       return lastDraftText;
     },
+    lastOpenQuestion() {
+      return lastOpenQuestion;
+    },
     lastLookupQuery() {
       return lastLookupQuery;
     },
@@ -316,6 +322,7 @@ export function createAmiDouble(config: AmiDoubleConfig = {}): AmiDouble {
       await gated();
       lastHouseRules = request.houseRules;
       lastDraftText = request.text;
+      lastOpenQuestion = request.openQuestion;
       return { text: draftText };
     },
   };

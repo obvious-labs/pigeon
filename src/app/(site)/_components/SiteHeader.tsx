@@ -40,11 +40,24 @@ export function SiteHeader({ variant, current, signedIn = false }: SiteHeaderPro
     const onPointerDown = (event: PointerEvent) => {
       if (navRef.current?.contains(event.target as Node) === false) setOpen(false);
     };
+    // While open at phone width the nav itself is the fixed full-viewport
+    // backdrop, so a tap on the blank sheet background targets the nav
+    // element, not something outside it; closing on the click's capture
+    // phase lets the tap die on the backdrop, so the page underneath (only
+    // uncovered after the close) is never triggered by it.
+    const onClick = (event: MouseEvent) => {
+      if (event.target !== navRef.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+    };
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('click', onClick, true);
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('click', onClick, true);
     };
   }, [open]);
   const wasOpenRef = useRef(false);

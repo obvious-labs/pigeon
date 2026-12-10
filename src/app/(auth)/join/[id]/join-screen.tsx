@@ -33,12 +33,19 @@ export function JoinScreen({
   inviterName,
   email,
   workspaceName,
+  googleEnabled = true,
 }: {
   state: JoinScreenState;
   invitationId: string;
   inviterName?: string | null;
   email?: string;
   workspaceName?: string;
+  /**
+   * False when the deployment has no Google OAuth credentials (DB-2): the
+   * Join with Google anchor and its or divider hide, and email sign-in
+   * alone reaches the link — the same rule the sign-in screen applies.
+   */
+  googleEnabled?: boolean;
 }) {
   if (state === 'unusable') {
     return (
@@ -152,15 +159,19 @@ export function JoinScreen({
           <form action={joinAction}>
             <JoinButton label={`Join ${workspaceName ?? 'the team'}`} />
           </form>
-          <p className="sign-in-or" aria-hidden="true">
-            or
-          </p>
-          <a
-            className="pg-btn pg-btn--secondary pg-btn--lg"
-            href={`/api/auth/google?next=${encodeURIComponent(`/join/${invitationId}`)}`}
-          >
-            Join with Google
-          </a>
+          {googleEnabled && (
+            <>
+              <p className="sign-in-or" aria-hidden="true">
+                or
+              </p>
+              <a
+                className="pg-btn pg-btn--secondary pg-btn--lg"
+                href={`/api/auth/google?next=${encodeURIComponent(`/join/${invitationId}`)}`}
+              >
+                Join with Google
+              </a>
+            </>
+          )}
         </div>
       </div>
     </main>

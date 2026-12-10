@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
 import {
@@ -13,6 +14,7 @@ import {
 import { listConnectors } from '@/core/setup/data';
 import { AmiScreen } from '@/features/ami/AmiScreen';
 import { firstReplyWords, toActivityView } from '@/features/ami/view';
+import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { capabilityRows } from '@/core/ami/copy';
 import { isReservedHole } from '@/core/ami/autonomy';
 import {
@@ -35,6 +37,10 @@ export const metadata: Metadata = { title: 'Ami' };
  */
 export default async function AmiPage() {
   const { db, organizationId } = await requireWorkspaceContext();
+  // TZ-1: every clock on the page — the log rows, the on-duty line, the
+  // paused-at stamp — reads the same zone the inbox pages do (the viewer's
+  // header, falling back to UTC on localhost), never the server's runtime.
+  const timeZone = viewerTimeZoneFromHeader((await headers()).get('x-vercel-ip-timezone'));
   const now = new Date();
   const [stats, activity, rules, holes, connectors, orgRow, pauseEntry] = await Promise.all([
     getAmiDayStats(db, organizationId, now),
@@ -55,9 +61,14 @@ export default async function AmiPage() {
 
   return (
     <AmiScreen
+      timeZone={timeZone}
       paused={paused}
       pausedBy={pauseActor}
       pausedAt={pauseAt}
+      // The on-duty line's real release moment (the leash, W-9/W-10): the
+      // header words it in the workspace's zone (TZ-1), never a hardcoded
+      // prototype clock.
+      onDutySince={orgRow?.setupFinishedAt ?? null}
       stats={{
         answeredAlone: stats.answeredAlone,
         drafted: stats.drafted,
@@ -65,7 +76,9 @@ export default async function AmiPage() {
         firstReply: firstReplyWords(stats.firstReplyMinutes),
         firstDay: stats.firstDay,
       }}
-      activity={activity.map(toActivityView)}
+      // TZ-1 residue: the zone rides in explicitly, like the inbox pages
+      // pass theirs — a call without it lands in the mapper's UTC default.
+      activity={activity.map((row) => toActivityView(row, timeZone))}
       // The Show older control's cursor (todo_FcBLXcfK): null when the
       // first page already holds the whole log.
       activityCursor={nextActivityCursor(activity.map((row) => row.entry))}

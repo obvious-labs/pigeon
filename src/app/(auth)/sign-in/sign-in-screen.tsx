@@ -30,7 +30,17 @@ export function nextScreenAfterSend(error: unknown): 'sent' | 'failed' {
  * link redirects back with ?error=INVALID_TOKEN, and that param is stripped
  * from the address bar the moment it has been read (W-3: it never lingers).
  */
-export function SignInScreen({ next }: { next?: string }) {
+export function SignInScreen({
+  next,
+  googleEnabled = true,
+}: {
+  next?: string;
+  /**
+   * False when the deployment has no Google OAuth credentials (DB-2): the
+   * button and its or divider hide, and email links carry sign-in alone.
+   */
+  googleEnabled?: boolean;
+}) {
   const [screen, setScreen] = useState<Screen>('form');
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | undefined>();
@@ -98,23 +108,29 @@ export function SignInScreen({ next }: { next?: string }) {
                 : "Enter your email and we'll send you a link."}
             </p>
           </div>
-          <a
-            className="pg-btn pg-btn--secondary pg-btn--lg sign-in-google"
-            href={next ? `/api/auth/google?next=${encodeURIComponent(next)}` : '/api/auth/google'}
-          >
-            <img
-              className="sign-in-google-mark"
-              src={GOOGLE_MARK}
-              alt=""
-              aria-hidden="true"
-              width={18}
-              height={18}
-            />
-            Continue with Google
-          </a>
-          <p className="sign-in-or" aria-hidden="true">
-            or
-          </p>
+          {googleEnabled && (
+            <>
+              <a
+                className="pg-btn pg-btn--secondary pg-btn--lg sign-in-google"
+                href={
+                  next ? `/api/auth/google?next=${encodeURIComponent(next)}` : '/api/auth/google'
+                }
+              >
+                <img
+                  className="sign-in-google-mark"
+                  src={GOOGLE_MARK}
+                  alt=""
+                  aria-hidden="true"
+                  width={18}
+                  height={18}
+                />
+                Continue with Google
+              </a>
+              <p className="sign-in-or" aria-hidden="true">
+                or
+              </p>
+            </>
+          )}
           <form noValidate onSubmit={sendLink}>
             <div className="sign-in-field">
               <div className="pg-field">
@@ -203,10 +219,13 @@ export function SignInFailed({
   email,
   next,
   onRetry,
+  googleEnabled = true,
 }: {
   email: string;
   next?: string;
   onRetry: () => void;
+  /** Same rule as SignInScreen (DB-2): no credentials, no Google offer. */
+  googleEnabled?: boolean;
 }) {
   return (
     <main className="sign-in">
@@ -216,7 +235,9 @@ export function SignInFailed({
           <div className="sign-in-outcome" role="status" aria-live="polite">
             <h1 className="sign-in-title">The email didn’t send</h1>
             <p className="sign-in-line">
-              The email to {email} didn’t send. Try again, or continue with Google.
+              {googleEnabled
+                ? `The email to ${email} didn’t send. Try again, or continue with Google.`
+                : `The email to ${email} didn’t send. Try again.`}
             </p>
           </div>
           <form
@@ -230,23 +251,29 @@ export function SignInFailed({
               Try again
             </button>
           </form>
-          <p className="sign-in-or" aria-hidden="true">
-            or
-          </p>
-          <a
-            className="pg-btn pg-btn--secondary pg-btn--lg sign-in-google"
-            href={next ? `/api/auth/google?next=${encodeURIComponent(next)}` : '/api/auth/google'}
-          >
-            <img
-              className="sign-in-google-mark"
-              src={GOOGLE_MARK}
-              alt=""
-              aria-hidden="true"
-              width={18}
-              height={18}
-            />
-            Continue with Google
-          </a>
+          {googleEnabled && (
+            <>
+              <p className="sign-in-or" aria-hidden="true">
+                or
+              </p>
+              <a
+                className="pg-btn pg-btn--secondary pg-btn--lg sign-in-google"
+                href={
+                  next ? `/api/auth/google?next=${encodeURIComponent(next)}` : '/api/auth/google'
+                }
+              >
+                <img
+                  className="sign-in-google-mark"
+                  src={GOOGLE_MARK}
+                  alt=""
+                  aria-hidden="true"
+                  width={18}
+                  height={18}
+                />
+                Continue with Google
+              </a>
+            </>
+          )}
         </div>
       </div>
     </main>

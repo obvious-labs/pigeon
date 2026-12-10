@@ -9,7 +9,7 @@ import { createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 
-import { MenuPopover, menuFlipSide, type MenuPopoverTriggerProps } from '@design/components/Menu';
+import { MenuPopover, menuPlacement, type MenuPopoverTriggerProps } from '@design/components/Menu';
 import { Button } from '@design/components/Button';
 
 function Trigger(props: MenuPopoverTriggerProps) {
@@ -50,17 +50,38 @@ function pointerDownAt(target: Element) {
   });
 }
 
-describe('menuFlipSide (pure flip decision)', () => {
+describe('menuPlacement (pure flip-and-clamp decision, MV-1)', () => {
   it('opens below when the room below fits the list', () => {
-    expect(menuFlipSide(400, 200)).toBe('bottom');
+    expect(menuPlacement(400, 100, 200)).toEqual({ side: 'bottom', offset: 0 });
   });
 
   it('opens above when the list would cross the lower edge', () => {
-    expect(menuFlipSide(120, 200)).toBe('top');
+    expect(menuPlacement(120, 400, 200)).toEqual({ side: 'top', offset: 0 });
   });
 
   it('opens below exactly at the boundary', () => {
-    expect(menuFlipSide(200, 200)).toBe('bottom');
+    expect(menuPlacement(200, 0, 200)).toEqual({ side: 'bottom', offset: 0 });
+  });
+
+  // MV-1 (owner repro, Dec 10): Move button 228px from the top of a 669px
+  // window, ~440px free below, list ~560px. The old flip opened upward
+  // with its top at -121px; now the roomier side clamps instead.
+  it('clamps below when neither side fits and below is roomier (the Move menu repro)', () => {
+    expect(menuPlacement(440, 228, 560)).toEqual({ side: 'bottom', offset: 120 });
+  });
+
+  it('clamps above when neither side fits and above is roomier', () => {
+    expect(menuPlacement(228, 440, 560)).toEqual({ side: 'top', offset: 120 });
+  });
+
+  it('picks below when both sides are equally short', () => {
+    expect(menuPlacement(100, 100, 560)).toEqual({ side: 'bottom', offset: 460 });
+  });
+
+  it('never lets the offset exceed the list height (a tiny list in a tiny viewport)', () => {
+    const placement = menuPlacement(0, 0, 560);
+    expect(placement.offset).toBeLessThanOrEqual(560);
+    expect(placement.offset).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -229,10 +250,23 @@ describe('MenuPopover behavior', () => {
     expect(menuItems()).toHaveLength(3);
   });
 
-  it('flips above when the list would cross the lower edge', () => {
+  it('flips above when the room above fits and below does not', () => {
     // happy-dom has no layout: every rect and offsetHeight reads 0, so the
-    // measurement reduces to innerHeight vs the mocked list height.
+    // measurement reduces to innerHeight vs the mocked list height. The
+    // wrapper sits at the viewport's foot (bottom 100 of 100): 100px below
+    // past the gap, none above.
     const inner = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(100);
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      bottom: 100,
+      height: 0,
+      left: 0,
+      right: 0,
+      width: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    } as DOMRect);
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
     renderPopover(
       <MenuPopover defaultOpen trigger={Trigger}>
@@ -241,8 +275,30 @@ describe('MenuPopover behavior', () => {
     );
     expect(inner).toHaveBeenCalled();
     expect(height).toHaveBeenCalled();
-    // roomBelow = 100 - 0, list 200: the list would cross the lower edge.
-    expect(host.querySelector('.pg-menu')!.className).toContain('pg-menu--above');
+    expect(rect).toHaveBeenCalled();
+    // roomBelow = 100 - 100 - 8 < 200, roomAbove = 100 - 4 = 96 < 200:
+    // neither side fits, above is roomier, so the list opens upward and
+    // clamps its top edge to the viewport's upper edge (offset 200 - 96).
+    const list = host.querySelector<HTMLElement>('.pg-menu')!;
+    expect(list.className).toContain('pg-menu--above');
+    expect(list.style.bottom).toBe('calc(100% + var(--space-1) - 104px)');
+  });
+
+  it('clamps below instead of flipping above when nothing fits above', () => {
+    // The old flip put the whole list off-screen here (top at -200px of a
+    // 100px window). With no room above, below is the roomier side.
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+    renderPopover(
+      <MenuPopover defaultOpen trigger={Trigger}>
+        <Items />
+      </MenuPopover>,
+    );
+    const list = host.querySelector<HTMLElement>('.pg-menu')!;
+    expect(list.className).not.toContain('pg-menu--above');
+    // roomBelow = 100 - 0 - 8 = 92, so the offset is 200 - 92 = 108: the
+    // list's bottom edge lands exactly on the viewport's lower edge.
+    expect(list.style.top).toBe('calc(100% + var(--space-2) - 108px)');
   });
 
   it('opens below when the room below fits the list', () => {
@@ -254,6 +310,68 @@ describe('MenuPopover behavior', () => {
       </MenuPopover>,
     );
     expect(host.querySelector('.pg-menu')!.className).not.toContain('pg-menu--above');
+  });
+
+  // MV-1 (owner repro, Dec 10): the Move menu opened above its trigger with
+  // its top at -121px, putting Bug and How-to off-screen. When neither side
+  // fits, the roomier side holds the list and the clamp pulls it back
+  // inside the viewport: the list's edge must land exactly on the
+  // viewport's edge, never past it.
+  it('clamps to the viewport when neither side fits (the Move menu repro)', () => {
+    // The owner's repro: a 669px window, the Move button's top 228px down
+    // (bottom just under it), ~440px free below, list ~560px. Neither side
+    // fits; below is roomier, so it opens downward, clamped.
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(669);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 228,
+      bottom: 229,
+      height: 1,
+      left: 0,
+      right: 0,
+      width: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(560);
+    renderPopover(
+      <MenuPopover defaultOpen trigger={Trigger}>
+        <Items />
+      </MenuPopover>,
+    );
+    const list = host.querySelector<HTMLElement>('.pg-menu')!;
+    // Downward (the roomier side), pulled up by the overflow past the room.
+    expect(list.className).not.toContain('pg-menu--above');
+    // roomBelow = 669 - 229 - 8 = 432, so the offset is 560 - 432 = 128:
+    // top = 100% + 8px - 128px puts the list's bottom exactly at 669px,
+    // the viewport's lower edge.
+    expect(list.style.top).toBe('calc(100% + var(--space-2) - 128px)');
+  });
+
+  it('clamps above when the room above is the roomier side', () => {
+    // Trigger near the foot of a 669px window: 60px below, 600px above.
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(669);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 609,
+      bottom: 669,
+      height: 0,
+      left: 0,
+      right: 0,
+      width: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(560);
+    renderPopover(
+      <MenuPopover defaultOpen trigger={Trigger}>
+        <Items />
+      </MenuPopover>,
+    );
+    const list = host.querySelector<HTMLElement>('.pg-menu')!;
+    expect(list.className).toContain('pg-menu--above');
+    // roomAbove = 609 - 4 = 605 >= 560: it fits above, no clamp.
+    expect(list.style.bottom).toBe('');
   });
 
   it('renders the phone sheet variant with a dialog trigger and closes on Escape', () => {

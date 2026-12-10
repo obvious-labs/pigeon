@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AmiChecked } from '@design/patterns/inbox/ami-checked/AmiChecked';
 import { AmiDraft } from '@design/patterns/inbox/ami-draft/AmiDraft';
 import { AmiWaiting } from '@design/patterns/inbox/ami-waiting/AmiWaiting';
 import { Composer } from '@design/patterns/inbox/composer/Composer';
@@ -28,6 +29,7 @@ import {
   loopInTeammateAction,
   moveConversationAction,
   retryDraftAction,
+  sendDraftAsPersonAction,
   sendReplyAction,
   takeOverAction,
   undoDraftAction,
@@ -215,6 +217,26 @@ export function AnswerArea({
     // Build-owner directive (Dec 10 2026): the primary action sits rightmost
     // in every action row, secondary actions to its left. Cancel first keeps
     // the tab order the row always had.
+    // AL-1: a Draft only hole never sends Ami's words on an approve tap —
+    // the person sends the draft AS THEMSELVES (sendDraftAsPerson), so the
+    // row's primary is Send, not Approve and send. The server refuses the
+    // Ami send too (approveDraftForSend, retryFailedDraft), so the card and
+    // the actions agree — and a failed draft offers Send, never Try again,
+    // which would re-enter the send path as Ami.
+    const sendAsPerson = (
+      <Button
+        onClick={() => {
+          // The refund checkbox is the person's tick (W-29); read it at
+          // click time from the draft card AmiDraft rendered.
+          const tick = document.querySelector<HTMLInputElement>(
+            '[data-testid="draft-card"] input[type=checkbox]',
+          )?.checked;
+          void run(() => sendDraftAsPersonAction({ draftId, refundApproved: tick ?? false }));
+        }}
+      >
+        {AMI_COPY.sendAction}
+      </Button>
+    );
     return editing ? (
       <>
         <Button tone="secondary" onClick={() => setEditing(false)}>
@@ -237,17 +259,14 @@ export function AnswerArea({
         <Button tone="secondary" onClick={() => void run(() => takeOverAction({ draftId }))}>
           {AMI_COPY.takeOverAction}
         </Button>
-        {failed ? (
+        {failed && !draftOnly ? (
           <Button tone="secondary" onClick={() => void run(() => retryDraftAction({ draftId }))}>
             {AMI_COPY.retryAction}
           </Button>
         ) : null}
-        {/* AL-1: a Draft only hole never sends Ami's words — no approve act
-            on the card; the person edits and sends their own instead. The
-            server refuses the send too (approveDraftForSend), so the card
-            and the action agree. Still the row's primary, rightmost action
-            where it is offered. */}
-        {!draftOnly ? (
+        {draftOnly ? (
+          sendAsPerson
+        ) : (
           <Button
             onClick={() => {
               // The refund checkbox is the person's tick (W-29); read it at
@@ -260,7 +279,7 @@ export function AnswerArea({
           >
             {AMI_COPY.approveAction}
           </Button>
-        ) : null}
+        )}
       </>
     );
   }
@@ -315,24 +334,8 @@ export function AnswerArea({
       aria-busy={pending}
     >
       {evidence ? (
-        <div className="pg-card pg-card--evidence" data-testid="evidence-card">
-          <p className="pg-checked-title">{evidence.title}</p>
-          <dl className="pg-checked">
-            {evidence.rows.map((row) => (
-              <div key={row.text}>
-                <dt>{row.source}</dt>
-                <dd>
-                  {row.sourceUrl ? (
-                    <a href={row.sourceUrl} target="_blank" rel="noreferrer">
-                      {row.text}
-                    </a>
-                  ) : (
-                    row.text
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <div data-testid="evidence-card">
+          <AmiChecked title={evidence.title} rows={evidence.rows} />
         </div>
       ) : null}
 
@@ -448,11 +451,7 @@ export function AnswerArea({
             body={card.body}
             approve={card.refundOffer ?? undefined}
             approveChecked={card.approveChecked}
-            actions={draftActions(
-              card.draftId,
-              card.kind === 'failed',
-              card.kind === 'ready' ? (card.draftOnly ?? false) : false,
-            )}
+            actions={draftActions(card.draftId, card.kind === 'failed', card.draftOnly ?? false)}
           />
           {editing ? (
             <textarea
@@ -494,6 +493,9 @@ export function AnswerArea({
               kind="reply"
               label={takenCard.composer.label}
               id={composerId}
+              // The take-over hands Ami's words INTO the composer — the
+              // field starts with the draft's text (Dec 10 directive).
+              defaultValue={takenCard.composer.body}
               note={takenCard.composer.note}
               sendLabel="Send"
               onSend={sendComposer()}

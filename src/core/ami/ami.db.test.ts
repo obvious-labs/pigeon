@@ -22,9 +22,11 @@ import {
   editDraftBody,
   retryFailedDraft,
   sendComposerReply,
+  sendDraftAsPerson,
   takeOverDraft,
   undoDraftWithinWindow,
 } from './send';
+import { getLatestDraftForConversation, markDraftSendFailed } from '@/data-access/inbox';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { AMI_COPY } from './copy';
 import { listWorkspaceActivity } from '@/data-access/ami';
@@ -341,6 +343,77 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(ami.lastLookupQuery()).toContain('Customer: Hi, I was charged twice this month.');
   });
 
+  it("a person's earlier answer stays answered: the draft grounds on the newest open question (AMI-2, PR #285 retest)", async () => {
+    const conv = await seedConversation({
+      sortConfidence: null,
+      subject: 'Snooze and rename',
+    });
+    // The retest's thread shape: the customer asked about snoozing, Imani
+    // answered, and the customer asked something new. Explicit createdAt
+    // values because listMessages orders by them.
+    await db.insert(message).values([
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        channel: 'gmail',
+        body: 'Can I snooze a conversation?',
+        createdAt: new Date('2026-12-10T10:00:00Z'),
+      }),
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        direction: 'outgoing',
+        channel: 'gmail',
+        body: 'You can snooze from the row menu.',
+        sentByType: 'user',
+        createdAt: new Date('2026-12-10T10:05:00Z'),
+      }),
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        channel: 'gmail',
+        body: 'Got it. How do I rename a pigeonhole?',
+        createdAt: new Date('2026-12-10T10:10:00Z'),
+      }),
+    ]);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    // The full thread is still the grounding (W-7): the person's answer
+    // rides along as context.
+    const draftText = must(ami.lastDraftText(), 'draft text');
+    expect(draftText).toContain('Support person: You can snooze from the row menu.');
+
+    // But the assignment is only the newest unanswered message — the snooze
+    // question Imani already answered is not asked again.
+    expect(ami.lastOpenQuestion()).toBe('Got it. How do I rename a pigeonhole?');
+  });
+
+  it('every customer question answered means the draft carries no open question (AMI-2)', async () => {
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    await db.insert(message).values([
+      buildMessage({
+        organizationId: orgId,
+        conversationId: conv.id,
+        direction: 'outgoing',
+        channel: 'gmail',
+        body: 'Refunded the duplicate.',
+        sentByType: 'user',
+        createdAt: new Date('2026-12-10T10:05:00Z'),
+      }),
+    ]);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+    expect(ami.lastOpenQuestion()).toBeUndefined();
+  });
+
   it('Ask Ami drafts into the composer and never sends alone (A-10, W-37)', async () => {
     // A Send-autonomy hole: on arrival Ami sends alone here (covered
     // above); the person's Ask Ami press must only fill the composer.
@@ -407,6 +480,27 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(
       feed.filter((row) => row.entry.conversationId === conv.id && row.entry.action === 'sorted'),
     ).toHaveLength(0);
+  });
+
+  it('the sort line names the destination hole, never its raw id (#281)', async () => {
+    // The 11:20 PM retest: a sort line's detail read "Sorted into
+    // c658899f-…, 95% sure." — a UUID where the summary headline says the
+    // hole's name. The pipeline resolves the name from the workspace's own
+    // rows before the sort commits.
+    const conv = await seedConversation({ sortConfidence: null });
+    await seedIncomingGmailMessage(conv.id);
+    const result = await answerConversation(db, ami, {
+      organizationId: orgId,
+      conversationId: conv.id,
+    });
+    expect(result).toEqual({ ok: true, outcome: 'drafted' });
+
+    const feed = await listWorkspaceActivity(db, orgId);
+    const sorted = feed.find(
+      (row) => row.entry.conversationId === conv.id && row.entry.action === 'sorted',
+    );
+    expect(sorted?.entry.detail).toBe('Sorted into Billing, 95% sure.');
+    expect(sorted?.entry.detail).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
   });
 
   it('Ask Ami on a handoff drafts from the thread the person already answered (W-7)', async () => {
@@ -676,6 +770,85 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
         now: new Date('2026-12-09T10:00:01.000Z'),
       });
       expect(approved).toBe('pending');
+    });
+
+    it('sends an Ami draft as the person under Draft only, and sets the original aside (AL-1, Dec 10 live bug)', async () => {
+      // The live finding: Draft only dropped the Approve button and left no
+      // send path at all. W-28 promises the person sends it AS THEMSELVES —
+      // the draft is adopted as a person draft and goes out under their name.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, holeId));
+
+      const amiDraftRow = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Ami’s words, the person’s send.',
+      });
+      const outcome = await sendDraftAsPerson(db, {
+        organizationId: orgId,
+        draftId: amiDraftRow.id,
+        senderId: userId,
+        refundApproved: false,
+        now: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      expect(outcome).toBe('pending');
+
+      // Ami's original row is set aside — exactly one active draft (W-27).
+      const originalRead = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, amiDraftRow.id)).limit(1)
+      )[0];
+      expect(must(originalRead, 'original draft').status).toBe('set_aside');
+
+      // The adopted draft dispatches under the person's name.
+      const adopted = await getLatestDraftForConversation(db, orgId, conv.id);
+      expect(must(adopted, 'adopted draft').senderType).toBe('user');
+      expect(
+        await dispatchDraft(
+          db,
+          { stripe, gmail },
+          {
+            organizationId: orgId,
+            draftId: must(adopted, 'adopted draft').id,
+            now: new Date('2026-12-09T10:00:11.000Z'),
+          },
+        ),
+      ).toBe('sent');
+      const thread = await db.select().from(message).where(eq(message.conversationId, conv.id));
+      const outgoing = thread.find((row) => row.direction === 'outgoing');
+      expect(outgoing?.body).toBe('Ami’s words, the person’s send.');
+      expect(outgoing?.sentByType).toBe('user');
+      expect(outgoing?.sentByUserId).toBe(userId);
+    });
+
+    it('refuses Try again on a failed Ami draft under Draft only (AL-1, the same door)', async () => {
+      // Try again re-enters the send path as Ami — the same AL-1 promise
+      // the approve tap carries. The refusal leaves the draft failed, so
+      // the person's own send stays the way out.
+      const conv = await seedConversation({ sortConfidence: null });
+      await seedIncomingGmailMessage(conv.id);
+      await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, holeId));
+
+      const draft = await createAmiDraft(db, {
+        organizationId: orgId,
+        conversationId: conv.id,
+        body: 'Ami’s failed draft under Draft only.',
+      });
+      // Roll the draft to the failed state the way a refused dispatch does.
+      await db.update(amiDraft).set({ status: 'sending' }).where(eq(amiDraft.id, draft.id));
+      await markDraftSendFailed(db, { draftId: draft.id, failureMessage: 'Gmail refused it.' });
+
+      expect(
+        await retryFailedDraft(db, {
+          organizationId: orgId,
+          draftId: draft.id,
+          now: new Date('2026-12-09T10:00:00.000Z'),
+        }),
+      ).toBe('draft_only');
+      const reread = (
+        await db.select().from(amiDraft).where(eq(amiDraft.id, draft.id)).limit(1)
+      )[0];
+      expect(must(reread, 'failed draft').status).toBe('failed');
     });
 
     it('a reply to an empty Talk-to-a-person handoff dispatches on chat (A-12, C-8)', async () => {

@@ -13,6 +13,9 @@ export const AMI_COPY = {
   takeOverAction: 'Take it from here',
   retryAction: 'Try again',
   refreshAction: 'Refresh',
+  /** The person's send of Ami's draft under Draft only (AL-1): the primary
+   * action where Approve and send cannot stand — the send is theirs (W-28). */
+  sendAction: 'Send',
 
   refundCheckLine: (amountUsd: number): string =>
     `Also refund $${amountUsd.toFixed(2)} in Stripe when this sends`,
@@ -209,6 +212,16 @@ function capabilitySentence(
     default:
       return row.scopes ?? row.externalAccount ?? '';
   }
+}
+
+/**
+ * The sort's own activity-log line (#281's fix): the destination hole's
+ * NAME, never its raw id — the summary headline already names the hole,
+ * so the detail must not read a UUID. A hole that vanished between the
+ * model's choice and this write falls back to honest words, not a UUID.
+ */
+export function sortDetailLine(pigeonholeName: string | null, confidence: number): string {
+  return `Sorted into ${pigeonholeName ?? 'a deleted pigeonhole'}, ${confidence}% sure.`;
 }
 
 /**

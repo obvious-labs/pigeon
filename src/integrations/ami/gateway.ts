@@ -50,27 +50,57 @@ const GATEWAY_TIMEOUT_MS = 10_000;
  * and the answer pipeline records it as a fact (source "Pigeon docs") —
  * the owner's Dec 10 tracing rule for PR #249's hard-coded copy. The
  * fragment is checked case-insensitively against the dash-stripped draft.
+ *
+ * AF-1 (Dec 10 retest): every entry is worded from the app's real labels
+ * and topics, audited screen by screen — the old move step said "use
+ * Transfer" (a button the app does not have; it is Move) and sat where a
+ * Snooze answer belonged. The list has two sources: the six AF-1
+ * audited entries, then the three AMI-2 autonomy entries (Draft only,
+ * Ask first, Send) added by PR #294 so autonomy questions get the
+ * product's own words. gateway.test.ts's snapshot pins all nine word
+ * for word; changing an entry is a deliberate, reviewed diff.
  */
-const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
+export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
   {
-    step: 'Add a teammate: Settings > Team, enter their email, pick a role, send the invite.',
-    marker: 'settings > team',
+    step: 'Add a teammate: the Team page, enter their email, send the invite.',
+    marker: 'the team page',
   },
   {
-    step: 'Rename a pigeonhole: Sidebar, hover the pigeonhole, choose Rename, save the new name.',
-    marker: 'choose rename',
+    step: 'Rename a pigeonhole: Sidebar, choose Edit, open the pigeonhole, change its Name, save.',
+    marker: 'choose edit',
   },
   {
-    step: 'Pause or resume Ami: the Ami screen, the Pause button; Paused Ami still sorts but never drafts or sends.',
-    marker: 'the pause button',
+    step: 'Pause or resume Ami: the Ami screen, the Pause Ami button; Paused Ami still sorts but never drafts or sends.',
+    marker: 'the pause ami button',
   },
   {
-    step: 'Move a conversation: open it, use Transfer, pick the destination pigeonhole or person.',
-    marker: 'use transfer',
+    step: 'Snooze a conversation: open it, use Snooze, pick when it should come back.',
+    marker: 'use snooze',
+  },
+  {
+    step: 'Move a conversation: open it, use Move, pick the destination pigeonhole.',
+    marker: 'use move',
   },
   {
     step: 'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
     marker: 'connectors in the sidebar',
+  },
+  {
+    // AMI-2 (PR #285 retest): the levels' definitions, the product's own
+    // words (autonomyGuide in core/ami/settings.ts), so "how do Draft only
+    // and Ask first differ" gets the answer instead of a confession the
+    // model does not know. Hard-coded beside the other steps: core/ami
+    // imports data-access, so integrations cannot import the guide.
+    step: 'Draft only: Ami writes a draft and waits for a person to send it.',
+    marker: 'waits for a person to send',
+  },
+  {
+    step: 'Ask first: Ami sends after one tap of approval.',
+    marker: 'one tap of approval',
+  },
+  {
+    step: 'Send: Ami replies on its own and logs what it did.',
+    marker: 'replies on its own and logs what it did',
   },
 ];
 
@@ -104,6 +134,68 @@ const NO_DASH_RULE_WORDS =
 /** The Q-5 backstop: every em or en dash becomes a plain hyphen. */
 export function stripDashes(text: string): string {
   return text.replace(/\u2013|\u2014/g, '-');
+}
+
+/**
+ * Q-10: the house voice sets curly apostrophes and quote pairs (’ “ ”) —
+ * the template copy already reads that way (PR #279); the model's output
+ * does not. The prompt asks; this deterministic pass guarantees. Only prose
+ * is touched: fenced code blocks, inline code spans, URLs and email
+ * addresses pass through byte-identical (a person may copy and run them),
+ * a quote whose side is unclear stays as written, and a second run changes
+ * nothing. A straight quote glued directly to a URL counts as part of it.
+ */
+const VERBATIM_SEGMENT =
+  /```[\s\S]*?```|`[^`\n]*`|https?:\/\/\S+|[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+function curlyQuotesInProse(text: string, start: number, end: number): string {
+  let out = '';
+  for (let i = start; i < end; i += 1) {
+    const ch = text[i];
+    if (ch !== "'" && ch !== '"') {
+      out += ch;
+      continue;
+    }
+    // prev and next read the FULL string, not the slice: a quote flush
+    // against a verbatim segment (href="https://…) keeps its real
+    // neighbor instead of a slice edge that would read as end of text.
+    const prev = text[i - 1] ?? '';
+    const next = text[i + 1] ?? '';
+    if (ch === "'") {
+      // A contraction or possessive (don't, Nell's, teams') closes; one
+      // opening a word ('tis) curls the other way. No clear side: leave it.
+      out += WORD_CHAR.test(prev) ? '’' : WORD_CHAR.test(next) ? '‘' : ch;
+      continue;
+    }
+    // A double quote opens after nothing, whitespace or an opening bracket
+    // and closes before whitespace, a closing bracket or sentence
+    // punctuation. Anything else is not clearly quotational: leave it.
+    const prevOpens = prev === '' || /[\s([{]/.test(prev);
+    const nextCloses = next === '' || /[\s)\]},.;:!?]/.test(next);
+    out += prevOpens && !nextCloses ? '“' : !prevOpens && nextCloses ? '”' : ch;
+  }
+  return out;
+}
+
+/**
+ * The deterministic pass customer-facing Ami prose goes through at every
+ * edge its words cross: dashes flatten (Q-5), quotes curl (Q-10), code and
+ * addresses survive byte-identical.
+ */
+export function typographicPass(text: string): string {
+  let out = '';
+  let cursor = 0;
+  for (const match of text.matchAll(VERBATIM_SEGMENT)) {
+    const start = match.index;
+    if (start === undefined) continue;
+    out += curlyQuotesInProse(text, cursor, start);
+    out += match[0];
+    cursor = start + match[0].length;
+  }
+  out += curlyQuotesInProse(text, cursor, text.length);
+  return out;
 }
 
 interface ChatCompletionResponse {
@@ -166,7 +258,7 @@ async function sortWithGateway(
   // tester's why line), so no dash a model wrote anyway survives.
   const reason =
     typeof parsed?.reason === 'string' && parsed.reason.trim() !== ''
-      ? stripDashes(parsed.reason.trim()).slice(0, 300)
+      ? typographicPass(stripDashes(parsed.reason.trim())).slice(0, 300)
       : undefined;
   return { pigeonholeId, confidence: bounded, reason };
 }
@@ -189,6 +281,12 @@ async function draftWithGateway(
         // AL-4: the product's own how-to rides every draft, so a how-to
         // question gets the actual steps instead of a stalling question.
         `${PRODUCT_HELP_WORDS}\n` +
+        // AMI-2 (PR #285 retest): when the thread names the open question,
+        // it is the assignment. Earlier questions the person already
+        // answered stay answered; the draft does not re-answer them.
+        "If the thread names the customer's latest unanswered message, write the reply to that " +
+        'message only. Questions earlier in the thread that already have a reply after them are ' +
+        'answered; do not answer them again.\n' +
         // W-29/A-3: the handoff rule rides the draft prompt — the model must
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
@@ -199,7 +297,14 @@ async function draftWithGateway(
     },
     {
       role: 'user',
-      content: `Message: ${request.text}\n${facts ? `Facts:\n${facts}` : 'No connector facts.'}`,
+      // AMI-2 (PR #285 retest): the thread is context, the open question is
+      // the assignment. A draft asked about the whole transcript answered
+      // a question the person had already replied to later in the thread.
+      content:
+        (request.openQuestion
+          ? `Thread so far: ${request.text}\n\n` +
+            `Reply only to the customer's latest unanswered message: ${request.openQuestion}`
+          : `Message: ${request.text}`) + (facts ? `\nFacts:\n${facts}` : '\nNo connector facts.'),
     },
   ]);
   const parsed = parseJsonObject(content) as { text?: string } | null;
@@ -207,8 +312,9 @@ async function draftWithGateway(
     throw new Error('The model returned no draft text.');
   }
   // Q-5's backstop: the prompt asks, this guarantees — no dash a model
-  // wrote anyway ever reaches a person (AL-4).
-  const text = stripDashes(parsed.text);
+  // wrote anyway ever reaches a person (AL-4). Q-10 rides the same pass:
+  // the model's straight quotes curl, its code stays byte-identical.
+  const text = typographicPass(stripDashes(parsed.text));
   // The Dec 10 tracing rule: report which hard-coded product-help steps
   // the draft's words repeat, so the pipeline records them as facts.
   return { text, productHelpSteps: usedProductHelpSteps(text) };

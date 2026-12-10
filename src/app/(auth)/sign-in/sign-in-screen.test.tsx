@@ -38,6 +38,33 @@ describe('send-outcome routing (woc_er1)', () => {
   });
 });
 
+describe('Google optionality (DB-2)', () => {
+  it('hides Continue with Google and the or divider when credentials are unset', () => {
+    const html = renderToStaticMarkup(<SignInScreen googleEnabled={false} />);
+    expect(html).not.toContain('Continue with Google');
+    expect(html).not.toContain('sign-in-or');
+  });
+
+  it('keeps the button when credentials are set', () => {
+    const html = renderToStaticMarkup(<SignInScreen googleEnabled />);
+    expect(html).toContain('Continue with Google');
+  });
+
+  it('offers only Try again on the failure screen when Google is unset', () => {
+    const html = renderToStaticMarkup(
+      <SignInFailed
+        email="wren.castellanos@birdseed.example"
+        onRetry={noop}
+        googleEnabled={false}
+      />,
+    );
+    expect(html).not.toContain('Continue with Google');
+    expect(html).toContain(
+      'The email to wren.castellanos@birdseed.example didn’t send. Try again.',
+    );
+  });
+});
+
 describe('the failure screen (woc_er1)', () => {
   const html = renderToStaticMarkup(
     <SignInFailed email="wren.castellanos@birdseed.example" onRetry={noop} />,

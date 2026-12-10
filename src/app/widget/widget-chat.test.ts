@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import {
   WidgetChat,
   emailPrompt,
+  personBubbleName,
   replyToastCopy,
   waitingNote,
   widgetLabel,
@@ -95,6 +96,42 @@ describe('the person phase after a person reply (retest defects 4, 5)', () => {
     expect(emailPrompt(true)).toBe(
       'If you leave your email, the next reply can also reach you by email.',
     );
+  });
+});
+
+describe('the name on a person bubble (11:20 PM retest, defect a)', () => {
+  // The header keeps the prototype's "Ami" words in every state, so the
+  // name on the bubble is what keeps a person's words from reading as
+  // Ami's. The reply's own sender wins; the thread's person name is the
+  // fallback; a visitor or Ami bubble never carries a name.
+  it('names the bubble from the reply’s own sender first', () => {
+    expect(personBubbleName('person', 'Imani', 'Wren')).toBe('Imani');
+  });
+
+  it('falls back to the thread person name when the sender is unknown', () => {
+    expect(personBubbleName('person', undefined, 'Wren')).toBe('Wren');
+  });
+
+  it('never names a visitor or Ami bubble', () => {
+    expect(personBubbleName('visitor', 'Imani', 'Wren')).toBeUndefined();
+    expect(personBubbleName('ami', 'Imani', 'Wren')).toBeUndefined();
+  });
+
+  it('renders the name on the person bubble and keeps the header words', () => {
+    // The rendered pin: the header still reads the prototype's exact words
+    // (Q-5/Q-10) — the naming must come from the bubble, never from
+    // rewriting the header. The empty state has no bubbles, so the name
+    // class is pinned on the source: every person bubble renders it.
+    const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
+    const html = renderToStaticMarkup(
+      createElement(WidgetChat, {
+        authorization: { allowed: true },
+        widgetKey: 'wk-test',
+        organizationName: 'Trypigeon',
+      }),
+    );
+    expect(html).toContain('Trypigeon’s AI agent. A person is one tap away.');
+    expect(source).toContain('pg-widget-person-name');
   });
 });
 

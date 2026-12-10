@@ -7,6 +7,7 @@
  * the domain layer, so the activity log stays the one record (W-42).
  */
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { z } from 'zod';
 
 import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
@@ -38,6 +39,7 @@ import {
 } from '@/core/ami/data';
 import type { AmiActivityPage } from '@/features/ami/view';
 import { toActivityView } from '@/features/ami/view';
+import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 
 /** The Ami screen's house-rule text (T6): trimmed, never over the cap. */
 const HouseRuleInput = z.string().trim().max(RULE_MAX_LENGTH);
@@ -172,9 +174,14 @@ export async function loadOlderActivityAction(
     return actionInputFail();
   }
   const { db, organizationId } = await requireWorkspaceContext();
+  // TZ-1 residue: the older pages' clocks answer to the same zone the
+  // first page drew (the viewer's header), not the server's runtime.
+  const timeZone = viewerTimeZoneFromHeader((await headers()).get('x-vercel-ip-timezone'));
   const rows = await listWorkspaceActivity(db, organizationId, parsed.data.cursor);
   return actionOk({
-    rows: rows.map(toActivityView),
+    // The arrow, not a bare map(toActivityView): the array index would
+    // otherwise land in the view mapper's timeZone parameter (TZ-1).
+    rows: rows.map((row) => toActivityView(row, timeZone)),
     nextCursor: nextActivityCursor(rows.map((row) => row.entry)),
   });
 }

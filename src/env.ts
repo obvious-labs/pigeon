@@ -27,10 +27,25 @@ const envSchema = z.object({
   authTrustedOrigins: z.array(z.string().url()),
   envId: z.string().min(1),
   databaseUrl: z.string().min(1),
+  /**
+   * The one sender identity every outbound email carries (Q-10, DB-1),
+   * parsed from EMAIL_FROM. Unset, it is the hosted product's address —
+   * so a fork that sets only the two required vars behaves like the hosted
+   * deployment, and a self-hoster re-sends from their own address instead.
+   */
+  emailFrom: z.string().min(1),
   betterAuthSecret: z.string().min(1).optional(),
   resendApiKey: z.string().min(1).optional(),
   googleClientId: z.string().min(1).optional(),
   googleClientSecret: z.string().min(1).optional(),
+  /**
+   * True once Google approves OAuth verification of Pigeon's own client
+   * (todo_CeWSYDVo). While false, the hosted Connectors page prepares people
+   * for Google's "unverified app" warning on the Connect Gmail card; flipping
+   * GOOGLE_OAUTH_VERIFIED to 1 hides that alert — an env change, never a
+   * code change.
+   */
+  googleOauthVerified: z.boolean(),
   /** Optional team-channel Slack incoming webhook for the OD-3 sign-up alert. */
   slackSignupWebhookUrl: z.string().url().optional(),
   /**
@@ -184,6 +199,30 @@ export function parseTrustedOrigins(raw: string | undefined): string[] {
   });
 }
 
+/** The hosted product's sender, used whenever EMAIL_FROM is unset (Q-10, DB-1). */
+export const EMAIL_FROM_DEFAULT = 'Pigeon <hello@trypigeon.app>';
+
+const EMAIL_FROM_BARE = /^[^\s<>@]+@[^\s<>@]+$/;
+const EMAIL_FROM_NAMED = /^(?<name>[^<>]*?)<\s*(?<address>[^\s<>@]+@[^\s<>@]+)\s*>$/;
+
+/**
+ * Pure parse of EMAIL_FROM — a bare address or a named sender like
+ * "Pigeon <hello@trypigeon.app>". Unset or blank falls back to the hosted
+ * default so a fork boots with the two required vars alone (DB-1); anything
+ * else that is not one of those two shapes throws EnvError at boot, naming
+ * the variable, per the env.ts contract.
+ */
+export function parseEmailFrom(raw: string | undefined): string {
+  if (raw === undefined || raw.trim() === '') return EMAIL_FROM_DEFAULT;
+  const value = raw.trim();
+  if (EMAIL_FROM_BARE.test(value)) return value;
+  const name = value.match(EMAIL_FROM_NAMED)?.groups?.name;
+  if (name !== undefined && name.trim() !== '') return value;
+  throw new EnvError(
+    'EMAIL_FROM must be a bare address or a named sender like "Pigeon <hello@trypigeon.app>"',
+  );
+}
+
 /**
  * Pure parse of a raw environment, so guards are unit-testable without
  * touching real process.env. Throws EnvError naming what is wrong.
@@ -238,16 +277,14 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
    * not mid-request — is the env.ts contract.
    */
   if (appEnv === 'preview' || appEnv === 'production') {
-    for (const name of [
-      'BETTER_AUTH_SECRET',
-      'RESEND_API_KEY',
-      'GOOGLE_OAUTH_CLIENT_ID',
-      'GOOGLE_OAUTH_CLIENT_SECRET',
-    ] as const) {
+    for (const name of ['BETTER_AUTH_SECRET', 'RESEND_API_KEY'] as const) {
       if (raw[name] === undefined || raw[name] === '') {
         throw new EnvError(`${name} is required when APP_ENV is ${appEnv}`);
       }
     }
+    // Google OAuth is optional (DB-2): the sign-in screen hides its button
+    // when either credential is unset, and the omission is logged once at
+    // boot (providerOmissionWarnings, via getEnv) — never per request.
   }
 
   const parsed = envSchema.safeParse({
@@ -256,6 +293,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     authTrustedOrigins: parseTrustedOrigins(raw.BETTER_AUTH_TRUSTED_ORIGINS),
     envId: raw.ENV_ID ?? (appEnv === 'sandbox' ? 'local' : appEnv),
     databaseUrl,
+    emailFrom: parseEmailFrom(raw.EMAIL_FROM),
     betterAuthSecret: raw.BETTER_AUTH_SECRET,
     resendApiKey: raw.RESEND_API_KEY,
     googleClientId: raw.GOOGLE_OAUTH_CLIENT_ID,
@@ -288,6 +326,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     stripeWebhookSecret: raw.STRIPE_WEBHOOK_SECRET ?? raw.SECRET_STRIPE_WEBHOOK_SECRET,
     allowTestSignIn: raw.ALLOW_TEST_SIGNIN === '1',
     allowFaultSwitches: raw.ALLOW_FAULT_SWITCHES === '1',
+    googleOauthVerified: raw.GOOGLE_OAUTH_VERIFIED === '1',
   });
   if (!parsed.success) {
     throw new EnvError(`Invalid environment: ${parsed.error.message}`);
@@ -297,9 +336,31 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
 
 let cached: Env | undefined;
 
+/**
+ * The optional-provider omissions a deployed boot should announce (DB-2),
+ * as one line each — pure so tests read the decision, not console output.
+ * Sandbox and CI emulate instead, so only preview and production warn.
+ */
+export function providerOmissionWarnings(env: Env): string[] {
+  if (env.appEnv !== 'preview' && env.appEnv !== 'production') return [];
+  if (!env.googleClientId || !env.googleClientSecret) {
+    return [
+      'Google OAuth is not configured (GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET unset): Continue with Google is hidden and email sign-in links still work.',
+    ];
+  }
+  return [];
+}
+
 /** Validated environment. Throws EnvError on any guard violation. */
 export function getEnv(): Env {
-  cached ??= parseEnv({ ...process.env });
+  if (cached === undefined) {
+    cached = parseEnv({ ...process.env });
+    // Boot, once per process (the cache below never re-parses) — never per
+    // request.
+    for (const warning of providerOmissionWarnings(cached)) {
+      console.warn(`[env] ${warning}`);
+    }
+  }
   return cached;
 }
 

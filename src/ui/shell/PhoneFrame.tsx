@@ -156,6 +156,8 @@ export interface MenuSheetProps {
   onSignOut: () => Promise<void>;
   /** Opens the rename dialog; absent in previews without the action. */
   onRename?: () => void;
+  /** The page's pathname, so the sheet marks the current row (#267). */
+  pathname?: string;
 }
 
 /**
@@ -174,7 +176,7 @@ export interface MenuSheetProps {
  * focus to the Menu button on every close path. Exported for the same
  * structure guard test as PagesSheet.
  */
-export function MenuSheet({ person, onSignOut, onRename }: MenuSheetProps) {
+export function MenuSheet({ person, onSignOut, onRename, pathname }: MenuSheetProps) {
   const actions: AccountMenuActions = { onSignOut, onRename };
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -193,7 +195,7 @@ export function MenuSheet({ person, onSignOut, onRename }: MenuSheetProps) {
   return (
     <div ref={bodyRef}>
       <h3 className="pg-sheet-label">Workspace</h3>
-      <div role="menu">{WorkspaceMenuItems(actions)}</div>
+      <div role="menu">{WorkspaceMenuItems(actions, pathname)}</div>
       <h3 className="pg-sheet-label">Account</h3>
       <div className="pg-me">
         <Avatar fill={person.avatarFill} ink={person.avatarInk}>
@@ -244,6 +246,8 @@ export interface PhoneFrameProps {
   findSheet?: ReactNode;
   /** The signed-in session person; without it the demo person shows. */
   person?: ShellPerson;
+  /** The page's pathname, so the Menu sheet marks the current row (#267). */
+  pathname?: string;
   /** Resumes Ami from the paused status in the Pages sheet (W-43). */
   onResumeAmi?: () => Promise<ActionResult<null>>;
   /** Renames the workspace from the Menu sheet's dialog (W-49). */
@@ -257,6 +261,7 @@ export function PhoneFrame({
   counts,
   findSheet,
   person,
+  pathname,
   onResumeAmi,
   onRenameWorkspace,
 }: PhoneFrameProps) {
@@ -357,6 +362,7 @@ export function PhoneFrame({
             person={me}
             onSignOut={onSignOut}
             onRename={onRenameWorkspace ? () => setRenaming(true) : undefined}
+            pathname={pathname}
           />
         </MenuPopover>
       </div>

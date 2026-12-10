@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createGatewayAmiModel, stripDashes } from './gateway';
+import { createGatewayAmiModel, PRODUCT_HELP_STEPS, stripDashes, typographicPass } from './gateway';
 
 function must<T>(value: T | undefined | null, what: string): T {
   if (value === undefined || value === null) {
@@ -33,9 +33,13 @@ function recordingFetch(body: unknown): {
 }
 
 /** One draft call against a model that answers with the given text. */
-async function draftWithModelReply(text: string): Promise<{
+async function draftWithModelReply(
+  text: string,
+  request: { openQuestion?: string } = {},
+): Promise<{
   body: string;
   prompt: string;
+  userContent: string;
   outcome: { text: string; productHelpSteps?: string[] };
 }> {
   const { fetchImpl, requests } = recordingFetch({
@@ -54,6 +58,7 @@ async function draftWithModelReply(text: string): Promise<{
     conversationId: 'cnv-1',
     text: 'How do I add a teammate?',
     context: [],
+    ...request,
   });
   const requestBody = JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
     messages: { role: string; content: string }[];
@@ -62,7 +67,11 @@ async function draftWithModelReply(text: string): Promise<{
     requestBody.messages.find((message) => message.role === 'system'),
     'system message',
   ).content as string;
-  return { body: outcome.text, prompt: systemPrompt, outcome };
+  const userContent = must(
+    requestBody.messages.find((message) => message.role === 'user'),
+    'user message',
+  ).content as string;
+  return { body: outcome.text, prompt: systemPrompt, userContent, outcome };
 }
 
 describe('the gateway draft prompt (AL-4, Q-5)', () => {
@@ -71,6 +80,12 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
     // AL-4: the how-to grounding rides the prompt.
     expect(prompt).toContain('Add a teammate');
     expect(prompt).toContain('Rename a pigeonhole');
+    // AMI-2 (PR #285 retest): the three autonomy levels' definitions ride
+    // the prompt in the product's own words (autonomyGuide), so "how do
+    // Draft only and Ask first differ" gets the answer, not a confession.
+    expect(prompt).toContain('Draft only: Ami writes a draft and waits for a person to send it.');
+    expect(prompt).toContain('Ask first: Ami sends after one tap of approval.');
+    expect(prompt).toContain('Send: Ami replies on its own and logs what it did.');
     // Q-5: the dash ban rides the prompt.
     expect(prompt).toContain('Never use em dashes');
   });
@@ -96,9 +111,183 @@ describe('the gateway draft prompt (AL-4, Q-5)', () => {
     expect(outcome.productHelpSteps).toEqual([]);
   });
 
+  it('when asked how the levels differ, a draft explaining Draft only and Ask first traces to the autonomy steps', async () => {
+    // The emulated answer: the model was given the levels' definitions, so
+    // its draft explains both in the product's own words — and the tracing
+    // rule records each step the words repeat.
+    const { outcome } = await draftWithModelReply(
+      'Draft only: Ami writes a draft and waits for a person to send it. ' +
+        'Ask first: Ami sends after one tap of approval.',
+    );
+    expect(outcome.productHelpSteps).toEqual([
+      'Draft only: Ami writes a draft and waits for a person to send it.',
+      'Ask first: Ami sends after one tap of approval.',
+    ]);
+  });
+
+  it('a thread with an open question names it as the assignment and keeps the transcript as context', async () => {
+    const { userContent } = await draftWithModelReply('How do I rename a pigeonhole?', {
+      openQuestion: 'How do I rename a pigeonhole?',
+    });
+    expect(userContent).toContain('Thread so far: How do I add a teammate?');
+    expect(userContent).toContain(
+      "Reply only to the customer's latest unanswered message: How do I rename a pigeonhole?",
+    );
+    expect(userContent).toContain('No connector facts.');
+  });
+
+  it('without an open question the draft request reads as a single message', async () => {
+    const { userContent } = await draftWithModelReply('Open Settings > Team and add them.');
+    expect(userContent).toContain('Message: How do I add a teammate?');
+    expect(userContent).not.toContain('Thread so far');
+  });
+
   it('stripDashes leaves plain text alone', () => {
     expect(stripDashes('plain - text')).toBe('plain - text');
     expect(stripDashes('already clean')).toBe('already clean');
+  });
+});
+
+/**
+ * The typographic pass (Q-10, todo_zEkbFRpT): the owner's Dec 10 retest
+ * found Ami's model-generated prose still setting straight apostrophes
+ * ("I don't have specific details...") while the template copy already
+ * curls (PR #279). The pass next to stripDashes guarantees the match;
+ * code, addresses and URLs pass through byte-identical, and a second run
+ * changes nothing.
+ */
+describe('typographicPass (Q-10, todo_zEkbFRpT)', () => {
+  it('a draft body a model wrote with straight apostrophes comes out curly', async () => {
+    const { body } = await draftWithModelReply(
+      "I don't have specific details about your account, but I'm happy to help.",
+    );
+    expect(body).toBe('I don’t have specific details about your account, but I’m happy to help.');
+  });
+
+  it('prose conversion covers contractions, possessives and quote pairs', () => {
+    expect(typographicPass("you're right, and Nell's card was refunded twice")).toBe(
+      'you’re right, and Nell’s card was refunded twice',
+    );
+    expect(typographicPass("the trailing plural s (teams') stays a closer too")).toBe(
+      'the trailing plural s (teams’) stays a closer too',
+    );
+    expect(typographicPass("a word opener like 'tis curls the other way")).toBe(
+      'a word opener like ‘tis curls the other way',
+    );
+    expect(typographicPass('She said "run the retry" and left.')).toBe(
+      'She said “run the retry” and left.',
+    );
+    // A quote whose side is unclear is not clearly quotational: untouched.
+    expect(typographicPass("the ' in the middle of it all")).toBe("the ' in the middle of it all");
+    expect(typographicPass('a " ambiguous quote stays')).toBe('a " ambiguous quote stays');
+  });
+
+  it('a fenced code block passes through byte-identical while the prose around it curls', () => {
+    const codeBody = `curl -d '{"email": "a@b.co"}' https://api.example.com/v1\nit's code, don't curl it`;
+    const out = typographicPass([`Here's how:`, '```', codeBody, '```', "That's all."].join('\n'));
+    // The prose lines curl; the fenced body is byte-identical.
+    expect(out).toBe(['Here’s how:', '```', codeBody, '```', 'That’s all.'].join('\n'));
+  });
+
+  it('an inline code span passes through byte-identical', () => {
+    const inline = "Run `npm install --save-dev 'pkg'` first, then `pnpm it's-fine` works.";
+    expect(typographicPass(inline)).toBe(inline);
+  });
+
+  it('email addresses and URLs pass through byte-identical while surrounding prose curls', () => {
+    // The address keeps its straight apostrophe; the prose apostrophes curl.
+    expect(typographicPass("Write to o'neil.billing@birdseed.example if it doesn't clear.")).toBe(
+      "Write to o'neil.billing@birdseed.example if it doesn’t clear.",
+    );
+    expect(typographicPass('See https://example.com/docs?page="setup"&q=it\'s for details.')).toBe(
+      'See https://example.com/docs?page="setup"&q=it\'s for details.',
+    );
+    expect(typographicPass('Open https://example.com/a"b now.')).toBe(
+      'Open https://example.com/a"b now.',
+    );
+  });
+
+  it('quotes glued to a URL or an address stay straight with it', () => {
+    // The URL segment runs to the closing quote, so the href shape
+    // href="https://x.co" survives whole rather than curling mid-attribute.
+    const href = 'href="https://example.com/a?b=1"';
+    expect(typographicPass(href)).toBe(href);
+    const angled = '<support@birdseed.example>';
+    expect(typographicPass(angled)).toBe(angled);
+  });
+
+  it('is idempotent: a second run changes nothing', () => {
+    const once = typographicPass(
+      'I don\'t have specifics. She said "try again"; `pnpm test` didn\'t either.',
+    );
+    expect(typographicPass(once)).toBe(once);
+    // Curly input already in the house voice: unchanged.
+    const curly = 'Ami’s already curly text with “quotes” stays.';
+    expect(typographicPass(curly)).toBe(curly);
+  });
+
+  it('an end-to-end draft: the body renders curly while its embedded code stays straight', async () => {
+    const { body } = await draftWithModelReply(
+      [
+        "It looks like the retry didn't go through on our side.",
+        '',
+        'Run this to confirm the charge status:',
+        '',
+        '```',
+        'stripe charges list --limit 5',
+        '```',
+        '',
+        "If it's still missing, write to billing@birdseed.example and we'll refund it.",
+      ].join('\n'),
+    );
+    expect(body).toContain('didn’t'); // prose curled
+    expect(body).toContain('we’ll');
+    expect(body).toContain('```'); // the fence survives intact
+    expect(body).toContain('stripe charges list --limit 5'); // code untouched
+    expect(body).toContain('billing@birdseed.example'); // address untouched
+    expect(body).not.toContain("'");
+  });
+});
+
+/**
+ * The AF-1 audit (the Dec 10 retest): every entry names the app's real
+ * labels and topics. The old move step said "use Transfer" — a button the
+ * app does not have (it is Move) — and there was no Snooze answer at all,
+ * so a snooze question got a moving answer in Ami's mouth. The snapshot
+ * pins the audited list word for word: changing an entry is a deliberate,
+ * reviewed diff, not a drive-by.
+ */
+describe('the product-help audit (AF-1)', () => {
+  it('the entries are the audited list, word for word (snapshot)', () => {
+    expect(PRODUCT_HELP_STEPS.map(({ step }) => step)).toEqual([
+      'Add a teammate: the Team page, enter their email, send the invite.',
+      'Rename a pigeonhole: Sidebar, choose Edit, open the pigeonhole, change its Name, save.',
+      'Pause or resume Ami: the Ami screen, the Pause Ami button; Paused Ami still sorts but never drafts or sends.',
+      'Snooze a conversation: open it, use Snooze, pick when it should come back.',
+      'Move a conversation: open it, use Move, pick the destination pigeonhole.',
+      'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+      'Draft only: Ami writes a draft and waits for a person to send it.',
+      'Ask first: Ami sends after one tap of approval.',
+      'Send: Ami replies on its own and logs what it did.',
+    ]);
+  });
+
+  it('no entry names a control the app does not have, and Snooze is answered', () => {
+    const words = PRODUCT_HELP_STEPS.map(({ step }) => step)
+      .join(' ')
+      .toLowerCase();
+    expect(words).not.toContain('transfer');
+    expect(words).toContain('use snooze');
+    expect(words).toContain('use move');
+    expect(words).not.toContain('settings > team');
+  });
+
+  it('every marker is a lowercase fragment of its own step, unique across entries', () => {
+    const markers = PRODUCT_HELP_STEPS.map(({ marker }) => marker);
+    for (const { step, marker } of PRODUCT_HELP_STEPS) {
+      expect(step.toLowerCase()).toContain(marker);
+    }
+    expect(new Set(markers).size).toBe(markers.length);
   });
 });
 

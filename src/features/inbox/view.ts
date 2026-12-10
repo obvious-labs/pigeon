@@ -39,6 +39,13 @@ export interface QueueRowView {
   chipTone: ChipTone;
   /** Why Ami stepped back, chip-worded (W-34); null on ordinary rows. */
   reasonChip: string | null;
+  /**
+   * The reason chip's tone: the step-back words wear the holding line's
+   * orange (the fresh-row shape renders them beside an "Ami drafted"
+   * status chip — a handoff never renders the solid Needs-you black),
+   * every other reason keeps the W-34 solid chip.
+   */
+  reasonChipTone: ChipTone;
 }
 
 export function toQueueRowView(
@@ -57,7 +64,7 @@ export function toQueueRowView(
     ? `/inbox/${address.listKey}/${row.id}` +
       (address.filter && address.filter !== 'all' ? `?filter=${address.filter}` : '')
     : `/inbox/${hole.nameKey}/${row.id}`;
-  const time = formatRowTime(row.at, now);
+  const time = formatRowTime(row.at, now, timeZone);
   // D-11 (Dec 9 sweep): a chat's stored subject IS its first message —
   // the row showed those words twice. A chat row shows the first message
   // once, as the subject line; email and Slack rows keep the snippet.
@@ -90,6 +97,9 @@ export function toQueueRowView(
     chipLabel,
     chipTone: snoozedUntil ? 'neutral' : chipToneFor(row.chip),
     reasonChip: row.reasonChip,
+    // AL-7: the step-back words wear the holding line's orange whichever
+    // chip carries them; the other handoff reasons keep the W-34 solid.
+    reasonChipTone: row.reasonChip === 'Ami stepped back' ? 'orange' : 'solid',
   };
 }
 
@@ -103,9 +113,14 @@ export interface ThreadMessageView {
   from: 'person' | 'ami' | 'team';
 }
 
-export function toThreadMessageViews(detail: ConversationDetail): ThreadMessageView[] {
+export function toThreadMessageViews(
+  detail: ConversationDetail,
+  timeZone = 'UTC',
+): ThreadMessageView[] {
   return detail.messages.map((message) => {
-    const time = formatMessageTime(message.createdAt);
+    // TZ-1: the byline's clock answers to the workspace's zone, like the
+    // snooze words on the same screen — not the server's UTC.
+    const time = formatMessageTime(message.createdAt, timeZone);
     const via = `via ${channelLabel(message.channel)}`;
     // The message table stores 'incoming'/'outgoing'.
     // The prototype words the byline "Nell Abara at Fieldnote Studio"
@@ -180,7 +195,9 @@ export type DraftCardView =
     }
   /** W-24: gone out. The refund notice stands alone when a refund was approved. */
   | { kind: 'sent'; sentBy: 'ami' | 'user'; refundNotice: { title: string; words: string } | null }
-  /** W-31: Gmail refused the send; the draft stays with a Try again action. */
+  /** W-31: Gmail refused the send; the draft stays with a Try again action.
+   * `draftOnly` (AL-1) marks a Draft only hole: Try again would send as Ami,
+   * which the server refuses there, so the card offers the person's Send. */
   | {
       kind: 'failed';
       heading: string;
@@ -190,9 +207,12 @@ export type DraftCardView =
       refundOffer: string | null;
       approveChecked: boolean;
       notSentWords: string;
+      draftOnly?: boolean;
     }
-  /** W-27: the person took it — Ami's draft is set aside, the composer opens. */
-  | { kind: 'taken'; line: string; composer: { label: string; note: string } | null };
+  /** W-27: the person took it — Ami's draft is set aside, the composer opens
+   * with the draft's words in the field (the build owner's Dec 10 directive:
+   * a take-over never silently erases the text). */
+  | { kind: 'taken'; line: string; composer: { label: string; note: string; body: string } | null };
 
 /** The evidence card's rows: what Ami checked, with the source's label (W-22). */
 export interface EvidenceView {
@@ -255,17 +275,25 @@ export function toDraftCardView(
       refundOffer,
       approveChecked: draft.refundApproved,
     };
-    // W-39: a failed notice carries the connector's own reason.
+    // W-39: a failed notice carries the connector's own reason. AL-1: a
+    // Draft only hole refuses an Ami send on the retry too (the same gate
+    // approveDraftForSend applies), so the card marks it and the person's
+    // Send replaces Try again.
+    const draftOnly =
+      draft.senderType === 'ami' && parseAutonomyLevel(detail.pigeonhole.autonomy) === 'draft_only';
     return draft.status === 'failed'
-      ? { kind: 'failed', ...common, notSentWords: AMI_COPY.notSentWords(draft.failureMessage) }
+      ? {
+          kind: 'failed',
+          ...common,
+          notSentWords: AMI_COPY.notSentWords(draft.failureMessage),
+          draftOnly,
+        }
       : {
           kind: 'ready',
           ...common,
           // AL-1: a Draft only hole never sends Ami's words — the card
           // says so by dropping the approve act (AnswerArea reads this).
-          draftOnly:
-            draft.senderType === 'ami' &&
-            parseAutonomyLevel(detail.pigeonhole.autonomy) === 'draft_only',
+          draftOnly,
         };
   }
   if (draft.status === 'pending_send' || draft.status === 'sending') {
@@ -298,6 +326,9 @@ export function toDraftCardView(
         // visitor's whole name.
         label: AMI_COPY.composerLabel(replyAddresseeOf(detail.customer.name)),
         note: AMI_COPY.composerNote(firstNameOf(personName)),
+        // The take-over hands Ami's words INTO the composer (the build
+        // owner's Dec 10 directive): the text is never silently erased.
+        body: draft.body,
       },
     };
   }
@@ -518,12 +549,13 @@ export function toLoopInView(detail: ConversationDetail): LoopInView | null {
 }
 
 /**
- * A loop-in's clock time in the thread's log line (W-38), read in UTC like
- * every other calendar read (core/shared/dates.ts): a day boundary must not
- * shift with the server's zone.
+ * A loop-in's clock time in the thread's log line (W-38), read in the
+ * workspace's zone (TZ-1) like the thread's other clocks — a day boundary
+ * must not shift with the server's zone. The default 'UTC' keeps the demo
+ * workspace's deterministic fake-clock behavior.
  */
-export function loopInLogTime(at: Date): string {
-  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+export function loopInLogTime(at: Date, timeZone = 'UTC'): string {
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone });
 }
 
 /** The human reply that went out (W-39): the "Sent by ..." chip and status line. */
@@ -536,7 +568,10 @@ export interface HumanReplyView {
  * The newest outgoing message a person sent — any message whose sender is
  * neither Ami nor an incoming ghost — or null while none has (W-39).
  */
-export function toHumanReplyView(detail: ConversationDetail): HumanReplyView | null {
+export function toHumanReplyView(
+  detail: ConversationDetail,
+  timeZone = 'UTC',
+): HumanReplyView | null {
   const sent = detail.messages
     .filter(
       (message) =>
@@ -546,5 +581,5 @@ export function toHumanReplyView(detail: ConversationDetail): HumanReplyView | n
   if (!sent || !sent.sentBy) {
     return null;
   }
-  return { who: firstNameOf(sent.sentBy), time: formatMessageTime(sent.createdAt) };
+  return { who: firstNameOf(sent.sentBy), time: formatMessageTime(sent.createdAt, timeZone) };
 }

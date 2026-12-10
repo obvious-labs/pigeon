@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AnyDb } from './types';
 import { newestMembershipFirst } from './scoping';
-import { connector, member, organization, pigeonhole, verification } from '@/db/schema';
+import { connector, member, organization, pigeonhole, user, verification } from '@/db/schema';
 import type { ConnectorKind } from '@/core/shared/enums';
 import { CONNECTOR_KINDS } from '@/core/shared/enums';
 import { honestConnectorState } from '@/core/shared/connector-state';
@@ -285,6 +285,21 @@ export async function getConnector(
     .from(connector)
     .where(and(eq(connector.organizationId, input.organizationId), eq(connector.kind, input.kind)))
     .limit(1);
+  return rows[0];
+}
+
+/**
+ * The Gmail consent callback's identity guard (todo_Z9fgFlHU): before the
+ * consented mailbox is stored, the callback checks whether its address
+ * already belongs to a Pigeon user. The id comparison (not just existence)
+ * is what lets a person connect their own mailbox — the same address as
+ * their own sign-in — while a colleague's account is refused.
+ */
+export async function findUserIdByEmail(
+  db: AnyDb,
+  email: string,
+): Promise<{ id: string } | undefined> {
+  const rows = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
   return rows[0];
 }
 

@@ -19,7 +19,11 @@ import {
   SETUP_READ_ERROR,
   GMAIL_CONSENT_ERROR,
 } from '@/core/shared/text';
-import { MISSING_CONSENT_TOKEN_ERROR, NO_MAILBOX_ERROR } from './service';
+import {
+  GMAIL_IDENTITY_IS_PIGEON_USER_ERROR,
+  MISSING_CONSENT_TOKEN_ERROR,
+  NO_MAILBOX_ERROR,
+} from './service';
 import { buildGmailState, verifyGmailState } from '@/integrations/gmail/oauth';
 import {
   getConnector,
@@ -302,6 +306,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       const result = await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
@@ -327,6 +332,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       const result = await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: REAL_ENV,
         organizationId: organization.id,
         code: 'real-code',
@@ -352,6 +358,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
         const result = await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -408,6 +415,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       );
       try {
         const result = await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -445,6 +453,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         .mockImplementation(googleTokenFetch({ access_token: 'at-1' }));
       try {
         const result = await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -485,6 +494,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       );
       try {
         const result = await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -516,6 +526,115 @@ describe('setup service over PGlite with the scripted doubles', () => {
     });
 
     /**
+     * The session-takeover regression (todo_Z9fgFlHU, the Dec 10 checker
+     * repro): a Connectors-page consent trip whose granted identity belongs
+     * to a DIFFERENT Pigeon user is refused — nothing is stored, and the
+     * return is the Connectors page with the honest sentence, never the
+     * setup wizard and never a 404. The session itself cannot be swapped
+     * here by construction: the connect path never calls Better Auth, so
+     * the signed-in person's session survives every branch of this flow.
+     */
+    it('refuses a Connectors-page trip whose granted identity belongs to another Pigeon user', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      // The typed support address is another person's sign-in identity: a
+      // Pigeon user already exists with it, and that user is not the one
+      // completing the consent.
+      await db.insert(user).values(buildUser({ email: 'imani@fieldnote.example' }));
+      const warned: string[] = [];
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+        warned.push(args.join(' '));
+      });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        googleTokenFetch({
+          access_token: 'at-1',
+          id_token: fakeIdToken('imani@fieldnote.example'),
+        }),
+      );
+      try {
+        const result = await completeGmailConsent(db, {
+          sessionUserId: userId,
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            'imani@fieldnote.example',
+            REAL_ENV.betterAuthSecret,
+            'nonce-1',
+            { connectors: true },
+          ),
+        });
+        expect(result.ok).toBe(false);
+        expect(result.error).toBe(GMAIL_IDENTITY_IS_PIGEON_USER_ERROR);
+        // Back to the Connectors page with the sentence — never the wizard.
+        expect(result.redirectTo).toBe('/connectors');
+        // Nothing was stored: no connector row, no support-address write —
+        // the other person's Google account never reaches this workspace.
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored).toBeUndefined();
+        const after = await getSetupState(db, organization.id);
+        expect(after?.organization.supportAddress).toBeNull();
+        // AL-11: the new branch logs once, with its reason code and the
+        // workspace id, and never the address.
+        const refusalLines = warned
+          .filter((line) => line.startsWith('gmail consent refused:'))
+          .filter((line) => line.includes('identity_is_pigeon_user'));
+        expect(refusalLines).toHaveLength(1);
+        expect(refusalLines[0]).toContain(`org=${organization.id}`);
+        expect(refusalLines[0]).not.toContain('imani@fieldnote.example');
+      } finally {
+        warnSpy.mockRestore();
+        fetchSpy.mockRestore();
+      }
+    });
+
+    /**
+     * The identity guard's allowed half (todo_Z9fgFlHU): the session user's
+     * OWN sign-in address stays connectable — a one-person workspace's
+     * support mailbox is often its owner's address — and a Connectors-page
+     * success lands back on /connectors, not in the setup wizard.
+     */
+    it('still connects the session user\u2019s own sign-in address and returns a Connectors-page trip to /connectors', async () => {
+      const organization = await ensureWorkspaceForUser(db, {
+        id: userId,
+        email: 'ops@acme.example',
+      });
+      const owner = await db.select().from(user).where(eq(user.id, userId)).limit(1);
+      const ownerEmail = owner[0]!.email;
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        googleTokenFetch({
+          access_token: 'at-1',
+          id_token: fakeIdToken(ownerEmail),
+        }),
+      );
+      try {
+        const result = await completeGmailConsent(db, {
+          sessionUserId: userId,
+          env: REAL_ENV,
+          organizationId: organization.id,
+          code: 'real-code',
+          state: buildGmailState(
+            organization.id,
+            ownerEmail,
+            REAL_ENV.betterAuthSecret,
+            'nonce-1',
+            { connectors: true },
+          ),
+        });
+        expect(result.ok).toBe(true);
+        expect(result.redirectTo).toBe('/connectors?connect=gmail-connected');
+        const stored = await getConnector(db, { organizationId: organization.id, kind: 'gmail' });
+        expect(stored?.state).toBe('connected');
+        expect(stored?.externalAccount).toBe(ownerEmail);
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    /**
      * AL-11 (Dec 10 audit): every handled refusal in completeGmailConsent
      * writes exactly ONE warning — a stable reason code plus workspace id,
      * never the address or any token — so a production failure like the
@@ -539,6 +658,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       try {
         // missing_code_or_state.
         await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: undefined,
@@ -546,6 +666,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         });
         // wrong_workspace (a state signed for another workspace).
         await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -558,6 +679,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         });
         // not_configured (real mode, no Google credentials).
         await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: { ...EMULATED_ENV, appEnv: 'production' as const },
           organizationId: organization.id,
           code: 'real-code',
@@ -570,6 +692,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         });
         // account_mismatch (Google consented a different account).
         await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -582,6 +705,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         });
         // state_expired (SignedStateError, its own code).
         await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -639,6 +763,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
       try {
         // The replay trip: the return keeps replay=1 AND the typed address.
         const replayResult = await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -660,6 +785,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         // The same refusal on a first-run trip returns to plain step 1,
         // still with the typed address.
         const plainResult = await completeGmailConsent(db, {
+          sessionUserId: userId,
           env: REAL_ENV,
           organizationId: organization.id,
           code: 'real-code',
@@ -689,6 +815,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
     it('refuses a second workspace claiming an address a connected workspace holds', async () => {
       const first = await ensureWorkspaceForUser(db, { id: userId, email: 'ops@acme.example' });
       await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: first.id,
         code: 'emulated',
@@ -714,6 +841,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
 
       // And through the consent flow: a sentence for step 1, no connector.
       const result = await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: second.id,
         code: 'emulated',
@@ -742,6 +870,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
@@ -764,6 +893,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
@@ -911,6 +1041,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
@@ -965,6 +1096,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',
@@ -998,6 +1130,7 @@ describe('setup service over PGlite with the scripted doubles', () => {
         email: 'ops@acme.example',
       });
       await completeGmailConsent(db, {
+        sessionUserId: userId,
         env: EMULATED_ENV,
         organizationId: organization.id,
         code: 'emulated',

@@ -232,6 +232,35 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
   });
 
+  it('the chat edge curls Ami prose and leaves embedded code straight (Q-10, todo_zEkbFRpT)', async () => {
+    // The double hands back straight-apostrophe prose with a fenced block,
+    // exactly the model output the Dec 10 retest flagged. The edge at the
+    // widget — the last road a visitor's words travel — must curl the
+    // prose and pass the fence byte-identical, whatever produced the text.
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    ami.setDraftText(
+      [
+        "It looks like the retry didn't reach our side.",
+        '',
+        '```',
+        'stripe charges list --limit 5',
+        '```',
+        '',
+        "If it's still missing, we'll refund the duplicate.",
+      ].join('\n'),
+    );
+    const state = await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-q10',
+      text: 'I was charged twice.',
+    });
+    const amiBubble = state.messages.find((message) => message.role === 'ami');
+    expect(amiBubble?.body).toContain('didn’t');
+    expect(amiBubble?.body).toContain('we’ll');
+    expect(amiBubble?.body).toContain('stripe charges list --limit 5');
+    expect(amiBubble?.body).not.toContain("'");
+  });
+
   it('stores the chat subject as the first line up to 120 characters (D-15)', async () => {
     // The old 60-char cut left the conversation H1 mid-thought
     // ("[Pigeon test, Draft only le\u2026"); the stored subject now keeps
@@ -329,7 +358,10 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(entries[0]).toMatchObject({
       action: 'sorted',
       actorType: 'ami',
-      detail: `Sorted into ${howToId}, 96% sure.`,
+      // The detail speaks the hole's NAME, not its id (#281's fix): the
+      // retest found "Sorted into c658899f-…, 96% sure." where the summary
+      // line says How-to.
+      detail: 'Sorted into How-to, 96% sure.',
     });
     expect(entries.map((entry) => entry.action)).not.toContain('handed_off');
   });
@@ -395,7 +427,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(after.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     // W-3: the holding promise moves the thread to Needs a human, and no
     // draft is written for a hole Ami may not touch.
@@ -451,7 +483,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(state.messages[1]).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     // Ami did not sort: the chat is unsorted. W-3: the holding line is a
     // promise of a person, so the thread moves to Needs a human with the
@@ -577,7 +609,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(state.phase).toBe('person');
     expect(state.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     expect(row?.handoffReason).toBe('ami_stepped_back');
   });
@@ -601,7 +633,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-paused',
       text: 'How do I import my seed catalog?',
     });
-    expect(paused.messages.at(-1)?.body).toContain('a person will answer');
+    expect(paused.messages.at(-1)?.body).toContain('a person will follow up');
     expect(draftCalls).toBe(0);
 
     // W-30: a sort under the hole's floor drafts nothing in the chat either.
@@ -612,7 +644,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
       visitorToken: 'visitor-token-floor',
       text: 'How do I export my seed catalog?',
     });
-    expect(underFloor.messages.at(-1)?.body).toContain('a person will answer');
+    expect(underFloor.messages.at(-1)?.body).toContain('a person will follow up');
 
     // W-29: a handed-off conversation stays with the person — a follow-up
     // from the visitor never hands the thread back to Ami.
@@ -683,7 +715,7 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(state.phase).toBe('person');
     expect(state.messages.at(-1)).toMatchObject({
       role: 'ami',
-      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
     });
     const row = await getConversation(db, orgId, state.conversationId);
     expect(row?.handoffReason).toBe('ami_stepped_back');
@@ -716,47 +748,88 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
   });
 
-  it('moves a leashed chat to Needs a human and counts it under Needs you (W-3, retest defect 1)', async () => {
+  it('a leashed chat keeps its draft in its sorted hole; a holding reply still moves it to Needs a human (W-3, CH-1)', async () => {
     const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
-    // Trypigeon production: How-to sits at Draft only, so the first chat
-    // gets the holding line and the person phase while the row stayed in
-    // How-to, chip 'Sent by Ami' — the W-3 retest defect. The promise must
-    // move the thread and the Needs you pill must count it.
+    // Trypigeon production: How-to sits at Draft only. Since CH-1 (PR #277,
+    // owner-decided) the leashed chat gets a stored draft and stays in the
+    // hole the sort chose — no holding line, no handoff. The old W-3 pin
+    // (holding line + Needs a human at Draft only) predates that decision
+    // and contradicted the CH-1 test beside it.
     await db.update(pigeonhole).set({ autonomy: 'draft_only' }).where(eq(pigeonhole.id, howToId));
 
-    const state = await sendVisitorMessage(db, ami, {
+    const leashed = await sendVisitorMessage(db, ami, {
       organizationId: orgId,
       visitorToken: 'visitor-token-w3',
       text: 'How do I get started?',
     });
-    expect(state.messages.at(-1)?.role).toBe('ami');
+    // No holding line: the last bubble is the visitor's own message; the
+    // reply waits in the composer as a draft.
+    expect(leashed.messages.at(-1)).toMatchObject({
+      role: 'visitor',
+      body: 'How do I get started?',
+    });
+    const drafts = await db.select().from(amiDraft);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      conversationId: leashed.conversationId,
+      status: 'draft',
+      senderType: 'ami',
+    });
 
-    // The holding reply is a handoff: the thread lands in Needs a human.
-    const row = await getConversation(db, orgId, state.conversationId);
-    expect(row?.pigeonholeId).toBe(needsHumanId);
-    expect(row?.status).toBe('needs_you');
-    // The holding reply IS a step-back with a truthful reason: Ami promised
+    // The thread stays in the hole the sort chose — no step-back chip, and
+    // the Needs you pill does not count it.
+    const leashedRow = await getConversation(db, orgId, leashed.conversationId);
+    expect(leashedRow?.pigeonholeId).toBe(howToId);
+    expect(leashedRow?.handoffReason).toBeNull();
+    const leashedQueueRows = await listInboxRows(db, orgId, 'needs_you');
+    expect(
+      leashedQueueRows.find((queueRow) => queueRow.id === leashed.conversationId),
+    ).toBeUndefined();
+
+    // The genuine W-3 leg (retest defect 1) still holds wherever a holding
+    // reply is due: when the model fails mid-draft, Ami gives the standing
+    // line and enters the person phase — that handoff moves the thread to
+    // Needs a human and the Needs you pill counts it.
+    const failingAmi = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    failingAmi.draft = async () => {
+      throw new Error('the model died mid-draft');
+    };
+    const held = await sendVisitorMessage(db, failingAmi, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-w3-held',
+      text: 'The export button is broken',
+    });
+    expect(held.messages.at(-1)).toMatchObject({
+      role: 'ami',
+      body: 'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.',
+    });
+
+    // The holding reply IS a handoff: the thread lands in Needs a human.
+    const heldRow = await getConversation(db, orgId, held.conversationId);
+    expect(heldRow?.pigeonholeId).toBe(needsHumanId);
+    expect(heldRow?.status).toBe('needs_you');
+    // The holding reply is a step-back with a truthful reason: Ami promised
     // a person, so the chip names who owes the reply ('Ami stepped back',
     // W-34) instead of a guessed 'Contract question' (PR #199's never
     // invent — the reason is real, not derived).
-    expect(row?.handoffReason).toBe('ami_stepped_back');
+    expect(heldRow?.handoffReason).toBe('ami_stepped_back');
 
     // The Needs you pill counts it, and the row never reads the lying
     // 'Sent by Ami' — AL-7 words a holding line as a step back.
     expect(await countInboxRows(db, orgId, 'needs_you')).toBeGreaterThanOrEqual(1);
     const queueRows = await listInboxRows(db, orgId, 'needs_you');
-    expect(queueRows.find((queueRow) => queueRow.id === state.conversationId)?.chip).toBe(
+    expect(queueRows.find((queueRow) => queueRow.id === held.conversationId)?.chip).toBe(
       'Ami stepped back',
     );
 
     // A follow-up while nobody has replied keeps the thread where the
     // promise put it.
-    await sendVisitorMessage(db, ami, {
+    await sendVisitorMessage(db, failingAmi, {
       organizationId: orgId,
-      visitorToken: 'visitor-token-w3',
+      visitorToken: 'visitor-token-w3-held',
       text: 'Still here',
     });
-    const after = await getConversation(db, orgId, state.conversationId);
+    const after = await getConversation(db, orgId, held.conversationId);
     expect(after?.pigeonholeId).toBe(needsHumanId);
   });
 
@@ -797,6 +870,26 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     });
     expect(followUp.messages.at(-1)?.role).toBe('visitor');
     expect(amiLineCountOf(followUp)).toBe(amiLinesBefore);
+  });
+
+  it('grounds the follow-up draft on the newest open question, not the answered one (retest defect 2, AMI-2)', async () => {
+    // The retest's thread shape on the chat edge: the visitor asked about
+    // snoozing, Ami answered (Send autonomy), and the visitor asked
+    // something new. The next draft grounds on the full thread (W-7) but
+    // its assignment is only the visitor's newest unanswered message.
+    const ami = createAmiDouble({ sorting: { pigeonholeId: 'how-to', confidence: 95 } });
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-open-q',
+      text: 'Can I snooze a conversation?',
+    });
+    await sendVisitorMessage(db, ami, {
+      organizationId: orgId,
+      visitorToken: 'visitor-token-open-q',
+      text: 'Got it. How do I rename a pigeonhole?',
+    });
+    expect(ami.lastDraftText()).toContain('Customer: Can I snooze a conversation?');
+    expect(ami.lastOpenQuestion()).toBe('Got it. How do I rename a pigeonhole?');
   });
 
   it('does not draft for an empty handoff and says so in the row (retest defects 7, 8)', async () => {

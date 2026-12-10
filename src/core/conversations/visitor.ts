@@ -12,7 +12,6 @@
 import { randomUUID } from 'node:crypto';
 
 import { chatSubjectFromText } from './subject';
-import { PERSON_REPLY_PROMISE } from './copy';
 import { HANDOFF_RULE_WORDS, handoffReasonFor, type HandoffReason } from '@/core/shared/handoff';
 import {
   addMessage,
@@ -41,10 +40,14 @@ import {
 } from '@/data-access/inbox';
 import { listPigeonholes } from '@/data-access/setup';
 import { getOrganization } from '@/data-access/workspace';
+import { sortDetailLine } from '@/core/ami/copy';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import { recordConversationStarted } from '@/core/billing/service';
 import { canAmiWork } from '@/core/billing/conversations';
 import type { PlanId } from '@/integrations/billing/types';
+// Ami's holding line (W-28) lives beside the header chip's words in copy.ts
+// (HR-1): the chip may promise only what this line promised.
+import { HOLDING_LINE } from './copy';
 import { listHouseRules } from '@/data-access/ami';
 import type { AnyDb } from '@/data-access/types';
 import { getEnv } from '@/env';
@@ -60,19 +63,16 @@ import { gmailConnectorForWorkspace } from '@/core/flocks/connectors';
 import type { GmailConnector } from '@/integrations/gmail/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { realVisitorEmail } from '@/core/shared/visitor-identity';
+import { firstNameOf } from '@/core/shared/names';
 import { and, eq } from 'drizzle-orm';
 
 import { conversation } from '@/db/schema';
 import type { amiDraft, pigeonhole } from '@/db/schema';
-import {
-  conversationText,
-  gatherFacts,
-  PIGEON_DOCS_SOURCE,
-  PIGEON_DOCS_URL,
-} from '@/core/ami/answer';
+import { gatherFacts, PIGEON_DOCS_SOURCE, PIGEON_DOCS_URL } from '@/core/ami/answer';
+import { latestOpenCustomerMessage, transcriptFromRows } from '@/core/shared/thread';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from '@/core/ami/autonomy';
 import type { LookupProvider } from '@/integrations/ami/types';
-import { stripDashes } from '@/integrations/ami/gateway';
+import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
 import { findNeedsHumanHole } from './intake-handoff';
 
 /** The hole a visitor chat lands in when the model's sort names no hole. */
@@ -112,15 +112,12 @@ function defaultEmailConnector(): EmailConnector {
 /** Refusal copy for every unauthorized widget start (C-10). */
 export const NOT_SET_UP_COPY = 'This chat is not set up';
 
-/** Ami's holding line when the hole's leash is not Send (W-28). W-4: the
- *  promise names when a person answers — a promise without a when left the
- *  visitor waiting on nothing. The when is a standing product line, not a
- *  computed SLA: there is no schedule system to read yet. */
-// The promise the holding line makes, worded once with the queue's
-// promised-reply chip (retest defect 4): the chat and the team's row say
-// the same words.
-const PERSON_REPLY_WHEN = PERSON_REPLY_PROMISE;
-const HOLDING_LINE_COPY = `Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer ${PERSON_REPLY_WHEN}.`;
+/** Ami's holding line when the hole's leash is not Send (W-28). The words
+ *  are the conversation prototype's, word for word — the build owner
+ *  reverted PR #205's "answer within one business day" to the prototype's
+ *  open-ended "a person will follow up" (Dec 10). */
+const HOLDING_LINE_COPY =
+  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
 
 /** One chat message as the widget renders it, oldest first. */
 interface VisitorChatMessage {
@@ -129,6 +126,12 @@ interface VisitorChatMessage {
   role: 'visitor' | 'ami' | 'person';
   body: string;
   createdAt: string;
+  /**
+   * The sender's first name on a person reply (the "Your reply to Viktor"
+   * pattern): the widget names the bubble, so a person's words are never
+   * attributed to Ami. Undefined for visitor and Ami messages.
+   */
+  senderName?: string;
 }
 
 /** What the send and the poll return: the thread and whose turn it is. */
@@ -366,7 +369,7 @@ async function startVisitorConversation(
         conversationId: created.id,
         action: 'sorted',
         actorType: 'ami',
-        detail: `Sorted into ${hole.id}, ${outcome.confidence}% sure.`,
+        detail: sortDetailLine(hole.name, outcome.confidence),
       });
     });
     created = { ...created, pigeonholeId: hole.id, sortConfidence: outcome.confidence };
@@ -438,7 +441,7 @@ async function fileHoldingReply(
       organizationId: input.organizationId,
       direction: 'outgoing',
       channel: 'chat',
-      body: HOLDING_LINE_COPY,
+      body: HOLDING_LINE,
       sentByType: 'ami',
       // AL-7: the row is Ami's voice but not an answer — the persisted
       // marker the queue row reads, so the list shows "Ami stepped back"
@@ -464,7 +467,7 @@ async function fileHoldingReply(
         : 'Ami promised a person would follow up; a person owes the reply.',
       theFacts: lastIncoming?.body ?? input.conversation.subject ?? '',
       holdingReplySentAt: new Date(),
-      holdingReplyBody: HOLDING_LINE_COPY,
+      holdingReplyBody: HOLDING_LINE,
     });
     await recordActivity(tx, {
       organizationId: input.organizationId,
@@ -541,13 +544,12 @@ async function replyWithinLeash(
   // included, W-7) and whatever the connected tools return — before
   // drafting. The production bug handed a How-to off without ever
   // attempting it: the chat path drafted from the visitor's last sentence
-  // with empty context.
-  const transcript = await conversationText(
-    db,
-    input.organizationId,
-    input.conversation.id,
-    input.conversation.subject,
-  );
+  // with empty context. AMI-2 (PR #285 retest): the draft grounds on the
+  // full thread but answers only the visitor's latest unanswered message,
+  // so a question already answered later in the thread stays answered.
+  const messageRows = await listMessages(db, input.organizationId, input.conversation.id);
+  const transcript = transcriptFromRows(input.conversation.subject, messageRows);
+  const openQuestion = latestOpenCustomerMessage(messageRows);
   const facts = await gatherFacts(ami, input.conversation.id, transcript);
   // A model that fails the draft holds with the standing line, never a 503
   // (the A-8 shape, extended to the draft call): the visitor still gets an
@@ -562,6 +564,7 @@ async function replyWithinLeash(
         summary: fact.text,
       })),
       houseRules: rules.map((rule) => rule.text),
+      ...(openQuestion ? { openQuestion: openQuestion.body } : {}),
     });
   } catch (error) {
     console.warn(`visitor chat: model draft failed for ${input.conversation.id}`, error);
@@ -575,8 +578,10 @@ async function replyWithinLeash(
   }
   // Q-5's backstop at the chat edge: the draft path strips in the gateway,
   // but a test double or a future adapter may not — no dash reaches the
-  // visitor or the composer whatever wrote the words.
-  const text = stripDashes(outcome.text);
+  // visitor or the composer whatever wrote the words. The typographic pass
+  // rides along for the same reason: Ami's words curl (Q-10) at the last
+  // edge before the visitor, whatever produced them.
+  const text = typographicPass(stripDashes(outcome.text));
   const autonomy = effectiveAutonomy(input.hole.nameKey, input.hole.autonomy);
   const confidence = input.conversation.sortConfidence ?? 60;
   if (!amiSendsAlone(autonomy)) {
@@ -818,6 +823,24 @@ export async function readVisitorChat(
   ]);
   const isHandedOff = hole?.nameKey === 'needs-a-human' || hole?.nameKey === 'needs_a_human';
   const owner = isHandedOff && hole?.ownerId ? await getUserById(db, hole.ownerId) : undefined;
+  // Each person reply names its own sender (the "Your reply to Viktor"
+  // pattern): the widget puts the name on the bubble, so a person's words
+  // are never attributed to Ami. The hole owner is the fallback — a reply
+  // sent before an owner change still reads a person, not a blank.
+  const senderIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.direction === 'outgoing' && row.sentByType === 'user')
+        .map((row) => row.sentByUserId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const senderRows = await Promise.all(senderIds.map((id) => getUserById(db, id)));
+  const senderNames = new Map(
+    senderRows
+      .filter((sender): sender is { id: string; name: string } => sender !== undefined)
+      .map((sender) => [sender.id, firstNameOf(sender.name)] as const),
+  );
   return {
     conversationId: conversationRow.id,
     phase: isHandedOff ? 'person' : 'ami',
@@ -833,6 +856,10 @@ export async function readVisitorChat(
             : ('ami' as const),
       body: row.body,
       createdAt: row.createdAt.toISOString(),
+      senderName:
+        row.direction === 'outgoing' && row.sentByType === 'user' && row.sentByUserId !== null
+          ? senderNames.get(row.sentByUserId)
+          : undefined,
     })),
   };
 }

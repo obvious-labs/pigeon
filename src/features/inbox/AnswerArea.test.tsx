@@ -20,6 +20,7 @@ vi.mock('./actions', () => ({
   loopInTeammateAction: async () => ({ ok: true, data: 'ok' as const }),
   moveConversationAction: async () => ({ ok: true, data: 'ok' as const }),
   retryDraftAction: async () => ({ ok: true, data: 'ok' as const }),
+  sendDraftAsPersonAction: async () => ({ ok: true, data: 'ok' as const }),
   sendReplyAction: async () => ({ ok: true, data: 'ok' as const }),
   takeOverAction: async () => ({ ok: true, data: 'ok' as const }),
   undoDraftAction: async () => ({ ok: true, data: 'ok' as const }),
@@ -133,8 +134,10 @@ describe('the evidence card (W-22, the Dec 10 Notion facts)', () => {
     expect(html).toContain('href="https://www.notion.so/birdseed/Help-refund-policy"');
     expect(html).toContain('href="https://github.com/obvious-labs/pigeon/tree/main/docs"');
     expect(html).toContain('rel="noreferrer"');
-    // The unlinked fact renders as plain text, not an anchor.
-    expect(html).toContain('<dd>Two $29 charges.</dd>');
+    // The unlinked fact renders as plain text, not an anchor, and its source
+    // sits in the card's bold fixed-width column.
+    expect(html).toContain('<span>Two $29 charges.</span>');
+    expect(html).toContain('<b>Stripe</b>');
   });
 });
 
@@ -203,6 +206,60 @@ describe('the Draft only draft card (AL-1)', () => {
     expect(AMI_COPY.draftOnlySendTitle).toBe('Draft only means you send it');
     expect(AMI_COPY.draftOnlySendWords).toContain('send it yourself');
     expect(AMI_COPY.draftOnlySendWords).toContain('take it from here');
+  });
+
+  it('offers a Send path on the Draft only card — never a stranded draft (Dec 10 live bug)', () => {
+    // The live finding: PR #252's AL-1 change dropped Approve and send and
+    // left nothing — personCanReply is false while a ready card shows, so
+    // no composer rendered either. W-28 promises the person sends it AS
+    // THEMSELVES; the card carries that send as the row's primary action.
+    const html = renderToStaticMarkup(
+      <AnswerArea {...base} handoff={false} loopIn={null} card={readyCard} paused={false} />,
+    );
+    expect(html).toContain('>Send<');
+    expect(html).toContain('Edit draft');
+    expect(html).toContain('Take it from here');
+    expect(html).not.toContain('Approve and send');
+  });
+
+  it('keeps the Send path on a failed Draft only card in place of Try again', () => {
+    // Try again would send as Ami, which Draft only refuses at the server;
+    // the person's Send stays the way out (the same AL-1 shape).
+    const failedCard: AnswerAreaProps['card'] = {
+      kind: 'failed',
+      heading: 'Ami drafted a reply',
+      draftId: 'drf-1',
+      setting: 'Draft only · Pigeonhole',
+      body: 'Ami’s words, never sent by Ami here.',
+      refundOffer: null,
+      approveChecked: false,
+      notSentWords: 'Gmail did not accept it.',
+      draftOnly: true,
+    };
+    const html = renderToStaticMarkup(
+      <AnswerArea {...base} handoff={false} loopIn={null} card={failedCard} paused={false} />,
+    );
+    expect(html).toContain('>Send<');
+    expect(html).not.toContain('Try again');
+    expect(html).not.toContain('Approve and send');
+  });
+
+  it('carries Ami’s draft text into the taken-over composer — a take-over never erases it', () => {
+    // The live finding: the taken card rendered a Composer with no
+    // defaultValue, so the draft text vanished from the screen.
+    const takenCard: AnswerAreaProps['card'] = {
+      kind: 'taken',
+      line: 'You took this one. Ami’s draft is set aside.',
+      composer: {
+        label: 'Your reply to Nell',
+        note: 'Sends from Wren, not from Ami.',
+        body: 'Hi there! The difference is in how much Ami does on its own.',
+      },
+    };
+    const html = renderToStaticMarkup(
+      <AnswerArea {...base} handoff={false} loopIn={null} card={takenCard} paused={false} />,
+    );
+    expect(html).toContain('Hi there! The difference is in how much Ami does on its own.');
   });
 });
 

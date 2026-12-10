@@ -28,7 +28,7 @@ import { getOrganizationOwner } from '@/data-access/workspace';
 import { getEnv } from '@/env';
 import { createEmailConnector } from '@/integrations/email';
 import { resolveAdapterMode } from '@/integrations/modes';
-import { ReceiptEmail, PaymentFailedEmail } from '@/emails/pigeon';
+import { ReceiptEmail, PaymentFailedEmail, pigeonSender } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
 import { formatUsd } from '@/core/shared/money';
 import { flockTotalCents } from './plans';
@@ -425,7 +425,7 @@ export async function sendPaymentFailureEmail(
     }),
   );
   await email.send({
-    from: 'Pigeon <hello@trypigeon.app>',
+    from: pigeonSender(),
     to: context.ownerEmail,
     subject: 'Your last payment didn\u2019t go through.',
     html: rendered.html,
@@ -668,7 +668,7 @@ export async function sendOwnerReceipt(
     }),
   );
   await email.send({
-    from: 'Pigeon <hello@trypigeon.app>',
+    from: pigeonSender(),
     to: owner.email,
     subject: `Your Pigeon receipt for ${day}`,
     html: rendered.html,

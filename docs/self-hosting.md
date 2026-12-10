@@ -42,8 +42,9 @@ maintainers-only. -->
 ### Environment variables
 
 `src/env.ts` is the source of truth: every variable is validated there, with a
-comment. Preview and production refuse to boot without the four marked
-**boot**.
+comment. Preview and production refuse to boot without the two marked
+**boot** (DB-2); Google OAuth is optional — unset, the sign-in screen hides
+its button and the omission is logged once at startup.
 
 | Variable                                          | Purpose                                                                                  |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -51,7 +52,8 @@ comment. Preview and production refuse to boot without the four marked
 | `APP_URL`                                         | Public base URL. Derived from Vercel's URLs when unset.                                  |
 | `BETTER_AUTH_SECRET` **boot**                     | Session signing secret: `openssl rand -base64 32`.                                       |
 | `RESEND_API_KEY` **boot**                         | Outbound email and magic links.                                                          |
-| `GOOGLE_OAUTH_CLIENT_ID` / `_SECRET` **boot**     | Google sign-in. Redirect URI: `<APP_URL>/api/auth/callback/google`.                      |
+| `EMAIL_FROM`                                      | Sender identity on every outbound email (DB-1). Unset, the hosted address is used.       |
+| `GOOGLE_OAUTH_CLIENT_ID` / `_SECRET`              | Optional (DB-2): Google sign-in. Unset, the Continue with Google button hides. Redirect URI: `<APP_URL>/api/auth/callback/google`. |
 | `CRON_SECRET`                                     | Bearer token for `/api/cron/*`. Unset, every job refuses to run (503).                   |
 | `AI_GATEWAY_API_KEY`, `AI_GATEWAY_MODEL`          | Ami's model, through the Vercel AI Gateway.                                              |
 | `EMAIL_INTAKE_WEBHOOK_SECRET`                     | Verifies inbound email (Standard Webhooks `whsec_…`). Unset, intake refuses everything.  |

@@ -45,7 +45,31 @@ export interface AccountMenuActions {
   onSignOut: () => Promise<void>;
 }
 
-function itemNode(item: AccountMenuItem, actions: AccountMenuActions): ReactNode {
+/**
+ * Which account-menu item the pathname opens, for the current-row mark
+ * (#267): the menu pairs the page you are on with the ground text, so the
+ * mark follows the recorded decision (answer.html #live-pages) —
+ * aria-current plus the raised row, never a separate style.
+ */
+function currentKey(pathname: string | undefined): AccountMenuItem['key'] | null {
+  if (!pathname) return null;
+  if (pathname.startsWith('/feedback')) return 'feedback';
+  if (pathname.startsWith('/team')) return 'team';
+  if (pathname.startsWith('/billing')) return 'billing';
+  if (pathname.startsWith('/onboarding')) return 'replay';
+  // /settings is the Rename workspace page (W-49): a button row that opens
+  // the same dialog, so the current-page mark rides MenuItem's button
+  // variant — menu.css keys the current-row styling on aria-current, not
+  // on the element type (#267).
+  if (pathname.startsWith('/settings')) return 'rename';
+  return null;
+}
+
+function itemNode(
+  item: AccountMenuItem,
+  actions: AccountMenuActions,
+  current: AccountMenuItem['key'] | null,
+): ReactNode {
   const children =
     item.count !== undefined ? (
       <>
@@ -59,6 +83,7 @@ function itemNode(item: AccountMenuItem, actions: AccountMenuActions): ReactNode
     <MenuItem
       key={item.key}
       href={item.href}
+      current={item.key === current}
       onClick={
         item.action === 'rename'
           ? actions.onRename
@@ -73,13 +98,14 @@ function itemNode(item: AccountMenuItem, actions: AccountMenuActions): ReactNode
 }
 
 /** The workspace run's items, from the one list. */
-export function WorkspaceMenuItems(actions: AccountMenuActions): ReactNode {
-  return WORKSPACE_MENU_ITEMS.map((item) => itemNode(item, actions));
+export function WorkspaceMenuItems(actions: AccountMenuActions, pathname?: string): ReactNode {
+  const current = currentKey(pathname);
+  return WORKSPACE_MENU_ITEMS.map((item) => itemNode(item, actions, current));
 }
 
 /** The account run's items, from the one list. */
 export function AccountRunItems(actions: AccountMenuActions): ReactNode {
-  return ACCOUNT_RUN_ITEMS.map((item) => itemNode(item, actions));
+  return ACCOUNT_RUN_ITEMS.map((item) => itemNode(item, actions, null));
 }
 
 /**
@@ -90,9 +116,12 @@ export function AccountRunItems(actions: AccountMenuActions): ReactNode {
 export function AccountMenuBody({
   person,
   actions,
+  pathname,
 }: {
   person: ShellPerson;
   actions: AccountMenuActions;
+  /** The page's pathname, so the current row is marked (#267). */
+  pathname?: string;
 }) {
   return (
     <>
@@ -100,7 +129,7 @@ export function AccountMenuBody({
         {person.name}
         <MenuSublabel>{person.workspace}</MenuSublabel>
       </MenuLabel>
-      {WorkspaceMenuItems(actions)}
+      {WorkspaceMenuItems(actions, pathname)}
       {AccountRunItems(actions)}
     </>
   );

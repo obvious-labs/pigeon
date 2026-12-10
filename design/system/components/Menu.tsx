@@ -9,6 +9,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type CSSProperties,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -31,6 +32,8 @@ export interface MenuProps {
   labelledBy?: string;
   /** Extra classes beside pg-menu (the popover's side and position classes). */
   className?: string;
+  /** Inline positioning from the popover's clamp (MV-1); stories pass none. */
+  style?: CSSProperties;
   /** Keyboard handling; the popover owns the arrow-key navigation. */
   onKeyDown?: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   /** Activation handling; the popover closes on item activation. */
@@ -46,6 +49,7 @@ export function Menu({
   titleId,
   labelledBy,
   className,
+  style,
   onKeyDown,
   onClick,
   children,
@@ -57,6 +61,7 @@ export function Menu({
       aria-label={label}
       aria-labelledby={!label && labelledBy ? labelledBy : undefined}
       className={className ? `pg-menu ${className}` : 'pg-menu'}
+      style={style}
       onKeyDown={onKeyDown}
       onClick={onClick}
     >
@@ -116,12 +121,39 @@ export function MenuSublabel({ children }: { children: ReactNode }) {
 /** Which edge the popover opens from, measured against the viewport. */
 export type MenuPopoverSide = 'top' | 'bottom';
 
+/** Where the list sits once the placement has decided side and clamp. */
+export interface MenuPlacement {
+  side: MenuPopoverSide;
+  /**
+   * Pixels to pull the list's viewport edge inward when even the chosen
+   * side cannot hold it (MV-1): the list is clamped to the viewport
+   * instead of running off-screen. 0 when the chosen side fits as-is.
+   */
+  offset: number;
+}
+
 /**
- * The flip decision, pure so it is unit-testable (jsdom has no layout):
- * when the list would cross the viewport's lower edge, open upward.
+ * The flip-and-clamp decision, pure so it is unit-testable (jsdom has no
+ * layout): open on whichever side has room, and when neither side fits the
+ * whole list, open on the roomier side and clamp the list to the viewport
+ * (MV-1 — the Move menu once opened upward with its top at -121px). The
+ * caller passes the room already reduced by the anchor gap on each side,
+ * so applying `offset` as a negative `top` (side 'bottom') or `bottom`
+ * (side 'top') lands the list's edge exactly on the viewport edge.
  */
-export function menuFlipSide(roomBelow: number, listHeight: number): MenuPopoverSide {
-  return listHeight > roomBelow ? 'top' : 'bottom';
+export function menuPlacement(
+  roomBelow: number,
+  roomAbove: number,
+  listHeight: number,
+): MenuPlacement {
+  // Fits below as drawn: the common case, no adjustment.
+  if (listHeight <= roomBelow) return { side: 'bottom', offset: 0 };
+  // Does not fit below but fits above: flip.
+  if (listHeight <= roomAbove) return { side: 'top', offset: 0 };
+  // Fits on neither side: the roomier side holds the clamped list.
+  return roomBelow >= roomAbove
+    ? { side: 'bottom', offset: listHeight - roomBelow }
+    : { side: 'top', offset: listHeight - roomAbove };
 }
 
 /** Props the popover hands the call site's trigger element. */
@@ -171,6 +203,14 @@ export interface MenuPopoverProps {
   contentClassName?: string;
   children: ReactNode;
 }
+
+/**
+ * The anchor gaps the popover's CSS offsets the list by on each side
+ * (menu.css: `calc(100% + var(--space-2))` below, `var(--space-1)` above).
+ * The measurement subtracts them so the clamp lands on the viewport edge.
+ */
+const MENU_GAP_BELOW = 8; // var(--space-2)
+const MENU_GAP_ABOVE = 4; // var(--space-1)
 
 /** The phone breakpoint, shared with the shell's CSS (shell.css). */
 function useIsPhone() {
@@ -226,7 +266,7 @@ export function MenuPopover({
 
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const [side, setSide] = useState<MenuPopoverSide>('bottom');
+  const [placement, setPlacement] = useState<MenuPlacement>({ side: 'bottom', offset: 0 });
   const titleId = useId();
 
   const setOpen = useCallback(
@@ -237,15 +277,26 @@ export function MenuPopover({
     [controlledOpen, onOpenChange],
   );
 
-  // Edge flipping: measure once per open, before paint, so the menu never
-  // flashes on the wrong side.
+  // Edge flipping and viewport clamping (MV-1): measure once per open,
+  // before paint, so the menu never flashes on the wrong side. When neither
+  // side holds the whole list, the roomier side wins and the list is pulled
+  // back inside the viewport — no menu item may render off-screen. The
+  // room is measured past the anchor gap on each side (the CSS offsets the
+  // list by), so the clamped list's edge lands exactly on the viewport's
+  // edge, never `gap` pixels past it.
   useLayoutEffect(() => {
     if (!open || !anchored || asSheet) return;
     const wrapper = wrapperRef.current;
     const list = listRef.current;
     if (!wrapper || !list) return;
-    const roomBelow = window.innerHeight - wrapper.getBoundingClientRect().bottom;
-    setSide(menuFlipSide(roomBelow, list.offsetHeight));
+    const wrapperRect = wrapper.getBoundingClientRect();
+    setPlacement(
+      menuPlacement(
+        window.innerHeight - wrapperRect.bottom - MENU_GAP_BELOW,
+        wrapperRect.top - MENU_GAP_ABOVE,
+        list.offsetHeight,
+      ),
+    );
   }, [open, anchored, asSheet]);
 
   // Focus return (rev 11): on every close path — Escape, outside click,
@@ -335,8 +386,18 @@ export function MenuPopover({
   };
 
   const positioned = anchored && !asSheet;
+  // The clamp (MV-1): pull the list's viewport edge inward by the offset
+  // the placement measured. side 'bottom' anchors the list's top under the
+  // trigger, so the pull is a negative top; side 'top' anchors its bottom
+  // above the trigger, so the pull is a negative bottom.
+  const clampStyle =
+    positioned && placement.offset > 0
+      ? placement.side === 'bottom'
+        ? { top: `calc(100% + var(--space-2) - ${placement.offset}px)` }
+        : { bottom: `calc(100% + var(--space-1) - ${placement.offset}px)` }
+      : undefined;
   const listClasses = [
-    positioned && side === 'top' ? 'pg-menu--above' : undefined,
+    positioned && placement.side === 'top' ? 'pg-menu--above' : undefined,
     contentClassName,
   ]
     .filter(Boolean)
@@ -365,6 +426,7 @@ export function MenuPopover({
       titleId={titleId}
       menuRef={listRef}
       className={listClasses || undefined}
+      style={clampStyle}
       onKeyDown={contentRole === 'menu' ? onListKeyDown : undefined}
       onClick={onListClick}
     >

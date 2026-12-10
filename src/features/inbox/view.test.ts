@@ -125,6 +125,29 @@ describe('toQueueRowView with a holding-line row (AL-7, one orange chip)', () =>
     expect(row.chipLabel).toBe('Ami stepped back');
     expect(row.chipTone).toBe('orange');
     expect(row.reasonChip).toBe('Contract question');
+    expect(row.reasonChipTone).toBe('solid');
+  });
+
+  it('wears the holding orange on the fresh-row shape, where a draft beats the reply', () => {
+    // The checker's Dec 10 drift (visitor 4a3a0250, head adac512): a fresh
+    // chat row's status chip reads "Ami drafted" (draft beats reply), so
+    // the step-back words survive on the reason chip — which the queue
+    // rendered hardcoded solid, the Needs-you black. The words carry the
+    // holding tone wherever they render: the handoff never wears that
+    // solid, whichever chip speaks it.
+    const row = toQueueRowView(
+      {
+        ...baseRow,
+        chip: 'Ami drafted',
+        reasonChip: 'Ami stepped back',
+      },
+      { name: 'Needs a human', nameKey: 'needs-a-human' },
+      NOW,
+    );
+    expect(row.chipLabel).toBe('Ami drafted');
+    expect(row.chipTone).toBe('violet');
+    expect(row.reasonChip).toBe('Ami stepped back');
+    expect(row.reasonChipTone).toBe('orange');
   });
 });
 
@@ -192,6 +215,23 @@ describe('toThreadMessageViews holding reply (#inbox-done-reopen)', () => {
     expect(views[0]?.context).toBe('sent a holding reply');
     expect(views[0]?.time).toBe('9:06 AM');
     expect(views[1]?.context).toBeUndefined();
+  });
+
+  it('words the byline in the workspace zone: 11:19 PM Eastern, not 4:19 AM UTC (TZ-1)', () => {
+    const evening = {
+      customer: { name: 'Agnes Bellweather' },
+      messages: [
+        {
+          id: 'msg-1',
+          direction: 'incoming',
+          channel: 'chat',
+          body: 'How do I snooze a conversation?',
+          createdAt: new Date('2026-12-10T04:19:00Z'),
+        },
+      ],
+    } as unknown as ConversationDetail;
+    const views = toThreadMessageViews(evening, 'America/New_York');
+    expect(views[0]?.time).toBe('11:19 PM via chat');
   });
 });
 
@@ -465,8 +505,42 @@ describe('toDraftCardView across the answer states', () => {
       composer: {
         label: 'Your reply to Nell',
         note: 'Sends from Wren, not from Ami.',
+        // The take-over hands Ami's words INTO the composer (build-owner
+        // directive, Dec 10 live bug): the text is never silently erased.
+        body: 'Set aside.',
       },
     });
+  });
+
+  it('marks a failed Ami draft in a Draft only hole so the card offers Send, not Try again (AL-1)', () => {
+    // Try again re-enters the send path as Ami — a Draft only hole refuses
+    // that at the server (retryFailedDraft), so the card must not offer it.
+    const view = toDraftCardView(
+      answerDetail({
+        pigeonhole: {
+          id: 'hole-urgent',
+          name: 'Urgent',
+          color: 'red',
+          autonomy: 'draft_only',
+          confidenceThreshold: 60,
+        },
+        draft: {
+          id: 'dft-6',
+          body: 'The reply Gmail refused.',
+          status: 'failed',
+          senderType: 'ami',
+          refundAmountCents: null,
+          refundApproved: false,
+          undoDeadline: null,
+          failureMessage: 'Gmail did not accept it',
+          refundChargeId: null,
+          approvedBy: null,
+        },
+      }) as unknown as ConversationDetail,
+      'Wren Castellanos',
+    );
+    expect(view?.kind).toBe('failed');
+    expect(view).toMatchObject({ draftId: 'dft-6', draftOnly: true });
   });
 
   it('shows the paused card with the setting and no actions (W-28)', () => {

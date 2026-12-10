@@ -42,6 +42,14 @@ export interface DraftRequest {
    * the next message on, so every draft request carries the current list.
    */
   houseRules?: string[];
+  /**
+   * The customer's latest message no person has replied to after it
+   * (AMI-2, PR #285 retest): when the thread carries it, the draft answers
+   * only this message and leaves the questions a person already answered
+   * answered. Absent when every customer message is answered or the
+   * adapter drafts without thread state.
+   */
+  openQuestion?: string;
 }
 
 export interface DraftOutcome {

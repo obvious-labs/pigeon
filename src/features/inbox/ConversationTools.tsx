@@ -31,6 +31,8 @@ export interface ConversationToolsProps {
   snoozeChoices: { key: string; label: string }[];
   /** The other pigeonholes, for Move. */
   moveTargets: { id: string; name: string }[];
+  /** The pigeonhole the conversation is in now, marked current (#267). */
+  currentPigeonhole?: { id: string; name: string } | null;
   /** The workspace's members, for Assign (W-16). */
   assignTargets: { id: string; name: string }[];
 }
@@ -42,6 +44,7 @@ export function ConversationTools({
   isAssigned,
   snoozeChoices,
   moveTargets,
+  currentPigeonhole,
   assignTargets,
 }: ConversationToolsProps) {
   const snoozeChoice_ = (key: string) => {
@@ -158,6 +161,21 @@ export function ConversationTools({
           </button>
         )}
       >
+        {/* The hole the conversation is in now leads the list, marked
+            current (#267): you can see where it already is, and picking it
+            is an honest no-change, never a fake move. */}
+        {currentPigeonhole ? (
+          <button
+            key={currentPigeonhole.id}
+            type="button"
+            role="menuitem"
+            className="pg-menu-item"
+            aria-current="page"
+            onClick={() => {}}
+          >
+            {currentPigeonhole.name}
+          </button>
+        ) : null}
         {moveTargets.map((target) => (
           <button
             key={target.id}

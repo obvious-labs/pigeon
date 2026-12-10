@@ -24,7 +24,7 @@ import { conversation, customer, message, organization, pigeonhole } from '@/db/
 
 /** Ami's standing holding line (visitor.ts W-3 copy). */
 const HOLDING_LINE_COPY =
-  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.';
+  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
 
 describe('the queue row chip for holding-line rows (AL-7, seeded PGlite)', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];

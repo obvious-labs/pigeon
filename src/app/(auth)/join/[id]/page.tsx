@@ -4,6 +4,7 @@ import { readAuthSession } from '@/auth/session';
 import { personDisplayName } from '@/core/shared/names';
 import { getInvitationDetail } from '@/core/team/data';
 import { getDb } from '@/db';
+import { getEnv } from '@/env';
 
 import { JoinScreen } from './join-screen';
 import './join.css';
@@ -31,6 +32,12 @@ export default async function JoinPage({
   if (!detail) {
     return <JoinScreen state="unusable" invitationId={id} />;
   }
+
+  // DB-2, same rule as the sign-in page: without Google OAuth credentials
+  // the Join with Google option never renders. getEnv is cached, so this
+  // reads the parsed environment once, not per request.
+  const env = getEnv();
+  const googleEnabled = Boolean(env.googleClientId && env.googleClientSecret);
 
   const { invitation, workspaceName, inviterName, inviterEmail } = detail;
   // The inviter's row can predate the create-hook that fills names (W-79):
@@ -72,6 +79,7 @@ export default async function JoinPage({
         inviterName={inviter}
         email={invitation.email}
         workspaceName={workspaceName}
+        googleEnabled={googleEnabled}
       />
     );
   }
@@ -98,6 +106,7 @@ export default async function JoinPage({
       inviterName={inviter}
       email={invitation.email}
       workspaceName={workspaceName}
+      googleEnabled={googleEnabled}
     />
   );
 }

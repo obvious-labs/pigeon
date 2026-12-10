@@ -5,6 +5,7 @@ import { castConnectorVoteAction } from './cast-vote-action';
 import './connectors.css';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
+import { Notice } from '@design/components/Notice';
 import { PigeonMark } from '@design/components/Brand';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import type { ConnectorKind } from '@/core/connectors/copy';
@@ -21,12 +22,18 @@ import {
   NEST_VOTE_LABEL,
   NEST_VOTED_LABEL,
   NOT_CONNECTED_ASK,
+  GOOGLE_UNVERIFIED_WARNING,
+  GOOGLE_UNVERIFIED_EXPECTED,
+  GOOGLE_UNVERIFIED_CLICK,
+  GOOGLE_UNVERIFIED_SAFE,
+  GOOGLE_UNVERIFIED_PRIVACY_LABEL,
+  GOOGLE_UNVERIFIED_PRIVACY_HREF,
   SLACK_DECLINED_COPY,
   needsAttentionLine,
   slackConnectFlagWords,
 } from '@/core/connectors/copy';
 import { loadConnectorsPageData } from '@/core/connectors/page';
-import { buildConnectorsView, stateChip } from '@/core/connectors/view';
+import { buildConnectorsView, showGoogleUnverifiedAlert, stateChip } from '@/core/connectors/view';
 import { connectIncompleteWords } from '@/core/shared/error-words';
 import type { ConnectorCardState } from '@/core/connectors/copy';
 import { getEnv } from '@/env';
@@ -46,7 +53,21 @@ const CONNECT_FLAGS: Record<string, string> = {
   'slack-connected': 'Slack is connected.',
   'github-failed': connectIncompleteWords('GitHub'),
   'notion-failed': connectIncompleteWords('Notion'),
+  // todo_Z9fgFlHU: the Gmail callback returns Connectors-page trips here —
+  // the success flag completes the same pattern the Slack callback uses.
+  'gmail-connected': 'Gmail is connected.',
 };
+
+/** The failure sentence a Gmail consent refusal returns with. The callback
+ * only ever writes its own designed sentences into this param, but the query
+ * is still untrusted input: capped and rendered as text, never markup
+ * (todo_Z9fgFlHU — a refusal must be readable on the page it belongs to). */
+const CONSENT_ERROR_MAX_LENGTH = 300;
+
+function consentErrorWords(raw: string | string[] | undefined): string | undefined {
+  if (typeof raw !== 'string' || raw.trim() === '') return undefined;
+  return raw.slice(0, CONSENT_ERROR_MAX_LENGTH);
+}
 
 /**
  * The Connectors page (track 7, W-50..W-59): the connect prototype's
@@ -64,8 +85,9 @@ export default async function ConnectorsPage({
   // Item 4: the honest-state rule is mode-aware — in a deployed environment
   // a connected Gmail card must be backed by the token the sync selects on.
   const view = buildConnectorsView(data, new Date(), isDeployedAppEnv(getEnv().appEnv));
-  const { connect, reason } = await searchParams;
+  const { connect, reason, error } = await searchParams;
   const flag = typeof connect === 'string' ? CONNECT_FLAGS[connect] : undefined;
+  const consentError = consentErrorWords(error);
   // The Slack callback names its failing step (the GitHub flow's reason-code
   // pattern); its banner says the step's designed words, not a generic
   // sentence — the Dec 10 production bounce must never land silent again.
@@ -78,6 +100,11 @@ export default async function ConnectorsPage({
   // a stale tab or proxy port could otherwise write a wrong src into the
   // copied snippet.
   const appUrl = getEnv().appUrl;
+  // The Gmail card's unverified-app preparation (todo_CeWSYDVo): rendered
+  // while Google's verification is pending on the hosted deployment only
+  // (DB-5's SITE_WIDGET_KEY lever; a fork's own client never sees the
+  // warning). Flipping GOOGLE_OAUTH_VERIFIED to 1 hides it.
+  const unverifiedGoogleAlert = showGoogleUnverifiedAlert(getEnv());
 
   return (
     <div className="connectors-page">
@@ -97,6 +124,11 @@ export default async function ConnectorsPage({
       {flagWords ? (
         <p className="connectors-notice" role="status">
           {flagWords}
+        </p>
+      ) : null}
+      {consentError ? (
+        <p className="connectors-notice" role="alert">
+          {consentError}
         </p>
       ) : null}
       {view.notice ? (
@@ -136,6 +168,13 @@ export default async function ConnectorsPage({
                         ? SLACK_DECLINED_COPY
                         : NOT_CONNECTED_ASK[card.kind]}
                     </p>
+                  ) : null}
+                  {card.kind === 'gmail' && card.state !== 'connected' && unverifiedGoogleAlert ? (
+                    <Notice>
+                      {GOOGLE_UNVERIFIED_WARNING} {GOOGLE_UNVERIFIED_EXPECTED}{' '}
+                      {GOOGLE_UNVERIFIED_CLICK} {GOOGLE_UNVERIFIED_SAFE}{' '}
+                      <a href={GOOGLE_UNVERIFIED_PRIVACY_HREF}>{GOOGLE_UNVERIFIED_PRIVACY_LABEL}</a>
+                    </Notice>
                   ) : null}
                   <ConnectorActions card={card} appUrl={appUrl} />
                 </Card>

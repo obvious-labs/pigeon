@@ -183,10 +183,24 @@ export function sortAttributionChip(
 }
 
 /**
+ * Ami's holding line when the hole's leash is not Send (W-28). The words
+ * are the conversation prototype's, word for word — the build owner
+ * reverted PR #205's "answer within one business day" to the prototype's
+ * open-ended promise (Dec 10, PR #280). It lives here, next to
+ * promisedReplyChip, so the header chip and the line the visitor saw can
+ * never disagree again (HR-1): the chip promises only what this line
+ * promised — a follow-up, never a time.
+ */
+export const HOLDING_LINE =
+  'Hi, thanks for writing in. I’ve passed your message to the team, and a person will follow up.';
+
+/**
  * The header chip while a promised reply still stands (W-35): a holding
  * reply went out and no human reply has followed. The promise does not
  * expire at midnight — the fixed seed walk can land on another day, and a
- * promise Ami made is still open until a person answers.
+ * promise Ami made is still open until a person answers. The wording
+ * tracks HOLDING_LINE above (HR-1): that line promises a follow-up, not a
+ * reply today.
  */
 export function promisedReplyChip(
   holdingReplySentAt: Date | null,
@@ -195,10 +209,7 @@ export function promisedReplyChip(
   if (holdingReplySentAt === null || humanReplied) {
     return null;
   }
-  // Retest defect 4: the chat's holding line promises "within one business
-  // day" (PERSON_REPLY_PROMISE, worded once in this module); the chip now
-  // repeats the same words instead of its own "today".
-  return `Promised a reply ${PERSON_REPLY_PROMISE}`;
+  return 'Promised a follow-up';
 }
 
 /** The muted label on Ami's holding reply in the thread (#inbox-done-reopen). */

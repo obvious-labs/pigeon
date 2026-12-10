@@ -27,7 +27,10 @@ import {
 } from '@/data-access/inbox';
 
 import { listHouseRules } from '@/data-access/ami';
+import { stripDashes, typographicPass } from '@/integrations/ami/gateway';
+import { sortDetailLine } from './copy';
 import { amiMayDraft, amiSendsAlone, effectiveAutonomy } from './autonomy';
+import { latestOpenCustomerMessage, transcriptFromRows } from '@/core/shared/thread';
 
 /** W-30: below this confidence Ami does not draft. */
 const CONFIDENCE_FLOOR = 60;
@@ -68,39 +71,6 @@ export function askAmiOutcome(
     return result.reason === 'model_down' ? 'model_down' : 'not_found';
   }
   return result.outcome === 'drafted' || result.outcome === 'sent_alone' ? 'ok' : 'cant_be_done';
-}
-
-/**
- * The words Ami reads (audit A-4, build-owner W-7): the conversation's
- * subject plus the FULL thread as a transcript — every message in order,
- * labeled by who wrote it. Sorting, lookups and drafts from the subject
- * alone answered "What is your pricing?" with the subject "Pricing
- * question" and none of the customer's actual words; drafting from the
- * latest incoming message alone ignored a person's reply already in the
- * thread — Ami promised a follow-up the team had already given.
- */
-export async function conversationText(
-  db: AnyDb,
-  organizationId: string,
-  conversationId: string,
-  subject: string,
-): Promise<string> {
-  const rows = await listMessages(db, organizationId, conversationId);
-  if (rows.length === 0) {
-    return subject;
-  }
-  const transcript = rows
-    .map((row) => {
-      const who =
-        row.direction === 'incoming'
-          ? 'Customer'
-          : row.sentByType === 'user'
-            ? 'Support person'
-            : 'Ami';
-      return `${who}: ${row.body}`;
-    })
-    .join('\n\n');
-  return `${subject}\n\n${transcript}`;
 }
 
 /**
@@ -209,12 +179,13 @@ export async function answerConversation(
   }
   let confidence: number;
   let sortedIntoId: string;
-  const text = await conversationText(
-    db,
-    input.organizationId,
-    conversationRow.id,
-    conversationRow.subject,
-  );
+  // One read feeds both the transcript and the open question: the draft
+  // grounds on the full thread (W-7) but answers only the customer's
+  // latest unanswered message (AMI-2, PR #285 retest) — a person's reply
+  // to an earlier question in the same thread is that question answered.
+  const messageRows = await listMessages(db, input.organizationId, conversationRow.id);
+  const text = transcriptFromRows(conversationRow.subject, messageRows);
+  const openQuestion = latestOpenCustomerMessage(messageRows);
   if (mode === 'ask') {
     // AL-6: asking for a draft must not re-sort the conversation. The
     // person was looking at it where arrival put it (95% in its hole); a
@@ -235,6 +206,9 @@ export async function answerConversation(
       });
       confidence = outcome.confidence;
       sortedIntoId = outcome.pigeonholeId;
+      // The detail line speaks the hole's name (#281), resolved from the
+      // workspace's own rows before the sort commits.
+      const sortedHole = await getPigeonholeById(db, input.organizationId, outcome.pigeonholeId);
       // The sort and its log line commit together or not at all (W-33): a
       // half-applied sort would leave a sorted conversation with no line.
       await db.transaction(async (tx) => {
@@ -249,7 +223,7 @@ export async function answerConversation(
           conversationId: conversationRow.id,
           action: 'sorted',
           actorType: 'ami',
-          detail: `Sorted into ${outcome.pigeonholeId}, ${outcome.confidence}% sure.`,
+          detail: sortDetailLine(sortedHole?.name ?? null, outcome.confidence),
         });
       });
     } catch (error) {
@@ -308,14 +282,19 @@ export async function answerConversation(
         summary: fact.text,
       })),
       houseRules: rules.map((rule) => rule.text),
+      ...(openQuestion ? { openQuestion: openQuestion.body } : {}),
     });
     // Draft, facts and log line commit together: a draft without its
     // grounding facts would show the composer a body nothing supports.
+    // Q-5 and Q-10 ride the edge like the visitor chat path does: a test
+    // double or a future adapter may skip the gateway's own pass, so the
+    // inbox edge guarantees the words — dashes flat, quotes curled, code
+    // and addresses untouched — before the person reads or sends them.
     const draft = await db.transaction(async (tx) => {
       const created = await createAmiDraft(tx, {
         organizationId: input.organizationId,
         conversationId: conversationRow.id,
-        body: draftOutcome.text,
+        body: typographicPass(stripDashes(draftOutcome.text)),
       });
       // The Dec 10 tracing rule: when the draft drew on the adapter's own
       // product-help paragraph (PR #249's hard-coded copy), those steps

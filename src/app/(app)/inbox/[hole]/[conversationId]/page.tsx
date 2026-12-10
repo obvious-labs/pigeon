@@ -155,7 +155,10 @@ export default async function ConversationPage({ params, searchParams }: Convers
   // draft states, low-confidence and pause. The person's name words the
   // composer's "Sends from ..." note.
   const personName = session.user.name ?? 'You';
-  const humanReply = toHumanReplyView(detail);
+  // The thread's clocks and the loop-in log lines read the same zone the
+  // snooze words already use (TZ-1): an 11:19 PM Eastern evening never
+  // renders as "4:19 AM".
+  const humanReply = toHumanReplyView(detail, timeZone);
   const answer: AnswerAreaProps = {
     conversationId: detail.id,
     evidence: toEvidenceView(detail.facts),
@@ -180,8 +183,8 @@ export default async function ConversationPage({ params, searchParams }: Convers
   const logLines = (detail.handoff?.loopIns ?? []).map((loopIn) =>
     AMI_COPY.loopInLogLine(
       // The detail rows carry the act's moment; the line words it like the
-      // prototype's thread meta.
-      loopInLogTime(loopIn.at),
+      // prototype's thread meta, in the viewer's zone (TZ-1).
+      loopInLogTime(loopIn.at, timeZone),
       loopIn.actorName ? firstNameOf(loopIn.actorName) : 'Ami',
       firstNameOf(loopIn.loopedInName),
     ),
@@ -218,7 +221,7 @@ export default async function ConversationPage({ params, searchParams }: Convers
           : null,
         promisedChip: promisedReplyChip(detail.holdingReplySentAt, humanReply !== null),
         sentByChip: humanReply ? AMI_COPY.sentByChip(humanReply.who) : null,
-        messages: toThreadMessageViews(detail),
+        messages: toThreadMessageViews(detail, timeZone),
         logLines,
         handoffNote: toHandoffNoteView(detail),
         isDone: detail.status === 'done',
@@ -247,6 +250,9 @@ export default async function ConversationPage({ params, searchParams }: Convers
         isAssigned: detail.assignedTo !== null,
         snoozeChoices,
         moveTargets,
+        // #267: the Move menu shows where the conversation already is,
+        // marked current; picking it is a no-change, never a fake move.
+        currentPigeonhole: { id: detail.pigeonhole.id, name: detail.pigeonhole.name },
         assignTargets: members.map((member) => ({ id: member.userId, name: member.name })),
       }}
       details={{

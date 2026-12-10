@@ -23,6 +23,7 @@ import {
   editDraftBody,
   retryFailedDraft,
   sendComposerReply,
+  sendDraftAsPerson,
   takeOverDraft,
   undoDraftWithinWindow,
 } from '@/core/ami/send';
@@ -307,6 +308,31 @@ export async function takeOverAction(input: {
   });
   refresh();
   return actionOk(outcome === 'taken' ? 'ok' : outcome);
+}
+
+/**
+ * The person's send of Ami's draft under Draft only (AL-1): the draft goes
+ * out under the person's name — never Ami's — through the same pending-send
+ * undo window. The outcome union is the approve path's, so the card's
+ * notices (the over-cap refund, the conflict) read unchanged.
+ */
+export async function sendDraftAsPersonAction(input: {
+  draftId: string;
+  refundApproved: boolean;
+}): Promise<ActionResult<AnswerActionOutcome>> {
+  const parsed = z
+    .object({ draftId: ConversationId, refundApproved: z.boolean() })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
+  const { db, organizationId, userId } = await writableContext();
+  const outcome = await sendDraftAsPerson(db, {
+    organizationId,
+    draftId: parsed.data.draftId,
+    senderId: userId,
+    refundApproved: parsed.data.refundApproved,
+  });
+  refresh();
+  return actionOk(outcome === 'pending' ? 'ok' : outcome);
 }
 
 export async function retryDraftAction(input: {

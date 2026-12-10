@@ -16,6 +16,7 @@ import {
   emptyHoleQueueWords,
   gmailFreshnessWords,
   firstDayMailto,
+  HOLDING_LINE,
   HOLDING_REPLY_CONTEXT,
   NEEDS_A_HUMAN_QUEUE_SUB,
   NO_CONVERSATION_OPEN,
@@ -106,12 +107,16 @@ describe('the done notice (#inbox-done-reopen)', () => {
 });
 
 describe('promisedReplyChip (#inbox-done-reopen)', () => {
-  it('promises a reply today while the holding reply stands and no one has answered', () => {
-    // Retest defect 4: the chip repeats the chat's own promise words, so
-    // the visitor's chat and the team's row can never disagree.
-    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe(
-      'Promised a reply within one business day',
+  it('promises a follow-up while the holding reply stands and no one has answered', () => {
+    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe('Promised a follow-up');
+  });
+
+  it('promises only what the holding line promised (HR-1): a follow-up, never a time', () => {
+    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toMatch(
+      /^Promised a follow-up$/,
     );
+    expect(HOLDING_LINE).toContain('a person will follow up');
+    expect(HOLDING_LINE).not.toMatch(/today|business day|hour|by \d/);
   });
 
   it('goes quiet once a human has replied', () => {

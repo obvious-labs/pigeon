@@ -66,6 +66,86 @@ describe('D-25: one account-menu list on both surfaces', () => {
       expect(markup).toContain('Rename workspace');
     }
   });
+
+  // #267: the menu marks the page you are on — aria-current plus the
+  // raised row (menu.css pairs it with ground text, pinned by
+  // menu-current-row-contrast.test.ts) — on both surfaces alike.
+  it('marks the current page with aria-current on both surfaces (#267)', () => {
+    const desktop = renderToStaticMarkup(
+      <AccountMenuBody
+        person={DEMO_PERSON}
+        actions={{ onSignOut: async () => {} }}
+        pathname="/team"
+      />,
+    );
+    const phone = renderToStaticMarkup(
+      <MenuSheet person={DEMO_PERSON} onSignOut={async () => {}} pathname="/team" />,
+    );
+    for (const markup of [desktop, phone]) {
+      const current = [...markup.matchAll(/aria-current="page"[^>]*>([^<]*)/g)].map((m) =>
+        m[1]?.trim(),
+      );
+      expect(current).toEqual(['Team']);
+    }
+    // No pathname, no mark (shell previews without a page).
+    const bare = renderToStaticMarkup(
+      <AccountMenuBody person={DEMO_PERSON} actions={{ onSignOut: async () => {} }} />,
+    );
+    expect(bare).not.toContain('aria-current');
+
+    // /settings marks the Rename workspace button row on both surfaces —
+    // aria-current rides MenuItem's button variant (#267 gap).
+    for (const render of [
+      () => (
+        <AccountMenuBody
+          person={DEMO_PERSON}
+          actions={{ onSignOut: async () => {} }}
+          pathname="/settings"
+        />
+      ),
+      () => <MenuSheet person={DEMO_PERSON} onSignOut={async () => {}} pathname="/settings" />,
+    ]) {
+      const markup = renderToStaticMarkup(render());
+      const current = [...markup.matchAll(/aria-current="page"[^>]*>([^<]*)/g)].map((m) =>
+        m[1]?.trim(),
+      );
+      expect(current).toEqual(['Rename workspace']);
+    }
+  });
+
+  it('marks each account page as current from its own pathname', () => {
+    const cases: [string, string][] = [
+      ['/feedback', 'Feedback'],
+      ['/team', 'Team'],
+      ['/billing', 'Billing'],
+      ['/onboarding?replay=1', 'Replay setup'],
+      // /settings is the Rename workspace page — marked via the button
+      // variant of MenuItem (aria-current, raised row; #267 gap).
+      ['/settings', 'Rename workspace'],
+    ];
+    for (const [pathname, label] of cases) {
+      const markup = renderToStaticMarkup(
+        <AccountMenuBody
+          person={DEMO_PERSON}
+          actions={{ onSignOut: async () => {} }}
+          pathname={pathname}
+        />,
+      );
+      const current = [...markup.matchAll(/aria-current="page"[^>]*>([^<]*)/g)].map((m) =>
+        m[1]?.trim(),
+      );
+      expect(current, pathname).toEqual([label]);
+    }
+    // The inbox marks no account-menu row: none of these pages is current.
+    const inbox = renderToStaticMarkup(
+      <AccountMenuBody
+        person={DEMO_PERSON}
+        actions={{ onSignOut: async () => {} }}
+        pathname="/inbox/all"
+      />,
+    );
+    expect(inbox).not.toContain('aria-current');
+  });
 });
 
 describe('D-26: the phone Menu sheet focuses in, and its card lines up', () => {

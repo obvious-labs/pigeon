@@ -22,7 +22,7 @@ import type { EmailConnector } from '@/integrations/email/types';
 import type { BillingAdapter } from '@/integrations/billing/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { renderEmail } from '@/emails/render';
-import { TrialEndingEmail } from '@/emails/pigeon';
+import { TrialEndingEmail, pigeonSender } from '@/emails/pigeon';
 import { downgradeToFledgling, snapshotOf } from './service';
 import { formatUsd } from '@/core/shared/money';
 import { flockTotalCents } from './plans';
@@ -106,7 +106,7 @@ export async function sendTrialReminders(
     );
     try {
       await email.send({
-        from: 'Pigeon <hello@trypigeon.app>',
+        from: pigeonSender(),
         to: row.ownerEmail,
         subject: `Your Flock trial ends on ${endDate}`,
         html: rendered.html,

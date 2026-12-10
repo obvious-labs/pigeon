@@ -7,7 +7,7 @@
 
 export type InlineSpan =
   | { kind: 'text'; text: string; bold?: boolean; italic?: boolean }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; bold?: boolean }
   | { kind: 'link'; href: string; text: string };
 
 export type DocsBlock =
@@ -15,7 +15,7 @@ export type DocsBlock =
   | { kind: 'paragraph'; spans: InlineSpan[] }
   | { kind: 'list'; ordered: boolean; items: InlineSpan[][] }
   | { kind: 'code'; lang: string; text: string }
-  | { kind: 'table'; head: string[]; rows: string[][] }
+  | { kind: 'table'; head: InlineSpan[][]; rows: InlineSpan[][][] }
   | { kind: 'hr' };
 
 export type DocsPage = {
@@ -179,11 +179,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": run Pigeon locally with the Bird Seed"
-            },
-            {
-              "kind": "text",
-              "text": " demo workspace, no accounts needed."
+              "text": ": run Pigeon locally with the Bird Seed demo workspace, no accounts needed."
             }
           ],
           [
@@ -194,11 +190,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": the layers, how a message flows, adapter"
-            },
-            {
-              "kind": "text",
-              "text": " modes, and background jobs."
+              "text": ": the layers, how a message flows, adapter modes, and background jobs."
             }
           ],
           [
@@ -217,11 +209,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", tests, migrations,"
-            },
-            {
-              "kind": "text",
-              "text": " and PRs."
+              "text": ", tests, migrations, and PRs."
             }
           ]
         ]
@@ -270,15 +258,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": what v1 promises, by"
-            },
-            {
-              "kind": "text",
-              "text": " persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the"
-            },
-            {
-              "kind": "text",
-              "text": " code and the decision records."
+              "text": ": what v1 promises, by persona and track. Criterion ids (W-12, K-6, C-10, …) appear throughout the code and the decision records."
             }
           ],
           [
@@ -289,11 +269,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": why the stack and key behaviors are the way"
-            },
-            {
-              "kind": "text",
-              "text": " they are. Read the relevant one before proposing to change it."
+              "text": ": why the stack and key behaviors are the way they are. Read the relevant one before proposing to change it."
             }
           ],
           [
@@ -304,11 +280,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": tokens, components, patterns,"
-            },
-            {
-              "kind": "text",
-              "text": " and the prototypes they came from."
+              "text": ": tokens, components, patterns, and the prototypes they came from."
             }
           ],
           [
@@ -319,11 +291,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": the doubles for every"
-            },
-            {
-              "kind": "text",
-              "text": " provider and for Ami, and their fault switches."
+              "text": ": the doubles for every provider and for Ami, and their fault switches."
             }
           ],
           [
@@ -334,11 +302,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": the working rules, utility index, and patterns,"
-            },
-            {
-              "kind": "text",
-              "text": " written for AI coding agents and useful to people too."
+              "text": ": the working rules, utility index, and patterns, written for AI coding agents and useful to people too."
             }
           ],
           [
@@ -349,15 +313,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ": what was learned during the v1 build"
+              "text": ": what was learned during the v1 build that still applies; the full build diary is archived at the git tag "
+            },
+            {
+              "kind": "code",
+              "text": "archive/design-extraction"
             },
             {
               "kind": "text",
-              "text": " that still applies; the full build diary is archived at the git tag"
-            },
-            {
-              "kind": "text",
-              "text": " `archive/design-extraction`."
+              "text": "."
             }
           ]
         ]
@@ -395,25 +359,113 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Tool",
-          "Version",
-          "Notes"
+          [
+            {
+              "kind": "text",
+              "text": "Tool"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Version"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Notes"
+            }
+          ]
         ],
         "rows": [
           [
-            "Node.js",
-            "24.x",
-            "Pinned in .nvmrc; nvm use picks it up."
+            [
+              {
+                "kind": "text",
+                "text": "Node.js"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "24.x"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pinned in "
+              },
+              {
+                "kind": "code",
+                "text": ".nvmrc"
+              },
+              {
+                "kind": "text",
+                "text": "; "
+              },
+              {
+                "kind": "code",
+                "text": "nvm use"
+              },
+              {
+                "kind": "text",
+                "text": " picks it up."
+              }
+            ]
           ],
           [
-            "pnpm",
-            "10.x",
-            "corepack enable installs the version in package.json."
+            [
+              {
+                "kind": "text",
+                "text": "pnpm"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "10.x"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "corepack enable"
+              },
+              {
+                "kind": "text",
+                "text": " installs the version in "
+              },
+              {
+                "kind": "code",
+                "text": "package.json"
+              },
+              {
+                "kind": "text",
+                "text": "."
+              }
+            ]
           ],
           [
-            "Postgres",
-            "17",
-            "A Neon development branch, or any local Postgres for development. Never production."
+            [
+              {
+                "kind": "text",
+                "text": "Postgres"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "17"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "A Neon development branch, or any local Postgres for development. Never production."
+              }
+            ]
           ]
         ]
       },
@@ -630,35 +682,125 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Person",
-          "Email",
-          "Role"
+          [
+            {
+              "kind": "text",
+              "text": "Person"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Email"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Role"
+            }
+          ]
         ],
         "rows": [
           [
-            "Wren Castellanos",
-            "wren.castellanos@birdseed.example",
-            "Head of customers, owns the workspace"
+            [
+              {
+                "kind": "text",
+                "text": "Wren Castellanos"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "wren.castellanos@birdseed.example"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Head of customers, owns the workspace"
+              }
+            ]
           ],
           [
-            "Marisol Achterberg",
-            "marisol.achterberg@birdseed.example",
-            "CEO"
+            [
+              {
+                "kind": "text",
+                "text": "Marisol Achterberg"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "marisol.achterberg@birdseed.example"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "CEO"
+              }
+            ]
           ],
           [
-            "Ingrid Halvorsen",
-            "ingrid.halvorsen@birdseed.example",
-            "CTO"
+            [
+              {
+                "kind": "text",
+                "text": "Ingrid Halvorsen"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "ingrid.halvorsen@birdseed.example"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "CTO"
+              }
+            ]
           ],
           [
-            "Kwame Oyelaran",
-            "kwame.oyelaran@birdseed.example",
-            "Founding engineer"
+            [
+              {
+                "kind": "text",
+                "text": "Kwame Oyelaran"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "kwame.oyelaran@birdseed.example"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Founding engineer"
+              }
+            ]
           ],
           [
-            "Teo Banks",
-            "teo.banks@birdseed.example",
-            "Founding designer"
+            [
+              {
+                "kind": "text",
+                "text": "Teo Banks"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "teo.banks@birdseed.example"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Founding designer"
+              }
+            ]
           ]
         ]
       },
@@ -706,41 +848,159 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Path",
-          "What’s there"
+          [
+            {
+              "kind": "text",
+              "text": "Path"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "What’s there"
+            }
+          ]
         ],
         "rows": [
           [
-            "/",
-            "The public website (home, changelog, privacy, terms)"
+            [
+              {
+                "kind": "code",
+                "text": "/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The public website (home, changelog, privacy, terms)"
+              }
+            ]
           ],
           [
-            "/inbox/…",
-            "The inbox, queues, and conversations"
+            [
+              {
+                "kind": "code",
+                "text": "/inbox/…"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The inbox, queues, and conversations"
+              }
+            ]
           ],
           [
-            "/ami",
-            "Ami’s drafts and activity"
+            [
+              {
+                "kind": "code",
+                "text": "/ami"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami’s drafts and activity"
+              }
+            ]
           ],
           [
-            "/flocks",
-            "Grouped problems, linked issues, and Return flight"
+            [
+              {
+                "kind": "code",
+                "text": "/flocks"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Grouped problems, linked issues, and Return flight"
+              }
+            ]
           ],
           [
-            "/connectors",
-            "Gmail, Slack, Stripe, Notion, GitHub, and the chat widget"
+            [
+              {
+                "kind": "code",
+                "text": "/connectors"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Gmail, Slack, Stripe, Notion, GitHub, and the chat widget"
+              }
+            ]
           ],
           [
-            "/pigeonhole-settings",
-            "What Ami may do on its own, per pigeonhole"
+            [
+              {
+                "kind": "code",
+                "text": "/pigeonhole-settings"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "What Ami may do on its own, per pigeonhole"
+              }
+            ]
           ],
           [
-            "/team, /billing, /settings, /feedback",
-            "Workspace administration"
+            [
+              {
+                "kind": "code",
+                "text": "/team"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "/billing"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "/settings"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "/feedback"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Workspace administration"
+              }
+            ]
           ],
           [
-            "/widget",
-            "The chat widget’s own page, loaded by public/widget.js"
+            [
+              {
+                "kind": "code",
+                "text": "/widget"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The chat widget’s own page, loaded by "
+              },
+              {
+                "kind": "code",
+                "text": "public/widget.js"
+              }
+            ]
           ]
         ]
       },
@@ -800,30 +1060,113 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Where it runs",
-          "APP_ENV",
-          "Providers"
+          [
+            {
+              "kind": "text",
+              "text": "Where it runs"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "APP_ENV"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Providers"
+            }
+          ]
         ],
         "rows": [
           [
-            "Your machine (pnpm dev)",
-            "sandbox",
-            "Emulated doubles"
+            [
+              {
+                "kind": "text",
+                "text": "Your machine ("
+              },
+              {
+                "kind": "code",
+                "text": "pnpm dev"
+              },
+              {
+                "kind": "text",
+                "text": ")"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "sandbox"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Emulated doubles"
+              }
+            ]
           ],
           [
-            "Tests and CI",
-            "ci",
-            "Emulated doubles"
+            [
+              {
+                "kind": "text",
+                "text": "Tests and CI"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "ci"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Emulated doubles"
+              }
+            ]
           ],
           [
-            "Vercel preview deploys",
-            "preview",
-            "Real, with development keys"
+            [
+              {
+                "kind": "text",
+                "text": "Vercel preview deploys"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "preview"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Real, with development keys"
+              }
+            ]
           ],
           [
-            "Vercel production",
-            "production",
-            "Real, with production keys"
+            [
+              {
+                "kind": "text",
+                "text": "Vercel production"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "production"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Real, with production keys"
+              }
+            ]
           ]
         ]
       },
@@ -1046,41 +1389,151 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Command",
-          "What it does"
+          [
+            {
+              "kind": "text",
+              "text": "Command"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "What it does"
+            }
+          ]
         ],
         "rows": [
           [
-            "pnpm dev",
-            "Next.js dev server"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm dev"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Next.js dev server"
+              }
+            ]
           ],
           [
-            "pnpm check",
-            "Everything CI checks: types, lint, format, knip, schema, all tests"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm check"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Everything CI checks: types, lint, format, knip, schema, all tests"
+              }
+            ]
           ],
           [
-            "pnpm test:unit",
-            "Pure-logic tests"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm test:unit"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pure-logic tests"
+              }
+            ]
           ],
           [
-            "pnpm test:db",
-            "Database tests, each file on its own in-process PGlite"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm test:db"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Database tests, each file on its own in-process PGlite"
+              }
+            ]
           ],
           [
-            "pnpm format",
-            "Prettier, writing changes"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm format"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Prettier, writing changes"
+              }
+            ]
           ],
           [
-            "pnpm db:generate",
-            "Generate a migration from src/db/schema/ (read the SQL!)"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm db:generate"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Generate a migration from "
+              },
+              {
+                "kind": "code",
+                "text": "src/db/schema/"
+              },
+              {
+                "kind": "text",
+                "text": " (read the SQL!)"
+              }
+            ]
           ],
           [
-            "pnpm db:migrate",
-            "Apply migrations to DATABASE_URL"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm db:migrate"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Apply migrations to "
+              },
+              {
+                "kind": "code",
+                "text": "DATABASE_URL"
+              }
+            ]
           ],
           [
-            "pnpm db:seed / pnpm db:reset",
-            "Load or restore the Bird Seed demo"
+            [
+              {
+                "kind": "code",
+                "text": "pnpm db:seed"
+              },
+              {
+                "kind": "text",
+                "text": " / "
+              },
+              {
+                "kind": "code",
+                "text": "pnpm db:reset"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Load or restore the Bird Seed demo"
+              }
+            ]
           ]
         ]
       },
@@ -1105,21 +1558,42 @@ export const DOCS_PAGES: DocsPage[] = [
         "items": [
           [
             {
-              "kind": "text",
-              "text": "`EnvError: Live credential … is set while APP_ENV is sandbox`.",
+              "kind": "code",
+              "text": "EnvError: Live credential … is set while APP_ENV is sandbox",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " A key"
+              "text": ".",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " starting with `sk_live_`, `pk_live_`, or `re_live_` is in your environment."
+              "text": " A key starting with "
+            },
+            {
+              "kind": "code",
+              "text": "sk_live_"
             },
             {
               "kind": "text",
-              "text": " Pigeon refuses live credentials outside production; use test keys or none."
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "pk_live_"
+            },
+            {
+              "kind": "text",
+              "text": ", or "
+            },
+            {
+              "kind": "code",
+              "text": "re_live_"
+            },
+            {
+              "kind": "text",
+              "text": " is in your environment. Pigeon refuses live credentials outside production; use test keys or none."
             }
           ],
           [
@@ -1138,15 +1612,31 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " is in"
+              "text": " is in "
+            },
+            {
+              "kind": "code",
+              "text": ".env.local"
             },
             {
               "kind": "text",
-              "text": " `.env.local`, that you restarted `pnpm dev`, and that `VERCEL_ENV` isn’t set"
+              "text": ", that you restarted "
+            },
+            {
+              "kind": "code",
+              "text": "pnpm dev"
             },
             {
               "kind": "text",
-              "text": " in your shell."
+              "text": ", and that "
+            },
+            {
+              "kind": "code",
+              "text": "VERCEL_ENV"
+            },
+            {
+              "kind": "text",
+              "text": " isn’t set in your shell."
             }
           ],
           [
@@ -1165,11 +1655,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " is unset. The routes refuse to"
-            },
-            {
-              "kind": "text",
-              "text": " run rather than run unauthenticated."
+              "text": " is unset. The routes refuse to run rather than run unauthenticated."
             }
           ],
           [
@@ -1188,15 +1674,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ". Some"
-            },
-            {
-              "kind": "text",
-              "text": " \"today\" counts read 0 on any date other than December 8, 2026, because the"
-            },
-            {
-              "kind": "text",
-              "text": " seed’s dates are fixed."
+              "text": ". Some \"today\" counts read 0 on any date other than December 8, 2026, because the seed’s dates are fixed."
             }
           ]
         ]
@@ -1318,57 +1796,207 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Term",
-          "Meaning"
+          [
+            {
+              "kind": "text",
+              "text": "Term"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Meaning"
+            }
+          ]
         ],
         "rows": [
           [
-            "Workspace",
-            "One company’s Pigeon. Stored as an organization; every tenant row carries its id."
+            [
+              {
+                "kind": "text",
+                "text": "Workspace",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "One company’s Pigeon. Stored as an "
+              },
+              {
+                "kind": "code",
+                "text": "organization"
+              },
+              {
+                "kind": "text",
+                "text": "; every tenant row carries its id."
+              }
+            ]
           ],
           [
-            "Conversation",
-            "A thread with one customer, from any channel."
+            [
+              {
+                "kind": "text",
+                "text": "Conversation",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "A thread with one customer, from any channel."
+              }
+            ]
           ],
           [
-            "Pigeonhole",
-            "A queue: Bug, Billing, How-to, Feature request, Urgent, Needs a human, Kind words, Shooed."
+            [
+              {
+                "kind": "text",
+                "text": "Pigeonhole",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "A queue: Bug, Billing, How-to, Feature request, Urgent, Needs a human, Kind words, Shooed."
+              }
+            ]
           ],
           [
-            "Shooed",
-            "Spam and cold pitches. Kept out of the main inbox."
+            [
+              {
+                "kind": "text",
+                "text": "Shooed",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Spam and cold pitches. Kept out of the main inbox."
+              }
+            ]
           ],
           [
-            "Ami",
-            "The AI. Sorts each message into a pigeonhole with a confidence score and drafts replies."
+            [
+              {
+                "kind": "text",
+                "text": "Ami",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The AI. Sorts each message into a pigeonhole with a confidence score and drafts replies."
+              }
+            ]
           ],
           [
-            "Autonomy",
-            "Per pigeonhole, how far Ami may go: Draft only, Ask first, Send, Never Ami, or No reply."
+            [
+              {
+                "kind": "text",
+                "text": "Autonomy",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Per pigeonhole, how far Ami may go: Draft only, Ask first, Send, Never Ami, or No reply."
+              }
+            ]
           ],
           [
-            "Handoff",
-            "Ami passing a conversation to a person (\"Needs a human\"), always with a reason."
+            [
+              {
+                "kind": "text",
+                "text": "Handoff",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami passing a conversation to a person (\"Needs a human\"), always with a reason."
+              }
+            ]
           ],
           [
-            "Flock",
-            "Several customers reporting the same problem, grouped and ranked by how many it hurts."
+            [
+              {
+                "kind": "text",
+                "text": "Flock",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Several customers reporting the same problem, grouped and ranked by how many it hurts."
+              }
+            ]
           ],
           [
-            "Hunch",
-            "Ami suggesting that recent messages form a new flock."
+            [
+              {
+                "kind": "text",
+                "text": "Hunch",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami suggesting that recent messages form a new flock."
+              }
+            ]
           ],
           [
-            "Return flight",
-            "Telling everyone in a flock when the linked fix ships."
+            [
+              {
+                "kind": "text",
+                "text": "Return flight",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Telling everyone in a flock when the linked fix ships."
+              }
+            ]
           ],
           [
-            "Connector",
-            "A connection to Gmail, Slack, Stripe, Notion, GitHub, or the chat widget."
+            [
+              {
+                "kind": "text",
+                "text": "Connector",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "A connection to Gmail, Slack, Stripe, Notion, GitHub, or the chat widget."
+              }
+            ]
           ],
           [
-            "Bird Seed",
-            "The fictional company in the acceptance criteria, and the seeded demo workspace."
+            [
+              {
+                "kind": "text",
+                "text": "Bird Seed",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The fictional company in the acceptance criteria, and the seeded demo workspace."
+              }
+            ]
           ]
         ]
       },
@@ -1386,65 +2014,313 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Folder",
-          "Holds",
-          "May import"
+          [
+            {
+              "kind": "text",
+              "text": "Folder"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Holds"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "May import"
+            }
+          ]
         ],
         "rows": [
           [
-            "src/app/",
-            "Routes, pages, server actions, webhook and cron handlers. Thin.",
-            "core facades, features, ui"
+            [
+              {
+                "kind": "code",
+                "text": "src/app/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Routes, pages, server actions, webhook and cron handlers. Thin."
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "core"
+              },
+              {
+                "kind": "text",
+                "text": " facades, "
+              },
+              {
+                "kind": "code",
+                "text": "features"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "ui"
+              }
+            ]
           ],
           [
-            "src/features/<area>/",
-            "Components bound to data, plus their server actions",
-            "core, ui"
+            [
+              {
+                "kind": "code",
+                "text": "src/features/<area>/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Components bound to data, plus their server actions"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "core"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "ui"
+              }
+            ]
           ],
           [
-            "src/core/<area>/",
-            "The domain: services, policies, Zod schemas, and each area’s data.ts facade",
-            "data-access, integrations"
+            [
+              {
+                "kind": "code",
+                "text": "src/core/<area>/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The domain: services, policies, Zod schemas, and each area’s "
+              },
+              {
+                "kind": "code",
+                "text": "data.ts"
+              },
+              {
+                "kind": "text",
+                "text": " facade"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "data-access"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "integrations"
+              }
+            ]
           ],
           [
-            "src/data-access/",
-            "Queries. The only place Drizzle tables are imported.",
-            "db"
+            [
+              {
+                "kind": "code",
+                "text": "src/data-access/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Queries. The only place Drizzle tables are imported."
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "db"
+              }
+            ]
           ],
           [
-            "src/db/",
-            "Schema, migrations runner, client, and the seed",
-            "—"
+            [
+              {
+                "kind": "code",
+                "text": "src/db/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Schema, migrations runner, client, and the seed"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Nothing but types from the layers above"
+              }
+            ]
           ],
           [
-            "src/integrations/",
-            "One adapter per provider. The only place a provider SDK or API is called.",
-            "emulated (in index.ts only)"
+            [
+              {
+                "kind": "code",
+                "text": "src/integrations/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "One adapter per provider. The only place a provider SDK or API is called."
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "emulated"
+              },
+              {
+                "kind": "text",
+                "text": " (in "
+              },
+              {
+                "kind": "code",
+                "text": "index.ts"
+              },
+              {
+                "kind": "text",
+                "text": " only)"
+              }
+            ]
           ],
           [
-            "src/emulated/",
-            "Scripted doubles for every provider and for Ami",
-            "—"
+            [
+              {
+                "kind": "code",
+                "text": "src/emulated/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Scripted doubles for every provider and for Ami"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The integration contracts its doubles implement"
+              }
+            ]
           ],
           [
-            "src/auth/",
-            "Better Auth setup, session and workspace helpers",
-            "core"
+            [
+              {
+                "kind": "code",
+                "text": "src/auth/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Better Auth setup, session and workspace helpers"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "core"
+              }
+            ]
           ],
           [
-            "src/emails/",
-            "Email templates (React Email) and the renderer",
-            "ui"
+            [
+              {
+                "kind": "code",
+                "text": "src/emails/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Email templates (React Email) and the renderer"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "ui"
+              }
+            ]
           ],
           [
-            "src/ui/, design/system/",
-            "Design-system components, presentational only",
-            "core/shared only"
+            [
+              {
+                "kind": "code",
+                "text": "src/ui/"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "design/system/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Design-system components, presentational only"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "core/shared"
+              },
+              {
+                "kind": "text",
+                "text": " only"
+              }
+            ]
           ],
           [
-            "src/env.ts",
-            "The only file that reads process.env",
-            "—"
+            [
+              {
+                "kind": "code",
+                "text": "src/env.ts"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The only file that reads "
+              },
+              {
+                "kind": "code",
+                "text": "process.env"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Nothing"
+              }
+            ]
           ]
         ]
       },
@@ -1464,65 +2340,107 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "Logic lives in `core`.",
+              "text": "Logic lives in ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "core",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " A route parses input, calls one core function, and"
+              "text": ".",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " shapes the response. Nothing else."
+              "text": " A route parses input, calls one core function, and shapes the response. Nothing else."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Every query takes `organizationId` and filters on it.",
+              "text": "Every query takes ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "organizationId",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " Tenancy is enforced"
+              "text": " and filters on it.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " by construction in `src/data-access/scoping.ts`, not by remembering."
+              "text": " Tenancy is enforced by construction in "
+            },
+            {
+              "kind": "code",
+              "text": "src/data-access/scoping.ts"
+            },
+            {
+              "kind": "text",
+              "text": ", not by remembering."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Pages reach data through `src/core/<area>/data.ts`",
+              "text": "Pages reach data through ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "src/core/<area>/data.ts",
               "bold": true
             },
             {
               "kind": "text",
-              "text": ", never by importing"
+              "text": ", never by importing "
+            },
+            {
+              "kind": "code",
+              "text": "data-access"
             },
             {
               "kind": "text",
-              "text": " `data-access` directly. API routes are the one edge that opens the database"
+              "text": " directly. API routes are the one edge that opens the database handle ("
+            },
+            {
+              "kind": "code",
+              "text": "getDb()"
             },
             {
               "kind": "text",
-              "text": " handle (`getDb()`) themselves."
+              "text": ") themselves."
             }
           ],
           [
             {
-              "kind": "text",
-              "text": "`core` never imports a double.",
+              "kind": "code",
+              "text": "core",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " Which implementation runs is decided in"
+              "text": " never imports a double.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " each integration’s `index.ts`."
+              "text": " Which implementation runs is decided in each integration’s "
+            },
+            {
+              "kind": "code",
+              "text": "index.ts"
+            },
+            {
+              "kind": "text",
+              "text": "."
             }
           ]
         ]
@@ -1545,23 +2463,39 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A message arrives through one of four doors:"
+              "text": " A message arrives through one of four doors: - Email: the inbound webhook at "
+            },
+            {
+              "kind": "code",
+              "text": "/api/integrations/email/events"
             },
             {
               "kind": "text",
-              "text": " - Email: the inbound webhook at `/api/integrations/email/events`, or the"
+              "text": ", or the "
+            },
+            {
+              "kind": "code",
+              "text": "gmail-sync"
             },
             {
               "kind": "text",
-              "text": " `gmail-sync` cron polling a connected Gmail account."
+              "text": " cron polling a connected Gmail account. - Slack: the events route at "
+            },
+            {
+              "kind": "code",
+              "text": "/api/integrations/slack/events"
             },
             {
               "kind": "text",
-              "text": " - Slack: the events route at `/api/integrations/slack/events`."
+              "text": ". - Chat widget: "
+            },
+            {
+              "kind": "code",
+              "text": "/api/widget/*"
             },
             {
               "kind": "text",
-              "text": " - Chat widget: `/api/widget/*`."
+              "text": "."
             }
           ]
         ]
@@ -1611,27 +2545,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " builds the workspace’s"
+              "text": " builds the workspace’s model from its current rules and runs the answer pipeline: sort into a pigeonhole with a confidence, and draft if the pigeonhole’s autonomy and the confidence allow it. If the model fails, the message stays filed as \"Needs you\" and the "
+            },
+            {
+              "kind": "code",
+              "text": "ami-catch-up"
             },
             {
               "kind": "text",
-              "text": " model from its current rules and runs the answer pipeline: sort into a"
-            },
-            {
-              "kind": "text",
-              "text": " pigeonhole with a confidence, and draft if the pigeonhole’s autonomy and"
-            },
-            {
-              "kind": "text",
-              "text": " the confidence allow it. If the model fails, the message stays filed as"
-            },
-            {
-              "kind": "text",
-              "text": " \"Needs you\" and the `ami-catch-up` cron retries later. Intake never fails"
-            },
-            {
-              "kind": "text",
-              "text": " because Ami did."
+              "text": " cron retries later. Intake never fails because Ami did."
             }
           ],
           [
@@ -1650,15 +2572,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ") shows the draft."
+              "text": ") shows the draft. Approve, edit, take over, or hand off. Screens stay current by polling a revision number ("
+            },
+            {
+              "kind": "code",
+              "text": "/api/inbox/revision"
             },
             {
               "kind": "text",
-              "text": " Approve, edit, take over, or hand off. Screens stay current by polling a"
-            },
-            {
-              "kind": "text",
-              "text": " revision number (`/api/inbox/revision`)."
+              "text": ")."
             }
           ],
           [
@@ -1669,11 +2591,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " An approved draft waits out its undo window,"
+              "text": " An approved draft waits out its undo window, then the "
+            },
+            {
+              "kind": "code",
+              "text": "ami-dispatch"
             },
             {
               "kind": "text",
-              "text": " then the `ami-dispatch` cron sends it through the channel it came from."
+              "text": " cron sends it through the channel it came from."
             }
           ],
           [
@@ -1692,11 +2618,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " fingerprints problems across customers, raises"
+              "text": " fingerprints problems across customers, raises hunches, and, when a linked pull request merges, "
+            },
+            {
+              "kind": "code",
+              "text": "flock-landings"
             },
             {
               "kind": "text",
-              "text": " hunches, and, when a linked pull request merges, `flock-landings` sends Return flight."
+              "text": " sends Return flight."
             }
           ]
         ]
@@ -1727,25 +2657,105 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Mode",
-          "When",
-          "Uses"
+          [
+            {
+              "kind": "text",
+              "text": "Mode"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "When"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Uses"
+            }
+          ]
         ],
         "rows": [
           [
-            "emulated",
-            "Local dev (sandbox) and tests (ci)",
-            "The double in src/emulated/"
+            [
+              {
+                "kind": "code",
+                "text": "emulated"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Local dev ("
+              },
+              {
+                "kind": "code",
+                "text": "sandbox"
+              },
+              {
+                "kind": "text",
+                "text": ") and tests ("
+              },
+              {
+                "kind": "code",
+                "text": "ci"
+              },
+              {
+                "kind": "text",
+                "text": ")"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The double in "
+              },
+              {
+                "kind": "code",
+                "text": "src/emulated/"
+              }
+            ]
           ],
           [
-            "development",
-            "Vercel preview deploys",
-            "Real APIs, development keys"
+            [
+              {
+                "kind": "code",
+                "text": "development"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Vercel preview deploys"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Real APIs, development keys"
+              }
+            ]
           ],
           [
-            "production",
-            "Vercel production",
-            "Real APIs, production keys"
+            [
+              {
+                "kind": "code",
+                "text": "production"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Vercel production"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Real APIs, production keys"
+              }
+            ]
           ]
         ]
       },
@@ -1858,45 +2868,165 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Job",
-          "Schedule",
-          "Does"
+          [
+            {
+              "kind": "text",
+              "text": "Job"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Schedule"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Does"
+            }
+          ]
         ],
         "rows": [
           [
-            "ami-dispatch",
-            "every minute",
-            "Sends approved drafts whose undo window has closed"
+            [
+              {
+                "kind": "code",
+                "text": "ami-dispatch"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "every minute"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Sends approved drafts whose undo window has closed"
+              }
+            ]
           ],
           [
-            "ami-catch-up",
-            "every minute",
-            "Re-runs Ami over messages left unsorted by a failure"
+            [
+              {
+                "kind": "code",
+                "text": "ami-catch-up"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "every minute"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Re-runs Ami over messages left unsorted by a failure"
+              }
+            ]
           ],
           [
-            "gmail-sync",
-            "every minute",
-            "Pulls new mail from connected Gmail accounts"
+            [
+              {
+                "kind": "code",
+                "text": "gmail-sync"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "every minute"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pulls new mail from connected Gmail accounts"
+              }
+            ]
           ],
           [
-            "flock-landings",
-            "every 5 min",
-            "Lands flocks whose linked PR merged; sends Return flight"
+            [
+              {
+                "kind": "code",
+                "text": "flock-landings"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "every 5 min"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Lands flocks whose linked PR merged; sends Return flight"
+              }
+            ]
           ],
           [
-            "billing-trial-reminders",
-            "daily",
-            "Emails workspaces three days before the trial ends"
+            [
+              {
+                "kind": "code",
+                "text": "billing-trial-reminders"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "daily"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Emails workspaces three days before the trial ends"
+              }
+            ]
           ],
           [
-            "billing-retry-expiry",
-            "daily",
-            "Closes 14-day payment-retry windows"
+            [
+              {
+                "kind": "code",
+                "text": "billing-retry-expiry"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "daily"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Closes 14-day payment-retry windows"
+              }
+            ]
           ],
           [
-            "billing-monthly-reset",
-            "monthly",
-            "Resets the monthly conversation count"
+            [
+              {
+                "kind": "code",
+                "text": "billing-monthly-reset"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "monthly"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Resets the monthly conversation count"
+              }
+            ]
           ]
         ]
       },
@@ -1929,31 +3059,44 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ", generated by"
+              "text": ", generated by "
+            },
+            {
+              "kind": "code",
+              "text": "pnpm db:generate"
             },
             {
               "kind": "text",
-              "text": " `pnpm db:generate`. `pnpm db:check` fails if the two disagree."
+              "text": ". "
+            },
+            {
+              "kind": "code",
+              "text": "pnpm db:check"
+            },
+            {
+              "kind": "text",
+              "text": " fails if the two disagree."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Migrations run during each deploy’s build, before the new code goes live, so"
+              "text": "Migrations run during each deploy’s build, before the new code goes live, so every change is expand-then-contract (see "
+            },
+            {
+              "kind": "link",
+              "href": "https://github.com/obvious-labs/pigeon/blob/main/CONTRIBUTING.md#database-changes",
+              "text": "CONTRIBUTING.md"
             },
             {
               "kind": "text",
-              "text": " every change is expand-then-contract (see [CONTRIBUTING.md](../CONTRIBUTING.md#database-changes))."
+              "text": ")."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Tests run against PGlite (Postgres compiled to WebAssembly), one fresh"
-            },
-            {
-              "kind": "text",
-              "text": " database per test file, so there is no shared state and no network."
+              "text": "Tests run against PGlite (Postgres compiled to WebAssembly), one fresh database per test file, so there is no shared state and no network."
             }
           ]
         ]
@@ -2053,53 +3196,173 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Decision",
-          "Topic"
+          [
+            {
+              "kind": "text",
+              "text": "Decision"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Topic"
+            }
+          ]
         ],
         "rows": [
           [
-            "0001",
-            "Stack, hosting, and deploys"
+            [
+              {
+                "kind": "text",
+                "text": "0001"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Stack, hosting, and deploys"
+              }
+            ]
           ],
           [
-            "0002",
-            "Database"
+            [
+              {
+                "kind": "text",
+                "text": "0002"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Database"
+              }
+            ]
           ],
           [
-            "0003",
-            "Auth"
+            [
+              {
+                "kind": "text",
+                "text": "0003"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Auth"
+              }
+            ]
           ],
           [
-            "0004",
-            "Email"
+            [
+              {
+                "kind": "text",
+                "text": "0004"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Email"
+              }
+            ]
           ],
           [
-            "0005",
-            "AI model and gateway"
+            [
+              {
+                "kind": "text",
+                "text": "0005"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "AI model and gateway"
+              }
+            ]
           ],
           [
-            "0006",
-            "Payments"
+            [
+              {
+                "kind": "text",
+                "text": "0006"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Payments"
+              }
+            ]
           ],
           [
-            "0007",
-            "Background jobs"
+            [
+              {
+                "kind": "text",
+                "text": "0007"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Background jobs"
+              }
+            ]
           ],
           [
-            "0008",
-            "External services and adapter modes"
+            [
+              {
+                "kind": "text",
+                "text": "0008"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "External services and adapter modes"
+              }
+            ]
           ],
           [
-            "0009",
-            "Environments and branches"
+            [
+              {
+                "kind": "text",
+                "text": "0009"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Environments and branches"
+              }
+            ]
           ],
           [
-            "0010",
-            "Testing and verification"
+            [
+              {
+                "kind": "text",
+                "text": "0010"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Testing and verification"
+              }
+            ]
           ],
           [
-            "0011+",
-            "Later, narrower calls (connectors, copy, Gmail sync, Notion)"
+            [
+              {
+                "kind": "text",
+                "text": "0011+"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Later, narrower calls (connectors, copy, Gmail sync, Notion)"
+              }
+            ]
           ]
         ]
       }
@@ -2145,55 +3408,205 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Service",
-          "Used for",
-          "Required?"
+          [
+            {
+              "kind": "text",
+              "text": "Service"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Used for"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Required?"
+            }
+          ]
         ],
         "rows": [
           [
-            "Vercel",
-            "Hosting, cron jobs, AI Gateway",
-            "Yes"
+            [
+              {
+                "kind": "text",
+                "text": "Vercel"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Hosting, cron jobs, AI Gateway"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Yes"
+              }
+            ]
           ],
           [
-            "Neon Postgres (Marketplace)",
-            "All data",
-            "Yes"
+            [
+              {
+                "kind": "text",
+                "text": "Neon Postgres (Marketplace)"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "All data"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Yes"
+              }
+            ]
           ],
           [
-            "Resend",
-            "Magic-link sign-in, outbound email, inbound email",
-            "Yes"
+            [
+              {
+                "kind": "text",
+                "text": "Resend"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Magic-link sign-in, outbound email, inbound email"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Yes"
+              }
+            ]
           ],
           [
-            "Google Cloud OAuth client",
-            "\"Continue with Google\" and the Gmail connector",
-            "Yes on deployments"
+            [
+              {
+                "kind": "text",
+                "text": "Google Cloud OAuth client"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "\"Continue with Google\" and the Gmail connector"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Yes on deployments"
+              }
+            ]
           ],
           [
-            "Vercel AI Gateway key",
-            "Ami’s model calls",
-            "Yes, or Ami can’t sort or draft"
+            [
+              {
+                "kind": "text",
+                "text": "Vercel AI Gateway key"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami’s model calls"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Yes, or Ami can’t sort or draft"
+              }
+            ]
           ],
           [
-            "Slack app",
-            "Slack connector",
-            "Only to connect Slack"
+            [
+              {
+                "kind": "text",
+                "text": "Slack app"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Slack connector"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Only to connect Slack"
+              }
+            ]
           ],
           [
-            "GitHub App",
-            "GitHub connector, flocks, feedback delivery",
-            "Only to connect GitHub"
+            [
+              {
+                "kind": "text",
+                "text": "GitHub App"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "GitHub connector, flocks, feedback delivery"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Only to connect GitHub"
+              }
+            ]
           ],
           [
-            "Notion integration",
-            "Notion connector (read-only)",
-            "Only to connect Notion"
+            [
+              {
+                "kind": "text",
+                "text": "Notion integration"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Notion connector (read-only)"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Only to connect Notion"
+              }
+            ]
           ],
           [
-            "Stripe (test mode)",
-            "Pigeon’s own subscription billing",
-            "Only for the billing screens"
+            [
+              {
+                "kind": "text",
+                "text": "Stripe (test mode)"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pigeon’s own subscription billing"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Only for the billing screens"
+              }
+            ]
           ]
         ]
       },
@@ -2223,15 +3636,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " already"
+              "text": " already sets the build command ("
+            },
+            {
+              "kind": "code",
+              "text": "pnpm db:migrate && pnpm build"
             },
             {
               "kind": "text",
-              "text": " sets the build command (`pnpm db:migrate && pnpm build`), the function"
-            },
-            {
-              "kind": "text",
-              "text": " timeouts, and the cron schedules."
+              "text": "), the function timeouts, and the cron schedules."
             }
           ],
           [
@@ -2242,15 +3655,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Install Neon from the Vercel Marketplace, which injects"
+              "text": " Install Neon from the Vercel Marketplace, which injects "
+            },
+            {
+              "kind": "code",
+              "text": "DATABASE_URL"
             },
             {
               "kind": "text",
-              "text": " `DATABASE_URL` per environment. Migrations run on every deploy, before the"
-            },
-            {
-              "kind": "text",
-              "text": " build, so the first deploy creates the schema."
+              "text": " per environment. Migrations run on every deploy, before the build, so the first deploy creates the schema."
             }
           ],
           [
@@ -2261,11 +3674,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " below for Production (and Preview, if you"
-            },
-            {
-              "kind": "text",
-              "text": " use preview deploys)."
+              "text": " below for Production (and Preview, if you use preview deploys)."
             }
           ],
           [
@@ -2287,11 +3696,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " at your domain with a magic link or Google. A first sign-in walks"
-            },
-            {
-              "kind": "text",
-              "text": " the setup that creates a workspace."
+              "text": " at your domain with a magic link or Google. A first sign-in walks the setup that creates a workspace."
             }
           ]
         ]
@@ -2356,73 +3761,383 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Variable",
-          "Purpose"
+          [
+            {
+              "kind": "text",
+              "text": "Variable"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Purpose"
+            }
+          ]
         ],
         "rows": [
           [
-            "DATABASE_URL",
-            "Postgres connection string (pooled). Can’t be localhost in production."
+            [
+              {
+                "kind": "code",
+                "text": "DATABASE_URL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Postgres connection string (pooled). Can’t be localhost in production."
+              }
+            ]
           ],
           [
-            "APP_URL",
-            "Public base URL. Derived from Vercel’s URLs when unset."
+            [
+              {
+                "kind": "code",
+                "text": "APP_URL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Public base URL. Derived from Vercel’s URLs when unset."
+              }
+            ]
           ],
           [
-            "BETTER_AUTH_SECRET boot",
-            "Session signing secret: openssl rand -base64 32."
+            [
+              {
+                "kind": "code",
+                "text": "BETTER_AUTH_SECRET"
+              },
+              {
+                "kind": "text",
+                "text": " "
+              },
+              {
+                "kind": "text",
+                "text": "boot",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Session signing secret: "
+              },
+              {
+                "kind": "code",
+                "text": "openssl rand -base64 32"
+              },
+              {
+                "kind": "text",
+                "text": "."
+              }
+            ]
           ],
           [
-            "RESEND_API_KEY boot",
-            "Outbound email and magic links."
+            [
+              {
+                "kind": "code",
+                "text": "RESEND_API_KEY"
+              },
+              {
+                "kind": "text",
+                "text": " "
+              },
+              {
+                "kind": "text",
+                "text": "boot",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Outbound email and magic links."
+              }
+            ]
           ],
           [
-            "GOOGLE_OAUTH_CLIENT_ID / _SECRET boot",
-            "Google sign-in. Redirect URI: <APP_URL>/api/auth/callback/google."
+            [
+              {
+                "kind": "code",
+                "text": "GOOGLE_OAUTH_CLIENT_ID"
+              },
+              {
+                "kind": "text",
+                "text": " / "
+              },
+              {
+                "kind": "code",
+                "text": "_SECRET"
+              },
+              {
+                "kind": "text",
+                "text": " "
+              },
+              {
+                "kind": "text",
+                "text": "boot",
+                "bold": true
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Google sign-in. Redirect URI: "
+              },
+              {
+                "kind": "code",
+                "text": "<APP_URL>/api/auth/callback/google"
+              },
+              {
+                "kind": "text",
+                "text": "."
+              }
+            ]
           ],
           [
-            "CRON_SECRET",
-            "Bearer token for /api/cron/*. Unset, every job refuses to run (503)."
+            [
+              {
+                "kind": "code",
+                "text": "CRON_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Bearer token for "
+              },
+              {
+                "kind": "code",
+                "text": "/api/cron/*"
+              },
+              {
+                "kind": "text",
+                "text": ". Unset, every job refuses to run (503)."
+              }
+            ]
           ],
           [
-            "AI_GATEWAY_API_KEY, AI_GATEWAY_MODEL",
-            "Ami’s model, through the Vercel AI Gateway."
+            [
+              {
+                "kind": "code",
+                "text": "AI_GATEWAY_API_KEY"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "AI_GATEWAY_MODEL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Ami’s model, through the Vercel AI Gateway."
+              }
+            ]
           ],
           [
-            "EMAIL_INTAKE_WEBHOOK_SECRET",
-            "Verifies inbound email (Standard Webhooks whsec_…). Unset, intake refuses everything."
+            [
+              {
+                "kind": "code",
+                "text": "EMAIL_INTAKE_WEBHOOK_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Verifies inbound email (Standard Webhooks "
+              },
+              {
+                "kind": "code",
+                "text": "whsec_…"
+              },
+              {
+                "kind": "text",
+                "text": "). Unset, intake refuses everything."
+              }
+            ]
           ],
           [
-            "SLACK_CLIENT_ID, SLACK_CLIENT_SECRET",
-            "Slack connector OAuth."
+            [
+              {
+                "kind": "code",
+                "text": "SLACK_CLIENT_ID"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "SLACK_CLIENT_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Slack connector OAuth."
+              }
+            ]
           ],
           [
-            "SLACK_SIGNING_SECRET",
-            "Verifies Slack events. Production refuses Slack events without it."
+            [
+              {
+                "kind": "code",
+                "text": "SLACK_SIGNING_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Verifies Slack events. Production refuses Slack events without it."
+              }
+            ]
           ],
           [
-            "GITHUB_APP_ID, GITHUB_PRIVATE_KEY, GITHUB_APP_SLUG",
-            "The GitHub App Pigeon acts as."
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_ID"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "GITHUB_PRIVATE_KEY"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_SLUG"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The GitHub App Pigeon acts as."
+              }
+            ]
           ],
           [
-            "GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET",
-            "Proves the installing user during GitHub connect. Unset, GitHub connect refuses."
+            [
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_CLIENT_ID"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "GITHUB_APP_CLIENT_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Proves the installing user during GitHub connect. Unset, GitHub connect refuses."
+              }
+            ]
           ],
           [
-            "NOTION_OAUTH_CLIENT_ID, NOTION_OAUTH_CLIENT_SECRET",
-            "Notion connector OAuth."
+            [
+              {
+                "kind": "code",
+                "text": "NOTION_OAUTH_CLIENT_ID"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "NOTION_OAUTH_CLIENT_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Notion connector OAuth."
+              }
+            ]
           ],
           [
-            "STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET",
-            "Pigeon’s own billing. Test-mode keys only; sk_live_ is refused."
+            [
+              {
+                "kind": "code",
+                "text": "STRIPE_SECRET_KEY"
+              },
+              {
+                "kind": "text",
+                "text": ", "
+              },
+              {
+                "kind": "code",
+                "text": "STRIPE_WEBHOOK_SECRET"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Pigeon’s own billing. "
+              },
+              {
+                "kind": "text",
+                "text": "Test-mode keys only",
+                "bold": true
+              },
+              {
+                "kind": "text",
+                "text": "; "
+              },
+              {
+                "kind": "code",
+                "text": "sk_live_"
+              },
+              {
+                "kind": "text",
+                "text": " is refused."
+              }
+            ]
           ],
           [
-            "SLACK_SIGNUP_WEBHOOK_URL",
-            "Optional: posts to your team’s Slack when someone signs up."
+            [
+              {
+                "kind": "code",
+                "text": "SLACK_SIGNUP_WEBHOOK_URL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional: posts to your team’s Slack when someone signs up."
+              }
+            ]
           ],
           [
-            "SLACK_FEEDBACK_WEBHOOK_URL",
-            "Optional: posts feedback notes to your team’s Slack."
+            [
+              {
+                "kind": "code",
+                "text": "SLACK_FEEDBACK_WEBHOOK_URL"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Optional: posts feedback notes to your team’s Slack."
+              }
+            ]
           ]
         ]
       },
@@ -2473,25 +4188,97 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "Provider",
-          "Endpoint",
-          "Set up by"
+          [
+            {
+              "kind": "text",
+              "text": "Provider"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Endpoint"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Set up by"
+            }
+          ]
         ],
         "rows": [
           [
-            "Inbound email",
-            "/api/integrations/email/events",
-            "Your email provider’s inbound route, signed with EMAIL_INTAKE_WEBHOOK_SECRET"
+            [
+              {
+                "kind": "text",
+                "text": "Inbound email"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "/api/integrations/email/events"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Your email provider’s inbound route, signed with "
+              },
+              {
+                "kind": "code",
+                "text": "EMAIL_INTAKE_WEBHOOK_SECRET"
+              }
+            ]
           ],
           [
-            "Slack",
-            "/api/integrations/slack/events",
-            "The Slack app’s Event Subscriptions"
+            [
+              {
+                "kind": "text",
+                "text": "Slack"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "/api/integrations/slack/events"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The Slack app’s Event Subscriptions"
+              }
+            ]
           ],
           [
-            "Stripe",
-            "/api/webhooks/stripe",
-            "The Stripe dashboard for now. scripts/stripe/setup-webhook.ts --dry-run prints the plan, but registration isn’t wired up yet"
+            [
+              {
+                "kind": "text",
+                "text": "Stripe"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "/api/webhooks/stripe"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The Stripe dashboard for now. "
+              },
+              {
+                "kind": "code",
+                "text": "scripts/stripe/setup-webhook.ts --dry-run"
+              },
+              {
+                "kind": "text",
+                "text": " prints the plan, but registration isn’t wired up yet"
+              }
+            ]
           ]
         ]
       },
@@ -2574,11 +4361,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (they’re ignored on Vercel"
+              "text": " (they’re ignored on Vercel deployments, but not on a host where "
+            },
+            {
+              "kind": "code",
+              "text": "VERCEL_ENV"
             },
             {
               "kind": "text",
-              "text": " deployments, but not on a host where `VERCEL_ENV` is unset)"
+              "text": " is unset)"
             }
           ]
         ]
@@ -2634,7 +4425,17 @@ export const DOCS_PAGES: DocsPage[] = [
           },
           {
             "kind": "text",
-            "text": "the provider’s API is called only from `src/integrations/<provider>/`, and every adapter has an emulated double so tests and local dev never touch the real service.",
+            "text": "the provider’s API is called only from ",
+            "bold": true
+          },
+          {
+            "kind": "code",
+            "text": "src/integrations/<provider>/",
+            "bold": true
+          },
+          {
+            "kind": "text",
+            "text": ", and every adapter has an emulated double so tests and local dev never touch the real service.",
             "bold": true
           }
         ]
@@ -2666,15 +4467,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Narrow is better. Notion is read-only,"
-            },
-            {
-              "kind": "text",
-              "text": " and its type has no write method at all. Stripe refunds require a named"
-            },
-            {
-              "kind": "text",
-              "text": " person to approve and are capped."
+              "text": " Narrow is better. Notion is read-only, and its type has no write method at all. Stripe refunds require a named person to approve and are capped."
             }
           ],
           [
@@ -2707,11 +4500,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " on the card, connected and disconnected,"
-            },
-            {
-              "kind": "text",
-              "text": " and on failure. Copy is part of the product: match the existing cards’ tone."
+              "text": " on the card, connected and disconnected, and on failure. Copy is part of the product: match the existing cards’ tone."
             }
           ]
         ]
@@ -2759,41 +4548,179 @@ export const DOCS_PAGES: DocsPage[] = [
       {
         "kind": "table",
         "head": [
-          "File",
-          "What goes in it"
+          [
+            {
+              "kind": "text",
+              "text": "File"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "What goes in it"
+            }
+          ]
         ],
         "rows": [
           [
-            "src/integrations/acme/types.ts",
-            "The connector interface, in Pigeon’s words. No SDK types leak out."
+            [
+              {
+                "kind": "code",
+                "text": "src/integrations/acme/types.ts"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The connector interface, in Pigeon’s words. No SDK types leak out."
+              }
+            ]
           ],
           [
-            "src/emulated/acme-double.ts (+ .test.ts)",
-            "A scripted double implementing that interface, with fault switches"
+            [
+              {
+                "kind": "code",
+                "text": "src/emulated/acme-double.ts"
+              },
+              {
+                "kind": "text",
+                "text": " (+ "
+              },
+              {
+                "kind": "code",
+                "text": ".test.ts"
+              },
+              {
+                "kind": "text",
+                "text": ")"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "A scripted double implementing that interface, with fault switches"
+              }
+            ]
           ],
           [
-            "src/integrations/acme/real.ts (+ .test.ts)",
-            "The real implementation over the provider’s API"
+            [
+              {
+                "kind": "code",
+                "text": "src/integrations/acme/real.ts"
+              },
+              {
+                "kind": "text",
+                "text": " (+ "
+              },
+              {
+                "kind": "code",
+                "text": ".test.ts"
+              },
+              {
+                "kind": "text",
+                "text": ")"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The real implementation over the provider’s API"
+              }
+            ]
           ],
           [
-            "src/integrations/acme/index.ts",
-            "createAcmeConnector(mode, …): picks the double or the real adapter"
+            [
+              {
+                "kind": "code",
+                "text": "src/integrations/acme/index.ts"
+              }
+            ],
+            [
+              {
+                "kind": "code",
+                "text": "createAcmeConnector(mode, …)"
+              },
+              {
+                "kind": "text",
+                "text": ": picks the double or the real adapter"
+              }
+            ]
           ],
           [
-            "src/core/shared/enums.ts",
-            "Add ’acme’ to CONNECTOR_KINDS"
+            [
+              {
+                "kind": "code",
+                "text": "src/core/shared/enums.ts"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Add "
+              },
+              {
+                "kind": "code",
+                "text": "'acme'"
+              },
+              {
+                "kind": "text",
+                "text": " to "
+              },
+              {
+                "kind": "code",
+                "text": "CONNECTOR_KINDS"
+              }
+            ]
           ],
           [
-            "src/core/connectors/",
-            "Connect and disconnect flows, card copy and view model"
+            [
+              {
+                "kind": "code",
+                "text": "src/core/connectors/"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Connect and disconnect flows, card copy and view model"
+              }
+            ]
           ],
           [
-            "src/app/api/connectors/acme/callback/route.ts",
-            "The OAuth callback, if there is one. A thin edge."
+            [
+              {
+                "kind": "code",
+                "text": "src/app/api/connectors/acme/callback/route.ts"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The OAuth callback, if there is one. A thin edge."
+              }
+            ]
           ],
           [
-            "src/env.ts and .env.example",
-            "The provider’s credentials, all optional"
+            [
+              {
+                "kind": "code",
+                "text": "src/env.ts"
+              },
+              {
+                "kind": "text",
+                "text": " and "
+              },
+              {
+                "kind": "code",
+                "text": ".env.example"
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "The provider’s credentials, all optional"
+              }
+            ]
           ]
         ]
       },
@@ -2892,11 +4819,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " from"
+              "text": " from "
+            },
+            {
+              "kind": "code",
+              "text": "src/integrations/deadline.ts"
             },
             {
               "kind": "text",
-              "text": " `src/integrations/deadline.ts`. No external await goes without a deadline."
+              "text": ". No external await goes without a deadline."
             }
           ],
           [
@@ -2910,11 +4841,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " option so the tests can run offline against canned"
-            },
-            {
-              "kind": "text",
-              "text": " responses."
+              "text": " option so the tests can run offline against canned responses."
             }
           ],
           [
@@ -2944,11 +4871,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ","
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "down"
             },
             {
               "kind": "text",
-              "text": " `down`) so the Connectors page can say the right thing."
+              "text": ") so the Connectors page can say the right thing."
             }
           ]
         ]
@@ -3058,19 +4989,16 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " as"
+              "text": " as text typed over that tuple, so no migration is needed for the kind itself. If you need new columns, follow the migration rules in "
+            },
+            {
+              "kind": "link",
+              "href": "https://github.com/obvious-labs/pigeon/blob/main/CONTRIBUTING.md#database-changes",
+              "text": "CONTRIBUTING.md"
             },
             {
               "kind": "text",
-              "text": " text typed over that tuple, so no migration is needed for the kind itself."
-            },
-            {
-              "kind": "text",
-              "text": " If you need new columns, follow the migration rules in"
-            },
-            {
-              "kind": "text",
-              "text": " [CONTRIBUTING.md](../../CONTRIBUTING.md#database-changes)."
+              "text": "."
             }
           ],
           [
@@ -3084,11 +5012,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and the card copy in"
+              "text": " and the card copy in "
+            },
+            {
+              "kind": "code",
+              "text": "copy.ts"
             },
             {
               "kind": "text",
-              "text": " `copy.ts`."
+              "text": "."
             }
           ],
           [
@@ -3107,19 +5039,39 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " and"
+              "text": " and "
+            },
+            {
+              "kind": "code",
+              "text": "verifySignedState"
             },
             {
               "kind": "text",
-              "text": " `verifySignedState` (`src/integrations/signed-state.ts`). The callback route"
+              "text": " ("
+            },
+            {
+              "kind": "code",
+              "text": "src/integrations/signed-state.ts"
             },
             {
               "kind": "text",
-              "text": " resolves the workspace with `requireWorkspaceContext()`, calls one core"
+              "text": "). The callback route resolves the workspace with "
+            },
+            {
+              "kind": "code",
+              "text": "requireWorkspaceContext()"
             },
             {
               "kind": "text",
-              "text": " function, and redirects back to `/connectors`."
+              "text": ", calls one core function, and redirects back to "
+            },
+            {
+              "kind": "code",
+              "text": "/connectors"
+            },
+            {
+              "kind": "text",
+              "text": "."
             }
           ],
           [
@@ -3130,15 +5082,23 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " from the provider: verify the signature first"
+              "text": " from the provider: verify the signature first ("
+            },
+            {
+              "kind": "code",
+              "text": "verifyTimestampedHmac"
             },
             {
               "kind": "text",
-              "text": " (`verifyTimestampedHmac` in `src/integrations/signatures.ts`), then apply the"
+              "text": " in "
+            },
+            {
+              "kind": "code",
+              "text": "src/integrations/signatures.ts"
             },
             {
               "kind": "text",
-              "text": " change in one transaction with the event record."
+              "text": "), then apply the change in one transaction with the event record."
             }
           ]
         ]
@@ -3209,11 +5169,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " for connect, disconnect, and reconnect, using"
+              "text": " for connect, disconnect, and reconnect, using "
+            },
+            {
+              "kind": "code",
+              "text": "testDb()"
             },
             {
               "kind": "text",
-              "text": " `testDb()` and the factories"
+              "text": " and the factories"
             }
           ],
           [
@@ -3355,27 +5319,31 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " painted the"
+              "text": " painted the aria-current menu row "
+            },
+            {
+              "kind": "code",
+              "text": "--raised"
             },
             {
               "kind": "text",
-              "text": " aria-current menu row `--raised` dark and left the text inheriting `--ink` — 1.34:1, axe serious on the"
+              "text": " dark and left the text inheriting "
+            },
+            {
+              "kind": "code",
+              "text": "--ink"
             },
             {
               "kind": "text",
-              "text": " phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside `.pg-phone-sheet`"
+              "text": " — 1.34:1, axe serious on the phone Pages sheet at 390px. The prototype’s ground-on-raised pairing existed only inside "
+            },
+            {
+              "kind": "code",
+              "text": ".pg-phone-sheet"
             },
             {
               "kind": "text",
-              "text": " (the design-system Sheet’s class), a class the app’s Pages sheet never renders, so the fix belongs on the"
-            },
-            {
-              "kind": "text",
-              "text": " source rule, and a contrast test now pins the token pair. When a rule sets a background, pair the"
-            },
-            {
-              "kind": "text",
-              "text": " foreground in that rule — not in a narrower scope that only some renderers inherit."
+              "text": " (the design-system Sheet’s class), a class the app’s Pages sheet never renders, so the fix belongs on the source rule, and a contrast test now pins the token pair. When a rule sets a background, pair the foreground in that rule — not in a narrower scope that only some renderers inherit."
             }
           ],
           [
@@ -3386,19 +5354,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A collapse that only"
+              "text": " A collapse that only applies at "
+            },
+            {
+              "kind": "code",
+              "text": "min-width: 800px"
             },
             {
               "kind": "text",
-              "text": " applies at `min-width: 800px` must be ported with its media query, not"
-            },
-            {
-              "kind": "text",
-              "text": " unconditionally — flattening it once defeated the shared 44px touch target at"
-            },
-            {
-              "kind": "text",
-              "text": " every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
+              "text": " must be ported with its media query, not unconditionally — flattening it once defeated the shared 44px touch target at every width (axe serious, WCAG 2.5.8). Floor any collapsed link at 24px on desktop."
             }
           ],
           [
@@ -3417,38 +5381,44 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": ","
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "gap"
             },
             {
               "kind": "text",
-              "text": " `gap` and CSS shorthands like `font`, so layouts built on them collapse in the"
+              "text": " and CSS shorthands like "
+            },
+            {
+              "kind": "code",
+              "text": "font"
             },
             {
               "kind": "text",
-              "text": " inbox even when previews and Storybook render fine."
+              "text": ", so layouts built on them collapse in the inbox even when previews and Storybook render fine."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "Never run `pnpm db:reset` against the production database.",
+              "text": "Never run ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "pnpm db:reset",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " It truncates every"
+              "text": " against the production database.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " table, and the shared Neon carries other live workspaces. Demo reseeds are"
-            },
-            {
-              "kind": "text",
-              "text": " workspace-scoped, and re-run right before a demo walk: live intake re-drifts the"
-            },
-            {
-              "kind": "text",
-              "text": " demo within minutes."
+              "text": " It truncates every table, and the shared Neon carries other live workspaces. Demo reseeds are workspace-scoped, and re-run right before a demo walk: live intake re-drifts the demo within minutes."
             }
           ],
           [
@@ -3459,19 +5429,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " (inbox counts, pigeonhole"
-            },
-            {
-              "kind": "text",
-              "text": " counts, daily numbers, invoice dates). Change nothing in the seed without"
-            },
-            {
-              "kind": "text",
-              "text": " checking every count it feeds. The activity log is append-only with who and"
-            },
-            {
-              "kind": "text",
-              "text": " what; treat any UPDATE or DELETE on it as a defect."
+              "text": " (inbox counts, pigeonhole counts, daily numbers, invoice dates). Change nothing in the seed without checking every count it feeds. The activity log is append-only with who and what; treat any UPDATE or DELETE on it as a defect."
             }
           ],
           [
@@ -3482,21 +5440,23 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " no em dashes and no banned words (\"ticket\", \"tag\", \"label\","
-            },
-            {
-              "kind": "text",
-              "text": " \"chatbot\", \"AI assistant\", \"undefined\") in visible text. The prototypes embed"
-            },
-            {
-              "kind": "text",
-              "text": " the ban list themselves; grep hits on those arrays are not violations."
+              "text": " no em dashes and no banned words (\"ticket\", \"tag\", \"label\", \"chatbot\", \"AI assistant\", \"undefined\") in visible text. The prototypes embed the ban list themselves; grep hits on those arrays are not violations."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "ESLint `no-restricted-imports` groups are gitignore matchers:",
+              "text": "ESLint ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "no-restricted-imports",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " groups are gitignore matchers:",
               "bold": true
             },
             {
@@ -3509,111 +5469,125 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " crosses `/`, so `@/core/*` bans nested paths; negation inside one group object"
-            },
-            {
-              "kind": "text",
-              "text": " (`[’@/core/*’, ’!@/core/shared/**’]`) carves out exceptions; extglobs"
-            },
-            {
-              "kind": "text",
-              "text": " (`@/core/!(shared)*`) silently match nothing."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "**A person-directed action must not borrow the intake pipeline’s verdict"
-            },
-            {
-              "kind": "text",
-              "text": " steps.** \"Ask Ami for a starting point\" ran the full answer pipeline and"
-            },
-            {
-              "kind": "text",
-              "text": " re-sorted the conversation it was asked about (95% → 78%); gate sort,"
-            },
-            {
-              "kind": "text",
-              "text": " re-route and counter side effects behind the mode, and persist the"
-            },
-            {
-              "kind": "text",
-              "text": " distinction a row renderer needs at the write site (the holding line rides"
-            },
-            {
-              "kind": "text",
-              "text": " `message.is_holding_reply`, so the queue can say \"Ami stepped back\" instead"
-            },
-            {
-              "kind": "text",
-              "text": " of \"Sent by Ami\")."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "**Verification mechanisms (test sign-in, clock override, fault switches) are"
-            },
-            {
-              "kind": "text",
-              "text": " off-production only**, with stated boundaries the deploy-parity check proves"
-            },
-            {
-              "kind": "text",
-              "text": " (decision 0010)."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "**Never put an unbounded lock-taking statement ahead of a streamed boundary’s"
-            },
-            {
-              "kind": "text",
-              "text": " first byte.** An unbounded `failStaleSendingDrafts` UPDATE before the detail"
-            },
-            {
-              "kind": "text",
-              "text": " page’s first chunk is how the pane reached a forever-Loading state; flush"
-            },
-            {
-              "kind": "text",
-              "text": " under a short budget that logs and proceeds, and keep unbounded catch-up on"
-            },
-            {
-              "kind": "text",
-              "text": " the scheduled sweep."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "**A catch’s "
+              "text": " crosses "
             },
             {
               "kind": "code",
-              "text": "error instanceof Error ? error.message : <sentence>"
+              "text": "/"
             },
             {
               "kind": "text",
-              "text": " ternary is"
+              "text": ", so "
+            },
+            {
+              "kind": "code",
+              "text": "@/core/*"
             },
             {
               "kind": "text",
-              "text": " a leak, not a guard** — it only covers the non-Error branch, so provider"
+              "text": " bans nested paths; negation inside one group object ("
+            },
+            {
+              "kind": "code",
+              "text": "['@/core/*', '!@/core/shared/**']"
             },
             {
               "kind": "text",
-              "text": " status lines sail through to query params. The failure sentence is a named"
+              "text": ") carves out exceptions; extglobs ("
+            },
+            {
+              "kind": "code",
+              "text": "@/core/!(shared)*"
             },
             {
               "kind": "text",
-              "text": " constant in `src/core/shared/text.ts`, the catch always takes it, and the"
+              "text": ") silently match nothing."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A person-directed action must not borrow the intake pipeline’s verdict steps.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " raw error goes to `console.error` first."
+              "text": " \"Ask Ami for a starting point\" ran the full answer pipeline and re-sorted the conversation it was asked about (95% → 78%); gate sort, re-route and counter side effects behind the mode, and persist the distinction a row renderer needs at the write site (the holding line rides "
+            },
+            {
+              "kind": "code",
+              "text": "message.is_holding_reply"
+            },
+            {
+              "kind": "text",
+              "text": ", so the queue can say \"Ami stepped back\" instead of \"Sent by Ami\")."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Verification mechanisms (test sign-in, clock override, fault switches) are off-production only",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": ", with stated boundaries the deploy-parity check proves (decision 0010)."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Never put an unbounded lock-taking statement ahead of a streamed boundary’s first byte.",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " An unbounded "
+            },
+            {
+              "kind": "code",
+              "text": "failStaleSendingDrafts"
+            },
+            {
+              "kind": "text",
+              "text": " UPDATE before the detail page’s first chunk is how the pane reached a forever-Loading state; flush under a short budget that logs and proceeds, and keep unbounded catch-up on the scheduled sweep."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "A catch’s ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "error instanceof Error ? error.message : <sentence>",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " ternary is a leak, not a guard",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " — it only covers the non-Error branch, so provider status lines sail through to query params. The failure sentence is a named constant in "
+            },
+            {
+              "kind": "code",
+              "text": "src/core/shared/text.ts"
+            },
+            {
+              "kind": "text",
+              "text": ", the catch always takes it, and the raw error goes to "
+            },
+            {
+              "kind": "code",
+              "text": "console.error"
+            },
+            {
+              "kind": "text",
+              "text": " first."
             }
           ],
           [
@@ -3624,15 +5598,7 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A clustering pass that upserted and returned on its first threshold hit"
-            },
-            {
-              "kind": "text",
-              "text": " always matched the already-live hunch, so no second distinct problem could"
-            },
-            {
-              "kind": "text",
-              "text": " ever raise one."
+              "text": " A clustering pass that upserted and returned on its first threshold hit always matched the already-live hunch, so no second distinct problem could ever raise one."
             }
           ],
           [
@@ -3643,146 +5609,224 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " Two branches generating"
+              "text": " Two branches generating migrations from the same base both claim the next "
+            },
+            {
+              "kind": "code",
+              "text": "NNNN_*.sql"
             },
             {
               "kind": "text",
-              "text": " migrations from the same base both claim the next `NNNN_*.sql` slot; the"
+              "text": " slot; the first to merge wins and the loser must renumber the SQL file, its "
+            },
+            {
+              "kind": "code",
+              "text": "meta/<n>_snapshot.json"
             },
             {
               "kind": "text",
-              "text": " first to merge wins and the loser must renumber the SQL file, its"
+              "text": ", and the journal entry, repointing "
+            },
+            {
+              "kind": "code",
+              "text": "prevId"
             },
             {
               "kind": "text",
-              "text": " `meta/<n>_snapshot.json`, and the journal entry, repointing `prevId` at the"
-            },
-            {
-              "kind": "text",
-              "text": " winner’s snapshot."
+              "text": " at the winner’s snapshot."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**On a Node-20 machine the repo’s Vitest default reporter crashes when"
-            },
-            {
-              "kind": "text",
-              "text": " printing failures** (`Map.groupBy is not a function`) — the run is fine,"
-            },
-            {
-              "kind": "text",
-              "text": " only the formatter dies; `--reporter=json --outputFile=…` shows the real"
-            },
-            {
-              "kind": "text",
-              "text": " details. The repo pins Node 24; CI runs 24."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "Some runtimes’ `FormData` constructor rejects entry iterables",
+              "text": "On a Node-20 machine the repo’s Vitest default reporter crashes when printing failures",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " (`new FormData([[’k’,’v’]])` throws) — build test form data with"
+              "text": " ("
+            },
+            {
+              "kind": "code",
+              "text": "Map.groupBy is not a function"
             },
             {
               "kind": "text",
-              "text": " `new FormData()` plus `.set()`."
+              "text": ") — the run is fine, only the formatter dies; "
+            },
+            {
+              "kind": "code",
+              "text": "--reporter=json --outputFile=…"
+            },
+            {
+              "kind": "text",
+              "text": " shows the real details. The repo pins Node 24; CI runs 24."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "*"
+              "text": "Some runtimes’ ",
+              "bold": true
             },
+            {
+              "kind": "code",
+              "text": "FormData",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " constructor rejects entry iterables",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " ("
+            },
+            {
+              "kind": "code",
+              "text": "new FormData([['k','v']])"
+            },
+            {
+              "kind": "text",
+              "text": " throws) — build test form data with "
+            },
+            {
+              "kind": "code",
+              "text": "new FormData()"
+            },
+            {
+              "kind": "text",
+              "text": " plus "
+            },
+            {
+              "kind": "code",
+              "text": ".set()"
+            },
+            {
+              "kind": "text",
+              "text": "."
+            }
+          ],
+          [
             {
               "kind": "text",
               "text": "A JSX comment only works ",
-              "italic": true
+              "bold": true
             },
             {
               "kind": "text",
-              "text": "inside"
+              "text": "inside",
+              "bold": true,
+              "italic": true
             },
             {
               "kind": "text",
               "text": " JSX (todo_HOnD9Evg).",
-              "italic": true
+              "bold": true
             },
             {
               "kind": "text",
-              "text": "* Above the root"
+              "text": " Above the root element the braces parse as an object literal followed by a second expression (\"Expected "
+            },
+            {
+              "kind": "code",
+              "text": ","
             },
             {
               "kind": "text",
-              "text": " element the braces parse as an object literal followed by a second expression"
+              "text": " or "
+            },
+            {
+              "kind": "code",
+              "text": ")"
             },
             {
               "kind": "text",
-              "text": " (\"Expected `,` or `)` but found `Identifier`\"); a comment that explains a whole"
+              "text": " but found "
+            },
+            {
+              "kind": "code",
+              "text": "Identifier"
             },
             {
               "kind": "text",
-              "text": " element belongs above `return (` as plain `//` lines, and `{/* … */}` belongs"
+              "text": "\"); a comment that explains a whole element belongs above "
+            },
+            {
+              "kind": "code",
+              "text": "return ("
             },
             {
               "kind": "text",
-              "text": " between children. The same trap in reverse: a raw `//` line inside JSX needs"
+              "text": " as plain "
+            },
+            {
+              "kind": "code",
+              "text": "//"
             },
             {
               "kind": "text",
-              "text": " conversion to `{/* … */}` when moved across the root."
+              "text": " lines, and "
+            },
+            {
+              "kind": "code",
+              "text": "{/* … */}"
+            },
+            {
+              "kind": "text",
+              "text": " belongs between children. The same trap in reverse: a raw "
+            },
+            {
+              "kind": "code",
+              "text": "//"
+            },
+            {
+              "kind": "text",
+              "text": " line inside JSX needs conversion to "
+            },
+            {
+              "kind": "code",
+              "text": "{/* … */}"
+            },
+            {
+              "kind": "text",
+              "text": " when moved across the root."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**A connector built \"per workspace\" must still check that the workspace"
+              "text": "A connector built \"per workspace\" must still check that the workspace connected anything.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " connected anything.** In emulated mode the scripted double answers every call,"
+              "text": " In emulated mode the scripted double answers every call, so a builder that hands it out unconditionally makes \"no Gmail connected\" untestable and the honest fallback unreachable. "
+            },
+            {
+              "kind": "code",
+              "text": "gmailConnectorForWorkspace"
             },
             {
               "kind": "text",
-              "text": " so a builder that hands it out unconditionally makes \"no Gmail connected\""
+              "text": " reads the connector row first and returns "
+            },
+            {
+              "kind": "code",
+              "text": "undefined"
             },
             {
               "kind": "text",
-              "text": " untestable and the honest fallback unreachable. `gmailConnectorForWorkspace`"
+              "text": " when the workspace holds no connected Gmail — in every mode — so callers fall to their next channel instead of riding a connection that does not exist. Related: a sender address invented from the workspace name ("
+            },
+            {
+              "kind": "code",
+              "text": "support@<slug>.example"
             },
             {
               "kind": "text",
-              "text": " reads the connector row first and returns `undefined` when the workspace holds"
-            },
-            {
-              "kind": "text",
-              "text": " no connected Gmail — in every mode — so callers fall to their next channel"
-            },
-            {
-              "kind": "text",
-              "text": " instead of riding a connection that does not exist. Related: a sender address"
-            },
-            {
-              "kind": "text",
-              "text": " invented from the workspace name (`support@<slug>.example`) is not a fallback,"
-            },
-            {
-              "kind": "text",
-              "text": " it is a refusal wearing a costume — Resend rejects the domain outright. When a"
-            },
-            {
-              "kind": "text",
-              "text": " fallback chain ends, end it: return \"nothing sent,\" write no marker, and let"
-            },
-            {
-              "kind": "text",
-              "text": " the next call try again."
+              "text": ") is not a fallback, it is a refusal wearing a costume — Resend rejects the domain outright. When a fallback chain ends, end it: return \"nothing sent,\" write no marker, and let the next call try again."
             }
           ],
           [
@@ -3793,65 +5837,66 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The reply-send alert led with whatever the provider adapter returned — the checker caught"
+              "text": " The reply-send alert led with whatever the provider adapter returned — the checker caught \"Gmail has no thread 0dffa1e2-…\" on screen. "
+            },
+            {
+              "kind": "code",
+              "text": "notSentWords"
             },
             {
               "kind": "text",
-              "text": " \"Gmail has no thread 0dffa1e2-…\" on screen. `notSentWords` now refuses any reason"
+              "text": " now refuses any reason carrying an internal id and falls back to the designed sentence; and a record line that reports a count must know whether that count is zero: "
+            },
+            {
+              "kind": "code",
+              "text": "flockUpdateLine"
             },
             {
               "kind": "text",
-              "text": " carrying an internal id and falls back to the designed sentence; and a record line that"
+              "text": " said \"Sent to all 0\" for a failed update because the same line template serves every tally. Copy that counts things needs its zero case worded separately — the honest failure words ("
+            },
+            {
+              "kind": "code",
+              "text": "UPDATE_NOT_SENT_WORDS"
             },
             {
               "kind": "text",
-              "text": " reports a count must know whether that count is zero: `flockUpdateLine` said \"Sent to"
-            },
-            {
-              "kind": "text",
-              "text": " all 0\" for a failed update because the same line template serves every tally. Copy that"
-            },
-            {
-              "kind": "text",
-              "text": " counts things needs its zero case worded separately — the honest failure words"
-            },
-            {
-              "kind": "text",
-              "text": " (`UPDATE_NOT_SENT_WORDS`) and the count words are not two tones of one message, they are"
-            },
-            {
-              "kind": "text",
-              "text": " two messages."
+              "text": ") and the count words are not two tones of one message, they are two messages."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**A reference selector that assumes a different nesting is dead code, not a"
+              "text": "A reference selector that assumes a different nesting is dead code, not a safety net.",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " safety net.** The sweep’s missing list padding (D-4) traced to the reference’s"
+              "text": " The sweep’s missing list padding (D-4) traced to the reference’s "
+            },
+            {
+              "kind": "code",
+              "text": ".pg-shell-main:has(.pg-inbox) > .pg-queue"
             },
             {
               "kind": "text",
-              "text": " `.pg-shell-main:has(.pg-inbox) > .pg-queue` rule never matching production’s"
+              "text": " rule never matching production’s "
+            },
+            {
+              "kind": "code",
+              "text": ".pg-inbox > .pg-inbox-list > .pg-queue"
             },
             {
               "kind": "text",
-              "text": " `.pg-inbox > .pg-inbox-list > .pg-queue` nesting, with a local `padding: 0`"
+              "text": " nesting, with a local "
+            },
+            {
+              "kind": "code",
+              "text": "padding: 0"
             },
             {
               "kind": "text",
-              "text": " override masking the miss. Port the rule to the real nesting (scope"
-            },
-            {
-              "kind": "text",
-              "text": " desktop/phone explicitly), then pin the nesting-to-rule contract in a static"
-            },
-            {
-              "kind": "text",
-              "text": " CSS test, so the next restructure cannot silently strand a reference rule."
+              "text": " override masking the miss. Port the rule to the real nesting (scope desktop/phone explicitly), then pin the nesting-to-rule contract in a static CSS test, so the next restructure cannot silently strand a reference rule."
             }
           ],
           [
@@ -3862,31 +5907,31 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it"
+              "text": " The Stripe paste flow proved the restricted key against Stripe’s API and then threw it away — the row’s "
+            },
+            {
+              "kind": "code",
+              "text": "accessToken"
             },
             {
               "kind": "text",
-              "text": " away — the row’s `accessToken` stayed null, and the real-mode lookup the very next merge"
+              "text": " stayed null, and the real-mode lookup the very next merge built read exactly that column, so the Stripe leg stayed a silent skip on every workspace that had connected Stripe (decision 0025’s revisit-when). The fix is one field on the connect flow’s existing upsert ("
+            },
+            {
+              "kind": "code",
+              "text": "connect.ts"
             },
             {
               "kind": "text",
-              "text": " built read exactly that column, so the Stripe leg stayed a silent skip on every workspace"
+              "text": "); the test walks paste → row → "
+            },
+            {
+              "kind": "code",
+              "text": "createConnectorLookup"
             },
             {
               "kind": "text",
-              "text": " that had connected Stripe (decision 0025’s revisit-when). The fix is one field on the"
-            },
-            {
-              "kind": "text",
-              "text": " connect flow’s existing upsert (`connect.ts`); the test walks paste → row →"
-            },
-            {
-              "kind": "text",
-              "text": " `createConnectorLookup` → facts with the key captured against every console sink and"
-            },
-            {
-              "kind": "text",
-              "text": " every response body, because a secret’s leak surface is the whole path, not its writer."
+              "text": " → facts with the key captured against every console sink and every response body, because a secret’s leak surface is the whole path, not its writer."
             }
           ],
           [
@@ -3897,39 +5942,23 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The phone Menu sheet renders with `contentRole=\"none\"` — its own menu runs and person card cannot sit"
+              "text": " The phone Menu sheet renders with "
+            },
+            {
+              "kind": "code",
+              "text": "contentRole=\"none\""
             },
             {
               "kind": "text",
-              "text": " inside one `role=\"menu\"` — which also stands down MenuPopover’s focus-on-open effect. The sheet opened"
+              "text": " — its own menu runs and person card cannot sit inside one "
+            },
+            {
+              "kind": "code",
+              "text": "role=\"menu\""
             },
             {
               "kind": "text",
-              "text": " with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every"
-            },
-            {
-              "kind": "text",
-              "text": " other menu is a plain run. The fix belongs at the call site, and one frame late: the body’s mount effect"
-            },
-            {
-              "kind": "text",
-              "text": " runs before the popover’s opener record (child effects fire first), so a synchronous focus would make"
-            },
-            {
-              "kind": "text",
-              "text": " the popover record the sheet’s first item as \"where focus was\" and return focus, on Escape, to a node it"
-            },
-            {
-              "kind": "text",
-              "text": " then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the"
-            },
-            {
-              "kind": "text",
-              "text": " item still focused. When a library component’s convenience prop disables behavior the call site relies"
-            },
-            {
-              "kind": "text",
-              "text": " on, the call site owns that behavior — and re-checks it against the record, not the assumption."
+              "text": " — which also stands down MenuPopover’s focus-on-open effect. The sheet opened with focus still on the Menu button behind the scrim, and nothing failed anywhere else, because every other menu is a plain run. The fix belongs at the call site, and one frame late: the body’s mount effect runs before the popover’s opener record (child effects fire first), so a synchronous focus would make the popover record the sheet’s first item as \"where focus was\" and return focus, on Escape, to a node it then unmounts. Deferring the focus move by one frame leaves the record holding the Menu button and the item still focused. When a library component’s convenience prop disables behavior the call site relies on, the call site owns that behavior — and re-checks it against the record, not the assumption."
             }
           ]
         ]
@@ -3941,88 +5970,118 @@ export const DOCS_PAGES: DocsPage[] = [
           [
             {
               "kind": "text",
-              "text": "A base64url segment cannot carry a literal `|` (AL-10 · todo_Ub1s2Vnm).",
+              "text": "A base64url segment cannot carry a literal ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "|",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " Appending a replay"
+              "text": " (AL-10 · todo_Ub1s2Vnm).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " marker outside the encoded claim (`claim + ’|replay’`) failed the signed-state verifier’s"
-            },
-            {
-              "kind": "text",
-              "text": " alphabet check, so every replay-trip state died at verify time with nothing said. Encode the"
-            },
-            {
-              "kind": "text",
-              "text": " marker inside the base64url payload and strip it after decoding; legacy address-only states"
-            },
-            {
-              "kind": "text",
-              "text": " still decode unchanged."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "**The page’s \"Connected\" and the sync’s workspace selection must read one predicate"
-            },
-            {
-              "kind": "text",
-              "text": " (item 4 · todo_Ub1s2Vnm).** Both read the connector table, but the sync selects connected"
-            },
-            {
-              "kind": "text",
-              "text": " Gmail rows WITH an access token while the card rendered any `state=’connected’` row — one"
-            },
-            {
-              "kind": "text",
-              "text": " tokenless-but-stamped row is the \"disconnected while working\" lie. `honestConnectorState`"
-            },
-            {
-              "kind": "text",
-              "text": " (`core/shared/connector-state.ts`) now drives the cards and both counts: deployed mode"
-            },
-            {
-              "kind": "text",
-              "text": " demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing —"
-            },
-            {
-              "kind": "text",
-              "text": " emulated CI rows and the demo reseed’s display row are legitimately tokenless."
-            }
-          ],
-          [
-            {
-              "kind": "text",
-              "text": "**The OD10-10 contract test walks every "
+              "text": " Appending a replay marker outside the encoded claim ("
             },
             {
               "kind": "code",
-              "text": "'use server'"
+              "text": "claim + '|replay'"
             },
             {
               "kind": "text",
-              "text": " export with the TS compiler API"
+              "text": ") failed the signed-state verifier’s alphabet check, so every replay-trip state died at verify time with nothing said. Encode the marker inside the base64url payload and strip it after decoding; legacy address-only states still decode unchanged."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "The page’s \"Connected\" and the sync’s workspace selection must read one predicate (item 4 · todo_Ub1s2Vnm).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " (OD10-10 · todo_Ub1s2Vnm).** A new form-action taking FormData must reference a Zod schema"
+              "text": " Both read the connector table, but the sync selects connected Gmail rows WITH an access token while the card rendered any "
+            },
+            {
+              "kind": "code",
+              "text": "state='connected'"
             },
             {
               "kind": "text",
-              "text": " (`z.`/`.safeParse(`/`*Input.`) in its body or the whole suite fails. Reuse the edge’s"
+              "text": " row — one tokenless-but-stamped row is the \"disconnected while working\" lie. "
+            },
+            {
+              "kind": "code",
+              "text": "honestConnectorState"
             },
             {
               "kind": "text",
-              "text": " existing schema — the address dialog parses with the same `SupportAddressInput` setup"
+              "text": " ("
+            },
+            {
+              "kind": "code",
+              "text": "core/shared/connector-state.ts"
             },
             {
               "kind": "text",
-              "text": " step 1 uses — rather than a hand-rolled predicate."
+              "text": ") now drives the cards and both counts: deployed mode demotes a tokenless stamped Gmail row to Needs attention. Mode-awareness is load-bearing — emulated CI rows and the demo reseed’s display row are legitimately tokenless."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "The OD10-10 contract test walks every ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "'use server'",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " export with the TS compiler API (OD10-10 · todo_Ub1s2Vnm).",
+              "bold": true
+            },
+            {
+              "kind": "text",
+              "text": " A new form-action taking FormData must reference a Zod schema ("
+            },
+            {
+              "kind": "code",
+              "text": "z."
+            },
+            {
+              "kind": "text",
+              "text": "/"
+            },
+            {
+              "kind": "code",
+              "text": ".safeParse("
+            },
+            {
+              "kind": "text",
+              "text": "/"
+            },
+            {
+              "kind": "code",
+              "text": "*Input."
+            },
+            {
+              "kind": "text",
+              "text": ") in its body or the whole suite fails. Reuse the edge’s existing schema — the address dialog parses with the same "
+            },
+            {
+              "kind": "code",
+              "text": "SupportAddressInput"
+            },
+            {
+              "kind": "text",
+              "text": " setup step 1 uses — rather than a hand-rolled predicate."
             }
           ],
           [
@@ -4033,70 +6092,102 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The New pigeonhole dialog drew the Autonomy segmented control and its save called"
+              "text": " The New pigeonhole dialog drew the Autonomy segmented control and its save called "
+            },
+            {
+              "kind": "code",
+              "text": "addPigeonhole"
             },
             {
               "kind": "text",
-              "text": " `addPigeonhole` without the level, the server action accepted no autonomy field, and the"
+              "text": " without the level, the server action accepted no autonomy field, and the domain hardcoded "
+            },
+            {
+              "kind": "code",
+              "text": "autonomy: 'draft_only'"
             },
             {
               "kind": "text",
-              "text": " domain hardcoded `autonomy: ’draft_only’` — three layers each assuming another carried"
+              "text": " — three layers each assuming another carried the picker’s value, so every new hole landed at Draft only however it was picked. The edit path worked because its save passed "
+            },
+            {
+              "kind": "code",
+              "text": "level"
             },
             {
               "kind": "text",
-              "text": " the picker’s value, so every new hole landed at Draft only however it was picked. The"
+              "text": " end to end; create now does the same (dialog → action → domain, the level validated against "
+            },
+            {
+              "kind": "code",
+              "text": "AUTONOMY_LEVELS"
             },
             {
               "kind": "text",
-              "text": " edit path worked because its save passed `level` end to end; create now does the same"
-            },
-            {
-              "kind": "text",
-              "text": " (dialog → action → domain, the level validated against `AUTONOMY_LEVELS` at the edge)."
-            },
-            {
-              "kind": "text",
-              "text": " When a form control misbehaves, diff its submit payload against a sibling that works"
-            },
-            {
-              "kind": "text",
-              "text": " before theorizing about state."
+              "text": " at the edge). When a form control misbehaves, diff its submit payload against a sibling that works before theorizing about state."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "A native `<dialog>`’s Escape never reaches React’s `onCancel` (todo_sQCeAbVK).",
+              "text": "A native ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "<dialog>",
               "bold": true
             },
             {
               "kind": "text",
-              "text": " The dialog’s `cancel` event does not bubble, so React’s delegated prop silently"
+              "text": "’s Escape never reaches React’s ",
+              "bold": true
+            },
+            {
+              "kind": "code",
+              "text": "onCancel",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " never fires and the browser closes the element behind React’s back — the scrim"
+              "text": " (todo_sQCeAbVK).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " stayed mounted, intercepting every click, and a deep-link param survived a"
+              "text": " The dialog’s "
+            },
+            {
+              "kind": "code",
+              "text": "cancel"
             },
             {
               "kind": "text",
-              "text": " reload. Listen for `cancel` on the element itself (`addEventListener`) and"
+              "text": " event does not bubble, so React’s delegated prop silently never fires and the browser closes the element behind React’s back — the scrim stayed mounted, intercepting every click, and a deep-link param survived a reload. Listen for "
+            },
+            {
+              "kind": "code",
+              "text": "cancel"
             },
             {
               "kind": "text",
-              "text": " hand the gesture to the close owner; and check that a dialog call site"
+              "text": " on the element itself ("
+            },
+            {
+              "kind": "code",
+              "text": "addEventListener"
             },
             {
               "kind": "text",
-              "text": " actually passes its `onClose` — the pigeonhole dialog rendered the component"
+              "text": ") and hand the gesture to the close owner; and check that a dialog call site actually passes its "
+            },
+            {
+              "kind": "code",
+              "text": "onClose"
             },
             {
               "kind": "text",
-              "text": " without it, so even a correctly owned Escape had nothing to call."
+              "text": " — the pigeonhole dialog rendered the component without it, so even a correctly owned Escape had nothing to call."
             }
           ],
           [
@@ -4107,35 +6198,15 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " A chat has no subject line, so the stored subject is derived from the first message — and every place"
+              "text": " A chat has no subject line, so the stored subject is derived from the first message — and every place that derived it at a different width showed the same words twice or cut mid-thought. The durable fix is one derivation ("
+            },
+            {
+              "kind": "code",
+              "text": "chatSubjectFromText"
             },
             {
               "kind": "text",
-              "text": " that derived it at a different width showed the same words twice or cut mid-thought. The durable fix"
-            },
-            {
-              "kind": "text",
-              "text": " is one derivation (`chatSubjectFromText`, first line to 120 chars) used at write time, with each"
-            },
-            {
-              "kind": "text",
-              "text": " display layer cutting its own view (the list clamps two lines, the H1 wraps) — never a second cut"
-            },
-            {
-              "kind": "text",
-              "text": " stored anywhere. The same shape drove the other finds: a synthetic visitor address reaching the"
-            },
-            {
-              "kind": "text",
-              "text": " panel through a mapper that did not filter it, and unknown facts rendered as placeholders because"
-            },
-            {
-              "kind": "text",
-              "text": " the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam"
-            },
-            {
-              "kind": "text",
-              "text": " decides plumbing vs. displayable once, and every consumer trusts that answer."
+              "text": ", first line to 120 chars) used at write time, with each display layer cutting its own view (the list clamps two lines, the H1 wraps) — never a second cut stored anywhere. The same shape drove the other finds: a synthetic visitor address reaching the panel through a mapper that did not filter it, and unknown facts rendered as placeholders because the mapper worded absence instead of omitting the row. When a value crosses a seam, the seam decides plumbing vs. displayable once, and every consumer trusts that answer."
             }
           ],
           [
@@ -4146,89 +6217,26 @@ export const DOCS_PAGES: DocsPage[] = [
             },
             {
               "kind": "text",
-              "text": " The settings screen’s recurring"
-            },
-            {
-              "kind": "text",
-              "text": " minified #441 was never a client bug: the first-workspace create raced itself (two requests in the"
-            },
-            {
-              "kind": "text",
-              "text": " sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s"
-            },
-            {
-              "kind": "text",
-              "text": " Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the"
-            },
-            {
-              "kind": "text",
-              "text": " server message. The fix belongs at the create’s transaction boundary — catch the unique violation,"
-            },
-            {
-              "kind": "text",
-              "text": " re-read membership, resolve to the winner — and the regression test is a db test that commits a"
-            },
-            {
-              "kind": "text",
-              "text": " concurrent winner between the loser’s read and its insert. When a production-only minified error has"
-            },
-            {
-              "kind": "text",
-              "text": " no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing"
-            },
-            {
-              "kind": "text",
-              "text": " the client tree."
+              "text": " The settings screen’s recurring minified #441 was never a client bug: the first-workspace create raced itself (two requests in the sign-in’s redirect chain each read no workspace, each picked the same first free slug), and the loser’s Postgres 23505 escaped the server render, which React reports client-side as #441 with a hash of the server message. The fix belongs at the create’s transaction boundary — catch the unique violation, re-read membership, resolve to the winner — and the regression test is a db test that commits a concurrent winner between the loser’s read and its insert. When a production-only minified error has no client-side suspect, decode the digest by reproducing server-side failure first, not by auditing the client tree."
             }
           ],
           [
             {
               "kind": "text",
-              "text": "**The public marketing site is the one place that does not use the design"
+              "text": "The public marketing site is the one place that does not use the design system (owner direction, PR #258 · todo_xPj7zDvr).",
+              "bold": true
             },
             {
               "kind": "text",
-              "text": " system (owner direction, PR #258 · todo_xPj7zDvr).** The sweep’s drift"
+              "text": " The sweep’s drift finding (S-2) read the site’s hand-rolled buttons, cards and chips as a refactor target, but the owner ruled the marketing pages may keep their own "
+            },
+            {
+              "kind": "code",
+              "text": "pg-*"
             },
             {
               "kind": "text",
-              "text": " finding (S-2) read the site’s hand-rolled buttons, cards and chips as a"
-            },
-            {
-              "kind": "text",
-              "text": " refactor target, but the owner ruled the marketing pages may keep their own"
-            },
-            {
-              "kind": "text",
-              "text": " `pg-*` rules and layout CSS — the site’s fidelity bar is the prototype, not"
-            },
-            {
-              "kind": "text",
-              "text": " the component library. Sweep fixes there still ship, as site CSS (the"
-            },
-            {
-              "kind": "text",
-              "text": " hero’s full-width button stack below 480px) and shared markup (one 404"
-            },
-            {
-              "kind": "text",
-              "text": " screen both sessions draw). Check which fidelity bar governs a surface"
-            },
-            {
-              "kind": "text",
-              "text": " before refactoring it; and when a shared screen must render outside its"
-            },
-            {
-              "kind": "text",
-              "text": " layout (the 404 in the app shell), the component imports its own"
-            },
-            {
-              "kind": "text",
-              "text": " stylesheets — layout CSS cannot reach a route Next renders without the"
-            },
-            {
-              "kind": "text",
-              "text": " group layout."
+              "text": " rules and layout CSS — the site’s fidelity bar is the prototype, not the component library. Sweep fixes there still ship, as site CSS (the hero’s full-width button stack below 480px) and shared markup (one 404 screen both sessions draw). Check which fidelity bar governs a surface before refactoring it; and when a shared screen must render outside its layout (the 404 in the app shell), the component imports its own stylesheets — layout CSS cannot reach a route Next renders without the group layout."
             }
           ]
         ]

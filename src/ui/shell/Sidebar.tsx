@@ -39,6 +39,8 @@ export interface SidebarProps {
   find?: ReactNode;
   /** The signed-in session person; without it the demo person shows. */
   person?: ShellPerson;
+  /** The page's pathname, so the account menu marks the current row (#267). */
+  pathname?: string;
   /** Resumes Ami from the paused status line (W-43). */
   onResumeAmi?: () => Promise<ActionResult<null>>;
   /** Renames the workspace from the account menu's dialog (W-49). */
@@ -58,6 +60,7 @@ export function Sidebar({
   counts,
   find,
   person,
+  pathname,
   onResumeAmi,
   onRenameWorkspace,
 }: SidebarProps) {
@@ -190,6 +193,7 @@ export function Sidebar({
         >
           <AccountMenuBody
             person={me}
+            pathname={pathname}
             actions={{
               onSignOut,
               onRename: onRenameWorkspace ? () => setRenaming(true) : undefined,

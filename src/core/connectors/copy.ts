@@ -76,6 +76,27 @@ export const MANAGE_LABEL = 'Manage';
 export const SLACK_DECLINED_COPY = 'Slack was not connected. Nothing was read.';
 
 /**
+ * The Gmail card's unverified-app preparation (todo_CeWSYDVo). Until Google
+ * approves OAuth verification of Pigeon's own client, Google's consent screen
+ * shows an "unverified app" warning with a red continue-anyway path, and
+ * people freeze there. These words render in a Notice above the card's
+ * connect button, before the redirect, so the warning is expected when it
+ * arrives. Rendered on the hosted deployment only (see
+ * showGoogleUnverifiedAlert) and while GOOGLE_OAUTH_VERIFIED is unset.
+ */
+export const GOOGLE_UNVERIFIED_WARNING =
+  'The next screen, Google’s consent page, will say Pigeon is not verified, and it may look alarming.';
+export const GOOGLE_UNVERIFIED_EXPECTED =
+  'That warning is expected while Google’s verification of Pigeon is still pending.';
+export const GOOGLE_UNVERIFIED_CLICK =
+  'To continue, click Advanced, then ‘Go to trypigeon.app (unsafe)’ (or the matching link if Google words it differently).';
+export const GOOGLE_UNVERIFIED_SAFE =
+  'It is safe to continue: Pigeon asks only for the Gmail access it needs to connect your support inbox, and Gmail data is never used to train models or sold.';
+export const GOOGLE_UNVERIFIED_PRIVACY_LABEL = 'The privacy page has the details.';
+/** The privacy page is in this app's public site, one origin away. */
+export const GOOGLE_UNVERIFIED_PRIVACY_HREF = '/privacy';
+
+/**
  * OD-8's deployed-environment refusals (owner-accepted words, decision
  * 0017): the connect cards' honest answer when the live path does not
  * exist where the app is running. Not prototype copy — the prototype

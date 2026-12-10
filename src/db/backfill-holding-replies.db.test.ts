@@ -43,7 +43,8 @@ import {
  * seeded — the state production's deploy will carry.
  */
 
-/** Ami's standing holding line (visitor.ts W-3 copy). */
+/** The holding line as production's legacy rows carry it — the pre-revert
+ *  wording the 0030 backfill must still pair and flag. */
 const HOLDING_LINE_COPY =
   'Hi, thanks for writing in. I’ve passed your message to the team, and a person will answer within one business day.';
 
