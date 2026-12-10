@@ -57,8 +57,10 @@ export interface ConsentUrlOptions {
  * flow. Google's registered redirect URI cannot grow a query parameter,
  * so the marker travels signed, exactly like the address it joins.
  *
- * The claim is `address[|replay]` — a bar that base64url never emits, so
- * legacy address-only states decode unchanged. */
+ * The claim is the base64url of `address[|replay]` — the marker is encoded
+ * INSIDE the base64url (base64url's alphabet holds no bar, so a raw one in
+ * the claim would fail the state verifier's alphabet check). Legacy
+ * address-only states decode unchanged. */
 const REPLAY_CLAIM_SUFFIX = '|replay';
 
 export function buildGmailState(
@@ -68,9 +70,12 @@ export function buildGmailState(
   nonce?: string,
   options?: { replay?: boolean },
 ): string {
-  // base64url holds no dots, so the address cannot break the state split.
-  const address = Buffer.from(supportAddress, 'utf8').toString('base64url');
-  const claim = options?.replay ? address + REPLAY_CLAIM_SUFFIX : address;
+  // The marker rides inside the encoded claim: base64url never emits a bar,
+  // so the encoded text cannot be confused with a legacy address-only claim.
+  const claim = Buffer.from(
+    options?.replay ? supportAddress + REPLAY_CLAIM_SUFFIX : supportAddress,
+    'utf8',
+  ).toString('base64url');
   return buildSignedState(organizationId, secret, nonce, claim);
 }
 
