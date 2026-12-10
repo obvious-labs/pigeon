@@ -108,9 +108,7 @@ describe('the done notice (#inbox-done-reopen)', () => {
 
 describe('promisedReplyChip (#inbox-done-reopen)', () => {
   it('promises a follow-up while the holding reply stands and no one has answered', () => {
-    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe(
-      'Promised a follow-up',
-    );
+    expect(promisedReplyChip(new Date('2026-12-08T09:06:00Z'), false)).toBe('Promised a follow-up');
   });
 
   it('promises only what the holding line promised (HR-1): a follow-up, never a time', () => {

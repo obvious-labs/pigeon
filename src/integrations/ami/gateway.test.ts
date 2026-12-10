@@ -266,6 +266,9 @@ describe('the product-help audit (AF-1)', () => {
       'Snooze a conversation: open it, use Snooze, pick when it should come back.',
       'Move a conversation: open it, use Move, pick the destination pigeonhole.',
       'Connect a tool: Connectors in the sidebar, pick the connector, sign in and approve.',
+      'Draft only: Ami writes a draft and waits for a person to send it.',
+      'Ask first: Ami sends after one tap of approval.',
+      'Send: Ami replies on its own and logs what it did.',
     ]);
   });
 
