@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildConnectorsView, stateChip, syncedSegment, type ConnectorRowInput } from './view';
+import {
+  buildConnectorsView,
+  showGoogleUnverifiedAlert,
+  stateChip,
+  syncedSegment,
+  type ConnectorRowInput,
+} from './view';
 import type { ConnectorCardState } from './copy';
 
 describe('syncedSegment (W-55: the Notion card shows the live last-synced time)', () => {
@@ -97,5 +103,32 @@ describe('stateChip (W-58: every card names its state, never an empty slot)', ()
       const chip = stateChip(state);
       expect(chip.label.length, state).toBeGreaterThan(0);
     }
+  });
+});
+
+/** The Gmail card's unverified-app alert gate (todo_CeWSYDVo, DB-5): hosted
+ * only, and only while Google's verification is pending. */
+describe('showGoogleUnverifiedAlert (todo_CeWSYDVo)', () => {
+  const env = (overrides: Partial<{ googleOauthVerified: boolean; siteWidgetKey: string }>) => ({
+    googleOauthVerified: false,
+    siteWidgetKey: undefined,
+    ...overrides,
+  });
+
+  it('shows on the hosted deployment while verification is pending', () => {
+    expect(showGoogleUnverifiedAlert(env({ siteWidgetKey: 'k' }))).toBe(true);
+  });
+
+  it('disappears once GOOGLE_OAUTH_VERIFIED flips true', () => {
+    expect(showGoogleUnverifiedAlert(env({ siteWidgetKey: 'k', googleOauthVerified: true }))).toBe(
+      false,
+    );
+  });
+
+  it('never shows for a self-hosted fork, which has no SITE_WIDGET_KEY', () => {
+    expect(showGoogleUnverifiedAlert(env({}))).toBe(false);
+    expect(
+      showGoogleUnverifiedAlert(env({ siteWidgetKey: undefined, googleOauthVerified: true })),
+    ).toBe(false);
   });
 });
