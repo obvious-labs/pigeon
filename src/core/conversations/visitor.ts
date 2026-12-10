@@ -66,8 +66,8 @@ import { resolveAdapterMode } from '@/integrations/modes';
 import { realVisitorEmail } from '@/core/shared/visitor-identity';
 import { and, eq } from 'drizzle-orm';
 
-import { amiDraft, conversation } from '@/db/schema';
-import type { pigeonhole } from '@/db/schema';
+import { conversation } from '@/db/schema';
+import type { amiDraft, pigeonhole } from '@/db/schema';
 import {
   conversationText,
   gatherFacts,
