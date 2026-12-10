@@ -84,7 +84,9 @@ describe('deployButtonUrl', () => {
     const url = new URL(deployButtonUrl());
     expect(url.searchParams.get('demo-title')).toBe('Pigeon');
     expect(url.searchParams.get('demo-url')).toBe('https://trypigeon.app');
-    expect(url.searchParams.get('demo-image')).toBe('https://trypigeon.app/og.png');
+    expect(url.searchParams.get('demo-image')).toBe(
+      'https://raw.githubusercontent.com/obvious-labs/pigeon/main/public/og.png',
+    );
   });
 
   it('never pre-creates the hosted-only, flag, or dev-only levers', () => {

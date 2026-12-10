@@ -49,6 +49,14 @@ export const DEPLOY_ENV_DESCRIPTION =
 const HOSTED_SITE_URL = 'https://trypigeon.app';
 
 /**
+ * The preview image the deploy flow shows. Vercel's image allowlist rejects
+ * trypigeon.app, so the image is served from raw.githubusercontent.com —
+ * which works only while the repository is public; if it ever goes private
+ * the deploy page loses its image.
+ */
+const DEMO_IMAGE_URL = 'https://raw.githubusercontent.com/obvious-labs/pigeon/main/public/og.png';
+
+/**
  * Where the deployer reads about every variable the app validates: the
  * self-hosting doc's environment-variables table, the per-variable reference
  * including where each value comes from and what Pigeon does when it is
@@ -85,7 +93,7 @@ export function deployButtonUrl(): string {
     'demo-description':
       'The open-source shared inbox: Ami sorts and drafts, people approve, and customers hear when their fix ships.',
     'demo-url': HOSTED_SITE_URL,
-    'demo-image': `${HOSTED_SITE_URL}/og.png`,
+    'demo-image': DEMO_IMAGE_URL,
   });
   return `https://vercel.com/new/clone?${params.toString()}`;
 }
