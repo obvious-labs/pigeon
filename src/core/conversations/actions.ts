@@ -12,6 +12,8 @@ import {
   moveConversation,
   reopenConversation,
   snoozeConversation,
+  unassignConversation,
+  unsnoozeConversation,
   createLoopIn,
 } from '@/data-access/inbox';
 
@@ -128,6 +130,32 @@ export async function assign(
     conversationId: input.conversationId,
     assignedToId: input.assignedToId,
     assignedById: input.userId,
+  });
+  return row ? 'done' : 'not_found';
+}
+
+/** Unsnooze (W-17): the conversation returns to its queue at once. */
+export async function unsnooze(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; userId: string },
+): Promise<ConversationActionOutcome> {
+  const row = await unsnoozeConversation(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    unsnoozedById: input.userId,
+  });
+  return row ? 'done' : 'not_found';
+}
+
+/** Unassign (CK-6): a mistaken assignment is not permanent. */
+export async function unassign(
+  db: AnyDb,
+  input: { organizationId: string; conversationId: string; userId: string },
+): Promise<ConversationActionOutcome> {
+  const row = await unassignConversation(db, {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    unassignedById: input.userId,
   });
   return row ? 'done' : 'not_found';
 }

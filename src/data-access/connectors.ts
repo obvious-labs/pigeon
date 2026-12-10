@@ -24,6 +24,10 @@ export type ConnectorPageRow = {
   connectedByName: string | null;
   createdAt: Date | null;
   lastSyncedAt: Date | null;
+  /** Whether the row holds an access token — never the token itself (item 4:
+   * the sync's predicate selects connected rows WITH one; the page's
+   * connected claim must be backed by the same thing). */
+  hasAccessToken: boolean;
 };
 
 /** The workspace's connector rows, oldest-kind first, with who connected each. */
@@ -42,6 +46,7 @@ export async function listConnectorsForPage(
       connectedByName: user.name,
       createdAt: connector.createdAt,
       lastSyncedAt: connector.lastSyncedAt,
+      hasAccessToken: sql<boolean>`(${connector.accessToken} is not null)`,
     })
     .from(connector)
     .leftJoin(user, eq(user.id, connector.connectedById))

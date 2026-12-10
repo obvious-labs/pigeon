@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
@@ -28,6 +29,7 @@ import { conversationMeter, overLimitInboxNotice } from '@/core/billing/conversa
 import { getOrCreateSubscription } from '@/core/billing/data';
 import { getConnectorByKind } from '@/core/inbox/data';
 import type { PlanId } from '@/core/billing/plans';
+import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { EmptyState } from '@design/components/EmptyState';
 import { QueueScreen } from '@/features/inbox/QueueScreen';
 import { toQueueRowView } from '@/features/inbox/view';
@@ -116,6 +118,9 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
   // into each row's own queue address (W-15's marker and link).
   const holesById = new Map(sidebar.pigeonholes.map((candidate) => [candidate.id, candidate]));
   const now = new Date();
+  // The signed-in person's zone words the snoozed chips, like the open
+  // thread's notice; UTC stands in off Vercel.
+  const timeZone = viewerTimeZoneFromHeader((await headers()).get('x-vercel-ip-timezone'));
   const views: QueueRowView[] = rows.map((row) =>
     toQueueRowView(
       row,
@@ -125,6 +130,7 @@ export default async function QueuePage({ params, searchParams }: QueuePageProps
       // this queue's own hole segment and the current filter — so the
       // Inbox list never swaps to the row's pigeonhole list.
       { listKey: hole, filter: FILTERS.find((choice) => choice.key === filter)!.urlKey },
+      timeZone,
     ),
   );
 

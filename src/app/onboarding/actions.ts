@@ -62,9 +62,13 @@ const StartingAutonomyInput = z.enum(AUTONOMY_LEVELS);
  * Step 1's "Connect Gmail": validate the address and return the consent URL.
  * Emulated mode returns the local callback path; real mode returns Google's
  * authorize URL. A malformed address is refused with the criteria's words
- * before anything opens (W-7).
+ * before anything opens (W-7). `replay` (AL-10) marks a trip begun from a
+ * replayed wizard so a refusal's return keeps the replay on the address.
  */
-export async function startConsentAction(supportAddress: string): Promise<ActionResult<null>> {
+export async function startConsentAction(
+  supportAddress: string,
+  replay = false,
+): Promise<ActionResult<null>> {
   // Zod first (OD10-10): a malformed address is refused with the criteria's
   // own words (W-7) before anything opens — the same sentence the service
   // refuses, so the field error is identical whichever side caught it.
@@ -78,6 +82,7 @@ export async function startConsentAction(supportAddress: string): Promise<Action
     env: getEnv(),
     organizationId,
     supportAddress,
+    replay,
   });
   if (!result.ok) {
     return { ok: false, error: result.error };

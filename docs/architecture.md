@@ -1,0 +1,164 @@
+# Architecture
+
+Pigeon is one Next.js app in one package. There's no monorepo: its layers are
+folders under `src/`, and lint rules (`eslint.config.ts`) hold them apart.
+`src/testing/boundaries.test.ts` proves those rules actually fail when broken.
+
+This page explains the shape. [AGENTS.md](../AGENTS.md) has the
+copy-this-pattern details, and `docs/decisions/` has the reasoning.
+
+## Words you'll meet
+
+| Term              | Meaning                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| **Workspace**     | One company's Pigeon. Stored as an `organization`; every tenant row carries its id.           |
+| **Conversation**  | A thread with one customer, from any channel.                                                 |
+| **Pigeonhole**    | A queue: Bug, Billing, How-to, Feature request, Urgent, Needs a human, Kind words, Shooed.    |
+| **Shooed**        | Spam and cold pitches. Kept out of the main inbox.                                            |
+| **Ami**           | The AI. Sorts each message into a pigeonhole with a confidence score and drafts replies.      |
+| **Autonomy**      | Per pigeonhole, how far Ami may go: Draft only, Ask first, Send, Never Ami, or No reply.      |
+| **Handoff**       | Ami passing a conversation to a person ("Needs a human"), always with a reason.               |
+| **Flock**         | Several customers reporting the same problem, grouped and ranked by how many it hurts.       |
+| **Hunch**         | Ami suggesting that recent messages form a new flock.                                         |
+| **Return flight** | Telling everyone in a flock when the linked fix ships.                                        |
+| **Connector**     | A connection to Gmail, Slack, Stripe, Notion, GitHub, or the chat widget.                     |
+| **Bird Seed**     | The fictional company in the acceptance criteria, and the seeded demo workspace.              |
+
+## The layers
+
+```
+src/app  ─┐
+          ├─▶  src/core  ─▶  src/data-access  ─▶  src/db
+src/features ┘      │
+                    └─▶  src/integrations  ─▶  (provider SDKs and APIs)
+                                 │
+                                 └─▶  src/emulated  (doubles, picked by mode)
+
+src/ui, design/system   presentational only; import no layer
+                        (src/ui may use the pure helpers in src/core/shared)
+```
+
+| Folder                 | Holds                                                                                          | May import                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------ |
+| `src/app/`             | Routes, pages, server actions, webhook and cron handlers. Thin.                                | `core` facades, `features`, `ui` |
+| `src/features/<area>/` | Components bound to data, plus their server actions                                            | `core`, `ui`                   |
+| `src/core/<area>/`     | The domain: services, policies, Zod schemas, and each area's `data.ts` facade                  | `data-access`, `integrations`  |
+| `src/data-access/`     | Queries. The only place Drizzle tables are imported.                                           | `db`                           |
+| `src/db/`              | Schema, migrations runner, client, and the seed                                                | —                              |
+| `src/integrations/`    | One adapter per provider. The only place a provider SDK or API is called.                      | `emulated` (in `index.ts` only) |
+| `src/emulated/`        | Scripted doubles for every provider and for Ami                                                | —                              |
+| `src/auth/`            | Better Auth setup, session and workspace helpers                                               | `core`                         |
+| `src/emails/`          | Email templates (React Email) and the renderer                                                 | `ui`                           |
+| `src/ui/`, `design/system/` | Design-system components, presentational only                                             | `core/shared` only             |
+| `src/env.ts`           | The only file that reads `process.env`                                                         | —                              |
+
+The rules that matter most:
+
+- **Logic lives in `core`.** A route parses input, calls one core function, and
+  shapes the response. Nothing else.
+- **Every query takes `organizationId` and filters on it.** Tenancy is enforced
+  by construction in `src/data-access/scoping.ts`, not by remembering.
+- **Pages reach data through `src/core/<area>/data.ts`**, never by importing
+  `data-access` directly. API routes are the one edge that opens the database
+  handle (`getDb()`) themselves.
+- **`core` never imports a double.** Which implementation runs is decided in
+  each integration's `index.ts`.
+
+## How a message flows
+
+1. **Intake.** A message arrives through one of four doors:
+   - Email: the inbound webhook at `/api/integrations/email/events`, or the
+     `gmail-sync` cron polling a connected Gmail account.
+   - Slack: the events route at `/api/integrations/slack/events`.
+   - Chat widget: `/api/widget/*`.
+
+   Each verifies its signature or key, then files the message into a
+   conversation in one transaction (`src/core/intake/`, `src/core/conversations/`).
+2. **Ami sorts and drafts.** `src/core/ami/arrival.ts` builds the workspace's
+   model from its current rules and runs the answer pipeline: sort into a
+   pigeonhole with a confidence, and draft if the pigeonhole's autonomy and
+   the confidence allow it. If the model fails, the message stays filed as
+   "Needs you" and the `ami-catch-up` cron retries later. Intake never fails
+   because Ami did.
+3. **A person reviews.** The inbox (`src/features/inbox/`) shows the draft.
+   Approve, edit, take over, or hand off. Screens stay current by polling a
+   revision number (`/api/inbox/revision`).
+4. **Send, with an undo window.** An approved draft waits out its undo window,
+   then the `ami-dispatch` cron sends it through the channel it came from.
+5. **Flocks.** `src/core/flocks/` fingerprints problems across customers, raises
+   hunches, and, when a linked pull request merges, `flock-landings` sends Return flight.
+
+## Adapter modes
+
+Every third party sits behind an adapter with three modes
+(`src/integrations/modes.ts`, decision 0008):
+
+| Mode          | When                                  | Uses                        |
+| ------------- | ------------------------------------- | --------------------------- |
+| `emulated`    | Local dev (`sandbox`) and tests (`ci`) | The double in `src/emulated/` |
+| `development` | Vercel preview deploys                | Real APIs, development keys |
+| `production`  | Vercel production                     | Real APIs, production keys  |
+
+Guards on both sides: `src/env.ts` refuses live keys outside production and
+test keys inside it (with the documented exception of Stripe billing), and
+`assertNotEmulatedOnDeployed` refuses to serve a double on any deployment.
+
+See [Adding a connector](guides/adding-a-connector.md) for the pattern in practice.
+
+## Background jobs
+
+Scheduled work is plain HTTP routes under `src/app/api/cron/`, declared in
+`scripts/vercel/config.ts` and rendered to `vercel.json` by `pnpm vercel:sync`.
+Each route passes through `cronGuard` (a constant-time bearer check that
+returns 503 when `CRON_SECRET` is unset) and calls one core function. Every job
+is idempotent, because delivery is at-least-once.
+
+| Job                       | Schedule     | Does                                                  |
+| ------------------------- | ------------ | ----------------------------------------------------- |
+| `ami-dispatch`            | every minute | Sends approved drafts whose undo window has closed    |
+| `ami-catch-up`            | every minute | Re-runs Ami over messages left unsorted by a failure  |
+| `gmail-sync`              | every minute | Pulls new mail from connected Gmail accounts          |
+| `flock-landings`          | every 5 min  | Lands flocks whose linked PR merged; sends Return flight |
+| `billing-trial-reminders` | daily        | Emails workspaces three days before the trial ends    |
+| `billing-retry-expiry`    | daily        | Closes 14-day payment-retry windows                   |
+| `billing-monthly-reset`   | monthly      | Resets the monthly conversation count                 |
+
+## Data and migrations
+
+- Schema in `src/db/schema/`, migrations in `drizzle/`, generated by
+  `pnpm db:generate`. `pnpm db:check` fails if the two disagree.
+- Migrations run during each deploy's build, before the new code goes live, so
+  every change is expand-then-contract (see [CONTRIBUTING.md](../CONTRIBUTING.md#database-changes)).
+- Tests run against PGlite (Postgres compiled to WebAssembly), one fresh
+  database per test file, so there is no shared state and no network.
+
+## Auth
+
+Better Auth with magic links (sent through Resend) and Google sign-in
+(decision 0003). Server code resolves the caller with `requireWorkspaceContext()`
+from `src/auth/workspace.ts`, which returns `{ db, organizationId, userId, member }`.
+Role and seat checks are `requireRole()` and `requireWritableSeat()`.
+
+## Frontend
+
+React Server Components by default, with client components only where there is
+interaction. Styling comes from the design system's tokens (`design/system/tokens.css`)
+through Tailwind CSS 4. The design system was extracted from the prototypes in
+`design/prototypes/`. The order of authority for how something should look and
+read is: acceptance criteria, then prototypes, then the design system.
+
+## Where decisions are recorded
+
+| Decision | Topic                                       |
+| -------- | ------------------------------------------- |
+| 0001     | Stack, hosting, and deploys                 |
+| 0002     | Database                                    |
+| 0003     | Auth                                        |
+| 0004     | Email                                       |
+| 0005     | AI model and gateway                        |
+| 0006     | Payments                                    |
+| 0007     | Background jobs                             |
+| 0008     | External services and adapter modes         |
+| 0009     | Environments and branches                   |
+| 0010     | Testing and verification                    |
+| 0011+    | Later, narrower calls (connectors, copy, Gmail sync, Notion) |

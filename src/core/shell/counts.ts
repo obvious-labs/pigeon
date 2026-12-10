@@ -11,6 +11,8 @@ import { amiStatsAnchorDay, getLatestAmiWorkAt, getOrganizationRow } from '@/dat
 import { countFlocksInAir } from '@/data-access/flocks';
 import { countConnectors } from '@/data-access/setup';
 import { countWorkspaceConversations } from '@/core/conversations/queue';
+import { isDeployedEnv } from '@/integrations/modes';
+import { getEnv } from '@/env';
 import type { AnyDb } from '@/data-access/types';
 
 export interface ShellCounts {
@@ -46,7 +48,7 @@ export async function getShellCounts(
       getInboxSidebar(db, organizationId),
       countFlocksInAir(db, organizationId),
       countActiveAmiDrafts(db, organizationId),
-      countConnectors(db, organizationId),
+      countConnectors(db, organizationId, isDeployedEnv(getEnv().appEnv)),
       getLatestAmiWorkAt(db, organizationId),
       getOrganizationRow(db, organizationId),
       countWorkspaceConversations(db, organizationId),

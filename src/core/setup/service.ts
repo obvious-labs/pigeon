@@ -289,6 +289,10 @@ export async function startGmailConsent(
     >;
     organizationId: string;
     supportAddress: string;
+    /** The trip began from a replayed wizard (AL-10): the signed state
+     * carries the marker so a refusal's return keeps the replay on the
+     * address instead of dropping it onto the first-run flow. */
+    replay?: boolean;
   },
 ): Promise<ConsentStart | ConsentStartRejected> {
   const address = input.supportAddress.trim();
@@ -318,6 +322,7 @@ export async function startGmailConsent(
       organizationId: input.organizationId,
       appUrl: input.env.appUrl,
       secret: input.env.betterAuthSecret,
+      replay: input.replay === true,
     },
   );
   return { ok: true, url };
@@ -328,6 +333,49 @@ export interface ConsentCallbackResult {
   /** Where the browser goes next: step 2 on success, step 1 with an error. */
   redirectTo: string;
   error?: string;
+  /**
+   * The typed support address the failed trip started with (AL-10): the
+   * refusal hands it back so step 1 re-fills the field instead of leaving
+   * the person to retype what they already said. Undefined on success (the
+   * address is then the row's) and on refusals that predate state
+   * verification — there is no verified address to hand back.
+   */
+  typedAddress?: string;
+}
+
+/**
+ * The consent refusal logger (AL-11): every handled refusal writes ONE
+ * warning — a stable event, a stable reason code, the workspace id — and
+ * never the address or any token (the mismatch sentence names two real
+ * addresses; a log line is copied into tickets, so it carries none).
+ * Shape: `gmail consent refused: reason=account_mismatch org=org-x`.
+ */
+function logConsentRefusal(reason: string, organizationId: string): void {
+  console.warn(`gmail consent refused: reason=${reason} org=${organizationId}`);
+}
+
+/**
+ * The typed-address return's URL param (AL-10). The address is not secret
+ * (the person typed it), so it rides the return query for the page to
+ * re-fill the field with.
+ */
+const TYPED_ADDRESS_PARAM = 'address';
+
+/**
+ * The refusal's return URL (AL-10): step 1, keeping the replay on the
+ * address when the trip began from a replayed wizard, carrying the typed
+ * address back for the field. The replay marker rides `replay=1&resumed=1`
+ * — the same shape the wizard's own moves use (CK-2) — so the re-render is
+ * still a replay, and the page pins step 1 while the error shows on it.
+ */
+function consentRefusalUrl(input: { replay: boolean; typedAddress?: string }): string {
+  const params = new URLSearchParams({ step: '1' });
+  if (input.replay) {
+    params.set('replay', '1');
+    params.set('resumed', '1');
+  }
+  if (input.typedAddress) params.set(TYPED_ADDRESS_PARAM, input.typedAddress);
+  return `/onboarding?${params.toString()}`;
 }
 
 /**
@@ -350,9 +398,23 @@ export async function completeGmailConsent(
   },
 ): Promise<ConsentCallbackResult> {
   const mode = input.mode ?? resolveAdapterMode({ appEnv: input.env.appEnv });
-  const step1 = '/onboarding?step=1';
+  // AL-10: a refusal's return keeps the replay on the address and hands the
+  // typed address back for the field. Before the state verifies there is
+  // nothing signed to read either from — that plain step-1 return is the
+  // honest best (the page pins step 1 on an error landing regardless).
+  const step1 = consentRefusalUrl({ replay: false });
+  const refusalTo = (replay: boolean, typedAddress?: string): string =>
+    consentRefusalUrl({ replay, typedAddress });
+  // The verified state, hoisted so the catch's address-taken refusal can
+  // still hand the typed address and replay marker back (AL-10): the 23505
+  // happens after verification, so both are known when it fires.
+  let verifiedState: ReturnType<typeof verifyGmailState> | undefined;
   try {
     if (!input.state || !input.code) {
+      // The state never arrived (a consent started outside this flow) or
+      // Google returned without the code (the person refused at the
+      // chooser). Nothing was verified, so nothing can be handed back.
+      logConsentRefusal('missing_code_or_state', input.organizationId);
       return {
         ok: false,
         redirectTo: step1,
@@ -365,16 +427,19 @@ export async function completeGmailConsent(
       // the real one (audit finding 4): it carries the typed address, and
       // this is where the row is written — never in start.
       const state = verifyGmailState(input.state, stateSecret(input.env, mode), input.now);
+      verifiedState = state;
       if (state.organizationId !== input.organizationId) {
+        logConsentRefusal('wrong_workspace', input.organizationId);
         return {
           ok: false,
-          redirectTo: step1,
+          redirectTo: refusalTo(state.replay === true),
           error: 'That connection was started in a different workspace. Try again.',
         };
       }
       // The signed state is the only carrier of the typed address (audit
       // finding 4); a state without one cannot mint the write.
       if (!state.supportAddress) {
+        logConsentRefusal('state_missing_address', input.organizationId);
         return { ok: false, redirectTo: step1, error: STATE_MISSING_ADDRESS_ERROR };
       }
       await updateOrganization(db, input.organizationId, {
@@ -391,6 +456,7 @@ export async function completeGmailConsent(
       return { ok: true, redirectTo: '/onboarding?connected=1' };
     }
     if (!input.env.googleClientId || !input.env.googleClientSecret || !input.env.betterAuthSecret) {
+      logConsentRefusal('not_configured', input.organizationId);
       return {
         ok: false,
         redirectTo: step1,
@@ -398,10 +464,12 @@ export async function completeGmailConsent(
       };
     }
     const state = verifyGmailState(input.state, input.env.betterAuthSecret, input.now);
+    verifiedState = state;
     if (state.organizationId !== input.organizationId) {
+      logConsentRefusal('wrong_workspace', input.organizationId);
       return {
         ok: false,
-        redirectTo: step1,
+        redirectTo: refusalTo(state.replay === true),
         error: 'That connection was started in a different workspace. Try again.',
       };
     }
@@ -422,15 +490,22 @@ export async function completeGmailConsent(
     // Audit finding 4: a state that never bound an address cannot complete —
     // completing one would write an address nobody proved.
     if (!typedAddress) {
+      logConsentRefusal('state_missing_address', input.organizationId);
       return { ok: false, redirectTo: step1, error: STATE_MISSING_ADDRESS_ERROR };
     }
+    // From here the verified typed address survives every refusal (AL-10):
+    // the return lands on the replay (when the trip began as one) with the
+    // field re-filled and the sentence next to it.
+    const refusal = (error: string): ConsentCallbackResult => ({
+      ok: false,
+      redirectTo: refusalTo(state.replay === true, typedAddress),
+      error,
+      typedAddress,
+    });
     const grantedEmail = token.grantedEmail?.trim().toLowerCase();
     if (grantedEmail !== typedAddress.toLowerCase()) {
-      return {
-        ok: false,
-        redirectTo: step1,
-        error: gmailAccountMismatchError(token.grantedEmail, typedAddress),
-      };
+      logConsentRefusal('account_mismatch', input.organizationId);
+      return refusal(gmailAccountMismatchError(token.grantedEmail, typedAddress));
     }
     // First proven write of the support address (audit finding 4): Google
     // consented the intended account, so this workspace may hold it. The
@@ -458,7 +533,17 @@ export async function completeGmailConsent(
     // A second claim on a held support address is a Postgres 23505 from the
     // unique index (audit finding 4) — also a sentence, never a stack.
     if (isUniqueViolation(error)) {
-      return { ok: false, redirectTo: step1, error: SUPPORT_ADDRESS_TAKEN_ERROR };
+      logConsentRefusal('address_taken', input.organizationId);
+      // AL-10: the address was verified against this workspace's signed
+      // state before the write was attempted, so the refusal hands it back
+      // even though the 23505 came from the database, not the state check.
+      const state = verifiedState;
+      return {
+        ok: false,
+        redirectTo: refusalTo(state?.replay === true, state?.supportAddress ?? undefined),
+        error: SUPPORT_ADDRESS_TAKEN_ERROR,
+        typedAddress: state?.supportAddress,
+      };
     }
     // S-7 (OD-9): the raw exchange failure — a Google status line, a driver
     // message — stays in the server log; the person reads the fixed sentence.
@@ -468,6 +553,11 @@ export async function completeGmailConsent(
       console.error('gmail consent callback failed.', error);
       return { ok: false, redirectTo: step1, error: GMAIL_CONSENT_ERROR };
     }
+    // The state's own failure (expired, forged, malformed) is a handled
+    // refusal with its own code — AL-11: it must land in the log like the
+    // rest. AL-10: a failed state cannot be read for its address, so the
+    // return is the plain step 1.
+    logConsentRefusal(error.code, input.organizationId);
     return { ok: false, redirectTo: step1, error: error.message };
   }
 }

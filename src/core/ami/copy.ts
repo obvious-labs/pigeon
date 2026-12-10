@@ -47,6 +47,26 @@ export const AMI_COPY = {
   cantBeDoneTitle: "That can't be done now",
   cantBeDoneWords: 'Refresh to see where this stands.',
 
+  // A-15: a late Undo is a real answer to the person's tap, not silence —
+  // the window closed while the request was in flight, and the reply is
+  // on its way (or gone). The words say which, and what to do.
+  tooLateTitle: 'The undo window has closed',
+  tooLateWords: 'The reply already went out. Follow up in the thread if it needs correcting.',
+
+  // A-15: a refund above the cap is refused with words a person can act
+  // on — the approval edge used to throw raw here (Q-4). The send itself
+  // is untouched; only the refund is refused.
+  refundOverCapTitle: 'The refund is above the cap',
+  refundOverCapWords:
+    'Ami can refund up to $200. Approve the send without the refund, or handle the refund yourself in Stripe.',
+
+  // AL-1: Draft only promises the person makes the send — Ami's draft
+  // never goes out on a tap. The words name the promise and the two acts
+  // that remain.
+  draftOnlySendTitle: 'Draft only means you send it',
+  draftOnlySendWords:
+    'Ami wrote this draft, but this pigeonhole is set to Draft only — the send is yours. Edit the draft and send it yourself, or take it from here.',
+
   // W-44's honesty note: a model outage is not a refusal. The words follow
   // the error wording pattern (woc_er7) and live in core/shared/error-words.
   modelDownTitle: MODEL_DOWN.title,
@@ -62,6 +82,12 @@ export const AMI_COPY = {
   askStartingPointAction: 'Ask Ami for a starting point',
 
   pausedNote: 'Ami is paused. Write this one yourself.',
+  /**
+   * A-14: the words a queued send carries when Ami was paused before its
+   * dispatch ran (W-43's promise: nothing is drafted or sent). The draft
+   * is not lost — Try again sends it once Ami is back.
+   */
+  pausedSendFailure: 'Ami was paused, so this reply did not send. Try again when Ami is back.',
   /** The sidebar status line while the open hole pauses Ami (built-generic words). */
   sidebarPausedNote: (holeName: string): string => `Paused in ${holeName}.`,
 

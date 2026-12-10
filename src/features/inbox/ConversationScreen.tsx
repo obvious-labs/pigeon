@@ -45,6 +45,8 @@ interface ConversationScreenData {
   sortNote: string | null;
   /** The assignee chip's full words ("Assigned to Wren"), or null. */
   assigneeName: string | null;
+  /** "Snoozed until today, 5:00 PM", while the snooze lasts (W-17, CK-5). */
+  snoozedChip: string | null;
   /** "Promised a reply today", while the holding reply stands (W-35). */
   promisedChip: string | null;
   /** "Sent by Wren", once a human's reply went out (W-39). */
@@ -119,6 +121,7 @@ export function ConversationScreen({
               <Chip>{conversation.holeName}</Chip>
               {conversation.sortNote ? <Chip>{conversation.sortNote}</Chip> : null}
               {conversation.assigneeName ? <Chip>{conversation.assigneeName}</Chip> : null}
+              {conversation.snoozedChip ? <Chip>{conversation.snoozedChip}</Chip> : null}
               {conversation.promisedChip ? <Chip>{conversation.promisedChip}</Chip> : null}
               {conversation.sentByChip ? <Chip tone="green">{conversation.sentByChip}</Chip> : null}
             </div>

@@ -26,6 +26,9 @@ import {
   setDraftAside,
   undoDraftSend,
 } from '@/data-access/inbox';
+import { getPigeonholeById } from '@/data-access/conversations';
+import { parseAutonomyLevel } from './autonomy';
+import { getOrganizationRow } from '@/data-access/ami';
 import { STRIPE_REFUND_CAP_USD } from '@/integrations/stripe/types';
 import { DeadlineError, raceDeadline } from '@/integrations/deadline';
 import type { GmailConnector } from '@/integrations/gmail/types';
@@ -47,7 +50,13 @@ export interface AmiSendConnectors {
   slack?: SlackConnector;
 }
 
-export type ApproveOutcome = 'pending' | 'not_found' | 'cant_be_done';
+export type ApproveOutcome =
+  | 'pending'
+  | 'not_found'
+  | 'cant_be_done'
+  | 'refund_over_cap'
+  /** AL-1: the hole is Draft only — the send is the person's, not Ami's. */
+  | 'draft_only';
 
 /**
  * The connectors a sweep dispatches through: a fixed set (tests, one
@@ -87,11 +96,24 @@ export async function approveDraftForSend(
   if (!draft) {
     return 'not_found';
   }
+  // AL-1: Draft only promises the person makes the send. An Ami-authored
+  // draft in such a hole never goes out on an approve tap — the person
+  // edits and sends it themselves (the composer's send), or takes over.
+  // A person's own reply draft is untouched: it is already their send.
+  if (draft.senderType === 'ami') {
+    const conversationRow = await getConversation(db, input.organizationId, draft.conversationId);
+    const hole = conversationRow
+      ? await getPigeonholeById(db, input.organizationId, conversationRow.pigeonholeId)
+      : undefined;
+    if (hole && parseAutonomyLevel(hole.autonomy) === 'draft_only') {
+      return 'draft_only';
+    }
+  }
   if (input.refundApproved && (draft.refundAmountCents ?? 0) / 100 > STRIPE_REFUND_CAP_USD) {
-    throw new Error(
-      `refund $${((draft.refundAmountCents ?? 0) / 100).toFixed(2)} is over the connector cap ` +
-        `$${STRIPE_REFUND_CAP_USD.toFixed(2)} (W-29)`,
-    );
+    // A-15: a refused refund is an outcome the screen draws, never a raw
+    // throw — the approval edge used to 500 here and the card showed
+    // nothing a person could act on (Q-4).
+    return 'refund_over_cap';
   }
   const approved = await approveDraft(db, {
     organizationId: input.organizationId,
@@ -122,7 +144,21 @@ export async function undoDraftWithinWindow(
   return undone ? 'undone' : 'too_late';
 }
 
-export type DispatchOutcome = 'sent' | 'failed' | 'not_due' | 'gone' | 'no_route' | 'no_provider';
+export type DispatchOutcome =
+  | 'sent'
+  | 'failed'
+  | 'not_due'
+  | 'gone'
+  | 'no_route'
+  | 'no_provider'
+  /**
+   * A-16: the provider accepted, but the claim was gone — the stale-claim
+   * sweep failed the draft, or a Try again's dispatch holds it now. The
+   * loser wrote nothing to the thread; the reply may still have gone out
+   * through the first dispatch, so the honest state is the interrupted
+   * words, never a second send.
+   */
+  | 'lost_claim';
 
 /**
  * The words a recovered dead claim carries: the send was cut loose between
@@ -162,6 +198,21 @@ export async function dispatchDraft(
     return 'failed';
   }
 
+  // A-14: pausing Ami must stop a send already queued (W-43's logged
+  // promise: nothing is drafted or sent while paused). The pause is
+  // re-read at dispatch, not trusted from approve time — a person can
+  // pause inside the undo window, after the approval. The claim rolls
+  // back to failed with the person's own words, so the draft waits
+  // visibly instead of going out behind the pause.
+  const orgRow = await getOrganizationRow(db, input.organizationId);
+  if (orgRow?.amiPausedAt != null) {
+    await markDraftSendFailed(db, {
+      draftId: claimed.id,
+      failureMessage: AMI_COPY.pausedSendFailure,
+    });
+    return 'failed';
+  }
+
   // Route by the channel the customer wrote through; a chat conversation's
   // reply is the message row itself — the widget polls for it.
   const route = await getFirstIncomingRoute(db, input.organizationId, claimed.conversationId);
@@ -195,6 +246,13 @@ export async function dispatchDraft(
       } else {
         providerFailure = 'No Gmail thread to reply in.';
       }
+    } else if (channel === 'chat') {
+      // A-12: a chat conversation's reply is the message row itself — the
+      // widget polls for it. No external provider is in the loop, so the
+      // send completes without one. A chat thread opened by Talk to a
+      // person carries no Gmail thread, and the old gmail-default route
+      // refused it with "No Gmail thread to reply in." (C-8).
+      externalThreadId = route.externalThreadId ?? undefined;
     } else if (channel === 'slack') {
       if (!connectors.slack) {
         providerFailure = 'No Slack connection to send through.';
@@ -230,8 +288,18 @@ export async function dispatchDraft(
   // The provider accepted: the send-once lock closes here. The sent stamp,
   // the thread message and the log line commit together — a send that
   // crashed between them would show sent with no reply in the thread.
+  // A-16: the stamp is conditional on the claim still standing. A send
+  // that ran past the stale-claim window (a provider over 60 seconds)
+  // was already failed by the sweep, and a Try again may hold the claim
+  // now; the loser writes nothing to the thread and reports honestly —
+  // the reply may have gone out, so the words are the interrupted ones
+  // the person already saw, not a second copy of the reply.
+  let claimHeld = false;
   await db.transaction(async (tx) => {
-    await markDraftSent(tx, { draftId: claimed.id });
+    // The claim's own stamp is the identity (A-16): only the dispatch
+    // whose claim still stands completes.
+    claimHeld = await markDraftSent(tx, { draftId: claimed.id, claimedAt: claimed.sentAt! });
+    if (!claimHeld) return;
     await addMessage(tx, {
       id: crypto.randomUUID(),
       organizationId: input.organizationId,
@@ -254,6 +322,9 @@ export async function dispatchDraft(
       actorUserId: claimed.senderType === 'user' ? claimed.approvedById : null,
     });
   });
+  if (!claimHeld) {
+    return 'lost_claim';
+  }
 
   // The refund runs after the reply is out (W-24), only on the person's
   // tick (W-29), and never above the cap — approved at approve time.

@@ -16,11 +16,17 @@ import {
   moveConversationAction,
   reopenConversationAction,
   snoozeConversationAction,
+  unassignConversationAction,
+  unsnoozeConversationAction,
 } from './actions';
 
 export interface ConversationToolsProps {
   conversationId: string;
   isDone: boolean;
+  /** True while the snooze lasts (W-17): Unsnooze stands in for Snooze. */
+  isSnoozed: boolean;
+  /** True while someone is assigned (W-16): Unassign joins their name in the menu. */
+  isAssigned: boolean;
   /** The snooze choices, already worded for the current time. */
   snoozeChoices: { key: string; label: string }[];
   /** The other pigeonholes, for Move. */
@@ -32,6 +38,8 @@ export interface ConversationToolsProps {
 export function ConversationTools({
   conversationId,
   isDone,
+  isSnoozed,
+  isAssigned,
   snoozeChoices,
   moveTargets,
   assignTargets,
@@ -56,7 +64,9 @@ export function ConversationTools({
   return (
     <div className="pg-conversation-tools">
       {/* The assign menu works in every state, done included: picking a
-          person hands them the conversation (W-16). */}
+          person hands them the conversation (W-16). Unassign sits above the
+          names (CK-6) — a mistaken assignment is not permanent — and only
+          when someone actually holds it. */}
       <MenuPopover
         title="Assign to"
         label="Assign to"
@@ -68,6 +78,18 @@ export function ConversationTools({
           </button>
         )}
       >
+        {isAssigned ? (
+          <button
+            type="button"
+            role="menuitem"
+            className="pg-menu-item"
+            onClick={() => {
+              void unassignConversationAction({ conversationId });
+            }}
+          >
+            Unassign
+          </button>
+        ) : null}
         {assignTargets.map((target) => (
           <button
             key={target.id}
@@ -87,7 +109,20 @@ export function ConversationTools({
           Done
         </button>
       ) : null}
-      {!isDone ? (
+      {/* A snoozed conversation can be pulled back at once (CK-5): Unsnooze
+          stands where Snooze was, so the control keeps its place. */}
+      {!isDone && isSnoozed ? (
+        <button
+          type="button"
+          className="pg-btn pg-btn--tool"
+          onClick={() => {
+            void unsnoozeConversationAction({ conversationId });
+          }}
+        >
+          Unsnooze
+        </button>
+      ) : null}
+      {!isDone && !isSnoozed ? (
         <MenuPopover
           title="Snooze until"
           label="Snooze until"

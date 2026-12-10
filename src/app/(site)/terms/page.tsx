@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import { DocPage } from '../_components/DocPage';
+import { GITHUB_URL } from '../links';
 
 export const metadata: Metadata = {
   title: 'Pigeon terms',
 };
 
 /**
- * The terms page, drawn from visit.html's site-terms state, word for word
- * (P-8). The plans and prices here match Billing's: Fledgling free with 100
- * conversations a month and 2 seats, Flock $29 per seat a month with the
- * 14-day free trial, Airforce priced with you.
+ * The terms page, drawn from visit.html's site-terms state (P-8). The plans
+ * here match the home page's pricing section (P-7): Hosted free with 100
+ * conversations a month on Pigeon's model and unlimited with your own key,
+ * Self-hosted under the open-source license. There is no paid plan.
  */
 export default function TermsPage() {
   return (
@@ -19,7 +20,7 @@ export default function TermsPage() {
           <p className="pg-t-eyebrow">Terms</p>
           <h1 className="cl-h1">The short version.</h1>
           <p className="cl-line">
-            What you get, what it costs, and how to leave. Last updated Dec 7, 2026.
+            What you get, what it costs, and how to leave. Last updated Dec 9, 2026.
           </p>
         </div>
       </section>
@@ -27,28 +28,27 @@ export default function TermsPage() {
         <div className="cl-column">
           <h2 className="cl-entry-heading">Plans and prices</h2>
           <p className="cl-entry-text">
-            Fledgling is $0: 100 conversations a month and 2 seats, with automatic pigeonholes and
-            drafts from Ami that you send.
+            Hosted is free: unlimited seats, every feature and all six connectors. Ami handles 100
+            conversations a month on our AI model, and as many as you like once you add your own AI
+            key. Past 100 without a key, every message still arrives; Ami waits until the count
+            starts again on the first of the month.
           </p>
           <p className="cl-entry-text">
-            Flock is $29 per seat, monthly: unlimited conversations, flocks and Return flight, Ami
-            with approval or on its own, and all six connectors.
+            Self-hosted is free forever. These terms cover the hosted service at trypigeon.app; if
+            you run Pigeon yourself, the open-source license on <a href={GITHUB_URL}>GitHub</a> is
+            what applies.
           </p>
+          <h2 className="cl-entry-heading">Your own AI key</h2>
           <p className="cl-entry-text">
-            Airforce is priced with you, for companies that need single sign-on, data residency,
-            autonomy policies and an audit log. Let&apos;s talk.
+            When you add your own key, your AI provider bills you directly for Ami&apos;s work,
+            under your agreement with them. We never mark it up. We use the key only to run Ami for
+            your workspace, and you can remove it at any time.
           </p>
-          <h2 className="cl-entry-heading">The free trial</h2>
+          <h2 className="cl-entry-heading">Leaving</h2>
           <p className="cl-entry-text">
-            Every workspace can try Flock free for 14 days, once, with no card. Three days before
-            the trial ends, the owner gets an email. If no card is added, the workspace goes back to
-            Fledgling. Nothing is deleted and no message is lost.
-          </p>
-          <h2 className="cl-entry-heading">Canceling</h2>
-          <p className="cl-entry-text">
-            The workspace owner can cancel from Billing at any time. Flock runs to the end of the
-            month you&apos;ve paid for, then the workspace moves to Fledgling. We don&apos;t charge
-            for part of a month after you cancel.
+            You can stop using Pigeon at any time. There is nothing to cancel and nothing to pay.
+            The workspace owner can ask us to delete the workspace and everything in it, as the{' '}
+            <a href="/privacy">Privacy</a> page explains.
           </p>
           <h2 className="cl-entry-heading">Fair use</h2>
           <p className="cl-entry-text">

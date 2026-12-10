@@ -90,6 +90,13 @@ export function AnswerArea({
   const [editing, setEditing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [modelDown, setModelDown] = useState(false);
+  // A-15: the two refusals that used to be silent — a late Undo and an
+  // over-cap refund — each get their own notice (Q-4).
+  const [tooLate, setTooLate] = useState(false);
+  const [refundOverCap, setRefundOverCap] = useState(false);
+  // AL-1: the Draft only refusal — the approve tap cannot send Ami's
+  // draft there, and the notice says what does.
+  const [draftOnlySend, setDraftOnlySend] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const router = useRouter();
   // A composer send that threw (a session that ended mid-compose): the
@@ -157,9 +164,19 @@ export function AnswerArea({
       const outcome = result.ok ? result.data : 'not_found';
       if (outcome === 'cant_be_done') setConflict(true);
       if (outcome === 'model_down') setModelDown(true);
+      // A-15: a late Undo and a refused over-cap refund are answers the
+      // person reads, never silence (Q-4).
+      if (outcome === 'too_late') setTooLate(true);
+      if (outcome === 'refund_over_cap') setRefundOverCap(true);
+      // AL-1: the Draft only refusal — the approve tap cannot send Ami's
+      // draft there, and the notice says what does.
+      if (outcome === 'draft_only') setDraftOnlySend(true);
       if (outcome === 'ok') {
         setConflict(false);
         setModelDown(false);
+        setTooLate(false);
+        setRefundOverCap(false);
+        setDraftOnlySend(false);
         setSendNotice(false);
         setEditing(false);
         setComposerOpen(false);
@@ -171,7 +188,7 @@ export function AnswerArea({
     }
   }
 
-  function draftActions(draftId: string, failed: boolean) {
+  function draftActions(draftId: string, failed: boolean, draftOnly = false) {
     // Build-owner directive (Dec 10 2026): the primary action sits rightmost
     // in every action row, secondary actions to its left. Cancel first keeps
     // the tab order the row always had.
@@ -202,18 +219,25 @@ export function AnswerArea({
             {AMI_COPY.retryAction}
           </Button>
         ) : null}
-        <Button
-          onClick={() => {
-            // The refund checkbox is the person's tick (W-29); read it at
-            // click time from the draft card AmiDraft rendered.
-            const tick = document.querySelector<HTMLInputElement>(
-              '[data-testid="draft-card"] input[type=checkbox]',
-            )?.checked;
-            void run(() => approveDraftAction({ draftId, refundApproved: tick ?? false }));
-          }}
-        >
-          {AMI_COPY.approveAction}
-        </Button>
+        {/* AL-1: a Draft only hole never sends Ami's words — no approve act
+            on the card; the person edits and sends their own instead. The
+            server refuses the send too (approveDraftForSend), so the card
+            and the action agree. Still the row's primary, rightmost action
+            where it is offered. */}
+        {!draftOnly ? (
+          <Button
+            onClick={() => {
+              // The refund checkbox is the person's tick (W-29); read it at
+              // click time from the draft card AmiDraft rendered.
+              const tick = document.querySelector<HTMLInputElement>(
+                '[data-testid="draft-card"] input[type=checkbox]',
+              )?.checked;
+              void run(() => approveDraftAction({ draftId, refundApproved: tick ?? false }));
+            }}
+          >
+            {AMI_COPY.approveAction}
+          </Button>
+        ) : null}
       </>
     );
   }
@@ -343,6 +367,24 @@ export function AnswerArea({
         </p>
       ) : null}
 
+      {tooLate ? (
+        <p className="pg-notice" role="alert" data-testid="too-late-notice">
+          <b>{AMI_COPY.tooLateTitle}</b> {AMI_COPY.tooLateWords}
+        </p>
+      ) : null}
+
+      {refundOverCap ? (
+        <p className="pg-notice" role="alert" data-testid="refund-over-cap-notice">
+          <b>{AMI_COPY.refundOverCapTitle}</b> {AMI_COPY.refundOverCapWords}
+        </p>
+      ) : null}
+
+      {draftOnlySend ? (
+        <p className="pg-notice" role="alert" data-testid="draft-only-notice">
+          <b>{AMI_COPY.draftOnlySendTitle}</b> {AMI_COPY.draftOnlySendWords}
+        </p>
+      ) : null}
+
       {/* While Ami works on the ask and nothing of the answer has arrived,
           the waiting card shows the progress in the draft's place. */}
       {asking && !card ? <AmiWaiting /> : null}
@@ -370,7 +412,11 @@ export function AnswerArea({
             body={card.body}
             approve={card.refundOffer ?? undefined}
             approveChecked={card.approveChecked}
-            actions={draftActions(card.draftId, card.kind === 'failed')}
+            actions={draftActions(
+              card.draftId,
+              card.kind === 'failed',
+              card.kind === 'ready' ? (card.draftOnly ?? false) : false,
+            )}
           />
           {editing ? (
             <textarea

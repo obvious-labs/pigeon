@@ -1,7 +1,7 @@
 /** Assigning a conversation to a person, against migrated PGlite (W-16). */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { assign } from './actions';
+import { assign, unassign } from './actions';
 import { getConversationDetail } from './detail';
 import { listActivity } from '@/data-access/inbox';
 import { conversation, customer, member, organization, pigeonhole, user } from '@/db/schema';
@@ -127,6 +127,54 @@ describe('assign (seeded PGlite, W-16)', () => {
       organizationId: otherOrgId,
       conversationId,
       assignedToId: wrenId,
+      userId: wrenId,
+    });
+    expect(outcome).toBe('not_found');
+  });
+
+  // CK-6: a mistaken assignment is not permanent.
+  it('unassign clears the assignee and the detail reads Nobody', async () => {
+    await assign(db, {
+      organizationId: orgId,
+      conversationId,
+      assignedToId: wrenId,
+      userId: wrenId,
+    });
+    const outcome = await unassign(db, {
+      organizationId: orgId,
+      conversationId,
+      userId: wrenId,
+    });
+    expect(outcome).toBe('done');
+
+    const detail = must(
+      await getConversationDetail(db, orgId, conversationId),
+      'conversation detail',
+    );
+    expect(detail.assignedTo).toBeNull();
+  });
+
+  it('writes one unassigned line to the activity log (CK-6, W-42)', async () => {
+    await assign(db, {
+      organizationId: orgId,
+      conversationId,
+      assignedToId: wrenId,
+      userId: wrenId,
+    });
+    await unassign(db, { organizationId: orgId, conversationId, userId: wrenId });
+    const log = await listActivity(db, orgId, conversationId);
+    expect(log).toHaveLength(2);
+    expect(log[0]).toMatchObject({
+      action: 'unassigned',
+      actorType: 'user',
+      actorUserId: wrenId,
+    });
+  });
+
+  it("refuses another workspace's conversation for unassign", async () => {
+    const outcome = await unassign(db, {
+      organizationId: otherOrgId,
+      conversationId,
       userId: wrenId,
     });
     expect(outcome).toBe('not_found');
