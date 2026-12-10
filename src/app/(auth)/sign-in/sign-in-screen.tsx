@@ -194,9 +194,10 @@ export function SignInSent({
 
 /**
  * woc_er1's failure state: the send did not go out, so the screen says what
- * happened, that nothing was lost, and offers one thing to do (retry) beside
- * the Google option — never the success copy. The email stays in the form,
- * so Try again is a genuine one-tap retry.
+ * happened and offers the two ways forward (retry, or Google) — never the
+ * success copy. The email stays in the form, so Try again is a genuine
+ * one-tap retry. The words are the build owner's Dec 9 wording (Q-5: no em
+ * dash, no double telling).
  */
 export function SignInFailed({
   email,
@@ -213,10 +214,9 @@ export function SignInFailed({
         <Brand />
         <div className="pg-card">
           <div className="sign-in-outcome" role="status" aria-live="polite">
-            <h1 className="sign-in-title">We couldn&apos;t send the link</h1>
+            <h1 className="sign-in-title">The email didn’t send</h1>
             <p className="sign-in-line">
-              The email to {email} failed to send, so nothing went out. Nothing was lost — send the
-              link again.
+              The email to {email} didn’t send. Try again, or continue with Google.
             </p>
           </div>
           <form

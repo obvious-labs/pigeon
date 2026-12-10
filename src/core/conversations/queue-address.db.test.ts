@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { eq } from 'drizzle-orm';
 
@@ -10,6 +10,7 @@ import {
   buildOrganization,
   buildPigeonhole,
 } from '@/testing/factories';
+import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
 
 function must<T>(value: T | undefined, what: string): T {
@@ -32,10 +33,14 @@ describe('queueAddressForConversation (CK-1)', () => {
   let otherHoleId: string;
   let conversationId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const opened = await testDb();
     db = opened.db;
     client = opened.client;
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
     const orgs = await db.insert(organization).values(buildOrganization()).returning();
     orgId = must(orgs[0], 'organization').id;
     const holes = await db

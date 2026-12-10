@@ -65,17 +65,7 @@ export function ChatWidgetFrame({
   onSubmit,
 }: ChatWidgetFrameProps) {
   return (
-    <section
-      className="pg-widget"
-      aria-label={label}
-      style={{
-        height: '100%',
-        width: '100%',
-        maxWidth: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <section className="pg-widget pg-widget-fill" aria-label={label}>
       <div className="pg-widget-hd">
         <button
           type="button"
@@ -88,37 +78,14 @@ export function ChatWidgetFrame({
         <b>{title}</b>
         <span>{tagline}</span>
       </div>
-      <div
-        className="pg-widget-body"
-        role="log"
-        aria-live="polite"
-        style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
-      >
+      <div className="pg-widget-body" role="log" aria-live="polite">
         {children}
       </div>
       {panel}
       {toast}
-      {actions ? (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 'var(--space-2)',
-            // Bottom padding matches the row's own top padding (space-3):
-            // without it the action buttons sit flush on the composer's
-            // border-top, which read as cramped against the panel edge.
-            padding: 'var(--space-3) var(--space-4) var(--space-3)',
-          }}
-        >
-          {actions}
-        </div>
-      ) : null}
-      <form
-        className="pg-widget-form"
-        style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}
-        onSubmit={onSubmit}
-      >
-        <div className={fieldClass('sm')} style={{ flex: '1 1 auto' }}>
+      {actions ? <div className="pg-widget-actions">{actions}</div> : null}
+      <form className="pg-widget-form" onSubmit={onSubmit}>
+        <div className={fieldClass('sm')}>
           <textarea
             className="pg-input"
             aria-label="Write a message"

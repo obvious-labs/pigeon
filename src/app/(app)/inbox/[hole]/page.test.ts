@@ -18,7 +18,9 @@ vi.mock('@/auth/workspace', () => ({
   }),
 }));
 vi.mock('@/core/conversations/queue', () => ({
-  getInboxSidebar: async () => ({ pigeonholes: [] }),
+  getInboxSidebar: async () => ({
+    pigeonholes: [{ id: 'ph-1', name: 'Bug', nameKey: 'bug', color: '', open: 12 }],
+  }),
   listInboxRows: async () => [],
   listPigeonholeRows: async () => [],
   countInboxRows: async () => 0,
@@ -70,5 +72,41 @@ describe('the hunch banner mount on the inbox screen (K-2, fidelity row 5)', () 
     // The queue itself still renders its title and rows.
     expect(html).toContain('pg-queue-title');
     expect(html).toContain('pg-queue-rows');
+  });
+});
+
+// The Dec 9 retest: a bad address renders the (app) 404 screen, but its tab
+// title must not echo the URL. Every bad signed-in address reads
+// "Page not found - Pigeon"; a real hole keeps its own title.
+describe('the queue page tab title', () => {
+  it("is the hole's name for a real pigeonhole queue", async () => {
+    const { generateMetadata } = await import('./page');
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ hole: 'bug' }),
+      searchParams: Promise.resolve({}),
+    });
+    // The existing behavior for a real hole is unchanged: only the bad
+    // address gets the static words.
+    expect(metadata.title).toBe('bug');
+  });
+
+  it('is the inbox title for the all queue', async () => {
+    const { generateMetadata } = await import('./page');
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ hole: 'all' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(metadata.title).toBe('Inbox');
+  });
+
+  it('is the static 404 title for a bad address, never the URL segment', async () => {
+    const { generateMetadata } = await import('./page');
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ hole: 'no-such-hole' }),
+      searchParams: Promise.resolve({}),
+    });
+    // The page returns an absolute title, pinning the composed tab title
+    // "Page not found - Pigeon" while every other page composes "· Pigeon".
+    expect(metadata.title).toEqual({ absolute: 'Page not found - Pigeon' });
   });
 });

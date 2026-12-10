@@ -174,14 +174,23 @@ describe('the accessible label follows the widget key’s organization', () => {
 });
 
 describe('the email-capture panel spacing (padding PR #175 defect class)', () => {
-  // The email form renders only in the person phase with a live
-  // conversation; pin the symmetric padding in the source, the same way
-  // widget-chat-layout.test.ts pins the form's panel placement.
+  // The styles moved from the component into chat-widget.css, so the pin
+  // reads the stylesheet, the same way widget-chat-layout.test.ts does.
+  const css = readFileSync(
+    new URL('../../../design/system/patterns/chat-widget/chat-widget.css', import.meta.url),
+    'utf8',
+  );
   const source = readFileSync(new URL('./WidgetChat.tsx', import.meta.url), 'utf8');
 
   it('gives the email form the actions row’s symmetric vertical padding', () => {
-    expect(source).toMatch(/padding:\s*'var\(--space-3\) var\(--space-4\) var\(--space-3\)'/);
-    // No zero-bottom-padding shape left anywhere in the file.
-    expect(source).not.toMatch(/padding:\s*'[^']*\s0'/);
+    // The panel form overrides the composer form's space-4 bottom padding
+    // with the actions row's symmetric space-3.
+    expect(css).toMatch(/\.pg-widget-form--panel\s*\{[^}]*padding-bottom:\s*var\(--space-3\)/);
+    // No zero-bottom-padding shape left anywhere in the stylesheet.
+    expect(css).not.toMatch(/padding(-bottom)?:\s*[^;]*\b0\b/);
+  });
+
+  it('renders the email form with the panel class', () => {
+    expect(source).toContain('pg-widget-form--panel');
   });
 });
