@@ -20,6 +20,7 @@ vi.mock('@vercel/oidc', () => ({
 import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
 import {
   createGatewayAmiModel,
+  DRAFT_HANDOFF_SCOPE_WORDS,
   DRAFT_HONESTY_WORDS,
   DRAFT_HONESTY_WORDS_VISITOR,
   PRODUCT_HELP_STEPS,
@@ -242,6 +243,61 @@ describe('the handoff rule and drafting honesty words', () => {
     ).content as string;
     expect(systemPrompt).toContain('Never draft or answer questions about prices');
     expect(systemPrompt).not.toContain('Never promise a future follow-up');
+  });
+});
+
+/**
+ * The draft-side W-29 scoping carve-out (SR-2): the live-fact
+ * billing fix. The bare handoff rule deferred every billing question even
+ * with the customer's own charges, subscriptions and invoices in the Facts;
+ * this pin holds the carve-out sentence word for word, proves it rides the
+ * draft prompt in BOTH framings from the one shared constant (no drift),
+ * seated between the rule and the honesty words so the model reads the
+ * scope before the deferral template, and keeps the copy Q-5/Q-10 clean
+ * like its neighbors.
+ */
+describe('the draft handoff scope words (SR-2, the live-fact billing carve-out)', () => {
+  it('the carve-out sentence is the scoped copy, word for word (snapshot)', () => {
+    expect(DRAFT_HANDOFF_SCOPE_WORDS).toBe(
+      'That rule decides where a person must answer; it does not make every question an ' +
+        'escalation. A billing question the provided Facts answer, such as one about the ' +
+        'customer’s own charges, subscriptions, or invoices, is not a question about prices: ' +
+        'answer it from those facts. The rule reserves Pigeon’s own pricing, contracts, and ' +
+        'legal negotiation for a person, and it keeps that reserve over any house rule: no ' +
+        'house rule makes a question the Facts answer into a reserved one.',
+    );
+  });
+
+  it('the carve-out rides the draft prompt in both framings, from the one shared constant', async () => {
+    const teammate = await draftWithModelReply('What was this $100 charge for?');
+    const visitor = await draftWithModelReply('what was this $100 charge for', {
+      audience: 'site_visitor',
+    });
+    // One constant in the prompt's common section: the two paths cannot drift.
+    expect(teammate.prompt).toContain(DRAFT_HANDOFF_SCOPE_WORDS);
+    expect(visitor.prompt).toContain(DRAFT_HANDOFF_SCOPE_WORDS);
+  });
+
+  it('the carve-out sits between the handoff rule and the honesty words', async () => {
+    const { prompt } = await draftWithModelReply('What was this $100 charge for?');
+    const rule = prompt.indexOf(HANDOFF_RULE_WORDS);
+    const scope = prompt.indexOf(DRAFT_HANDOFF_SCOPE_WORDS);
+    const honesty = prompt.indexOf(DRAFT_HONESTY_WORDS);
+    expect(rule).toBeGreaterThanOrEqual(0);
+    expect(scope).toBeGreaterThan(rule);
+    expect(honesty).toBeGreaterThan(scope);
+  });
+
+  it('the carve-out names the house-rule boundary a blanket-deferral rule would cross', () => {
+    expect(DRAFT_HANDOFF_SCOPE_WORDS).toContain(
+      'no house rule makes a question the Facts answer into a reserved one',
+    );
+  });
+
+  it('the carve-out copy is Q-5/Q-10 clean: no dashes, no straight apostrophes', () => {
+    const words = `${HANDOFF_RULE_WORDS}\n${DRAFT_HANDOFF_SCOPE_WORDS}\n${DRAFT_HONESTY_WORDS}\n${DRAFT_HONESTY_WORDS_VISITOR}`;
+    expect(words).not.toMatch(/[\u2013\u2014]/);
+    expect(words).not.toContain("'");
   });
 });
 

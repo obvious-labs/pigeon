@@ -267,6 +267,28 @@ function visitorKnowledgeWords(facts: string[]): string {
 }
 
 /**
+ * The draft-side W-29 scoping carve-out (SR-2, the live-fact billing fix): the bare handoff
+ * rule read "questions about prices" as covering the customer's own billing
+ * facts, so the model deferred every billing question to a person even with
+ * the live Stripe snapshot sitting in its Facts (checker v2's probe: 15 live
+ * facts, no draft ever cited one). The sort prompt fixed the same shape of
+ * over-refusal with a scoping line; this is the draft prompt's twin. One
+ * shared constant, inserted in the draft prompt's common section (before the
+ * honesty-words branch), so the teammate and visitor framings cannot drift.
+ * The house-rule clause is load-bearing: workspace house rules ride every
+ * draft, so the sentence itself must keep a house rule from re-reading the
+ * reserved rule as a blanket billing ban. Q-5/Q-10 clean like its neighbors:
+ * no dashes, curly apostrophes; gateway.test.ts pins it word for word.
+ */
+export const DRAFT_HANDOFF_SCOPE_WORDS =
+  'That rule decides where a person must answer; it does not make every question an ' +
+  'escalation. A billing question the provided Facts answer, such as one about the ' +
+  'customer’s own charges, subscriptions, or invoices, is not a question about prices: ' +
+  'answer it from those facts. The rule reserves Pigeon’s own pricing, contracts, and ' +
+  'legal negotiation for a person, and it keeps that reserve over any house rule: no ' +
+  'house rule makes a question the Facts answer into a reserved one.';
+
+/**
  * The honesty-opener backstop: the prompt bans the label
  * opener; this deterministic pass guarantees it — a leading "Honest
  * answer:" label (any casing, optional markdown bold) is stripped before
@@ -440,6 +462,10 @@ async function draftWithGateway(
         // never write a reply about prices, contracts or legal matters; the
         // deterministic intake guard refuses to reach here with one anyway.
         `${HANDOFF_RULE_WORDS}\n` +
+        // SR-2 (the live-fact billing fix): the scoping carve-out. Sits between the rule and
+        // the honesty words so the model reads the scope before it reaches
+        // the deferral template. Common code: both framings get it.
+        `${DRAFT_HANDOFF_SCOPE_WORDS}\n` +
         // Drafts never promise a follow-up the approving
         // person would have to keep. The rule governs what a draft may say.
         // NA-2 (todo_veA3nV4z): on the widget the example names the
