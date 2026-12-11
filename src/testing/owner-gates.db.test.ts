@@ -62,6 +62,7 @@ import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { member, organization, user } from '@/db/schema';
 import { RoleRefusedError, requireOwnerContext } from '@/auth/workspace';
 import { sendInviteAction } from '@/app/(app)/team/send-invite-action';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import {
   connectChatWidgetAction,
   connectGithubAction,
@@ -155,8 +156,6 @@ describe('owner gates', () => {
 
   describe('protected mutations refuse a member with RoleRefusedError', () => {
     const cases: Record<string, () => Promise<unknown>> = {
-      // Invitations.
-      sendInviteAction: () => sendInviteAction(undefined, form({ email: 'x@birdseed.example' })),
       // Connectors: every connect, disconnect, revoke and settings write.
       connectGmailAction: () => connectGmailAction(),
       connectGmailWithAddressAction: () =>
@@ -196,6 +195,17 @@ describe('owner gates', () => {
         await expect(call()).rejects.toBeInstanceOf(RoleRefusedError);
       });
     }
+
+    // The invite form is a useActionState edge: its refusal is the form's
+    // error state (B2), not a throw — a thrown gate error crashes the
+    // member's page into the error boundary (the Dec 10 member-walk
+    // finding). The gate itself is the same real requireOwnerContext.
+    it('sendInviteAction refuses a member with the designed words in the form state', async () => {
+      const state = await sendInviteAction(undefined, form({ email: 'x@birdseed.example' }));
+      expect(state.tone).toBe('error');
+      expect(state.message).toBe(NOT_OWNER_REFUSAL);
+      expect(state.email).toBe('x@birdseed.example');
+    });
 
     it('requireOwnerContext lets the owner through and refuses the member', async () => {
       mocked.session = { user: { id: 'owner-gate-test', email: 'owner@birdseed.example' } };

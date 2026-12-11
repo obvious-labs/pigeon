@@ -91,6 +91,12 @@
   text-decoration: underline;
 }
 
+/* The invite card's field hint sits on the dark surface; the default
+   meta color is for light cards (the axe color-contrast finding). */
+.team-invite-card .pg-field-hint {
+  color: var(--dark-text-meta);
+}
+
 .team-head {
   margin: 0;
 }
