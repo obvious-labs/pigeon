@@ -14,6 +14,3 @@ If someone's behavior concerns you, report it to the maintainers at
 **[ashley@obvious.ai](mailto:ashley@obvious.ai)**. Reports are kept confidential. The maintainers will
 review every report and respond in the way they judge appropriate, as the
 Covenant's enforcement guidelines describe.
-
-<!-- TODO(open-source): decide whether to paste the full Covenant
-text here instead of linking to it. -->

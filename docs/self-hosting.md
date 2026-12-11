@@ -128,10 +128,6 @@ To compare your live project's settings with what the repository expects
 pnpm vercel:doctor
 ```
 
-<!-- TODO(open-source): scripts/vercel/expected-settings.ts and the doctor are
-written for the maintainers' project. Check they work for a fork, or mark them
-maintainers-only. -->
-
 ### Environment variables
 
 The deploy flow links here. Two variables are marked **Required**: preview
@@ -209,9 +205,6 @@ is an app manifest Slack's "create app from a manifest" flow accepts, and
 The manifest ships with `trypigeon.app` written into its callback and events
 URLs; replace both with your own domain before you create the app.
 
-<!-- TODO(open-source): finish scripts/stripe/setup-webhook.ts (AGENTS.md
-principle 8 says webhook plumbing is repo code, never a dashboard click). -->
-
 ## Storage
 
 Everything Pigeon keeps lives in your Postgres database, and nothing is stored
@@ -222,13 +215,11 @@ storage and no object store. Storage is whatever your
 
 ## Upgrading
 
-Pull the new version and deploy. Migrations run before the new code, and every
+Pull the latest `main` and deploy. Migrations run before the new code, and every
 schema change is expand-then-contract, so the running version keeps working
-while the migration applies. Read the release notes for anything marked as a
-manual step.
-
-<!-- TODO(open-source): there are no tagged releases or release notes yet.
-Decide on a versioning scheme before promising upgrade paths. -->
+while the migration applies. Pigeon has no tagged releases: you track `main`,
+and the [changelog](https://trypigeon.app/changelog) calls out anything marked
+as a manual step.
 
 ## Never do this against production
 

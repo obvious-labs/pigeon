@@ -12,9 +12,6 @@ Report it privately through GitHub:
 **Security → Report a vulnerability** on this repository, or by email to
 **[ashley@obvious.ai](mailto:ashley@obvious.ai)** if you can't use the form.
 
-<!-- TODO(open-source): turn on private vulnerability reporting in the repo's
-settings (Settings → Code security). -->
-
 Please include:
 
 - what the problem is and where (file, route, or screen)
@@ -31,8 +28,6 @@ Please include:
   unless you'd rather we didn't.
 - Please give us reasonable time to ship a fix before disclosing publicly. We
   aim for 90 days at most, and much less for anything severe.
-
-<!-- TODO(open-source): confirm these response times are ones you can keep. -->
 
 ## Scope
 
