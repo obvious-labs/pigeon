@@ -14,6 +14,7 @@ import { headers } from 'next/headers';
 import { z } from 'zod';
 
 import { requireWorkspaceContext } from '@/auth/workspace';
+import { postTwoFactorEndpoint } from '@/auth/two-factor-call';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { revokeMySession } from '@/core/account';
 import { getAuth } from '@/auth';
@@ -39,33 +40,21 @@ export interface TotpEnrollment {
  * The two-factor endpoints through the handler (the path the db tests
  * drive): the generated api methods for verify and disable take no
  * context argument, which would drop the cookies. The browser's own
- * headers carry the session instead.
+ * headers carry the session; the helper builds the handler request's
+ * headers itself, because a server action's content-type is not JSON and
+ * the auth router refuses anything else (the F1 regression). An upstream
+ * refusal is never silent: one log line with the stable event and the
+ * upstream code, then the person-facing sentence.
  */
 async function postToTwoFactor(
   path: string,
   body: unknown,
 ): Promise<{ ok: boolean; errorCode: string | null; data: unknown }> {
-  const auth = getAuth();
-  const response = await auth.handler(
-    new Request(`${auth.options.baseURL}${path}`, {
-      method: 'POST',
-      headers: await headers(),
-      body: JSON.stringify(body),
-    }),
-  );
-  let data: unknown = null;
-  let errorCode: string | null = null;
-  try {
-    const parsed = (await response.json()) as { code?: string } | null;
-    if (!response.ok) {
-      errorCode = parsed?.code ?? null;
-    } else {
-      data = parsed;
-    }
-  } catch {
-    errorCode = null;
+  const result = await postTwoFactorEndpoint(getAuth(), await headers(), path, body);
+  if (!result.ok) {
+    console.warn(`action refused: event=two_factor reason=${result.errorCode ?? 'unknown'}`);
   }
-  return { ok: response.ok, errorCode, data };
+  return result;
 }
 
 function failOrWrongCode(

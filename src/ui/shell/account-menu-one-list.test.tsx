@@ -149,6 +149,25 @@ describe('D-25: one account-menu list on both surfaces', () => {
     );
     expect(inbox).not.toContain('aria-current');
   });
+
+  it('marks the account run on the phone sheet too (the F2 drift)', () => {
+    // The regression: the phone Menu sheet passed the pathname to the
+    // workspace run but dropped it for the account run, so "Sign-in and
+    // sessions" lost its current marker at 390px while "Rename workspace"
+    // kept its own.
+    for (const [pathname, label] of [
+      ['/settings/security', 'Sign-in and sessions'],
+      ['/team', 'Team'],
+    ] as const) {
+      const markup = renderToStaticMarkup(
+        <MenuSheet person={DEMO_PERSON} onSignOut={async () => {}} pathname={pathname} />,
+      );
+      const current = [...markup.matchAll(/aria-current="page"[^>]*>([^<]*)/g)].map((m) =>
+        m[1]?.trim(),
+      );
+      expect(current, `${pathname} on the phone sheet`).toEqual([label]);
+    }
+  });
 });
 
 describe('D-26: the phone Menu sheet focuses in, and its card lines up', () => {

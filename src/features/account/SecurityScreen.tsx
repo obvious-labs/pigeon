@@ -81,6 +81,10 @@ export function SecurityScreen({
       }
       setCodeError(null);
       setEnrollment(result.data);
+    } catch {
+      // The action is written never to throw; a thrown error (a network
+      // cut mid-request) must still surface, not vanish.
+      setCodeError('Pigeon could not start two-step verification. Try again.');
     } finally {
       setWorking(false);
     }
@@ -185,6 +189,14 @@ export function SecurityScreen({
               Off. Turn it on and signing in asks for a code from an authenticator app, after your
               email link or Google sign-in.
             </p>
+            {/* A failed start is shown here too: in the off state there is
+                no field to carry the error line, and a silent button taught
+                the first checker walk nothing (the F1 drift). */}
+            {codeError && (
+              <p className="pg-field-error" role="alert">
+                {codeError}
+              </p>
+            )}
             <div className="security-actions">
               <Button onClick={() => void start()} disabled={working}>
                 Turn on
