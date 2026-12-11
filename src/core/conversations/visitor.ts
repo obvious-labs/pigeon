@@ -80,7 +80,7 @@ import { findNeedsHumanHole } from './intake-handoff';
 const DEFAULT_HOLE_NAME_KEY = 'how-to';
 
 /**
- * The hosted product's sign-up answer (NA-1, todo_veA3nV4z, the Dec 10
+ * The hosted product's sign-up answer (NA-1, the Dec 10
  * owner walk): the one knowledge fact the widget answering path carries
  * beyond the connector lookups — "hi how do i sign up", asked twice on
  * the public site, got "I do not know this one". The answer is the build
@@ -612,10 +612,10 @@ async function replyWithinLeash(
       })),
       houseRules: rules.map((rule) => rule.text),
       ...(openQuestion ? { openQuestion: openQuestion.body } : {}),
-      // NA-4 (todo_veA3nV4z): the widget speaks to a visitor on the public
+      // NA-4 (the Dec 10 owner walk): the widget speaks to a visitor on the public
       // site — the draft answers in visitor terms, never member how-to.
       audience: 'site_visitor',
-      // NA-1 (todo_veA3nV4z): the hosted sign-up fact, only where this
+      // NA-1 (the Dec 10 owner walk): the hosted sign-up fact, only where this
       // deployment is the hosted product (the scope is the deployment's).
       visitorKnowledge: knowledgeForThisDeployment(),
     });

@@ -1470,11 +1470,11 @@ describe('visitor chat (PGlite, Ami and email doubles)', () => {
     expect(after.map((draft) => draft.status).sort()).toEqual(['pending_send', 'set_aside']);
   });
   /**
-   * The site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk): the
+   * The site-visitor draft (the Dec 10 owner walk): the
    * widget's answering path speaks to a visitor on the public site and
    * carries the hosted knowledge whose scope the deployment owns.
    */
-  describe('the site-widget draft (todo_veA3nV4z)', () => {
+  describe('the site-widget draft (the Dec 10 owner walk)', () => {
     afterEach(() => setVisitorKnowledgeScopeForTests(undefined));
 
     it('answers as a site visitor, not a workspace member (NA-4)', async () => {

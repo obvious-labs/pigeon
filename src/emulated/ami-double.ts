@@ -49,7 +49,7 @@ export interface AmiDouble extends AmiModel {
   lastDraftText(): string | undefined;
   /** The open question the last draft request carried (AMI-2's test seam). */
   lastOpenQuestion(): string | undefined;
-  /** The audience the last draft request carried (todo_veA3nV4z's seam). */
+  /** The audience the last draft request carried (the Dec 10 owner walk's seam). */
   lastDraftAudience(): 'customer' | 'site_visitor' | undefined;
   /** The visitor knowledge the last draft request carried (NA-1's seam). */
   lastDraftVisitorKnowledge(): string[] | undefined;

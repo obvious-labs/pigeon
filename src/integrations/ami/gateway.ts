@@ -136,7 +136,7 @@ export const PRODUCT_HELP_STEPS: Array<{ step: string; marker: string }> = [
 
 /** The prompt paragraph: the steps as the model reads them. */
 const PRODUCT_HELP_WORDS = [
-  // "steps" (todo_veA3nV4z, the owner walk): a model once echoed the old
+  // "steps" (the Dec 10 owner walk): a model once echoed the old
   // label's "product how-to" back as a refusal category ("product how
   // tos"); a noun it cannot turn into a scope it refuses helps.
   'Product how-to steps you may answer from directly:',
@@ -190,7 +190,7 @@ export function stripDashes(text: string): string {
  * including the "Honest answer:" opener the same draft once carried
  * (stripped deterministically by stripHonestyOpener below).
  *
- * MINOR (todo_veA3nV4z, the same walk): the example copy contracts where
+ * MINOR (the Dec 10 owner walk): the example copy contracts where
  * the product's voice does — "I don't know this one", Q-10 curly — the
  * words the model mimics when it says it does not know. Every D-1
  * guarantee is unchanged.
@@ -206,7 +206,7 @@ export const DRAFT_HONESTY_WORDS =
   'label such as Honest answer:.';
 
 /**
- * The visitor framing (NA-4, todo_veA3nV4z, the Dec 10 owner walk): on the
+ * The visitor framing (NA-4, the Dec 10 owner walk): on the
  * site widget Ami answered "what's a pigeonhole" with rename steps from
  * the sidebar and "can you snooze THIS convo" with the in-app Snooze
  * click-path — member answers to a visitor who was never signed in. The
@@ -224,7 +224,7 @@ const VISITOR_WORDS =
   'contractions are welcome.';
 
 /**
- * The widget's honesty rule (NA-2, todo_veA3nV4z, the Dec 10 owner walk):
+ * The widget's honesty rule (NA-2, the Dec 10 owner walk):
  * the email rule's offer, "a person on the team can help", left the
  * widget visitor holding nothing — the thread stayed in How-to as "Ami
  * drafted", nobody was assigned, and the visitor was not told how to
@@ -249,7 +249,7 @@ export const DRAFT_HONESTY_WORDS_VISITOR =
   'label such as Honest answer:.';
 
 /**
- * The visitor knowledge paragraph (NA-1, todo_veA3nV4z): the facts the
+ * The visitor knowledge paragraph (NA-1, the Dec 10 owner walk): the facts the
  * widget path passes ride the prompt as facts the draft may answer from
  * directly, like the connector facts. The caller owns their scope — the
  * gateway quotes what it is given and nothing more, so an empty list
@@ -436,7 +436,7 @@ async function draftWithGateway(
   // W-44: the workspace's house rules ride every draft request, so a rule
   // added mid-day binds the very next draft.
   const rules = (request.houseRules ?? []).map((rule) => `- ${rule}`).join('\n');
-  // NA-4 (todo_veA3nV4z): the widget drafts for a site visitor; the
+  // NA-4 (the Dec 10 owner walk): the widget drafts for a site visitor; the
   // framing scopes the member how-to above to the signed-in app.
   const visitor = request.audience === 'site_visitor';
   const content = await complete(options, [
@@ -468,7 +468,7 @@ async function draftWithGateway(
         `${DRAFT_HANDOFF_SCOPE_WORDS}\n` +
         // Drafts never promise a follow-up the approving
         // person would have to keep. The rule governs what a draft may say.
-        // NA-2 (todo_veA3nV4z): on the widget the example names the
+        // NA-2 (the Dec 10 owner walk): on the widget the example names the
         // visitor's next step, the Talk control.
         `${visitor ? DRAFT_HONESTY_WORDS_VISITOR : DRAFT_HONESTY_WORDS}\n` +
         // Q-5: the dash ban rides the prompt, for the models that obey.
