@@ -30,6 +30,17 @@ export interface WorkspaceSettingsScreenProps {
    * members, who see no card: the log is not theirs to read.
    */
   securityLogHref?: string;
+  /**
+   * The owner-only workspace export (issue #332): the action that builds
+   * the JSON file and either hands it back inline or emails a link.
+   * Omitted for members, who see no card: the export is not theirs to
+   * ask for.
+   */
+  exportData?: {
+    run: () => Promise<
+      ActionResult<{ delivery: 'inline'; json: string; filename: string } | { delivery: 'email' }>
+    >;
+  };
 }
 
 /**
@@ -48,6 +59,7 @@ export function WorkspaceSettingsScreen({
   rename,
   signInMethod,
   securityLogHref,
+  exportData,
 }: WorkspaceSettingsScreenProps) {
   const router = useRouter();
   const [savedName, setSavedName] = useState(currentName);
@@ -110,6 +122,7 @@ export function WorkspaceSettingsScreen({
         </div>
       </Card>
       {signInMethod && <SignInMethodCard {...signInMethod} />}
+      {exportData && <ExportCard {...exportData} />}
       {securityLogHref && signInMethod ? (
         <p className="workspace-settings-log-link">
           <Link href={securityLogHref}>View the security log</Link>
@@ -211,6 +224,85 @@ function SignInMethodCard({
           </Button>
           <Button onClick={() => void save()} disabled={unchanged || saving}>
             Save sign-in method
+          </Button>
+        </div>
+      </fieldset>
+    </Card>
+  );
+}
+
+/**
+ * The export card (issue #332): one quiet act with the words before it —
+ * what the file holds, who gets it, and how it arrives. A small export
+ * downloads at once; a large one emails the owner a link, and the notice
+ * says so, because a click that turns into "check your inbox" must say
+ * that is what happened.
+ */
+function ExportCard({
+  run,
+}: {
+  run: () => Promise<
+    ActionResult<{ delivery: 'inline'; json: string; filename: string } | { delivery: 'email' }>
+  >;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    setBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const result = await run();
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      if (result.data.delivery === 'email') {
+        setNotice(
+          'The export is too big to download directly. We emailed you a download link; it works for 24 hours.',
+        );
+        return;
+      }
+      // The inline path: hand the JSON to the browser as a download.
+      const blob = new Blob([result.data.json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = result.data.filename;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setNotice('The export downloaded as a JSON file.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <fieldset className="workspace-settings-method">
+        <legend className="workspace-settings-method-title">Export workspace data</legend>
+        <p className="workspace-settings-method-line">
+          One JSON file with every conversation and message, the people and their roles, and the
+          workspace&apos;s settings. Nothing is deleted; the file holds customer conversations, so
+          keep it somewhere safe.
+        </p>
+        {notice && (
+          <p className="workspace-settings-method-line" role="status">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p className="pg-field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="workspace-settings-actions">
+          <Button tone="quiet" onClick={() => void start()} disabled={busy}>
+            {busy ? 'Building the export…' : 'Export workspace data'}
           </Button>
         </div>
       </fieldset>

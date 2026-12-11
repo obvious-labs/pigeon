@@ -273,8 +273,16 @@ export function parseEmailFrom(raw: string | undefined): string {
 }
 
 /**
+ * Fixed fallback auth secret for sandbox and CI only (matching the
+ * DEV_ONLY_CREDENTIAL_KEY precedent below). Preview and production require
+ * BETTER_AUTH_SECRET at boot, so cookies or export-link tokens signed with
+ * this value never leave a sandbox.
+ */
+export const DEV_ONLY_AUTH_SECRET = 'dev-only-pigeon-sandbox-secret';
+
+/**
  * Fixed 32-byte fallback key for sandbox and CI only (matching the
- * DEV_ONLY_AUTH_SECRET precedent in src/auth/index.ts). Preview and
+ * DEV_ONLY_AUTH_SECRET precedent above). Preview and
  * production require CREDENTIAL_ENCRYPTION_KEYS at boot.
  */
 export const DEV_ONLY_CREDENTIAL_KEY: CredentialKeyEntry = {

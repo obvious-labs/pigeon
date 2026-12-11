@@ -25,6 +25,7 @@ import {
   WorkspaceNameEmptyError,
 } from '@/core/ami/settings';
 import { setWorkspaceRequiredSignInMethod } from '@/core/workspace';
+import { deliverWorkspaceExport, getExportRequester } from '@/core/workspace/export';
 import { SUGGESTION_DESCRIPTION, SUGGESTION_NAME } from '@/core/ami/suggest';
 import { liveVerdict } from '@/core/ami/sandbox';
 import { defaultAmiModel } from '@/core/conversations/visitor';
@@ -229,4 +230,37 @@ export async function trySortingAction(
   // CK-12: the why comes from the sort's own reason; a hole routed to
   // nobody draws the no-draft next line instead of an autonomy guide.
   return liveVerdict(hole.name, outcome.confidence, hole.autonomy, outcome.reason, hole.goesTo);
+}
+
+/**
+ * The workspace export's edge (issue #332): the owner asks for the
+ * workspace's data, the core module builds it from the rows and decides
+ * the delivery — a small file comes back inline for the browser to
+ * download, a large one emails the owner a signed link. Owner-only:
+ * the export is everyone's data, and only the owner may carry it out.
+ */
+export async function exportWorkspaceDataAction(): Promise<
+  ActionResult<{ delivery: 'inline'; json: string; filename: string } | { delivery: 'email' }>
+> {
+  const { db, organizationId, userId } = await requireOwnerContext();
+  const requester = await getExportRequester(db, userId);
+  if (!requester) {
+    return actionFail('You are no longer signed in. Sign in again and try once more.');
+  }
+  const outcome = await deliverWorkspaceExport(db, {
+    organizationId,
+    userId,
+    ownerEmail: requester.email,
+    ownerName: requester.name,
+    now: new Date(),
+  });
+  if (!outcome.ok) {
+    return actionFail('The export email did not send. Wait a moment and try again.');
+  }
+  revalidatePath('/settings/security-log');
+  return actionOk(
+    outcome.delivery === 'inline'
+      ? { delivery: 'inline', json: outcome.json, filename: outcome.filename }
+      : { delivery: 'email' },
+  );
 }

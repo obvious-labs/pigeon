@@ -17,9 +17,9 @@ import { passwordlessTwoFactorEnforce } from './two-factor-enforce';
 import { requiredSignInMethodEnforce } from './required-method-enforce';
 import { eq } from 'drizzle-orm';
 
+import { getEnv, DEV_ONLY_AUTH_SECRET, type Env } from '@/env';
 import { SignInEmail, pigeonSender } from '@/emails/pigeon';
 import { renderEmail } from '@/emails/render';
-import { getEnv, type Env } from '@/env';
 import { getDb } from '@/db';
 import { personDisplayName } from '@/core/shared/names';
 import { recordSignInEvent } from '@/core/security/record';
@@ -227,13 +227,6 @@ export function createAuth(wiring: AuthWiring) {
 
   return betterAuth(options satisfies BetterAuthOptions);
 }
-
-/**
- * A sandbox/CI fallback so the instance can construct without a secret.
- * Deployed environments demand a real one at boot in src/env.ts; cookies
- * signed with this value never leave a sandbox.
- */
-const DEV_ONLY_AUTH_SECRET = 'dev-only-pigeon-sandbox-secret';
 
 function authWiringFromEnv(env: Env, db: AnyDb, email: EmailConnector): AuthWiring {
   if ((env.appEnv === 'preview' || env.appEnv === 'production') && !env.betterAuthSecret) {
