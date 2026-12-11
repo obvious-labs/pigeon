@@ -127,6 +127,32 @@ describe('sendInviteAction sent notice (W-61, W-72/B-7)', () => {
   });
 });
 
+describe('sendInviteAction invited role (A4, decision 0030)', () => {
+  beforeEach(() => {
+    vi.mocked(sendInvitation).mockResolvedValue({
+      ok: true,
+      invitation: { id: 'inv-1', email: 'new@birdseed.example' },
+      seatQuote: null,
+    } as never);
+  });
+
+  it('passes the picked role to the service', async () => {
+    const formData = inviteForm('new@birdseed.example');
+    formData.set('role', 'owner');
+    await sendInviteAction(undefined, formData);
+    expect(sendInvitation).toHaveBeenCalledWith({}, {}, expect.objectContaining({ role: 'owner' }));
+  });
+
+  it('sends no role when the picker did not render (defaults to member in the service)', async () => {
+    await sendInviteAction(undefined, inviteForm('new@birdseed.example'));
+    expect(sendInvitation).toHaveBeenCalledWith(
+      {},
+      {},
+      expect.objectContaining({ role: undefined }),
+    );
+  });
+});
+
 describe('sendInviteAction inviter name (W-79)', () => {
   beforeEach(() => {
     vi.mocked(sendInvitation).mockResolvedValue({

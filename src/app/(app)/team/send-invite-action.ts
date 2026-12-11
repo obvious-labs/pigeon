@@ -67,6 +67,11 @@ export async function sendInviteAction(
   }
   const checked = parsed.data;
 
+  // The invited role rides the form (criterion A4, decision 0030); the
+  // service validates it and refuses an unknown one with NOT_A_ROLE.
+  const pickedRole = formData.get('role');
+  const role = typeof pickedRole === 'string' && pickedRole !== '' ? pickedRole : undefined;
+
   const result: SendInvitationResult = await sendInvitation(db, defaultEmailConnector(), {
     organizationId,
     inviterUserId: userId,
@@ -78,6 +83,7 @@ export async function sendInviteAction(
     workspaceName: workspace?.name ?? 'the workspace',
     plan: (subscription?.plan ?? 'fledgling') as PlanId,
     address: checked,
+    role,
   });
 
   if (!result.ok) {

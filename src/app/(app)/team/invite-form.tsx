@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 
 import { buttonClass } from '@design/components/Button';
 import { Field } from '@design/components/Field';
+import { Select } from '@design/components/Select';
 
 export interface InviteFormState {
   /** The words under the field: a refusal, the seat quote, or the sent line. */
@@ -58,6 +59,18 @@ export function InviteForm({
             {state.message}
           </p>
         ) : null}
+        {/* The invited role (criterion A4, decision 0030): acceptance grants
+            exactly what is chosen here — the server validates the value. */}
+        <Field
+          label="Role"
+          id="invite-role-select"
+          hint="Owners can manage the team, billing and connectors."
+        >
+          <Select id="invite-role-select" name="role" defaultValue="member">
+            <option value="member">Member</option>
+            <option value="owner">Owner</option>
+          </Select>
+        </Field>
         <button className={buttonClass()} type="submit" disabled={pending}>
           Send invite
         </button>

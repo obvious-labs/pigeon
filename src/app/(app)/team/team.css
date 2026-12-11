@@ -123,3 +123,23 @@
   color: var(--text-meta);
   font-size: 13px;
 }
+
+/* The Revoke control rides the row's flex; it never stretches. */
+.team-invitation button {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+/* The confirmation dialogs' body line and refusal line (the owner's
+   remove / role / revoke dialogs). Error words follow the design
+   system's error-line pattern (.pg-field-error). */
+.team-dialog-line {
+  margin: 0;
+}
+
+.team-dialog-error {
+  margin: var(--space-2) 0 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
