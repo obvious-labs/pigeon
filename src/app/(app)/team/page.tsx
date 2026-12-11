@@ -10,6 +10,12 @@ import { listMembersWithUsers, listPendingInvitations } from '@/core/team/data';
 
 import { InviteForm } from './invite-form';
 import { sendInviteAction } from './send-invite-action';
+import { RevokeInvitationButton, TeamMemberControls } from './team-manage';
+import {
+  changeMemberRoleAction,
+  removeMemberAction,
+  revokeInvitationAction,
+} from './manage-actions';
 import './team.css';
 
 export const metadata: Metadata = { title: 'Team' };
@@ -35,13 +41,33 @@ function avatarFor(id: string): { fill: string; ink: string } {
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length] ?? AVATAR_PALETTE[0];
 }
 
+/**
+ * The roster's role words: the ownership distinction always shows (A2 —
+ * a role change must be visible in the roster), with the person's job
+ * title beside it when the row carries one.
+ */
+function rosterRoleWords(role: string, jobTitle: string | null): string {
+  if (role !== 'owner') return jobTitle ?? role;
+  return jobTitle ? `${jobTitle} · Owner` : 'Owner';
+}
+
 export default async function TeamPage() {
-  const { db, organizationId } = await requireWorkspaceContext();
+  const { db, organizationId, member: viewer } = await requireWorkspaceContext();
   const [members, invitations] = await Promise.all([
     listMembersWithUsers(db, organizationId),
     listPendingInvitations(db, organizationId),
   ]);
   const now = new Date();
+
+  // The owner renders the controls (track A); a member sees the same
+  // roster with none (track B meets the gate server-side, not here).
+  const isOwner = viewer.role === 'owner';
+  // The signed-in owner may act on their own row (remove or demote self,
+  // A6) only while a second owner remains; the last owner's row renders
+  // no self-destruct path at all (A5) — and the service refuses it anyway.
+  const anotherOwnerExists = members.some(
+    (person) => person.role === 'owner' && person.memberId !== viewer.id,
+  );
 
   return (
     <div className="team">
@@ -64,8 +90,20 @@ export default async function TeamPage() {
                     </Avatar>
                   }
                   name={name}
-                  role={person.jobTitle ?? person.role}
+                  role={rosterRoleWords(person.role, person.jobTitle)}
                   email={person.email}
+                  actions={
+                    isOwner ? (
+                      <TeamMemberControls
+                        memberId={person.memberId}
+                        name={name}
+                        role={person.role === 'owner' ? 'owner' : 'member'}
+                        canAct={person.memberId !== viewer.id || anotherOwnerExists}
+                        removeMember={removeMemberAction}
+                        changeRole={changeMemberRoleAction}
+                      />
+                    ) : undefined
+                  }
                 />
               );
             })}
@@ -88,9 +126,16 @@ export default async function TeamPage() {
                 <p className="team-empty">Nobody is invited yet.</p>
               ) : (
                 invitations.map((row) => (
-                  <div className="team-invitation" key={row.email}>
+                  <div className="team-invitation" key={row.id}>
                     <code>{row.email}</code>
                     <span>{invitationSentWords(row.createdAt, now, row.inviterName)}</span>
+                    {isOwner ? (
+                      <RevokeInvitationButton
+                        invitationId={row.id}
+                        email={row.email}
+                        revokeInvitation={revokeInvitationAction}
+                      />
+                    ) : null}
                   </div>
                 ))
               )}

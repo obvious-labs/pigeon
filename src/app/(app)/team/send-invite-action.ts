@@ -3,12 +3,19 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireOwnerContext } from '@/auth/workspace';
+import {
+  RoleRefusedError,
+  SeatLockedError,
+  requireOwnerContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
+import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
 import { personDisplayName } from '@/core/shared/names';
 import {
   defaultEmailConnector,
   sendInvitation,
   NOT_AN_EMAIL,
+  NOT_OWNER_REFUSAL,
   type SendInvitationResult,
 } from '@/core/team/service';
 import { findMemberByEmail } from '@/core/team/data';
@@ -45,11 +52,28 @@ export async function sendInviteAction(
   _prev: InviteFormState | undefined,
   formData: FormData,
 ): Promise<InviteFormState> {
+  const rawAddress = formData.get('email');
+  const typedAddress = typeof rawAddress === 'string' ? rawAddress : '';
+
   // The owner gate (decision 0031): the invite form is a workspace
   // setting — sending one, and choosing the invited role, is the owner's
   // act. The gate composes the workspace context, the seat lockout (W-71)
-  // and the role check in one call.
-  const context = await requireOwnerContext();
+  // and the role check in one call. A refusal is returned as the form's
+  // own error state (B2): this is a useActionState edge, so a thrown
+  // gate error would crash the page into the error boundary instead of
+  // speaking the product's words (the Dec 10 member-walk finding).
+  let context: WorkspaceContext;
+  try {
+    context = await requireOwnerContext();
+  } catch (error) {
+    if (error instanceof RoleRefusedError) {
+      return { message: NOT_OWNER_REFUSAL, tone: 'error', email: typedAddress };
+    }
+    if (error instanceof SeatLockedError) {
+      return { message: OVER_FLEDGLING_SEATS, tone: 'error', email: typedAddress };
+    }
+    throw error;
+  }
   const { db, organizationId, userId } = context;
   // The invitation names its inviter — the session's name and address, the
   // two fields the workspace context deliberately does not carry.
@@ -59,13 +83,17 @@ export async function sendInviteAction(
     getSubscription(db, organizationId),
     findMemberByEmail(db, organizationId, user.email),
   ]);
-  const address = formData.get('email');
-  const parsed = InviteEmailInput.safeParse(address);
+  const parsed = InviteEmailInput.safeParse(typedAddress);
 
   if (!parsed.success || parsed.data.trim() === '') {
     return { message: NOT_AN_EMAIL, tone: 'error', email: '' };
   }
   const checked = parsed.data;
+
+  // The invited role rides the form (criterion A4, decision 0030); the
+  // service validates it and refuses an unknown one with NOT_A_ROLE.
+  const pickedRole = formData.get('role');
+  const role = typeof pickedRole === 'string' && pickedRole !== '' ? pickedRole : undefined;
 
   const result: SendInvitationResult = await sendInvitation(db, defaultEmailConnector(), {
     organizationId,
@@ -78,6 +106,7 @@ export async function sendInviteAction(
     workspaceName: workspace?.name ?? 'the workspace',
     plan: (subscription?.plan ?? 'fledgling') as PlanId,
     address: checked,
+    role,
   });
 
   if (!result.ok) {

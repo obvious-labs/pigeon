@@ -367,6 +367,31 @@ export async function acceptInvitation(
 export type GuardedMemberResult =
   { ok: true } | { ok: false; code: 'not_a_member' | 'not_a_role' | 'last_owner' };
 
+/** The words a member (or a stale signed-out tab) draws on an owner-gated call. */
+export const NOT_OWNER_REFUSAL =
+  'Only the workspace’s owner can manage the team. Nothing was changed.';
+
+/** The roster moved under the caller: a refresh is the recovery. */
+export const MEMBER_GONE_REFUSAL =
+  'This person is no longer on the team. Refresh the page to see the roster as it is.';
+
+/** The last-owner guard: the workspace keeps one owner. */
+export const LAST_OWNER_REFUSAL =
+  'The workspace must keep one owner. Make another person an owner first, then try again.';
+
+export const NOT_A_ROLE_REFUSAL = 'Choose a role for this teammate: member or owner.';
+
+/** The invitation row is gone (revoked or accepted elsewhere): a refresh is the recovery. */
+export const INVITATION_GONE_REFUSAL =
+  'This invitation is no longer pending. Refresh the page to see the list as it is.';
+
+/** A guarded-member code's words (criterion B2). Pure, so tests can pin every refusal. */
+export function memberRefusalWords(code: 'not_a_member' | 'not_a_role' | 'last_owner'): string {
+  if (code === 'last_owner') return LAST_OWNER_REFUSAL;
+  if (code === 'not_a_role') return NOT_A_ROLE_REFUSAL;
+  return MEMBER_GONE_REFUSAL;
+}
+
 /**
  * The owner manages the team's roles (the owner-gate rule, decision
  * 0030). The

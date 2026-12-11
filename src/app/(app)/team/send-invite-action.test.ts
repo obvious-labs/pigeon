@@ -39,11 +39,19 @@ vi.mock('@/data-access/workspace', () => ({
 vi.mock('@/data-access/billing', () => ({ getSubscription: vi.fn(async () => undefined) }));
 vi.mock('@/core/team/service', () => ({
   NOT_AN_EMAIL: 'That is not an email address.',
+  NOT_OWNER_REFUSAL: 'Only the workspace’s owner can manage the team. Nothing was changed.',
   defaultEmailConnector: () => ({}),
   sendInvitation,
 }));
 
-import { SeatLockedError, requireOwnerContext, type WorkspaceContext } from '@/auth/workspace';
+import {
+  SeatLockedError,
+  RoleRefusedError,
+  requireOwnerContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
+import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import { requireAuthSession } from '@/auth/session';
 
 import { sendInviteAction } from './send-invite-action';
@@ -127,6 +135,32 @@ describe('sendInviteAction sent notice (W-61, W-72/B-7)', () => {
   });
 });
 
+describe('sendInviteAction invited role (A4, decision 0030)', () => {
+  beforeEach(() => {
+    vi.mocked(sendInvitation).mockResolvedValue({
+      ok: true,
+      invitation: { id: 'inv-1', email: 'new@birdseed.example' },
+      seatQuote: null,
+    } as never);
+  });
+
+  it('passes the picked role to the service', async () => {
+    const formData = inviteForm('new@birdseed.example');
+    formData.set('role', 'owner');
+    await sendInviteAction(undefined, formData);
+    expect(sendInvitation).toHaveBeenCalledWith({}, {}, expect.objectContaining({ role: 'owner' }));
+  });
+
+  it('sends no role when the picker did not render (defaults to member in the service)', async () => {
+    await sendInviteAction(undefined, inviteForm('new@birdseed.example'));
+    expect(sendInvitation).toHaveBeenCalledWith(
+      {},
+      {},
+      expect.objectContaining({ role: undefined }),
+    );
+  });
+});
+
 describe('sendInviteAction inviter name (W-79)', () => {
   beforeEach(() => {
     vi.mocked(sendInvitation).mockResolvedValue({
@@ -166,12 +200,23 @@ describe('sendInviteAction seat lockout', () => {
     vi.mocked(requireOwnerContext).mockRejectedValue(new SeatLockedError());
   });
 
-  it('refuses with the seat-locked error before any domain call', async () => {
-    await expect(
-      sendInviteAction(undefined, inviteForm('teammate@birdseed.example')),
-    ).rejects.toBeInstanceOf(SeatLockedError);
-    expect(requireOwnerContext).toHaveBeenCalledTimes(1);
-    // The gate threw first: the service never saw an invitation.
+  it('refuses with the seat-locked words in the form state (W-71, B2)', async () => {
+    const state = await sendInviteAction(undefined, inviteForm('teammate@birdseed.example'));
+    expect(state.tone).toBe('error');
+    expect(state.message).toBe(OVER_FLEDGLING_SEATS);
+    expect(state.email).toBe('teammate@birdseed.example');
+    // The gate refused first: the service never saw an invitation.
+    expect(sendInvitation).not.toHaveBeenCalled();
+  });
+});
+
+describe('sendInviteAction owner gate (B2, decision 0031)', () => {
+  it('a member context draws the designed not-owner words, never a crash', async () => {
+    vi.mocked(requireOwnerContext).mockRejectedValue(new RoleRefusedError('user-2', 'owner'));
+    const state = await sendInviteAction(undefined, inviteForm('someone@birdseed.example'));
+    expect(state.tone).toBe('error');
+    expect(state.message).toBe(NOT_OWNER_REFUSAL);
+    expect(state.email).toBe('someone@birdseed.example');
     expect(sendInvitation).not.toHaveBeenCalled();
   });
 });

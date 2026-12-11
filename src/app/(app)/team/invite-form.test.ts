@@ -22,4 +22,18 @@ describe('the team invite form label contract', () => {
     expect(fieldId, 'the Field htmlFor targets the control').toBe('invite-email-input');
     expect(owning).toMatch(/<input[\s\S]*id="invite-email-input"/);
   });
+
+  it('labels the role picker programmatically (A4)', () => {
+    const fieldBlock = inviteForm.match(/<Field[\s\S]*?<\/Field>/g) ?? [];
+    const owning = fieldBlock.find((block) => block.includes('invite-role-select'));
+    expect(owning, 'a Field wraps the invite-role-select control').toBeTruthy();
+    const fieldId = owning!.match(/<Field[^>]*id="([^"]+)"/)?.[1];
+    expect(fieldId, 'the Field htmlFor targets the control').toBe('invite-role-select');
+    expect(owning).toMatch(/<Select[\s\S]*id="invite-role-select"/);
+    // The picker submits its value with the form (the action reads name="role").
+    expect(owning).toMatch(/name="role"/);
+    // Both roles of the one role set (decision 0030) are offered.
+    expect(owning).toContain('Member');
+    expect(owning).toContain('Owner');
+  });
 });

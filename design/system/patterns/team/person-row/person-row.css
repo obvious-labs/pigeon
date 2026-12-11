@@ -34,3 +34,9 @@
   overflow-wrap: anywhere;
   font-size: 12.5px;
 }
+
+.pg-person-row-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
