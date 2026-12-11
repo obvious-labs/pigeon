@@ -39,6 +39,10 @@
       "schedule": "20 5 * * *"
     },
     {
+      "path": "/api/cron/retention",
+      "schedule": "0 4 * * *"
+    },
+    {
       "path": "/api/cron/gmail-sync",
       "schedule": "40 5 * * *"
     }

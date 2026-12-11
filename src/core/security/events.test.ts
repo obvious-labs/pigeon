@@ -44,6 +44,8 @@ describe('security event words', () => {
       'workspace_exported',
       'workspace_deleted',
       'account_deleted',
+      'retention_changed',
+      'retention_swept',
     ]);
   });
 

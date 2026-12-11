@@ -9,6 +9,7 @@ import {
   setRequiredSignInMethodAction,
   exportWorkspaceDataAction,
   deleteWorkspaceAction,
+  setRetentionDaysAction,
 } from '../pigeonhole-settings/actions';
 
 export const metadata: Metadata = { title: 'Rename workspace' };
@@ -46,6 +47,11 @@ export default async function SettingsPage() {
       }
       securityLogHref={isOwner ? '/settings/security-log' : undefined}
       exportData={isOwner ? { run: exportWorkspaceDataAction } : undefined}
+      retention={
+        isOwner
+          ? { days: organization.retentionDays ?? null, set: setRetentionDaysAction }
+          : undefined
+      }
       deleteWorkspace={isOwner ? { run: deleteWorkspaceAction } : undefined}
     />
   );
