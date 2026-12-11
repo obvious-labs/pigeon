@@ -14,7 +14,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({
   readAuthSession: vi.fn(),
   completeGmailConsent: vi.fn(),
-  ensureWorkspaceForUser: vi.fn(),
+  getWorkspaceIdForUser: vi.fn(),
+  getOrganization: vi.fn(),
   getDb: vi.fn(),
 }));
 
@@ -29,8 +30,16 @@ vi.mock('@/core/setup/service', async (importOriginal) => ({
   completeGmailConsent: mocked.completeGmailConsent,
 }));
 
-vi.mock('@/auth/workspace', () => ({
-  ensureWorkspaceForUser: mocked.ensureWorkspaceForUser,
+vi.mock('@/core/workspace', () => ({
+  // S-3: the route resolves the session's workspace, never creates one.
+  getWorkspaceIdForUser: mocked.getWorkspaceIdForUser,
+  getOrganization: mocked.getOrganization,
+  WorkspaceMissingError: class extends Error {
+    constructor(userId: string) {
+      super(`person ${userId} belongs to no workspace; setup is not finished`);
+      this.name = 'WorkspaceMissingError';
+    }
+  },
 }));
 
 vi.mock('@/db', () => ({ getDb: mocked.getDb }));
@@ -108,7 +117,8 @@ describe('GET /api/connectors/gmail/callback', () => {
         user: { id: 'user-1', email: 'ops@acme.example' },
       });
       mocked.getDb.mockReturnValue({});
-      mocked.ensureWorkspaceForUser.mockResolvedValue({ id: 'org-1' });
+      mocked.getWorkspaceIdForUser.mockResolvedValue('org-1');
+      mocked.getOrganization.mockResolvedValue({ id: 'org-1' });
     });
 
     it('completes the consent with the session user id and follows the service redirect', async () => {

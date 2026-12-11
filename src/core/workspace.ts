@@ -17,6 +17,13 @@ import { requiredMethodChangedDetail } from '@/core/security/events';
 export { getOrganization, getRequiredSignInMethod };
 
 /**
+ * The workspace id read, re-exported for the edges (S-3): page edges
+ * resolve the person's workspace id directly and route a person with none
+ * to /start — the resolve is deliberately separate from any creation.
+ */
+export { getWorkspaceIdForUser };
+
+/**
  * The workspace's required sign-in method (issue #330), written through
  * the owner-gated edge: the domain step the settings action calls. The
  * auth plugin's two magic-link doors read the same policy table, so a
@@ -41,12 +48,4 @@ export class WorkspaceMissingError extends Error {
     super(`person ${userId} belongs to no workspace; setup is not finished`);
     this.name = 'WorkspaceMissingError';
   }
-}
-
-export async function resolveWorkspaceId(db: AnyDb, userId: string): Promise<string> {
-  const organizationId = await getWorkspaceIdForUser(db, userId);
-  if (!organizationId) {
-    throw new WorkspaceMissingError(userId);
-  }
-  return organizationId;
 }

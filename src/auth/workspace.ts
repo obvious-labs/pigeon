@@ -9,7 +9,7 @@ import { cache } from 'react';
 import { requireAuthSession, readAuthSession } from '@/auth/session';
 import { OVER_FLEDGLING_SEATS } from '@/core/billing/seats';
 import { isMemberLockedOut } from '@/core/billing/state-machine';
-import { WorkspaceMissingError, resolveWorkspaceId } from '@/core/workspace';
+import { WorkspaceMissingError } from '@/core/workspace';
 import { findMemberByUser, listMembersWithUsers } from '@/data-access/team';
 import { getWorkspaceIdForUser } from '@/data-access/workspace';
 import { getSubscription } from '@/data-access/billing';
@@ -17,6 +17,10 @@ import { ensureWorkspaceForUser as ensureWorkspaceForUserUncached } from '@/core
 import type { AnyDb } from '@/data-access/types';
 import type { member } from '@/db/schema';
 import { getDb } from '@/db';
+import { redirect } from 'next/navigation';
+
+/** Where the app routes a signed-in person with no workspace (S-3). */
+export const WORKSPACE_MISSING_REDIRECT = '/start';
 
 /** The member row of the signed-in person, as the edges and checks read it. */
 type WorkspaceMember = typeof member.$inferSelect;
@@ -77,7 +81,6 @@ export const requireWorkspaceContext = cache(
  * calls straight through, so tests keep their fresh behavior.
  */
 export const ensureWorkspaceForUser = cache(ensureWorkspaceForUserUncached);
-
 /**
  * The same context for API edges whose clients parse JSON only: a signed-out
  * caller gets the 401 response instead of an HTML redirect (W-20's poller).
@@ -99,15 +102,15 @@ export async function requireWorkspaceContextForApi(): Promise<ApiWorkspaceConte
 /**
  * The context behind a session the two entry helpers have already read.
  *
- * S-1: the app group's layout and its pages render in parallel, so on a
- * truly first sign-in a page's resolve can read before the layout's
- * ensureWorkspaceForUser commits — and the missing-workspace throw escaped
- * to production as an error page on /inbox/all. The page path therefore
- * creates on miss: a session with no workspace runs the idempotent ensure
- * (a no-op when the layout won the race, the full creation otherwise) and
- * resolves again before any failure. The API edge keeps the plain throw —
- * a signed-in person with no workspace there is a broken account, not a
- * page render (requireWorkspaceContextForApi's contract, unchanged).
+ * S-3 (the account-deletion re-walk's F-B): a person with no workspace is
+ * routed to /start, the create-or-join screen — never auto-created one
+ * here. Before the change this path ran ensureWorkspaceForUser on miss,
+ * which is what spawned the phantom workspaces at onboarding (two parallel
+ * renders racing the first create, the loser taking a -2 slug) and what
+ * silently respawned a fresh workspace after a person deleted their last
+ * one, making the deletable state unreachable for a sole owner. The API
+ * edge keeps the plain throw: a signed-in caller with no workspace there
+ * is a broken account, not a page render.
  */
 async function workspaceContext(
   session: NonNullable<Awaited<ReturnType<typeof readAuthSession>>>,
@@ -117,7 +120,6 @@ async function workspaceContext(
   const organizationId = await resolveWorkspaceIdOnPagePath(
     db,
     session.user.id,
-    session,
     options.createOnMiss,
   );
   const member = await findMemberByUser(db, organizationId, session.user.id);
@@ -130,17 +132,14 @@ async function workspaceContext(
 }
 
 /**
- * The page path's resolve, with the S-1 create-on-miss when asked: when no
- * workspace is visible yet, run the idempotent ensure (a no-op when the
- * layout's own ensure won the parallel race, the full creation otherwise)
- * and resolve again. With createOnMiss false — the API edge — a missing
- * workspace throws unresolved. The still-missing throw stays loud either
- * way so a genuinely broken account never renders a silent empty inbox.
+ * The resolve: the person's newest membership. A person holding none is
+ * routed to /start by the page path (S-3) and refused by the API edge —
+ * a signed-in caller with no workspace there is a broken account, not a
+ * page render.
  */
 async function resolveWorkspaceIdOnPagePath(
   db: AnyDb,
   userId: string,
-  session: { user: { id: string; email?: string | null | undefined } },
   createOnMiss: boolean,
 ): Promise<string> {
   const existing = await getWorkspaceIdForUser(db, userId);
@@ -148,8 +147,7 @@ async function resolveWorkspaceIdOnPagePath(
   if (!createOnMiss) {
     throw new WorkspaceMissingError(userId);
   }
-  await ensureWorkspaceForUser(db, { id: userId, email: session.user.email ?? '' });
-  return resolveWorkspaceId(db, userId);
+  redirect(WORKSPACE_MISSING_REDIRECT);
 }
 
 /**
