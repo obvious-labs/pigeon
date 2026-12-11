@@ -79,7 +79,7 @@ describe('workspace deletion data access', () => {
         id: randomUUID(),
         organizationId: org.id,
         kind: 'slack',
-        status: 'connected',
+        state: 'connected',
         accessToken: 'xoxb-encrypted-at-rest',
       },
     ]);
