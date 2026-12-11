@@ -41,6 +41,16 @@ function avatarFor(id: string): { fill: string; ink: string } {
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length] ?? AVATAR_PALETTE[0];
 }
 
+/**
+ * The roster's role words: the ownership distinction always shows (A2 —
+ * a role change must be visible in the roster), with the person's job
+ * title beside it when the row carries one.
+ */
+function rosterRoleWords(role: string, jobTitle: string | null): string {
+  if (role !== 'owner') return jobTitle ?? role;
+  return jobTitle ? `${jobTitle} · Owner` : 'Owner';
+}
+
 export default async function TeamPage() {
   const { db, organizationId, member: viewer } = await requireWorkspaceContext();
   const [members, invitations] = await Promise.all([
@@ -80,7 +90,7 @@ export default async function TeamPage() {
                     </Avatar>
                   }
                   name={name}
-                  role={person.jobTitle ?? person.role}
+                  role={rosterRoleWords(person.role, person.jobTitle)}
                   email={person.email}
                   actions={
                     isOwner ? (
