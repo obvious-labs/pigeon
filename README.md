@@ -83,9 +83,9 @@ Please don't open public issues for vulnerabilities. See
 ## License
 
 Pigeon is fully open source, not open core, under the [GNU Affero General
-Public License v3.0](LICENSE). You can self-host it under those terms.
-Questions about licensing: see [the Questions section on the
-site](https://trypigeon.app/#questions).
+Public License v3.0](LICENSE) (copyright "Pigeon contributors"). You can
+self-host it under those terms. Questions about licensing: see [the Questions
+section on the site](https://trypigeon.app/#questions).
 
 Contributions are inbound = outbound: by submitting a contribution you agree
 it is licensed under the AGPL-3.0, and no rights beyond that are claimed, so
