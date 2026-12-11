@@ -193,7 +193,8 @@ describe('customer erasure data access', () => {
       customerId,
       audit: {
         action: 'customer_erased',
-        detail: 'Nell Abara and 2 conversations were erased.',
+        detail:
+          'Nell Abara was erased, along with 2 conversations, every draft and the record of who did what.',
         actorUserId: actorId,
       },
     });
@@ -216,7 +217,9 @@ describe('customer erasure data access', () => {
     const events = await db.select().from(securityEvent);
     expect(events).toHaveLength(1);
     expect(events[0]?.action).toBe('customer_erased');
-    expect(events[0]?.detail).toBe('Nell Abara and 2 conversations were erased.');
+    expect(events[0]?.detail).toBe(
+      'Nell Abara was erased, along with 2 conversations, every draft and the record of who did what.',
+    );
     expect(events[0]?.actorUserId).toBe(actorId);
   });
 
@@ -289,7 +292,9 @@ describe('customer erasure data access', () => {
       .from(securityEvent)
       .where(and(eq(securityEvent.organizationId, orgId)));
     expect(events).toHaveLength(1);
-    expect(events[0]?.detail).toBe('Nell Abara and 2 conversations were erased.');
+    expect(events[0]?.detail).toBe(
+      'Nell Abara was erased, along with 2 conversations, every draft and the record of who did what.',
+    );
   });
 });
 

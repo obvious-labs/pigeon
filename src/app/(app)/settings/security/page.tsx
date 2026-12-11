@@ -60,17 +60,16 @@ export default async function SecurityPage() {
       confirmEnrollment={confirmTotpEnrollmentAction}
       disableTwoFactor={disableTotpAction}
       revokeSession={revokeSessionAction}
-      deleteAccount={
-        // The act renders only when the gate would let it through today;
-        // the action re-checks the gate, so a stale render cannot act.
-        soleOwnerId === undefined
-          ? {
-              workspaceName: (await getOrganization(db, context.organizationId))?.name ?? '',
-              workspaceCount: memberships.length,
-              run: deleteAccountAction,
-            }
-          : undefined
-      }
+      deleteAccount={{
+        // The act renders for every signed-in person (the walk's
+        // reachability finding): a sole owner sees the refusal sentence on
+        // the card instead of finding nothing. The action re-checks the
+        // gate, so a stale render cannot act.
+        workspaceName: (await getOrganization(db, context.organizationId))?.name ?? '',
+        workspaceCount: memberships.length,
+        soleOwner: soleOwnerId !== undefined,
+        run: deleteAccountAction,
+      }}
     />
   );
 }
