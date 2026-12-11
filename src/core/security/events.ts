@@ -24,6 +24,7 @@ export const SECURITY_EVENT_ACTIONS = [
   'connector_disconnected',
   'connector_revoked',
   'ami_reading_changed',
+  'customer_erased',
 ] as const;
 
 export type SecurityEventAction = (typeof SECURITY_EVENT_ACTIONS)[number];
@@ -59,6 +60,8 @@ export function securityEventChipWords(action: SecurityEventAction): string {
       return 'Connector';
     case 'ami_reading_changed':
       return 'Ami';
+    case 'customer_erased':
+      return 'Erasure';
   }
 }
 
@@ -132,4 +135,9 @@ export function amiReadingChangedDetail(reading: 'redact' | 'full'): string {
   return reading === 'redact'
     ? 'What Ami reads was set to redacted messages: sensitive details are replaced before anything is sent to the model.'
     : 'What Ami reads was set to messages as written, with no redaction before they are sent to the model.';
+}
+
+/** A customer and every conversation they had with the workspace were erased. */
+export function customerErasedDetail(name: string, conversations: number): string {
+  return `${name} and ${conversations === 1 ? '1 conversation' : `${conversations} conversations`} were erased.`;
 }

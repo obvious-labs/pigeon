@@ -46,7 +46,12 @@ import { snoozeChoice } from '@/core/conversations/snooze';
 import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { getHandoffForConversation } from '@/core/inbox/data';
 import { actionOk, actionInputFail, type ActionResult } from '@/core/shared/action-result';
-import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import {
+  requireOwnerContext,
+  requireWritableSeat,
+  requireWorkspaceContext,
+} from '@/auth/workspace';
+import { eraseCustomer, ERASE_CUSTOMER_MISMATCH } from '@/core/customers/erasure';
 
 /**
  * The seat lockout's edge (W-71): every reply action checks the
@@ -428,4 +433,41 @@ export async function loopInTeammateAction(input: {
   });
   refresh();
   return actionOk(outcome === 'not_found' ? outcome : 'ok');
+}
+
+/**
+ * Erase a customer and every conversation they had with the workspace
+ * (issue #332): owner-only, gated by the typed name the server checks
+ * against the row. The refusal words are the dialog's own mismatch
+ * sentence, so a hand-forged request gets the same words the screen
+ * would have shown. The security event rides the delete's transaction
+ * (issue #331); nothing is recorded for a refusal.
+ */
+export async function eraseCustomerAction(input: {
+  customerId: string;
+  typedName: string;
+}): Promise<ActionResult<{ conversationsErased: number }>> {
+  const parsed = z
+    .object({ customerId: ConversationId, typedName: z.string().max(200) })
+    .safeParse(input);
+  if (!parsed.success) return actionInputFail();
+
+  const { db, organizationId, userId } = await requireOwnerContext();
+  const result = await eraseCustomer(db, {
+    organizationId,
+    customerId: parsed.data.customerId,
+    typedName: parsed.data.typedName,
+    actorUserId: userId,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.code === 'name_mismatch'
+          ? ERASE_CUSTOMER_MISMATCH
+          : 'This customer is no longer in the workspace.',
+    };
+  }
+  refresh();
+  return actionOk({ conversationsErased: result.conversationsErased });
 }
