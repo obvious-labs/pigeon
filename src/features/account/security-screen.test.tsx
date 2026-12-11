@@ -345,7 +345,8 @@ describe('the account deletion card (issue #332, the walk reachability finding)'
     const html = screen(false, { deleteAccount: deletionAct({ soleOwner: true }) });
     expect(html).toContain('Delete your account');
     expect(html).toContain('You are the only owner of Bird Seed');
-    expect(html).toContain('Hand the owner role to someone else in Settings');
+    expect(html).toContain('Invite a teammate with the owner role');
+    expect(html).toContain('make an existing member an owner from the Team screen');
     expect(html).toContain('role="alert"');
   });
 

@@ -14,6 +14,7 @@ import {
   deleteAccountFieldLabel,
   deleteAccountTitle,
   deleteAccountWords,
+  refusalWorkspaceId,
   soleOwnerRefusal,
   workspaceNameMatches,
 } from './deletion';
@@ -42,7 +43,18 @@ describe('the account deletion words', () => {
 
   it('tell a sole owner the one way out', () => {
     expect(soleOwnerRefusal('Bird Seed')).toContain('only owner of Bird Seed');
-    expect(soleOwnerRefusal('Bird Seed')).toContain('Hand the owner role');
+    // The true remedy (the re-walk's F-A): ownership moves on the Team
+    // screen, by invite-time role or an existing member's promotion.
+    expect(soleOwnerRefusal('Bird Seed')).toContain('Invite a teammate with the owner role');
+    expect(soleOwnerRefusal('Bird Seed')).toContain(
+      'make an existing member an owner from the Team screen',
+    );
+    expect(soleOwnerRefusal('Bird Seed')).not.toContain('Settings');
+  });
+
+  it('name the blocking workspace in the refusal, not the signed-into one (F-D)', () => {
+    expect(refusalWorkspaceId('other-org', 'current-org')).toBe('other-org');
+    expect(refusalWorkspaceId(undefined, 'current-org')).toBe('current-org');
   });
 
   it('match the typed name exactly, forgiving only a trim', () => {
