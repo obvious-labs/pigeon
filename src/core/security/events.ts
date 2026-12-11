@@ -26,6 +26,7 @@ export const SECURITY_EVENT_ACTIONS = [
   'ami_reading_changed',
   'customer_erased',
   'workspace_exported',
+  'account_deleted',
 ] as const;
 
 export type SecurityEventAction = (typeof SECURITY_EVENT_ACTIONS)[number];
@@ -65,6 +66,8 @@ export function securityEventChipWords(action: SecurityEventAction): string {
       return 'Erasure';
     case 'workspace_exported':
       return 'Export';
+    case 'account_deleted':
+      return 'Account';
   }
 }
 
@@ -143,4 +146,12 @@ export function amiReadingChangedDetail(reading: 'redact' | 'full'): string {
 /** A customer and every conversation they had with the workspace were erased. */
 export function customerErasedDetail(name: string, conversations: number): string {
   return `${name} and ${conversations === 1 ? '1 conversation' : `${conversations} conversations`} were erased.`;
+}
+
+/** Deleted their account. The address is the line's only name: the
+ * actor's row is gone with the account, so the log cannot attribute
+ * the event to a person any more.
+ */
+export function accountDeletedDetail(email: string): string {
+  return `${email} deleted their account.`;
 }

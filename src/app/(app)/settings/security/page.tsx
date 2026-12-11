@@ -4,10 +4,13 @@ import { headers } from 'next/headers';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 import { listMySessions, myTwoFactorEnabled } from '@/core/account';
+import { myMemberships, soleOwnerOrganizationId } from '@/core/account/deletion';
+import { getOrganization } from '@/core/workspace';
 import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { SecurityScreen } from '@/features/account/SecurityScreen';
 import {
   confirmTotpEnrollmentAction,
+  deleteAccountAction,
   disableTotpAction,
   revokeSessionAction,
   startTotpEnrollmentAction,
@@ -29,9 +32,11 @@ export default async function SecurityPage() {
   const context = await requireWorkspaceContext();
   const authSession = await requireAuthSession();
   const db = context.db;
-  const [twoFactorEnabled, sessions] = await Promise.all([
+  const [twoFactorEnabled, sessions, memberships, soleOwnerId] = await Promise.all([
     myTwoFactorEnabled(db, authSession.user.id),
     listMySessions(db, authSession.user.id),
+    myMemberships(db, authSession.user.id),
+    soleOwnerOrganizationId(db, authSession.user.id),
   ]);
   // TZ-1: the first render's clocks read the viewer's header zone, the zone
   // the client leaf starts from so hydration matches.
@@ -55,6 +60,17 @@ export default async function SecurityPage() {
       confirmEnrollment={confirmTotpEnrollmentAction}
       disableTwoFactor={disableTotpAction}
       revokeSession={revokeSessionAction}
+      deleteAccount={
+        // The act renders only when the gate would let it through today;
+        // the action re-checks the gate, so a stale render cannot act.
+        soleOwnerId === undefined
+          ? {
+              workspaceName: (await getOrganization(db, context.organizationId))?.name ?? '',
+              workspaceCount: memberships.length,
+              run: deleteAccountAction,
+            }
+          : undefined
+      }
     />
   );
 }

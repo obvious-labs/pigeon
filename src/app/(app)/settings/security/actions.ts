@@ -17,6 +17,7 @@ import { requireWorkspaceContext } from '@/auth/workspace';
 import { postTwoFactorEndpoint } from '@/auth/two-factor-call';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { revokeMySession } from '@/core/account';
+import { deleteAccount, DELETE_ACCOUNT_MISMATCH, soleOwnerRefusal } from '@/core/account/deletion';
 import { recordTwoStepEvent } from '@/core/security/record';
 import { getAuth } from '@/auth';
 import QRCode from 'qrcode';
@@ -181,6 +182,42 @@ export async function disableTotpAction(input: { code: string }): Promise<Action
 
 /** The settings forms' value domains, parsed at the edge. */
 const SessionIdInput = z.string().min(1).max(80);
+
+/**
+ * Ending one of the person's own sessions (issue #330): one scoped delete,
+ * effective on the session's next request. Ending a row that already went
+ * away is a quiet no-op, the outcome the person wanted holds either way.
+ */
+const TypedNameInput = z.string().min(1, 'Type the workspace name to confirm');
+
+/**
+ * Deleting the signed-in person's account (issue #332). The gate and the
+ * typed confirmation live in the deletion core; the action only resolves
+ * the session and translates the refusals into sentences. On success the
+ * session row is gone; the client navigates home, where the signed-out
+ * root redirects to sign-in.
+ */
+export async function deleteAccountAction(input: {
+  typedName: string;
+}): Promise<ActionResult<null>> {
+  const parsed = TypedNameInput.safeParse(input.typedName);
+  if (!parsed.success) {
+    return actionFail(parsed.error.issues[0]?.message ?? DELETE_ACCOUNT_MISMATCH);
+  }
+  const { db, organizationId, userId } = await requireWorkspaceContext();
+  const result = await deleteAccount(db, {
+    userId,
+    organizationId,
+    typedName: parsed.data,
+  });
+  if (!result.ok) {
+    if (result.code === 'sole_owner') {
+      return actionFail(soleOwnerRefusal(result.workspaceName));
+    }
+    return actionFail(DELETE_ACCOUNT_MISMATCH);
+  }
+  return actionOk(null);
+}
 
 /**
  * Ending one of the person's own sessions (issue #330): one scoped delete,
