@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@design/components/Button';
@@ -8,15 +9,17 @@ import { Card } from '@design/components/Card';
 import { Field } from '@design/components/Field';
 import { deviceHint, deviceHintSentence } from './device-hint';
 import type { ActionResult } from '@/core/shared/action-result';
+import { browserViewerZone } from '@/core/shared/viewer-zone';
+import { sessionStartedAt } from './view';
 import './security.css';
 
-/** The sessions rows the page hands over, dates preformatted. */
+/** The sessions rows the page hands over, starts as raw instants (ISO). */
 interface SecurityScreenSession {
   id: string;
   /** The session's user agent; the hint parser's input. */
   userAgent: string | null;
   ipAddress: string | null;
-  /** The session's start, already formatted for the row. */
+  /** The session's start (ISO), drawn in the screen's active zone. */
   startedAt: string;
 }
 
@@ -26,6 +29,18 @@ export interface SecurityScreenProps {
   /** The session this browser is using, marked "This device". */
   currentSessionId: string;
   sessions: SecurityScreenSession[];
+  /**
+   * The request header's zone (TZ-1): the zone the first render's clocks
+   * draw in, so hydration matches; the screen adopts the browser's own
+   * zone after mount, the security log's pattern.
+   */
+  timeZone: string;
+  /**
+   * The owner-gated security log's entry point (the #331 walk's placement
+   * finding): undefined for members, since the log itself refuses them and
+   * a dead link teaches the wrong lesson.
+   */
+  securityLogHref?: string;
   /** The app edge's server actions, passed so features import no app code. */
   startEnrollment: () => Promise<ActionResult<TotpEnrollmentData>>;
   confirmEnrollment: (input: { code: string }) => Promise<ActionResult<null>>;
@@ -55,6 +70,8 @@ export interface TotpEnrollmentData {
  * signed out on their next request.
  */
 export function SecurityScreen({
+  timeZone,
+  securityLogHref,
   twoFactorEnabled,
   currentSessionId,
   sessions,
@@ -69,6 +86,15 @@ export function SecurityScreen({
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  // TZ-1, the security log's pattern: the clocks start in the request
+  // header's zone so hydration matches, then adopt the browser's own zone
+  // after mount.
+  const [zone, setZone] = useState(timeZone);
+  useEffect(() => {
+    const browserZone = browserViewerZone();
+    if (browserZone === null || browserZone === timeZone) return;
+    setZone(browserZone);
+  }, [timeZone]);
   const codeId = 'security-totp-code';
 
   const start = async () => {
@@ -222,7 +248,8 @@ export function SecurityScreen({
                   <span className="security-session-badge">This device</span>
                 )}
                 <span className="security-session-meta">
-                  {session.ipAddress ?? 'Unknown address'} · started {session.startedAt}
+                  {session.ipAddress ?? 'Unknown address'} · started{' '}
+                  {sessionStartedAt(new Date(session.startedAt), zone)}
                 </span>
               </div>
               {session.id !== currentSessionId && (
@@ -234,6 +261,11 @@ export function SecurityScreen({
           ))}
         </ul>
       </Card>
+      {securityLogHref && (
+        <p className="security-log-link">
+          <Link href={securityLogHref}>View the security log</Link>
+        </p>
+      )}
     </section>
   );
 }

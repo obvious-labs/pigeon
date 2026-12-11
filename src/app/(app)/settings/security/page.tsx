@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
+import { requireWorkspaceContext } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 import { listMySessions, myTwoFactorEnabled } from '@/core/account';
-import { getDb } from '@/db';
+import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { SecurityScreen } from '@/features/account/SecurityScreen';
 import {
   confirmTotpEnrollmentAction,
@@ -19,24 +21,35 @@ export const metadata: Metadata = {
  * The sign-in and sessions screen (issue #330): the person's two-step
  * verification control and their own active sessions. The rows are read
  * from the database on every request, so an ended session's browser is
- * signed out on its next request.
+ * signed out on its next request. The rows' clocks read the viewer's zone
+ * (TZ-1, matching the security log): the server draws them in the request
+ * header's zone, and the screen adopts the browser's own zone after mount.
  */
 export default async function SecurityPage() {
+  const context = await requireWorkspaceContext();
   const authSession = await requireAuthSession();
-  const db = await getDb();
+  const db = context.db;
   const [twoFactorEnabled, sessions] = await Promise.all([
     myTwoFactorEnabled(db, authSession.user.id),
     listMySessions(db, authSession.user.id),
   ]);
+  // TZ-1: the first render's clocks read the viewer's header zone, the zone
+  // the client leaf starts from so hydration matches.
+  const timeZone = viewerTimeZoneFromHeader((await headers()).get('x-vercel-ip-timezone'));
+  // The log's entry point moves to where the security controls live (#331
+  // walk): owners only, since the log itself refuses members.
+  const isOwner = context.member.role === 'owner';
   return (
     <SecurityScreen
+      timeZone={timeZone}
+      securityLogHref={isOwner ? '/settings/security-log' : undefined}
       twoFactorEnabled={twoFactorEnabled}
       currentSessionId={authSession.session.id}
       sessions={sessions.map((row) => ({
         id: row.id,
         userAgent: row.userAgent,
         ipAddress: row.ipAddress,
-        startedAt: formatStartedAt(row.createdAt),
+        startedAt: row.createdAt.toISOString(),
       }))}
       startEnrollment={startTotpEnrollmentAction}
       confirmEnrollment={confirmTotpEnrollmentAction}
@@ -44,10 +57,4 @@ export default async function SecurityPage() {
       revokeSession={revokeSessionAction}
     />
   );
-}
-
-/** The row's start, formatted for reading: "2026-12-11 07:20 UTC". */
-function formatStartedAt(createdAt: Date): string {
-  const formatted = createdAt.toISOString();
-  return `${formatted.slice(0, 4)}-${formatted.slice(5, 7)}-${formatted.slice(8, 10)} ${formatted.slice(11, 16)} UTC`;
 }

@@ -8,6 +8,7 @@ import { recordActivity } from '@/data-access/ami';
 import {
   countHouseRules,
   deleteHouseRule,
+  getOrganizationRow,
   getPigeonholeAutonomy,
   insertHouseRule,
   insertPigeonhole,
@@ -386,6 +387,14 @@ export async function setAmiReadingMode(
   // a client that echoes back an unknown value is refused, not stored.
   if (!isAmiReadingMode(input.reading)) {
     throw new Error(`Unknown what-Ami-reads value: ${input.reading}`);
+  }
+  // A save that re-applies the choice already stored changed nothing, so it
+  // writes nothing and logs nothing (the safeguard walk's no-op finding on
+  // #331): an event line that reads "was set" with no change behind it is
+  // noise the log's readers cannot trust.
+  const current = await getOrganizationRow(db, input.organizationId);
+  if (current?.amiReading === input.reading) {
+    return;
   }
   await db.transaction(async (tx) => {
     await setAmiReading(tx, input.organizationId, input.reading);

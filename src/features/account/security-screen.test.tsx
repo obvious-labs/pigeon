@@ -47,19 +47,19 @@ const sessions = [
     userAgent:
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
     ipAddress: '203.0.113.7',
-    startedAt: '2026-12-11 07:20 UTC',
+    startedAt: '2026-12-11T07:20:00.000Z',
   },
   {
     id: 'session-other',
     userAgent: 'Mozilla/5.0 (Windows NT 10.0) Gecko Firefox/127.0',
     ipAddress: '198.51.100.4',
-    startedAt: '2026-12-10 21:02 UTC',
+    startedAt: '2026-12-10T21:02:00.000Z',
   },
   {
     id: 'session-unknown',
     userAgent: null,
     ipAddress: null,
-    startedAt: '2026-12-09 09:00 UTC',
+    startedAt: '2026-12-09T09:00:00.000Z',
   },
 ];
 
@@ -69,6 +69,7 @@ function screen(
 ) {
   return renderToStaticMarkup(
     <SecurityScreen
+      timeZone="UTC"
       twoFactorEnabled={twoFactorEnabled}
       currentSessionId="session-current"
       sessions={sessions}
@@ -141,6 +142,67 @@ describe('the sign-in and sessions screen (issue #330)', () => {
     expect(html).toContain('198.51.100.4');
   });
 
+  it('draws the session clocks in the viewer zone the page names (TZ-1)', () => {
+    // The same instant, two zones: the screen draws what its `timeZone`
+    // names, so the server render and the log's clocks agree.
+    const utc = renderToStaticMarkup(
+      <SecurityScreen
+        timeZone="UTC"
+        twoFactorEnabled={false}
+        currentSessionId="none"
+        sessions={sessions}
+        startEnrollment={baseActions.startEnrollment}
+        confirmEnrollment={noopAction}
+        disableTwoFactor={noopAction}
+        revokeSession={noopAction}
+      />,
+    );
+    expect(utc).toContain('started 2026-12-11 07:20 UTC');
+    const shifted = renderToStaticMarkup(
+      <SecurityScreen
+        timeZone="America/New_York"
+        twoFactorEnabled={false}
+        currentSessionId="none"
+        sessions={sessions}
+        startEnrollment={baseActions.startEnrollment}
+        confirmEnrollment={noopAction}
+        disableTwoFactor={noopAction}
+        revokeSession={noopAction}
+      />,
+    );
+    expect(shifted).toContain('started 2026-12-11 02:20 America/New_York');
+  });
+
+  it('carries the security log link only when the page hands one over', () => {
+    const owner = renderToStaticMarkup(
+      <SecurityScreen
+        timeZone="UTC"
+        twoFactorEnabled={false}
+        currentSessionId="none"
+        sessions={[]}
+        securityLogHref="/settings/security-log"
+        startEnrollment={baseActions.startEnrollment}
+        confirmEnrollment={noopAction}
+        disableTwoFactor={noopAction}
+        revokeSession={noopAction}
+      />,
+    );
+    expect(owner).toContain('View the security log');
+    const member = renderToStaticMarkup(
+      <SecurityScreen
+        timeZone="UTC"
+        twoFactorEnabled={false}
+        currentSessionId="none"
+        sessions={[]}
+        startEnrollment={baseActions.startEnrollment}
+        confirmEnrollment={noopAction}
+        disableTwoFactor={noopAction}
+        revokeSession={noopAction}
+      />,
+    );
+    expect(member).not.toContain('View the security log');
+  });
+
   it('says what ending a session does, and never oversells it', () => {
     const html = screen(false);
     expect(html).toContain('Places you are signed in.');
@@ -160,6 +222,7 @@ describe('the sign-in and sessions screen (issue #330)', () => {
       act(() => {
         root.render(
           <SecurityScreen
+            timeZone="UTC"
             twoFactorEnabled={false}
             currentSessionId="session-current"
             sessions={[]}
