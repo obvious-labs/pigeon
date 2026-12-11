@@ -15,7 +15,7 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
   return {
     ...actual,
     requireWorkspaceContext: vi.fn(),
-    requireWritableSeat: vi.fn(),
+    requireOwnerContext: vi.fn(),
   };
 });
 vi.mock('@/core/connectors/page', () => ({
@@ -33,7 +33,12 @@ vi.mock('@/core/setup/service', () => ({
 vi.mock('@/env', () => ({ getEnv: vi.fn() }));
 
 import { getEnv } from '@/env';
-import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import {
+  SeatLockedError,
+  requireOwnerContext,
+  requireWorkspaceContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
 import { startGmailConsent } from '@/core/setup/service';
 vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/core/gmail-sync/service', () => ({ syncGmailWorkspace: vi.fn() }));
@@ -62,7 +67,7 @@ const ownerContext = {
   organizationId: 'org-1',
   userId: 'user-1',
   member: { role: 'owner' },
-} as unknown as Parameters<typeof requireWritableSeat>[0];
+} as unknown as WorkspaceContext;
 
 vi.mocked(getEnv).mockReturnValue({
   appEnv: 'production',
@@ -77,8 +82,7 @@ describe('connect actions carry their redirect URL at the envelope top level (W-
     vi.clearAllMocks();
     // The existing URL-envelope tests run the gated path: the seat gate
     // allows the owner's context through.
-    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
-    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+    vi.mocked(requireOwnerContext).mockResolvedValue(ownerContext);
     vi.mocked(getEnv).mockReturnValue({
       appEnv: 'production',
       appUrl: 'https://trypigeon.app',
@@ -135,8 +139,7 @@ describe('connect actions carry their redirect URL at the envelope top level (W-
 describe('the Gmail connect refusals are logged and the missing address is survivable in place', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
-    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+    vi.mocked(requireOwnerContext).mockResolvedValue(ownerContext);
     vi.mocked(getEnv).mockReturnValue({
       appEnv: 'production',
       appUrl: 'https://trypigeon.app',
@@ -225,9 +228,8 @@ describe('the Gmail connect refusals are logged and the missing address is survi
 describe('every connector action refuses a locked-out seat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
-    // Locked out: the gate refuses before any core call or provider seam.
-    vi.mocked(requireWritableSeat).mockRejectedValue(new SeatLockedError());
+    // Locked out: the owner gate refuses before any core call or provider seam.
+    vi.mocked(requireOwnerContext).mockRejectedValue(new SeatLockedError());
   });
 
   const form = (fields: Record<string, string>): FormData => {
@@ -252,8 +254,7 @@ describe('every connector action refuses a locked-out seat', () => {
   for (const [name, call] of Object.entries(cases)) {
     it(`${name} refuses with the seat-locked error before any domain call`, async () => {
       await expect(call()).rejects.toBeInstanceOf(SeatLockedError);
-      expect(requireWritableSeat).toHaveBeenCalledTimes(1);
-      expect(requireWritableSeat).toHaveBeenCalledWith(ownerContext);
+      expect(requireOwnerContext).toHaveBeenCalledTimes(1);
     });
   }
 });
@@ -270,8 +271,7 @@ describe('every connector action refuses a locked-out seat', () => {
 describe('the Connect Stripe empty-field refusal names the restricted key (Q-5)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireWorkspaceContext).mockResolvedValue(ownerContext);
-    vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+    vi.mocked(requireOwnerContext).mockResolvedValue(ownerContext);
   });
 
   const emptyFieldForm = (): FormData => {

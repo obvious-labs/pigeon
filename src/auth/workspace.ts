@@ -164,6 +164,21 @@ export async function requireRole(context: WorkspaceContext, role: string): Prom
 }
 
 /**
+ * The owner edge's preamble (decision 0031): the one gate mechanism behind
+ * every owner-only mutation — the workspace context, the seat lockout, and
+ * the one role gate, composed here so no edge hand-rolls a role check.
+ * Billing's edges keep their own redirect-on-refusal wrapper (they send the
+ * person to the non-owner's view); server actions let RoleRefusedError
+ * cross and the client draws the refusal.
+ */
+export async function requireOwnerContext(): Promise<WorkspaceContext> {
+  const context = await requireWorkspaceContext();
+  await requireWritableSeat(context);
+  await requireRole(context, 'owner');
+  return context;
+}
+
+/**
  * The seat lockout's edge (W-71): after a downgrade to Fledgling only the
  * owner and the person who joined first may reply or change settings. Paid
  * plans have no locked-out seats. Without an owner row the rule cannot name

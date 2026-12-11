@@ -11,7 +11,10 @@ import { z } from 'zod';
 import {
   backfillUserName,
   countMembers,
+  countOwners,
+  deletePendingInvitation,
   findMemberByEmail,
+  findMemberById,
   findUserByEmail,
   getInvitationDetail,
   insertInvitation,
@@ -19,6 +22,8 @@ import {
   insertMember,
   listPendingInvitations,
   markInvitationAccepted,
+  removeMemberRow,
+  updateMemberRoleRow,
   type InvitationRow,
 } from '@/data-access/team';
 import { getSubscription } from '@/data-access/billing';
@@ -31,6 +36,14 @@ import type { EmailConnector } from '@/integrations/email/types';
 import type { BillingAdapter, PlanId } from '@/integrations/billing/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { getEnv } from '@/env';
+
+/**
+ * The one role set an invitation or a member row may carry (decision 0030;
+ * 0003's distinction stands). Parsed at the service's own boundary so no
+ * caller can mint a role the codebase never compares against.
+ */
+export const TEAM_ROLES = ['member', 'owner'] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
 
 /** The email connector an invitation send uses when no test supplies one. */
 export function defaultEmailConnector(): EmailConnector {
@@ -56,6 +69,9 @@ export function alreadyOnTeamRefusal(name: string): { lead: string; rest: string
     rest: ' Check the address, or invite someone new.',
   };
 }
+
+/** The invited role must be one the codebase knows (decision 0030). */
+export const NOT_A_ROLE = 'Choose a role for this invitation: member or owner.';
 
 /**
  * The prototype's invitation-list time words: "Sent just now" inside the
@@ -83,6 +99,7 @@ export type SendInvitationResult =
       ok: false;
       code:
         | 'not_an_email'
+        | 'not_a_role'
         | 'already_on_team'
         | 'already_invited'
         | 'over_fledgling_seats'
@@ -92,6 +109,11 @@ export type SendInvitationResult =
     };
 
 const emailSchema = z.string().trim().toLowerCase().email();
+
+/** The invitee's role the acceptance will grant (decision 0030). Default member. */
+export function resolveInvitedRole(role: string | null | undefined): TeamRole {
+  return TEAM_ROLES.find((candidate) => candidate === role) ?? 'member';
+}
 
 export async function sendInvitation(
   db: AnyDb,
@@ -104,6 +126,8 @@ export async function sendInvitation(
     workspaceName: string;
     plan: PlanId;
     address: string;
+    /** The role acceptance grants (decision 0030): 'member' or 'owner'. */
+    role?: string;
     now?: Date;
   },
 ): Promise<SendInvitationResult> {
@@ -114,6 +138,12 @@ export async function sendInvitation(
   const parsed = emailSchema.safeParse(address);
   if (!parsed.success) {
     return { ok: false, code: 'not_an_email', message: NOT_AN_EMAIL };
+  }
+
+  // 1b. The invited role is one of the set (decision 0030) — never a
+  // spelling the codebase does not compare against.
+  if (input.role !== undefined && !TEAM_ROLES.includes(input.role as TeamRole)) {
+    return { ok: false, code: 'not_a_role', message: NOT_A_ROLE };
   }
 
   // 2. Already on THIS workspace's team? (W-61's other refusal, with the name.)
@@ -185,6 +215,9 @@ export async function sendInvitation(
     id: invitationId,
     organizationId: input.organizationId,
     email: address,
+    // The invited role rides the row (decision 0030): acceptance grants
+    // exactly what the inviter chose, never a re-derivation.
+    role: resolveInvitedRole(input.role),
     status: 'pending',
     expiresAt,
     inviterId: input.inviterUserId,
@@ -300,4 +333,73 @@ export async function acceptInvitation(
     email: invitee?.email ?? found.invitation.email,
     workspaceName: found.workspaceName,
   };
+}
+
+/** How a removal or demotion turned out — the discriminated refusals. */
+export type GuardedMemberResult =
+  { ok: true } | { ok: false; code: 'not_a_member' | 'not_a_role' | 'last_owner' };
+
+/**
+ * The owner manages the team's roles (OD-19, A2, decision 0030). The
+ * guard order matters: the role must be a real one, the target must be a
+ * member of this workspace, and the last-owner rule is the final read —
+ * demoting the only owner would leave a workspace no one controls (and
+ * silently disarm the W-71 seat lockout, which stands down without an
+ * owner row). Self-demotion is allowed exactly when another owner exists
+ * (decision record 0031's second locked choice); the guard below covers
+ * it, because the actor demoting themselves is just a demotion of an owner.
+ */
+export async function updateMemberRole(
+  db: AnyDb,
+  input: { organizationId: string; memberId: string; role: string },
+): Promise<GuardedMemberResult> {
+  if (!TEAM_ROLES.includes(input.role as TeamRole)) {
+    return { ok: false, code: 'not_a_role' };
+  }
+  const target = await findMemberById(db, input.organizationId, input.memberId);
+  if (!target) {
+    return { ok: false, code: 'not_a_member' };
+  }
+  if (target.role === 'owner' && input.role !== 'owner') {
+    if ((await countOwners(db, input.organizationId)) <= 1) {
+      return { ok: false, code: 'last_owner' };
+    }
+  }
+  await updateMemberRoleRow(db, input.organizationId, input.memberId, input.role as TeamRole);
+  return { ok: true };
+}
+
+/**
+ * The owner removes a member (OD-19, A1). The last-owner rule covers
+ * removal too: an owner may be removed (by another owner, or themselves)
+ * only while a second owner remains. Removal sweeps the person's sessions
+ * in the same stroke — the next request reads no session row and the
+ * browser is signed out (A1's immediate-revocation mechanism).
+ */
+export async function removeMember(
+  db: AnyDb,
+  input: { organizationId: string; memberId: string },
+): Promise<GuardedMemberResult> {
+  const target = await findMemberById(db, input.organizationId, input.memberId);
+  if (!target) {
+    return { ok: false, code: 'not_a_member' };
+  }
+  if (target.role === 'owner' && (await countOwners(db, input.organizationId)) <= 1) {
+    return { ok: false, code: 'last_owner' };
+  }
+  await removeMemberRow(db, input.organizationId, input.memberId);
+  return { ok: true };
+}
+
+/**
+ * The owner revokes a pending invitation (OD-19, A3): the row is deleted,
+ * so the join link — which keys off the row — dies in the same stroke.
+ * Only a still-pending row of this workspace deletes; an already-accepted
+ * invitation's record stays.
+ */
+export async function deleteInvitation(
+  db: AnyDb,
+  input: { organizationId: string; invitationId: string },
+): Promise<boolean> {
+  return deletePendingInvitation(db, input.organizationId, input.invitationId);
 }

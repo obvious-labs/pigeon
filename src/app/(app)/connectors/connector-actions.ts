@@ -9,7 +9,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { requireOwnerContext, requireWorkspaceContext } from '@/auth/workspace';
 import { after } from 'next/server';
 import { syncGmailWorkspace } from '@/core/gmail-sync/service';
 import { runSendKick } from '@/core/jobs/kicks';
@@ -57,15 +57,15 @@ export interface ConnectPayload {
 }
 
 /**
- * The seat lockout's edge (W-71): every connector action checks
- * the gate first — connecting, disconnecting and saving widget settings are
- * workspace settings, and after a downgrade to Fledgling only the owner and
- * the person who joined first may change them.
+ * The owner gate's edge (decision 0031): every connector mutation checks
+ * the gate first — connecting, disconnecting, revoking and saving widget
+ * settings are workspace settings, and the workspace's settings belong to
+ * its owner. Sync now (syncGmailNowAction below) is deliberately NOT
+ * owner-gated: a member may pull mail and kick sends on the workspace's
+ * behalf (decision 0031, against the recommendation).
  */
 async function writableContext() {
-  const context = await requireWorkspaceContext();
-  await requireWritableSeat(context);
-  return context;
+  return requireOwnerContext();
 }
 
 /**

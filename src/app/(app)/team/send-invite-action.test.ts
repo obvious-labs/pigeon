@@ -24,8 +24,7 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
-    requireWorkspaceContext: vi.fn(),
-    requireWritableSeat: vi.fn(),
+    requireOwnerContext: vi.fn(),
   };
 });
 vi.mock('@/auth/session', () => ({
@@ -44,7 +43,7 @@ vi.mock('@/core/team/service', () => ({
   sendInvitation,
 }));
 
-import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { SeatLockedError, requireOwnerContext, type WorkspaceContext } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 
 import { sendInviteAction } from './send-invite-action';
@@ -54,7 +53,7 @@ const workspaceContext = {
   organizationId: 'org-1',
   userId: 'user-1',
   member: { role: 'owner' },
-} as unknown as Parameters<typeof requireWritableSeat>[0];
+} as unknown as WorkspaceContext;
 
 function inviteForm(address: string): FormData {
   const formData = new FormData();
@@ -63,9 +62,7 @@ function inviteForm(address: string): FormData {
 }
 
 beforeEach(() => {
-  vi.mocked(requireWorkspaceContext).mockResolvedValue(workspaceContext);
-  // The notice tests run the gated path: the seat gate lets the owner through.
-  vi.mocked(requireWritableSeat).mockResolvedValue(undefined);
+  vi.mocked(requireOwnerContext).mockResolvedValue(workspaceContext);
   vi.mocked(requireAuthSession).mockResolvedValue({
     user: { id: 'user-1', email: 'wren@birdseed.example', name: 'Wren Castellanos' },
   } as never);
@@ -166,15 +163,14 @@ describe('sendInviteAction inviter name (W-79)', () => {
 
 describe('sendInviteAction seat lockout', () => {
   beforeEach(() => {
-    vi.mocked(requireWritableSeat).mockRejectedValue(new SeatLockedError());
+    vi.mocked(requireOwnerContext).mockRejectedValue(new SeatLockedError());
   });
 
   it('refuses with the seat-locked error before any domain call', async () => {
     await expect(
       sendInviteAction(undefined, inviteForm('teammate@birdseed.example')),
     ).rejects.toBeInstanceOf(SeatLockedError);
-    expect(requireWritableSeat).toHaveBeenCalledTimes(1);
-    expect(requireWritableSeat).toHaveBeenCalledWith(workspaceContext);
+    expect(requireOwnerContext).toHaveBeenCalledTimes(1);
     // The gate threw first: the service never saw an invitation.
     expect(sendInvitation).not.toHaveBeenCalled();
   });

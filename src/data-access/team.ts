@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 
-import { invitation, member, organization, user } from '@/db/schema';
+import { invitation, member, organization, session, user } from '@/db/schema';
 import { memberUserJoin } from './scoping';
 import type { AnyDb } from './types';
 
@@ -246,6 +246,30 @@ export async function markInvitationAccepted(
   return updated[0];
 }
 
+/**
+ * The owner's revoke (OD-19, A3): the row is deleted outright — the join
+ * route keys off the row's existence, so deleting it makes the accept link
+ * dead in the same stroke. Scoped to the workspace and to a row still
+ * pending, so a revoke cannot eat an accepted invitation's audit trail.
+ */
+export async function deletePendingInvitation(
+  db: AnyDb,
+  organizationId: string,
+  invitationId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(invitation)
+    .where(
+      and(
+        eq(invitation.id, invitationId),
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.status, 'pending'),
+      ),
+    )
+    .returning();
+  return deleted.length > 0;
+}
+
 export async function insertMember(db: AnyDb, input: Omit<NewMember, 'id'>): Promise<MemberRow> {
   const inserted = await db
     .insert(member)
@@ -256,4 +280,71 @@ export async function insertMember(db: AnyDb, input: Omit<NewMember, 'id'>): Pro
     throw new Error('Member insert returned no row');
   }
   return row;
+}
+
+/** How many owners the workspace has — the last-owner guard's read. */
+export async function countOwners(db: AnyDb, organizationId: string): Promise<number> {
+  const rows = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')));
+  return rows.length;
+}
+
+/**
+ * The removal write (OD-19, A1): the member row and — the same stroke —
+ * every session the person holds. Sessions are read from the database on
+ * every request (src/auth/index.ts, no cookie cache), so a deleted row is
+ * a signed-out browser on the very next request: revocation is instant.
+ * The user and account rows are untouched — they are identity, not
+ * membership (the person may hold an account with no membership).
+ */
+export async function removeMemberRow(
+  db: AnyDb,
+  organizationId: string,
+  memberId: string,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ userId: member.userId })
+      .from(member)
+      .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)));
+    const row = rows[0];
+    if (!row) return;
+    await tx.delete(session).where(eq(session.userId, row.userId));
+    await tx
+      .delete(member)
+      .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)));
+  });
+}
+
+/**
+ * The role change write (OD-19, A2): one scoped update. The last-owner
+ * guard runs in the service before this write — the query layer stays
+ * guard-free, matching the repo's layering.
+ */
+export async function updateMemberRoleRow(
+  db: AnyDb,
+  organizationId: string,
+  memberId: string,
+  role: 'member' | 'owner',
+): Promise<void> {
+  await db
+    .update(member)
+    .set({ role })
+    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)));
+}
+
+/** The member row the team service's guards read, scoped to the workspace. */
+export async function findMemberById(
+  db: AnyDb,
+  organizationId: string,
+  memberId: string,
+): Promise<MemberRow | undefined> {
+  const rows = await db
+    .select()
+    .from(member)
+    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
+    .limit(1);
+  return rows[0];
 }

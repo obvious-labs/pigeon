@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 
-import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { requireOwnerContext, requireWorkspaceContext } from '@/auth/workspace';
 import {
   actionFail,
   actionInputFail,
@@ -48,14 +48,13 @@ const HouseRuleInput = z.string().trim().max(RULE_MAX_LENGTH);
 const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
 
 /**
- * The seat lockout's edge (W-71): every settings action checks the
- * gate first — after a downgrade to Fledgling only the owner and the person
- * who joined first may change how Ami works.
+ * The owner gate's edge (decision 0031): every Ami settings action checks
+ * the gate first — house rules, pause/resume and autonomy are workspace
+ * settings, and the workspace's settings belong to its owner. The activity
+ * feed's read below stays on the plain workspace context.
  */
 async function writableContext() {
-  const context = await requireWorkspaceContext();
-  await requireWritableSeat(context);
-  return context;
+  return requireOwnerContext();
 }
 
 export async function addHouseRuleAction(text: string): Promise<ActionResult<null>> {
