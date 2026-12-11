@@ -25,6 +25,17 @@
   gap: var(--space-3);
 }
 
+/* The owner's entry point to the security log (#331 polish): the same
+   quiet link treatment the rename page's link carries. */
+
+.security-log-link {
+  margin: 0;
+}
+
+.security-log-link a {
+  color: var(--text-secondary);
+}
+
 /* The enrollment state: the QR image, the setup key for hand entry, and
    the backup codes, which are shown once. */
 

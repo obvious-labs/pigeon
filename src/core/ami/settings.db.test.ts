@@ -22,7 +22,15 @@ import {
   setAmiReadingMode,
   setPigeonholeAutonomy,
 } from './settings';
-import { activityLog, houseRule, member, organization, pigeonhole, user } from '@/db/schema';
+import {
+  activityLog,
+  houseRule,
+  member,
+  organization,
+  pigeonhole,
+  securityEvent,
+  user,
+} from '@/db/schema';
 import { buildMember, buildOrganization, buildPigeonhole, buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
 import { testDb } from '@/testing/testDb';
@@ -557,6 +565,30 @@ describe('Ami settings domain actions (PGlite)', () => {
       .where(eq(activityLog.organizationId, orgId));
     expect(loggedAgain).toHaveLength(2);
     expect(loggedAgain[1]?.detail).toContain('Ami now reads redacted messages');
+  });
+
+  it('skips the write and both log lines when the reading choice is unchanged (#331 polish)', async () => {
+    // The choice is at its default ('redact') from the factory; re-applying
+    // it is a no-op: the stored value stays, and neither log gains a line.
+    await setAmiReadingMode(db, {
+      organizationId: orgId,
+      userId,
+      reading: 'redact',
+    });
+    const rows = await db.select().from(organization).where(eq(organization.id, orgId));
+    expect(must(rows[0], 'organization').amiReading).toBe('redact');
+    expect(await activityRows()).toHaveLength(0);
+    const events = await db.select().from(securityEvent);
+    expect(events).toHaveLength(0);
+
+    // Same after a real change: re-applying the now-active value is again a
+    // no-op on top of the one real write.
+    await setAmiReadingMode(db, { organizationId: orgId, userId, reading: 'full' });
+    await setAmiReadingMode(db, { organizationId: orgId, userId, reading: 'full' });
+    const after = await db.select().from(organization).where(eq(organization.id, orgId));
+    expect(must(after[0], 'organization').amiReading).toBe('full');
+    expect(await activityRows()).toHaveLength(1);
+    expect(await db.select().from(securityEvent)).toHaveLength(1);
   });
 
   it('refuses an unknown what-Ami-reads value instead of storing it (issue #333)', async () => {
