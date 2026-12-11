@@ -346,11 +346,12 @@
     flex: 1 1 0;
   }
 
-  /* The What Ami reads card (issue #333): the two pills fill the row
-     like the autonomy pills' mobile layout, and the guide line wraps. */
+  /* The What Ami reads card (issue #333): the labels are longer than the
+     autonomy pills', so at phone width each pill takes its own row instead
+     of sharing one, and the guide line wraps. */
   .ami-reading-pills > * {
     min-width: 0;
     padding-inline: var(--space-2);
-    flex: 1 1 0;
+    flex: 1 1 100%;
   }
 }
