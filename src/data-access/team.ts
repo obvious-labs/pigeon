@@ -247,7 +247,8 @@ export async function markInvitationAccepted(
 }
 
 /**
- * The owner's revoke (OD-19, A3): the row is deleted outright — the join
+ * The owner's revoke (the owner-revokes-invite action, decision 0030):
+ * the row is deleted outright — the join
  * route keys off the row's existence, so deleting it makes the accept link
  * dead in the same stroke. Scoped to the workspace and to a row still
  * pending, so a revoke cannot eat an accepted invitation's audit trail.
@@ -292,7 +293,8 @@ export async function countOwners(db: AnyDb, organizationId: string): Promise<nu
 }
 
 /**
- * The removal write (OD-19, A1): the member row and — the same stroke —
+ * The removal write (the owner-removes action, decision 0030): the
+ * member row and — the same stroke —
  * every session the person holds. Sessions are read from the database on
  * every request (src/auth/index.ts, no cookie cache), so a deleted row is
  * a signed-out browser on the very next request: revocation is instant.
@@ -319,7 +321,8 @@ export async function removeMemberRow(
 }
 
 /**
- * The role change write (OD-19, A2): one scoped update. The last-owner
+ * The role change write (the owner-changes-role action, decision 0030):
+ * one scoped update. The last-owner
  * guard runs in the service before this write — the query layer stays
  * guard-free, matching the repo's layering.
  */

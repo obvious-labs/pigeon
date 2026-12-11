@@ -22,12 +22,12 @@ import { createEmailDouble } from '@/emulated/email-double';
 import type { EmailDouble } from '@/emulated/email-double';
 
 /**
- * The team-management service over PGlite (OD-19): removal with the
+ * The team-management service over PGlite: removal with the
  * session sweep, the last-owner guard, the self-removal rule, invitation
  * revocation, and the invited role (decision 0030) riding the invitation
  * into the member row on acceptance.
  */
-describe('team management (OD-19, WP1)', () => {
+describe('team management', () => {
   let db: TestDb;
   let email: EmailDouble;
   let billing: BillingDouble;
@@ -88,7 +88,7 @@ describe('team management (OD-19, WP1)', () => {
     return { org: org[0]!, owner: owner[0]! };
   }
 
-  it('removing a member deletes their member row and sweeps every session (A1)', async () => {
+  it('removing a member deletes their member row and sweeps every session', async () => {
     const { org, teammate, teammateMember } = await seedWorkspace();
     await insertSession(teammate.id, 'token-a');
     await insertSession(teammate.id, 'token-b');
@@ -175,7 +175,7 @@ describe('team management (OD-19, WP1)', () => {
     expect(demoteRefused).toEqual({ ok: false, code: 'last_owner' });
   });
 
-  it('changes a role both ways and refuses an unknown role or member (A2)', async () => {
+  it('changes a role both ways and refuses an unknown role or member', async () => {
     const { org, teammateMember } = await seedWorkspace();
     const promoted = await updateMemberRole(db.db, {
       organizationId: org.id,
@@ -207,7 +207,7 @@ describe('team management (OD-19, WP1)', () => {
     expect(ghost).toEqual({ ok: false, code: 'not_a_member' });
   });
 
-  it('revoking a pending invitation deletes it so the accept link dies (A3)', async () => {
+  it('revoking a pending invitation deletes it so the accept link dies', async () => {
     const { org, owner } = await seedWorkspace();
     const sent = await sendInvitation(db.db, email, {
       organizationId: org.id,

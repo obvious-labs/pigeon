@@ -340,7 +340,8 @@ export type GuardedMemberResult =
   { ok: true } | { ok: false; code: 'not_a_member' | 'not_a_role' | 'last_owner' };
 
 /**
- * The owner manages the team's roles (OD-19, A2, decision 0030). The
+ * The owner manages the team's roles (the owner-gate rule, decision
+ * 0030). The
  * guard order matters: the role must be a real one, the target must be a
  * member of this workspace, and the last-owner rule is the final read —
  * demoting the only owner would leave a workspace no one controls (and
@@ -370,11 +371,13 @@ export async function updateMemberRole(
 }
 
 /**
- * The owner removes a member (OD-19, A1). The last-owner rule covers
+ * The owner removes a member (the owner-removes action, decision
+ * 0030). The last-owner rule covers
  * removal too: an owner may be removed (by another owner, or themselves)
  * only while a second owner remains. Removal sweeps the person's sessions
  * in the same stroke — the next request reads no session row and the
- * browser is signed out (A1's immediate-revocation mechanism).
+ * browser is signed out (the owner-removes action's immediate-
+ * revocation mechanism).
  */
 export async function removeMember(
   db: AnyDb,
@@ -392,7 +395,8 @@ export async function removeMember(
 }
 
 /**
- * The owner revokes a pending invitation (OD-19, A3): the row is deleted,
+ * The owner revokes a pending invitation (the owner-revokes-invite
+ * action, decision 0030): the row is deleted,
  * so the join link — which keys off the row — dies in the same stroke.
  * Only a still-pending row of this workspace deletes; an already-accepted
  * invitation's record stays.

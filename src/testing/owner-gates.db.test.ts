@@ -1,15 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The owner gates over PGlite (OD-19, criteria B3 and B4).
+ * The owner gates over PGlite (the owner-gate rule).
  *
- * B3 — every protected mutation refuses a member with the shared
+ * First, every protected mutation refuses a member with the shared
  * RoleRefusedError. The gate is the REAL one end to end: only the session
  * reader and the db handle are replaced (a db test has no cookie), so
  * requireOwnerContext runs its actual composition — workspace context,
  * seat lockout, the real requireRole — through the action's own call site.
  *
- * B4 — the deliberate member-accessible edges stay member-accessible:
+ * Second, the deliberate member-accessible edges stay member-accessible:
  * the four OAuth callback routes and Sync now run to completion under a
  * member session, pinning decision 0031 against a later silent gate.
  */
@@ -108,7 +108,7 @@ function callbackRequest(path: string, params: Record<string, string> = {}) {
   return { nextUrl: url } as never;
 }
 
-describe('owner gates (OD-19)', () => {
+describe('owner gates', () => {
   let db: Awaited<ReturnType<typeof testDb>>['db'];
   let client: Awaited<ReturnType<typeof testDb>>['client'];
   let organizationId: string;
@@ -122,21 +122,21 @@ describe('owner gates (OD-19)', () => {
 
     const orgs = await db
       .insert(organization)
-      .values(buildOrganization({ id: 'org-od19', name: 'Bird Seed', slug: 'bird-seed-od19' }))
+      .values(buildOrganization({ id: 'org-gate-test', name: 'Bird Seed', slug: 'bird-seed-gate-test' }))
       .returning();
     organizationId = orgs[0]!.id;
     const inserted = await db
       .insert(user)
       .values([
-        buildUser({ id: 'owner-od19', email: 'owner@birdseed.example' }),
-        buildUser({ id: 'member-od19', email: 'member@birdseed.example' }),
+        buildUser({ id: 'owner-gate-test', email: 'owner@birdseed.example' }),
+        buildUser({ id: 'member-gate-test', email: 'member@birdseed.example' }),
       ])
       .returning();
     memberId = inserted[1]!.id;
     await db
       .insert(member)
       .values([
-        buildMember({ organizationId, userId: 'owner-od19', role: 'owner' }),
+        buildMember({ organizationId, userId: 'owner-gate-test', role: 'owner' }),
         buildMember({ organizationId, userId: memberId, role: 'member' }),
       ]);
   });
@@ -146,12 +146,12 @@ describe('owner gates (OD-19)', () => {
   });
 
   beforeEach(() => {
-    // Every test in this file acts as the member (B3 and B4 both): the
+    // Every test in this file acts as the member (both gate halves): the
     // gate must refuse the mutations and wave the deliberate exceptions.
     mocked.session = { user: { id: memberId, email: 'member@birdseed.example' } };
   });
 
-  describe('B3: every protected mutation refuses a member with RoleRefusedError', () => {
+  describe('protected mutations refuse a member with RoleRefusedError', () => {
     const cases: Record<string, () => Promise<unknown>> = {
       // Invitations.
       sendInviteAction: () => sendInviteAction(undefined, form({ email: 'x@birdseed.example' })),
@@ -196,17 +196,17 @@ describe('owner gates (OD-19)', () => {
     }
 
     it('requireOwnerContext lets the owner through and refuses the member', async () => {
-      mocked.session = { user: { id: 'owner-od19', email: 'owner@birdseed.example' } };
+      mocked.session = { user: { id: 'owner-gate-test', email: 'owner@birdseed.example' } };
       const context = await requireOwnerContext();
       expect(context.member.role).toBe('owner');
-      expect(context.userId).toBe('owner-od19');
+      expect(context.userId).toBe('owner-gate-test');
 
       mocked.session = { user: { id: memberId, email: 'member@birdseed.example' } };
       await expect(requireOwnerContext()).rejects.toBeInstanceOf(RoleRefusedError);
     });
   });
 
-  describe('B4: the deliberate member-accessible edges stay open (decision 0031)', () => {
+  describe('the deliberate member-accessible edges stay open (decision 0031)', () => {
     it('syncGmailNowAction runs for a member', async () => {
       // No gmail connector row in this workspace: the sync is a no-op with
       // stored: 0 — the point is the action RAN, where a gate would throw.
