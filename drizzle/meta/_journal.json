@@ -239,6 +239,13 @@
       "when": 1796973249531,
       "tag": "0033_sign_in_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796974589975,
+      "tag": "0034_dear_firestar",
+      "breakpoints": true
     }
   ]
 }

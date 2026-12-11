@@ -120,6 +120,13 @@ export const organization = pgTable(
     setupPastMailChoices: text('setup_past_mail_choices'),
     setupFinishedAt: timestamp('setup_finished_at', { withTimezone: true }),
     amiPausedAt: timestamp('ami_paused_at', { withTimezone: true }),
+    /**
+     * What Ami may read in this workspace (issue #333): 'redact' (the
+     * default) replaces common secret shapes with typed placeholders
+     * before every model request; 'full' sends customer text as written.
+     * The gateway applies it; the Ami screen's settings card writes it.
+     */
+    amiReading: text('ami_reading').notNull().default('redact'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

@@ -302,6 +302,15 @@ export async function setAmiPausedAt(
   await db.update(organization).set({ amiPausedAt }).where(eq(organization.id, organizationId));
 }
 
+/** Store the workspace's what-Ami-reads choice (issue #333). */
+export async function setAmiReading(
+  db: AnyDb,
+  organizationId: string,
+  amiReading: string,
+): Promise<void> {
+  await db.update(organization).set({ amiReading }).where(eq(organization.id, organizationId));
+}
+
 export async function getOrganizationRow(db: AnyDb, organizationId: string) {
   return getOrganization(db, organizationId);
 }

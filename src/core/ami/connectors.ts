@@ -5,9 +5,11 @@
  */
 import { getEnv } from '@/env';
 import { listPigeonholes } from '@/data-access/setup';
+import { getOrganization } from '@/data-access/workspace';
 import type { AnyDb } from '@/data-access/types';
 import { createAmiModel } from '@/integrations/ami';
 import { createConnectorLookup, type ConnectorLookup } from '@/integrations/ami/lookup';
+import type { AmiReadingMode } from '@/integrations/ami/types';
 import { createGmailConnector } from '@/integrations/gmail';
 import { createSlackConnector } from '@/integrations/slack';
 import { createStripeConnector } from '@/integrations/stripe';
@@ -155,6 +157,18 @@ async function workspaceConnectorLookup(
 }
 
 /**
+ * The workspace's what-Ami-reads choice (issue #333), read fresh per model
+ * build so a settings change binds the very next call, the way house rules
+ * do (W-44). A row with no stored value, or one a client never wrote, reads
+ * as the default: redact. Pure over the row; the callers fetch it.
+ */
+export function readingModeForWorkspace(
+  row: { amiReading?: string | null } | undefined,
+): AmiReadingMode {
+  return row?.amiReading === 'full' ? 'full' : 'redact';
+}
+
+/**
  * The Ami model the edges answer with (decision 0005: mode dispatch).
  * The model sorts into a workspace's real pigeonholes, so the factory
  * loads them here — the bare `createAmiModel(mode)` call this replaces
@@ -177,6 +191,8 @@ export async function amiModel(
       name: hole.name,
       description: hole.description,
     })),
+    // The workspace's what-Ami-reads choice (issue #333), fresh per call.
+    readingMode: readingModeForWorkspace(await getOrganization(db, organizationId)),
     lookup: await workspaceConnectorLookup(db, organizationId),
   });
 }
@@ -203,6 +219,8 @@ export async function amiModelForWorkspace(
       name: hole.name,
       description: hole.description,
     })),
+    // The workspace's what-Ami-reads choice (issue #333), fresh per call.
+    readingMode: readingModeForWorkspace(await getOrganization(db, organizationId)),
     lookup: await workspaceConnectorLookup(db, organizationId),
   });
 }

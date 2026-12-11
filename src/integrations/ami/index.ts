@@ -2,7 +2,7 @@ import { type AdapterMode } from '../modes';
 import { createAmiDouble } from '@/emulated/ami-double';
 import { createGatewayAmiModel } from './gateway';
 import type { ConnectorLookup } from './lookup';
-import type { AmiModel } from './types';
+import type { AmiModel, AmiReadingMode } from './types';
 
 /**
  * Mode dispatch (decision 0005): emulated is the default everywhere but a
@@ -31,6 +31,8 @@ export function createAmiModel(
     apiKey?: string;
     model?: string;
     pigeonholes?: { id: string; name: string; description: string }[];
+    /** What the workspace lets Ami read (issue #333); the gateway defaults to redact. */
+    readingMode?: AmiReadingMode;
     lookup?: ConnectorLookup;
   },
 ): AmiModel {
@@ -50,6 +52,7 @@ export function createAmiModel(
       apiKey: options?.apiKey,
       model: options?.model,
       pigeonholes: options?.pigeonholes ?? [],
+      readingMode: options?.readingMode,
     },
     mode,
   );

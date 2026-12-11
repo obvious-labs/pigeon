@@ -19,6 +19,7 @@ import {
   editPigeonhole,
   removeHouseRule,
   renameWorkspace,
+  setAmiReadingMode,
   setPigeonholeAutonomy,
 } from './settings';
 import { activityLog, houseRule, member, organization, pigeonhole, user } from '@/db/schema';
@@ -529,5 +530,45 @@ describe('Ami settings domain actions (PGlite)', () => {
         userId,
       }),
     ).rejects.toBeInstanceOf(RuleTooLongError);
+  });
+
+  it('stores the what-Ami-reads choice and logs it (issue #333)', async () => {
+    await setAmiReadingMode(db, {
+      organizationId: orgId,
+      userId,
+      reading: 'full',
+    });
+    const rows = await db.select().from(organization).where(eq(organization.id, orgId));
+    expect(must(rows[0], 'organization').amiReading).toBe('full');
+    const logged = await db.select().from(activityLog).where(eq(activityLog.organizationId, orgId));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.detail).toContain('Ami now reads messages as written');
+
+    await setAmiReadingMode(db, {
+      organizationId: orgId,
+      userId,
+      reading: 'redact',
+    });
+    const after = await db.select().from(organization).where(eq(organization.id, orgId));
+    expect(must(after[0], 'organization').amiReading).toBe('redact');
+    const loggedAgain = await db
+      .select()
+      .from(activityLog)
+      .where(eq(activityLog.organizationId, orgId));
+    expect(loggedAgain).toHaveLength(2);
+    expect(loggedAgain[1]?.detail).toContain('Ami now reads redacted messages');
+  });
+
+  it('refuses an unknown what-Ami-reads value instead of storing it (issue #333)', async () => {
+    await expect(
+      setAmiReadingMode(db, {
+        organizationId: orgId,
+        userId,
+        reading: 'redacted' as never,
+      }),
+    ).rejects.toThrow(/Unknown what-Ami-reads value/);
+    const rows = await db.select().from(organization).where(eq(organization.id, orgId));
+    // The default survives a refused write.
+    expect(must(rows[0], 'organization').amiReading).toBe('redact');
   });
 });

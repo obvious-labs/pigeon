@@ -76,6 +76,7 @@ vi.mock('./actions', () => ({
   pauseAmiAction: async () => ({ ok: true, data: null }),
   removeHouseRuleAction: async () => {},
   resumeAmiAction: async () => ({ ok: true, data: null }),
+  setAmiReadingAction: async () => ({ ok: true, data: null }),
   setAutonomyAction: async () => ({ ok: true, data: null }),
 }));
 
@@ -91,6 +92,7 @@ vi.mock('@design/components/slot-link', () => ({
 vi.mock('@design/components/Stat', () => ({ Stat: () => <span /> }));
 vi.mock('@/features/ami/AmiHeaderActions', () => ({ AmiHeaderActions: () => <span /> }));
 vi.mock('@/features/ami/AmiAutonomyCard', () => ({ AmiAutonomyCard: () => <span /> }));
+vi.mock('@/features/ami/AmiReadingCard', () => ({ AmiReadingCard: () => <span /> }));
 vi.mock('@/features/ami/AmiHouseRules', () => ({ AmiHouseRules: () => <span /> }));
 
 async function renderAmiPage(): Promise<string> {

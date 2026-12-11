@@ -9,9 +9,11 @@ import { fetchWithDeadline } from '../deadline';
 import { getVercelOidcToken } from '@vercel/oidc';
 import { HANDOFF_RULE_WORDS } from '@/core/shared/handoff';
 import { DEFAULT_GATEWAY_MODEL } from '@/core/shared/gateway-model';
+import { redactSensitiveText } from './redact';
 import type { AdapterMode } from '../modes';
 import type {
   AmiModel,
+  AmiReadingMode,
   DraftRequest,
   DraftOutcome,
   LookupRequest,
@@ -38,6 +40,14 @@ export interface GatewayAmiOptions {
   model?: string;
   /** The workspace's pigeonholes, so a sort can answer with a real id. */
   pigeonholes: { id: string; name: string; description: string }[];
+  /**
+   * What the workspace lets Ami read (issue #333): 'redact' (the default)
+   * runs the redaction pass over every message content before the request
+   * leaves; 'full' sends the words as written. The choke point is here,
+   * in the one function every gateway call crosses, so no call path can
+   * forget the pass.
+   */
+  readingMode?: AmiReadingMode;
   fetchImpl?: typeof fetch;
 }
 
@@ -506,6 +516,14 @@ async function complete(
   messages: { role: string; content: string }[],
 ): Promise<string> {
   const doFetch = options.fetchImpl ?? fetch;
+  // The redaction pass (issue #333): the last step before the request
+  // leaves, whatever path asked for the completion. 'full' is the
+  // workspace's explicit choice to send the words as written; every other
+  // value, including none, redacts.
+  const outgoing =
+    options.readingMode === 'full'
+      ? messages
+      : messages.map((message) => ({ ...message, content: redactSensitiveText(message.content) }));
   const response = await fetchWithDeadline(
     doFetch,
     GATEWAY_CHAT_URL,
@@ -518,7 +536,7 @@ async function complete(
         authorization: `Bearer ${await gatewayBearer(options)}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ model: options.model ?? DEFAULT_GATEWAY_MODEL, messages }),
+      body: JSON.stringify({ model: options.model ?? DEFAULT_GATEWAY_MODEL, messages: outgoing }),
     },
     GATEWAY_TIMEOUT_MS,
     () => new Error(`The AI gateway did not answer within ${GATEWAY_TIMEOUT_MS / 1000}s.`),

@@ -23,6 +23,7 @@ import {
   pauseAmiAction,
   removeHouseRuleAction,
   resumeAmiAction,
+  setAmiReadingAction,
   setAutonomyAction,
 } from './actions';
 
@@ -99,9 +100,14 @@ export default async function AmiPage() {
         }))}
       connectors={capabilityRows(connectors)}
       rules={rules.map((rule) => ({ id: rule.id, text: rule.text }))}
+      // The workspace's what-Ami-reads choice (issue #333): the stored
+      // value is the domain's closed set; anything else a legacy or
+      // hand-written row carries falls back to the default.
+      reading={orgRow?.amiReading === 'full' ? 'full' : 'redact'}
       onPause={pauseAmiAction}
       onResume={resumeAmiAction}
       setAutonomy={setAutonomyAction}
+      setReading={setAmiReadingAction}
       addRule={addHouseRuleAction}
       removeRule={removeHouseRuleAction}
     />

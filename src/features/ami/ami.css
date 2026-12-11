@@ -194,6 +194,25 @@
   min-width: 0;
 }
 
+/* The What Ami reads card (issue #333): the workspace's redaction choice
+   as two pills and the guide line for the one in force. */
+.ami-reading-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.ami-reading-guide {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .ami-connector-row {
   display: flex;
   justify-content: space-between;
@@ -325,5 +344,14 @@
     min-width: 0;
     padding-inline: var(--space-2);
     flex: 1 1 0;
+  }
+
+  /* The What Ami reads card (issue #333): the labels are longer than the
+     autonomy pills', so at phone width each pill takes its own row instead
+     of sharing one, and the guide line wraps. */
+  .ami-reading-pills > * {
+    min-width: 0;
+    padding-inline: var(--space-2);
+    flex: 1 1 100%;
   }
 }
