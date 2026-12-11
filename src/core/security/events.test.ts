@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   amiReadingChangedDetail,
   connectorEventDetail,
+  customerErasedDetail,
   invitationAcceptedDetail,
   invitationRevokedDetail,
   invitationSentDetail,
@@ -116,6 +117,19 @@ describe('security event words', () => {
     );
     expect(amiReadingChangedDetail('full')).toBe(
       'What Ami reads was set to messages as written, with no redaction before they are sent to the model.',
+    );
+  });
+
+  it('pins the erasure line to what the erasure actually removes (the #332 walk)', () => {
+    // The customer's row in this workspace is deleted with the
+    // conversations, so the line must not read as if only the
+    // conversations left. It also stays inside what the erase dialog
+    // promises: their account with the product is not claimed.
+    expect(customerErasedDetail('Nell Abara', 1)).toBe(
+      'Nell Abara was erased, along with 1 conversation, every draft and the record of who did what.',
+    );
+    expect(customerErasedDetail('Nell Abara', 3)).toBe(
+      'Nell Abara was erased, along with 3 conversations, every draft and the record of who did what.',
     );
   });
 

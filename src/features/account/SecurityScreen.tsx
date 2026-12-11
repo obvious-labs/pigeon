@@ -17,6 +17,7 @@ import {
   deleteAccountFieldLabel,
   deleteAccountTitle,
   deleteAccountWords,
+  soleOwnerRefusal,
   workspaceNameMatches,
 } from '@/core/account/deletion';
 import { sessionStartedAt } from './view';
@@ -56,15 +57,19 @@ export interface SecurityScreenProps {
   disableTwoFactor: (input: { code: string }) => Promise<ActionResult<null>>;
   revokeSession: (input: { sessionId: string }) => Promise<ActionResult<null>>;
   /**
-   * The account deletion act (issue #332). The page omits it for a person
-   * the server knows the gate would refuse today (a sole owner); the
+   * The account deletion act (issue #332, reachable after the checker
+   * walk found it on no signed-in surface). The card renders for every
+   * signed-in person: a sole owner sees the refusal sentence where the
+   * confirm button would be, so the refusal state is walkable; the
    * server checks the gate again either way.
    */
-  deleteAccount?: {
+  deleteAccount: {
     /** The signed-into workspace's name: what the typed confirmation asks for. */
     workspaceName: string;
     /** How many workspaces the person belongs to: the body words' scope. */
     workspaceCount: number;
+    /** Whether the person is the only owner of any workspace today. */
+    soleOwner: boolean;
     run: (input: { typedName: string }) => Promise<ActionResult<null>>;
   };
 }
@@ -292,6 +297,7 @@ export function SecurityScreen({
         <DeleteAccountCard
           workspaceName={deleteAccount.workspaceName}
           workspaceCount={deleteAccount.workspaceCount}
+          soleOwner={deleteAccount.soleOwner}
           run={deleteAccount.run}
         />
       )}
@@ -388,17 +394,23 @@ export function TotpEnrollmentPanel({
 /**
  * The account deletion card (issue #332): the one destructive act a
  * person holds over their own account, quiet at the foot of the security
- * hub. The dialog's words come from the deletion core so the card and the
- * server's gate draw the same sentences; typing the workspace's name arms
- * the confirm button, and the server checks the match again.
+ * hub. It renders for every signed-in person (the checker walk's
+ * reachability finding), and a sole owner sees the refusal sentence on
+ * the card itself, so the refusal state is walkable. The dialog's words
+ * come from the deletion core so the card and the server's gate draw the
+ * same sentences; typing the workspace's name arms the confirm button,
+ * and the server checks the match again.
  */
 function DeleteAccountCard({
   workspaceName,
   workspaceCount,
+  soleOwner,
   run,
 }: {
   workspaceName: string;
   workspaceCount: number;
+  /** Whether the person is the only owner of any workspace today. */
+  soleOwner: boolean;
   run: (input: { typedName: string }) => Promise<ActionResult<null>>;
 }) {
   const [open, setOpen] = useState(false);
@@ -434,8 +446,20 @@ function DeleteAccountCard({
           workspace where someone else can hold the owner role, and a sole owner cannot leave until
           they have handed the role over.
         </p>
+        {/* The refusal state on the card (the walk's finding): a sole
+            owner reads why the act is closed instead of finding nothing. */}
+        {soleOwner && (
+          <p className="pg-field-error" role="alert">
+            {soleOwnerRefusal(workspaceName)}
+          </p>
+        )}
         <div className="security-actions">
-          <Button tone="quiet" onClick={() => setOpen(true)}>
+          <Button
+            tone="quiet"
+            onClick={() => setOpen(true)}
+            disabled={soleOwner}
+            aria-disabled={soleOwner ? true : undefined}
+          >
             Delete your account
           </Button>
         </div>
@@ -446,6 +470,10 @@ function DeleteAccountCard({
           <Dialog
             title={deleteAccountTitle()}
             alert
+            // Escape closes an alert exactly as Cancel does (the Dec 9
+            // decision): the library owns the gesture, the card owns the
+            // state it closes.
+            onClose={() => setOpen(false)}
             actions={
               <>
                 <Button tone="quiet" onClick={() => setOpen(false)}>

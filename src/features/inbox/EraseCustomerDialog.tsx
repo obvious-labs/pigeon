@@ -64,6 +64,10 @@ export function EraseCustomerDialog({
       <Dialog
         title={eraseCustomerTitle(customerName)}
         alert
+        // Escape closes an alert exactly as Cancel does (the Dec 9
+        // decision): the library owns the gesture, the panel owns the
+        // state it closes.
+        onClose={onClose}
         describedBy={error ? `${fieldId}-error` : undefined}
         actions={
           <>

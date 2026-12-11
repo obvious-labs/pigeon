@@ -151,9 +151,18 @@ export function amiReadingChangedDetail(reading: 'redact' | 'full'): string {
     : 'What Ami reads was set to messages as written, with no redaction before they are sent to the model.';
 }
 
-/** A customer and every conversation they had with the workspace were erased. */
+/**
+ * A customer and every conversation they had with the workspace were
+ * erased. The name is the visitor's own at erase time: the words pin what
+ * left (the workspace's whole trail, the row included) without claiming
+ * anything about their account with the product, which the erase dialog
+ * already says is not touched.
+ */
 export function customerErasedDetail(name: string, conversations: number): string {
-  return `${name} and ${conversations === 1 ? '1 conversation' : `${conversations} conversations`} were erased.`;
+  return (
+    `${name} was erased, along with ${conversations === 1 ? '1 conversation' : `${conversations} conversations`}` +
+    `, every draft and the record of who did what.`
+  );
 }
 
 /** Deleted their account. The address is the line's only name: the

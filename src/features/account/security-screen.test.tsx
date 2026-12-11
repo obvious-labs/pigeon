@@ -24,8 +24,22 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { SecurityScreen, TotpEnrollmentPanel } from './SecurityScreen';
+import type { ActionResult } from '@/core/shared/action-result';
 
 const noopAction = async () => ({ ok: true as const, data: null });
+
+/** A deletion act with the knobs a test flips: soleOwner and a run spy. */
+function deletionAct(overrides: {
+  soleOwner?: boolean;
+  run?: (input: { typedName: string }) => Promise<ActionResult<null>>;
+}) {
+  return {
+    workspaceName: 'Bird Seed',
+    workspaceCount: 1,
+    soleOwner: overrides.soleOwner ?? false,
+    run: overrides.run ?? (async () => ({ ok: true as const, data: null })),
+  };
+}
 
 const baseActions = {
   startEnrollment: async () => ({
@@ -77,6 +91,14 @@ function screen(
       confirmEnrollment={props.confirmEnrollment ?? baseActions.confirmEnrollment}
       disableTwoFactor={props.disableTwoFactor ?? baseActions.disableTwoFactor}
       revokeSession={props.revokeSession ?? baseActions.revokeSession}
+      deleteAccount={
+        props.deleteAccount ?? {
+          workspaceName: 'Bird Seed',
+          workspaceCount: 1,
+          soleOwner: false,
+          run: async () => ({ ok: true as const, data: null }),
+        }
+      }
     />,
   );
 }
@@ -155,6 +177,7 @@ describe('the sign-in and sessions screen (issue #330)', () => {
         confirmEnrollment={noopAction}
         disableTwoFactor={noopAction}
         revokeSession={noopAction}
+        deleteAccount={deletionAct({ soleOwner: false })}
       />,
     );
     expect(utc).toContain('started 2026-12-11 07:20 UTC');
@@ -168,6 +191,7 @@ describe('the sign-in and sessions screen (issue #330)', () => {
         confirmEnrollment={noopAction}
         disableTwoFactor={noopAction}
         revokeSession={noopAction}
+        deleteAccount={deletionAct({ soleOwner: false })}
       />,
     );
     expect(shifted).toContain('started 2026-12-11 02:20 America/New_York');
@@ -185,6 +209,7 @@ describe('the sign-in and sessions screen (issue #330)', () => {
         confirmEnrollment={noopAction}
         disableTwoFactor={noopAction}
         revokeSession={noopAction}
+        deleteAccount={deletionAct({ soleOwner: false })}
       />,
     );
     expect(owner).toContain('View the security log');
@@ -198,6 +223,7 @@ describe('the sign-in and sessions screen (issue #330)', () => {
         confirmEnrollment={noopAction}
         disableTwoFactor={noopAction}
         revokeSession={noopAction}
+        deleteAccount={deletionAct({ soleOwner: false })}
       />,
     );
     expect(member).not.toContain('View the security log');
@@ -233,6 +259,7 @@ describe('the sign-in and sessions screen (issue #330)', () => {
             confirmEnrollment={noopAction}
             disableTwoFactor={noopAction}
             revokeSession={noopAction}
+            deleteAccount={deletionAct({ soleOwner: false })}
           />,
         );
       });
@@ -245,6 +272,129 @@ describe('the sign-in and sessions screen (issue #330)', () => {
       });
       const alert = host.querySelector('[role="alert"]');
       expect(alert?.textContent).toBe('Pigeon could not start two-step verification. Try again.');
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+});
+
+describe('the account deletion card (issue #332, the walk reachability finding)', () => {
+  it('renders on the security hub for every signed-in person, with its honest copy', () => {
+    // The walk found the act on no signed-in surface, nine probed across
+    // both roles. The card is the reachable entry point: the account menu's
+    // "Sign-in and sessions" row leads here, where sessions and security
+    // already live.
+    const html = screen(false);
+    expect(html).toContain('Delete your account');
+    expect(html).toContain('Deletes your sign-in, your sessions and your membership here.');
+  });
+
+  it('opens the typed-confirmation dialog with the what-goes words', async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { act } = await import('react-dom/test-utils');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <SecurityScreen
+            timeZone="UTC"
+            twoFactorEnabled={false}
+            currentSessionId="none"
+            sessions={[]}
+            startEnrollment={baseActions.startEnrollment}
+            confirmEnrollment={noopAction}
+            disableTwoFactor={noopAction}
+            revokeSession={noopAction}
+            deleteAccount={deletionAct({ soleOwner: false })}
+          />,
+        );
+      });
+      const open = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Delete your account' && !button.disabled,
+      );
+      expect(open).toBeDefined();
+      await act(async () => {
+        open!.click();
+      });
+      const dialog = host.querySelector('dialog');
+      expect(dialog).toBeTruthy();
+      expect(dialog!.getAttribute('role')).toBe('alertdialog');
+      expect(dialog!.textContent).toContain('Delete your account?');
+      // The what-goes words come from the deletion core, so the card and
+      // the server's gate draw the same sentences.
+      expect(dialog!.textContent).toContain('You are leaving Bird Seed.');
+      expect(dialog!.textContent).toContain('Type "Bird Seed" to confirm');
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+
+  it('shows the sole-owner refusal on the card itself, announced (the walkable refusal state)', () => {
+    // The sole-owner state was invisible before: the page hid the whole
+    // card, so a checker walking a sole owner found nothing at all. The
+    // refusal sentence now renders where the open button is, announced,
+    // and the button is closed while it stands.
+    const html = screen(false, { deleteAccount: deletionAct({ soleOwner: true }) });
+    expect(html).toContain('Delete your account');
+    expect(html).toContain('You are the only owner of Bird Seed');
+    expect(html).toContain('Hand the owner role to someone else in Settings');
+    expect(html).toContain('role="alert"');
+  });
+
+  it('closes the open button while the sole-owner refusal stands', () => {
+    const html = screen(false, { deleteAccount: deletionAct({ soleOwner: true }) });
+    expect(html).toContain('disabled=""');
+    expect(html).not.toContain('Type "Bird Seed" to confirm');
+  });
+
+  it('closes its dialog on Escape exactly as Cancel does (the Dec 9 alert contract)', async () => {
+    // The walk found this dialog's Escape standing down: the call site had
+    // never wired the owner, so the library's contract had no one to hand
+    // the gesture to. The real non-bubbling cancel event shape is the
+    // dispatch the design-system escape suite established.
+    const { createRoot } = await import('react-dom/client');
+    const { act } = await import('react-dom/test-utils');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <SecurityScreen
+            timeZone="UTC"
+            twoFactorEnabled={false}
+            currentSessionId="none"
+            sessions={[]}
+            startEnrollment={baseActions.startEnrollment}
+            confirmEnrollment={noopAction}
+            disableTwoFactor={noopAction}
+            revokeSession={noopAction}
+            deleteAccount={deletionAct({ soleOwner: false })}
+          />,
+        );
+      });
+      const open = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Delete your account' && !button.disabled,
+      );
+      await act(async () => {
+        open!.click();
+      });
+      expect(host.querySelector('dialog')).toBeTruthy();
+      const event = new Event('cancel', { cancelable: true, bubbles: false });
+      await act(async () => {
+        host.querySelector('dialog')!.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(host.querySelector('dialog')).toBeNull();
+      expect(host.querySelector('.pg-scrim')).toBeNull();
     } finally {
       await act(async () => {
         root.unmount();
