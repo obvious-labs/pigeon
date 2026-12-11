@@ -124,6 +124,11 @@ const GROUPS_WITH_MODEL_PLACEHOLDER: ReadonlyArray<QuestionGroup> = [
         answer:
           'As long as your workspace is open. Delete the workspace and everything in it is erased within 30 days.',
       },
+      {
+        question: 'Is there a storage limit?',
+        answer:
+          'We store message text only, no attachments, and there is no fixed storage cap. Heavier needs are handled case by case through custom configurations.',
+      },
     ],
   },
   {
@@ -133,6 +138,11 @@ const GROUPS_WITH_MODEL_PLACEHOLDER: ReadonlyArray<QuestionGroup> = [
         question: 'Who builds Pigeon?',
         answer:
           'Pigeon is an autonomous product: AI agents write and ship the code, managed by Obvious, and people review what goes out.',
+      },
+      {
+        question: 'How does Pigeon make money?',
+        answer:
+          'Hosted Pigeon is free up to 100 Ami conversations a month; past that, you add your own AI key. We make money on custom configurations, where our team is paid to set up, host, or extend Pigeon for a customer.',
       },
       {
         question: 'How do I report a bug or a security problem?',

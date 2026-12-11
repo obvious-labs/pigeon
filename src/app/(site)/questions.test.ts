@@ -25,6 +25,20 @@ describe('the questions list', () => {
     );
   });
 
+  it("answers the revenue question with the owner's Dec 10 decision", () => {
+    const revenue = ALL_QUESTIONS.find((q) => q.question === 'How does Pigeon make money?');
+    expect(revenue?.answer).toContain('free up to 100 Ami conversations a month');
+    expect(revenue?.answer).toContain('custom configurations');
+    // No paid hosted plan may appear as the revenue answer.
+    expect(revenue?.answer).not.toMatch(/\$29|paid plan|paid hosted/i);
+  });
+
+  it("answers the storage question with no fixed cap, per the owner's Dec 10 decision", () => {
+    const storage = ALL_QUESTIONS.find((q) => q.question === 'Is there a storage limit?');
+    expect(storage?.answer).toContain('no fixed storage cap');
+    expect(storage?.answer).toContain('custom configurations');
+  });
+
   it('answers in one to three sentences, first person plural, no em dashes', () => {
     for (const item of ALL_QUESTIONS) {
       const sentences = item.answer.split(/[.!?]+\s/).filter(Boolean).length;
