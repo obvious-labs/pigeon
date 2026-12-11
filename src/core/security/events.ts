@@ -26,6 +26,7 @@ export const SECURITY_EVENT_ACTIONS = [
   'ami_reading_changed',
   'customer_erased',
   'workspace_exported',
+  'workspace_deleted',
   'account_deleted',
 ] as const;
 
@@ -66,6 +67,8 @@ export function securityEventChipWords(action: SecurityEventAction): string {
       return 'Erasure';
     case 'workspace_exported':
       return 'Export';
+    case 'workspace_deleted':
+      return 'Workspace';
     case 'account_deleted':
       return 'Account';
   }
@@ -154,4 +157,12 @@ export function customerErasedDetail(name: string, conversations: number): strin
  */
 export function accountDeletedDetail(email: string): string {
   return `${email} deleted their account.`;
+}
+
+/** The workspace itself was deleted by its owner. The name is the line's
+ * subject: the workspace's own log dies with the workspace, so this
+ * record lives and dies inside the deletion's transaction.
+ */
+export function workspaceDeletedDetail(name: string): string {
+  return `${name} was deleted.`;
 }

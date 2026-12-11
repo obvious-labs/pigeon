@@ -25,6 +25,7 @@ import {
   WorkspaceNameEmptyError,
 } from '@/core/ami/settings';
 import { setWorkspaceRequiredSignInMethod } from '@/core/workspace';
+import { deleteWorkspace, DELETE_WORKSPACE_MISMATCH } from '@/core/workspace/deletion';
 import { deliverWorkspaceExport, getExportRequester } from '@/core/workspace/export';
 import { SUGGESTION_DESCRIPTION, SUGGESTION_NAME } from '@/core/ami/suggest';
 import { liveVerdict } from '@/core/ami/sandbox';
@@ -263,4 +264,33 @@ export async function exportWorkspaceDataAction(): Promise<
       ? { delivery: 'inline', json: outcome.json, filename: outcome.filename }
       : { delivery: 'email' },
   );
+}
+
+const DeleteWorkspaceNameInput = z.string().min(1, 'Type the workspace name to confirm');
+
+/**
+ * Deleting the workspace itself (issue #332). Owner-only: the workspace
+ * belongs to its owner. The typed-name gate lives in the deletion core;
+ * the action only translates the refusals into sentences. On success the
+ * workspace row is gone with everything that references it; the client
+ * navigates home, where the signed-in root finds no workspace and sends
+ * the browser onward.
+ */
+export async function deleteWorkspaceAction(input: {
+  typedName: string;
+}): Promise<ActionResult<null>> {
+  const parsed = DeleteWorkspaceNameInput.safeParse(input.typedName);
+  if (!parsed.success) {
+    return actionFail(parsed.error.issues[0]?.message ?? DELETE_WORKSPACE_MISMATCH);
+  }
+  const { db, organizationId, userId } = await requireOwnerContext();
+  const result = await deleteWorkspace(db, {
+    organizationId,
+    typedName: parsed.data,
+    actorUserId: userId,
+  });
+  if (!result.ok) {
+    return actionFail(DELETE_WORKSPACE_MISMATCH);
+  }
+  return actionOk(null);
 }
