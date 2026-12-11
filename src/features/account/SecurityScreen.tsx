@@ -6,21 +6,18 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
-import { Dialog, DialogScrim } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
 import { deviceHint, deviceHintSentence } from './device-hint';
 import type { ActionResult } from '@/core/shared/action-result';
 import { browserViewerZone } from '@/core/shared/viewer-zone';
 import {
-  DELETE_ACCOUNT_CONFIRM,
   DELETE_ACCOUNT_MISMATCH,
   deleteAccountFieldLabel,
-  deleteAccountTitle,
   deleteAccountWords,
   soleOwnerRefusal,
-  workspaceNameMatches,
 } from '@/core/account/deletion';
 import { sessionStartedAt } from './view';
+import { DeleteAccountDialog } from './DeleteAccountDialog';
 import './security.css';
 
 /** The sessions rows the page hands over, starts as raw instants (ISO). */
@@ -396,10 +393,11 @@ export function TotpEnrollmentPanel({
  * person holds over their own account, quiet at the foot of the security
  * hub. It renders for every signed-in person (the checker walk's
  * reachability finding), and a sole owner sees the refusal sentence on
- * the card itself, so the refusal state is walkable. The dialog's words
- * come from the deletion core so the card and the server's gate draw the
- * same sentences; typing the workspace's name arms the confirm button,
- * and the server checks the match again.
+ * the card itself, so the refusal state is walkable. The dialog is the
+ * one shared DeleteAccountDialog; the sentences come from the deletion
+ * core so the card and the server's gate draw the same words, and
+ * typing the workspace's name arms the confirm button. The server
+ * checks the match again.
  */
 function DeleteAccountCard({
   workspaceName,
@@ -414,28 +412,6 @@ function DeleteAccountCard({
   run: (input: { typedName: string }) => Promise<ActionResult<null>>;
 }) {
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const fieldId = 'delete-account-confirm';
-  const matches = workspaceNameMatches(typed, workspaceName);
-
-  const deleteAccount = async () => {
-    setDeleting(true);
-    try {
-      const result = await run({ typedName: typed });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      // The account is gone, this session with it: a full navigation,
-      // not a refresh, so the signed-out root sends the browser to
-      // sign-in instead of re-rendering a page that no longer exists.
-      window.location.assign('/');
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   return (
     <>
@@ -465,52 +441,14 @@ function DeleteAccountCard({
         </div>
       </Card>
       {open && (
-        <>
-          <DialogScrim />
-          <Dialog
-            title={deleteAccountTitle()}
-            alert
-            // Escape closes an alert exactly as Cancel does (the Dec 9
-            // decision): the library owns the gesture, the card owns the
-            // state it closes.
-            onClose={() => setOpen(false)}
-            actions={
-              <>
-                <Button tone="quiet" onClick={() => setOpen(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={() => void deleteAccount()} disabled={!matches || deleting}>
-                  {DELETE_ACCOUNT_CONFIRM}
-                </Button>
-              </>
-            }
-          >
-            <p>{deleteAccountWords(workspaceName, workspaceCount)}</p>
-            <Field
-              label={deleteAccountFieldLabel(workspaceName)}
-              id={fieldId}
-              state={error ? 'error' : 'default'}
-              error={error ?? undefined}
-            >
-              <input
-                id={fieldId}
-                className="pg-input"
-                value={typed}
-                autoComplete="off"
-                aria-invalid={error ? true : undefined}
-                onChange={(event) => {
-                  setTyped(event.target.value);
-                  setError(null);
-                }}
-              />
-            </Field>
-            {error ? null : (
-              <p id={`${fieldId}-note`} style={{ color: 'var(--text-secondary)', margin: 0 }}>
-                {DELETE_ACCOUNT_MISMATCH}
-              </p>
-            )}
-          </Dialog>
-        </>
+        <DeleteAccountDialog
+          onClose={() => setOpen(false)}
+          words={deleteAccountWords(workspaceName, workspaceCount)}
+          confirmToken={workspaceName}
+          fieldLabel={deleteAccountFieldLabel(workspaceName)}
+          mismatchNote={DELETE_ACCOUNT_MISMATCH}
+          run={(typedValue) => run({ typedName: typedValue })}
+        />
       )}
     </>
   );

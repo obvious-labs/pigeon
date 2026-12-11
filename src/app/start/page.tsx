@@ -5,7 +5,8 @@ import { requireAuthSession } from '@/auth/session';
 import { getWorkspaceIdForUser } from '@/core/workspace';
 import { getDb } from '@/db';
 import { StartScreen } from '@/features/start/StartScreen';
-import { createFirstWorkspaceAction } from './actions';
+import { signOutAction } from '../(app)/sign-out-action';
+import { createFirstWorkspaceAction, deleteWorkspacelessAccountAction } from './actions';
 import './start.css';
 
 export const metadata: Metadata = { title: 'Welcome to Pigeon' };
@@ -27,5 +28,12 @@ export default async function StartPage() {
   // offering a second workspace the product never meant to give.
   const workspaceId = await getWorkspaceIdForUser(db, session.user.id);
   if (workspaceId) redirect('/inbox/all');
-  return <StartScreen email={session.user.email} create={createFirstWorkspaceAction} />;
+  return (
+    <StartScreen
+      email={session.user.email}
+      create={createFirstWorkspaceAction}
+      signOut={signOutAction}
+      deleteAccount={{ run: deleteWorkspacelessAccountAction }}
+    />
+  );
 }
