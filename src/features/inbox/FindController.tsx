@@ -38,9 +38,47 @@ interface FindResponse {
   pigeonholes: FindHoleHit[];
 }
 
+const LAST_QUERY_KEY = 'pg-find-last-query';
+
+/**
+ * The last executed query, scoped to this browser session (#355): the sheet
+ * unmounts on close, so the field's useState forgets it. sessionStorage —
+ * not localStorage — keeps the memory inside one tab session, and nothing
+ * ever leaves the device. Storage can refuse (private mode, quota); the
+ * feature is a convenience, so a refusal just means remembering nothing.
+ */
+function readLastQuery(): string {
+  try {
+    return sessionStorage.getItem(LAST_QUERY_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberLastQuery(query: string): void {
+  try {
+    if (query === '') {
+      sessionStorage.removeItem(LAST_QUERY_KEY);
+    } else {
+      sessionStorage.setItem(LAST_QUERY_KEY, query);
+    }
+  } catch {
+    // Best-effort cache only; see readLastQuery.
+  }
+}
+
 export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  // Read once per mount, lazily. The sheet can read eagerly: PhoneFrame
+  // renders it only after a post-hydration click, so it never takes part in
+  // SSR or hydration and the seeded defaultValue is client-only. The panel
+  // is server-rendered, so it must start '' — a storage read there would
+  // make the hydrated markup disagree with the server HTML. The panel never
+  // unmounts anyway, so it keeps today's behavior. SideFind's field is
+  // uncontrolled — defaultValue seeds it without feeding `query`, so a
+  // restored text never auto-runs a search or opens the results panel.
+  const [initialQuery] = useState(() => (variant === 'sheet' ? readLastQuery() : ''));
   const [results, setResults] = useState<FindResponse | null>(null);
 
   const trimmed = query.trim();
@@ -52,6 +90,10 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      // The debounce has settled, so this is an executed query (#355): it is
+      // what a reopened sheet should restore, not every keystroke along the
+      // way. The failure path clears it below alongside the field.
+      rememberLastQuery(trimmed);
       fetch(`/api/inbox/find?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
         .then((res) => {
           if (!res.ok) {
@@ -69,6 +111,7 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
           console.error('find request failed', error);
           setResults(null);
           setQuery('');
+          rememberLastQuery('');
         });
     }, 200);
     return () => {
@@ -79,8 +122,11 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
 
   const onSearch = (value: string) => {
     if (value === '') {
+      // An explicit clear (Escape or the ✕ in a search field) forgets the
+      // query too (#355): a reopened sheet must show an empty field.
       setQuery('');
       setResults(null);
+      rememberLastQuery('');
       return;
     }
     const first = results?.conversations[0]?.href;
@@ -136,10 +182,16 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
         onInputCapture={(event) => {
           if (event.target instanceof HTMLInputElement) {
             setQuery(event.target.value);
+            // Backspace or the field's ✕ can empty the field without any
+            // onSearch call (only Enter/Escape reach it), so an emptied
+            // input forgets the query too (#355).
+            if (event.target.value === '') {
+              rememberLastQuery('');
+            }
           }
         }}
       >
-        <SideFind onSearch={onSearch} />
+        <SideFind defaultValue={initialQuery} onSearch={onSearch} />
         {results !== null ? resultLinks : null}
       </div>
     );
@@ -151,6 +203,12 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
       onInputCapture={(event) => {
         if (event.target instanceof HTMLInputElement) {
           setQuery(event.target.value);
+          // Backspace or the field's ✕ can empty the field without any
+          // onSearch call (only Enter/Escape reach it), so an emptied
+          // input forgets the query too (#355).
+          if (event.target.value === '') {
+            rememberLastQuery('');
+          }
         }
       }}
     >
@@ -169,7 +227,7 @@ export function FindController({ variant }: { variant: 'panel' | 'sheet' }) {
         // The field is not a menu trigger (the prototype draws no
         // aria-expanded or haspopup on it) and typing owns `open`, so the
         // handed-down trigger props are deliberately unused here.
-        trigger={() => <SideFind onSearch={onSearch} />}
+        trigger={() => <SideFind defaultValue={initialQuery} onSearch={onSearch} />}
       >
         {resultLinks}
       </MenuPopover>
