@@ -15,9 +15,15 @@
  * No trust-device shortcut: every passwordless sign-in challenges. The
  * plugin's trust-device branch only ever applied to password sign-ins,
  * which this app does not have.
+ *
+ * The second hook below closes the factor-off half of the same door (the
+ * re-walk finding): Better Auth's /magic-link/verify returns its raw
+ * session JSON when the link carries no callbackURL, and that body names
+ * the session token. The verify door is a browser navigation, so it must
+ * always redirect.
  */
 import type { BetterAuthPlugin } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
+import { createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { deleteSessionCookie } from 'better-auth/cookies';
 import { randomBytes } from 'node:crypto';
 
@@ -89,6 +95,32 @@ export function passwordlessTwoFactorEnforce(): BetterAuthPlugin {
             // JSON body. The screen completes it via verify-totp.
             const challenge = new URL('/sign-in/two-factor', ctx.context.baseURL);
             throw ctx.redirect(challenge.toString());
+          }),
+        },
+        {
+          matcher(context) {
+            return context.path === '/magic-link/verify';
+          },
+          handler: createAuthMiddleware(async (ctx) => {
+            const created = ctx.context.newSession;
+            // An armed factor belongs to the gate above; a refused verify
+            // (an error or the endpoint's own redirect) is not a raw body.
+            if (!created || created.user.twoFactorEnabled) return;
+            const returned: unknown = (ctx.context as { returned?: unknown }).returned;
+            if (
+              !returned ||
+              typeof returned !== 'object' ||
+              isAPIError(returned) ||
+              !('token' in returned)
+            ) {
+              return;
+            }
+            // The factor is off and the endpoint answered with its raw
+            // session body (the no-callbackURL shape). Replace it with the
+            // redirect into the app the browser navigation always was;
+            // the session cookie the endpoint set rides along.
+            const target = new URL(ctx.query?.callbackURL || '/', ctx.context.baseURL);
+            throw ctx.redirect(target.toString());
           }),
         },
       ],
