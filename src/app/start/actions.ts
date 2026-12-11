@@ -7,6 +7,11 @@ import { requireAuthSession } from '@/auth/session';
 import { ensureWorkspaceForUser } from '@/auth/workspace';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { WORKSPACE_NAME_ERROR } from '@/core/shared/text';
+import {
+  deleteAccountWithoutWorkspace,
+  DELETE_ACCOUNT_EMAIL_MISMATCH,
+  soleOwnerRefusal,
+} from '@/core/account/deletion';
 import { getWorkspaceIdForUser } from '@/core/workspace';
 import { getDb } from '@/db';
 
@@ -47,4 +52,39 @@ export async function createFirstWorkspaceAction(
   );
   revalidatePath('/', 'layout');
   return actionOk({ url: '/onboarding' });
+}
+
+/** The deletion form's value domain, parsed at the edge (F-G). */
+const TypedConfirmationInput = z.string().min(1, 'Type your email address to confirm');
+
+/**
+ * The /start screen's account deletion (F-G): the reachable act for the
+ * person who holds no workspace, whose settings routes all redirect back
+ * here. A thin edge like its sibling actions: the typed confirmation is
+ * checked for shape here and for truth in the deletion core, which
+ * matches it against the database's own record of the account's email
+ * and re-runs the sole-ownership gate, so a stale screen can never act
+ * behind a refusal. On success the session row is gone; the client
+ * navigates home, where the signed-out root redirects to sign-in.
+ */
+export async function deleteWorkspacelessAccountAction(input: {
+  typedEmail: string;
+}): Promise<ActionResult<null>> {
+  const parsed = TypedConfirmationInput.safeParse(input.typedEmail);
+  if (!parsed.success) {
+    return actionFail(parsed.error.issues[0]?.message ?? DELETE_ACCOUNT_EMAIL_MISMATCH);
+  }
+  const session = await requireAuthSession();
+  const db = getDb();
+  const result = await deleteAccountWithoutWorkspace(db, {
+    userId: session.user.id,
+    typedEmail: parsed.data,
+  });
+  if (!result.ok) {
+    if (result.code === 'sole_owner') {
+      return actionFail(soleOwnerRefusal(result.workspaceName));
+    }
+    return actionFail(DELETE_ACCOUNT_EMAIL_MISMATCH);
+  }
+  return actionOk(null);
 }

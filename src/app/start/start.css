@@ -42,3 +42,18 @@
   color: var(--text-secondary);
   line-height: 1.5;
 }
+
+/* The account controls (F-G): secondary to the create-or-join card, but
+   on the screen, not behind a redirect. The quiet row reads like the
+   account menu's account run: sign out, then the destructive act. */
+
+.start-account-email {
+  color: var(--text-secondary);
+}
+
+.start-account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

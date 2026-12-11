@@ -74,6 +74,26 @@ export const DELETE_ACCOUNT_MISMATCH =
   'The name does not match. Nothing was deleted, and you are still signed in.';
 
 /**
+ * The mismatch refusal when the typed confirmation is the person's email
+ * instead of a workspace's name (F-G): the same plain outcome, naming the
+ * thing that did not match.
+ */
+export const DELETE_ACCOUNT_EMAIL_MISMATCH =
+  'The address does not match. Nothing was deleted, and you are still signed in.';
+
+/**
+ * The dialog's body for a person who holds no workspace (F-G): no
+ * membership leaves with them and no conversations belong to the act, so
+ * the words name only what the person themselves loses.
+ */
+export function deleteAccountWordsWorkspaceless(): string {
+  return (
+    'You hold no workspace, so deleting your account erases only your ' +
+    'sign-in and your sessions. There is no way back.'
+  );
+}
+
+/**
  * The typed name must match the workspace's name exactly, character for
  * character, the erasure gate's rule: the trim forgives a stray space
  * around a paste, nothing else.
@@ -102,6 +122,11 @@ export type DeleteAccountResult =
   | { ok: true }
   | { ok: false; code: 'sole_owner'; workspaceName: string }
   | { ok: false; code: 'name_mismatch' };
+
+export type DeleteWorkspacelessAccountResult =
+  | { ok: true }
+  | { ok: false; code: 'sole_owner'; workspaceName: string }
+  | { ok: false; code: 'email_mismatch' };
 
 /**
  * The gate behind account deletion, re-exported through core (issue
@@ -144,6 +169,45 @@ export async function deleteAccount(
   const email = await emailFor(db, input.userId);
   if (!email) {
     return { ok: false, code: 'name_mismatch' };
+  }
+  await deleteMyAccount(db, {
+    userId: input.userId,
+    audit: {
+      action: 'account_deleted',
+      detail: accountDeletedDetail(email),
+      actorUserId: input.userId,
+    },
+  });
+  return { ok: true };
+}
+
+/**
+ * The workspaceless person's deletion (F-G): the act behind the /start
+ * screen's account controls, the one surface a person without a workspace
+ * can reach. The typed confirmation asks for their email instead of a
+ * workspace's name, because a workspace is the thing they no longer hold.
+ * The sole-ownership gate still runs, so a stale screen can never act
+ * behind the refusal's back; for an account that truly holds no
+ * membership it cannot refuse, which is the point: a workspaceless
+ * account is deletable outright.
+ */
+export async function deleteAccountWithoutWorkspace(
+  db: AnyDb,
+  input: { userId: string; typedEmail: string },
+): Promise<DeleteWorkspacelessAccountResult> {
+  const soleOrganizationId = await findSoleOwnership(db, input.userId);
+  if (soleOrganizationId) {
+    return {
+      ok: false,
+      code: 'sole_owner',
+      workspaceName: (await workspaceNameFor(db, soleOrganizationId)) ?? 'your workspace',
+    };
+  }
+  // The email comes from the database, not the screen: the server's own
+  // record of the account is the thing the typed confirmation must match.
+  const email = await emailFor(db, input.userId);
+  if (!email || !workspaceNameMatches(input.typedEmail, email)) {
+    return { ok: false, code: 'email_mismatch' };
   }
   await deleteMyAccount(db, {
     userId: input.userId,

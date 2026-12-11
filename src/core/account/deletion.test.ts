@@ -9,11 +9,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   DELETE_ACCOUNT_CONFIRM,
+  DELETE_ACCOUNT_EMAIL_MISMATCH,
   DELETE_ACCOUNT_MISMATCH,
   deleteAccount,
   deleteAccountFieldLabel,
   deleteAccountTitle,
   deleteAccountWords,
+  deleteAccountWordsWorkspaceless,
+  deleteAccountWithoutWorkspace,
   refusalWorkspaceId,
   soleOwnerRefusal,
   workspaceNameMatches,
@@ -62,6 +65,27 @@ describe('the account deletion words', () => {
     expect(workspaceNameMatches(' Bird Seed ', 'Bird Seed')).toBe(true);
     expect(workspaceNameMatches('bird seed', 'Bird Seed')).toBe(false);
     expect(workspaceNameMatches('Bird Seed!', 'Bird Seed')).toBe(false);
+  });
+});
+
+describe('the workspaceless deletion words (F-G)', () => {
+  it('name only what a person without a workspace loses', () => {
+    const words = deleteAccountWordsWorkspaceless();
+    expect(words).toContain('You hold no workspace');
+    expect(words).toContain('erases only your sign-in and your sessions');
+    expect(words).toContain('There is no way back.');
+    // No membership can leave, so the workspaceful words would lie.
+    expect(words).not.toContain('membership');
+  });
+
+  it('ask for the email as the typed confirmation and refuse a mismatch plainly', () => {
+    // The same field template as the workspaceful dialog: what varies is
+    // the token, the person's email instead of a workspace's name.
+    expect(deleteAccountFieldLabel('shells@birdseed.example')).toBe(
+      'Type "shells@birdseed.example" to confirm',
+    );
+    expect(DELETE_ACCOUNT_EMAIL_MISMATCH).toContain('The address does not match');
+    expect(DELETE_ACCOUNT_EMAIL_MISMATCH).toContain('Nothing was deleted');
   });
 });
 
@@ -152,5 +176,91 @@ describe('the account deletion service', () => {
     expect(result).toEqual({ ok: false, code: 'name_mismatch' });
     const rows = await db.select({ id: user.id }).from(user);
     expect(rows).toHaveLength(2);
+  });
+});
+
+describe('the workspaceless deletion service (F-G)', () => {
+  let db: Awaited<ReturnType<typeof testDb>>['db'];
+  let client: Awaited<ReturnType<typeof testDb>>['client'];
+
+  beforeAll(async () => {
+    const opened = await testDb();
+    db = opened.db;
+    client = opened.client;
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  /** A person who holds no membership anywhere: the /start screen's person. */
+  async function seedWorkspaceless(email?: string): Promise<string> {
+    await truncateAll(db);
+    const person = (
+      await db
+        .insert(user)
+        .values([buildUser({ email: email ?? 'shells@birdseed.example' })])
+        .returning()
+    )[0]!;
+    return person.id;
+  }
+
+  it('deletes a workspaceless account outright when the typed email matches', async () => {
+    const userId = await seedWorkspaceless();
+
+    const result = await deleteAccountWithoutWorkspace(db, {
+      userId,
+      typedEmail: ' shells@birdseed.example ',
+    });
+
+    expect(result).toEqual({ ok: true });
+    const rows = await db.select({ id: user.id }).from(user);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('refuses a mismatched email without deleting anything', async () => {
+    const userId = await seedWorkspaceless();
+
+    const result = await deleteAccountWithoutWorkspace(db, {
+      userId,
+      typedEmail: 'other@birdseed.example',
+    });
+
+    expect(result).toEqual({ ok: false, code: 'email_mismatch' });
+    const rows = await db.select({ id: user.id }).from(user);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(userId);
+  });
+
+  it('still refuses a sole owner, so a stale screen cannot act behind the gate', async () => {
+    // The gate is defensive: a workspaceless person holds no ownership.
+    // It exists for the stale screen whose person created a workspace
+    // after the page rendered.
+    await truncateAll(db);
+    const person = (
+      await db
+        .insert(user)
+        .values([buildUser({ email: 'shells@birdseed.example' })])
+        .returning()
+    )[0]!;
+    const org = (await db.insert(organization).values([buildOrganization()]).returning())[0]!;
+    await db.insert(member).values([
+      {
+        id: randomUUID(),
+        organizationId: org.id,
+        userId: person.id,
+        role: 'owner',
+      },
+    ]);
+
+    const result = await deleteAccountWithoutWorkspace(db, {
+      userId: person.id,
+      typedEmail: 'shells@birdseed.example',
+    });
+
+    expect(result).toMatchObject({ ok: false, code: 'sole_owner' });
+    const rows = await db.select({ id: user.id }).from(user);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(person.id);
   });
 });
