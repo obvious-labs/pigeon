@@ -243,13 +243,13 @@ export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPay
 
 /** W-58: Disconnect. Every dialog passes the kind; unknown kinds are refused. */
 export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
-  const { db, organizationId } = await writableContext();
+  const { db, organizationId, userId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
   // Zod, not a bare predicate: the same closed set, parsed —
   // and the narrowed kind is what reaches the service.
   const parsedKind = z.enum(CONNECTOR_KINDS).safeParse(kind);
   if (!parsedKind.success) return actionFail('Unknown connector.');
-  await disconnectConnector(db, { organizationId, kind: parsedKind.data });
+  await disconnectConnector(db, { organizationId, kind: parsedKind.data, actorUserId: userId });
   revalidatePath('/connectors');
   return actionOk(null);
 }
@@ -300,13 +300,17 @@ export async function saveStarterPromptsAction(
 export async function revokeConnectorAction(
   formData: FormData,
 ): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId } = await writableContext();
+  const { db, organizationId, userId } = await writableContext();
   const kind = String(formData.get('kind') ?? '');
   // Zod, not a bare predicate: the same closed set, parsed —
   // and the narrowed kind is what reaches the service.
   const parsedKind = z.enum(CONNECTOR_KINDS).safeParse(kind);
   if (!parsedKind.success) return actionFail('Unknown connector.');
-  await markConnectorNeedsAttention(db, { organizationId, kind: parsedKind.data });
+  await markConnectorNeedsAttention(db, {
+    organizationId,
+    kind: parsedKind.data,
+    actorUserId: userId,
+  });
   revalidatePath('/connectors');
   return actionOk({});
 }

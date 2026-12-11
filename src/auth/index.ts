@@ -22,6 +22,7 @@ import { renderEmail } from '@/emails/render';
 import { getEnv, type Env } from '@/env';
 import { getDb } from '@/db';
 import { personDisplayName } from '@/core/shared/names';
+import { recordSignInEvent } from '@/core/security/record';
 import type { AnyDb } from '@/data-access/types';
 import * as schema from '@/db/schema';
 import { createEmailConnector, type EmailConnector } from '@/integrations/email';
@@ -157,6 +158,18 @@ export function createAuth(wiring: AuthWiring) {
             return {
               data: { name: personDisplayName(user.name as string, user.email) },
             };
+          },
+        },
+      },
+      session: {
+        create: {
+          // The security log's sign-in line (issue #331): recorded on the
+          // same database handle the auth instance was built with, awaited
+          // inline so the event never rides a detached write. A person
+          // still mid-setup has no workspace to attribute the event to,
+          // and the helper records nothing for them.
+          before: async (session: { userId: string }) => {
+            await recordSignInEvent(wiring.db, session.userId);
           },
         },
       },

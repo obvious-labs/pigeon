@@ -42,6 +42,7 @@ export default async function SettingsPage() {
             }
           : undefined
       }
+      securityLogHref={isOwner ? '/settings/security-log' : undefined}
     />
   );
 }

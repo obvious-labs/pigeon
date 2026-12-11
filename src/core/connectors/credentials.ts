@@ -19,6 +19,8 @@ import {
   type ConnectorCredentialRow,
 } from '@/data-access/connector-credentials';
 import { markConnectorNeedsAttention } from '@/data-access/connectors';
+import { recordSecurityEvent } from '@/data-access/security-events';
+import { connectorEventDetail } from '@/core/security/events';
 import type { AnyDb } from '@/data-access/types';
 import { DEV_ONLY_CREDENTIAL_KEY, getEnv } from '@/env';
 import {
@@ -256,11 +258,23 @@ export async function saveConnectedConnector(
       { organizationId, kind, column: 'refresh_token' },
       options.keys,
     ) ?? null;
-  await upsertConnectedConnector(db, organizationId, kind, {
-    ...values,
-    accessToken,
-    refreshToken,
-    accessTokenExpiresAt: values.accessTokenExpiresAt ?? null,
+  // The connected row and its security log line (issue #331) commit
+  // together: a connection that fails to record never lands. Every
+  // connect flow funnels through this one writer, so one site records
+  // for all of them.
+  await db.transaction(async (tx) => {
+    await upsertConnectedConnector(tx, organizationId, kind, {
+      ...values,
+      accessToken,
+      refreshToken,
+      accessTokenExpiresAt: values.accessTokenExpiresAt ?? null,
+    });
+    await recordSecurityEvent(tx, {
+      organizationId,
+      action: 'connector_connected',
+      detail: connectorEventDetail(kind, 'connected'),
+      actorUserId: values.connectedById ?? null,
+    });
   });
 }
 

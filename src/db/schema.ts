@@ -9,9 +9,11 @@
  * - flocks.ts — flocks, members, issue links, return flight, hunches, house rules
  * - connectors.ts — the six connectors, chat widget sites, feedback notes
  * - billing.ts — subscription state, the card on file, invoices, webhook events
+ * - security.ts — the workspace security event log (issue #331)
  */
 export * from './schema/auth';
 export * from './schema/inbox';
 export * from './schema/flocks';
 export * from './schema/connectors';
 export * from './schema/billing';
+export * from './schema/security';

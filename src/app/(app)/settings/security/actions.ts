@@ -17,6 +17,7 @@ import { requireWorkspaceContext } from '@/auth/workspace';
 import { postTwoFactorEndpoint } from '@/auth/two-factor-call';
 import { actionFail, actionOk, type ActionResult } from '@/core/shared/action-result';
 import { revokeMySession } from '@/core/account';
+import { recordTwoStepEvent } from '@/core/security/record';
 import { getAuth } from '@/auth';
 import QRCode from 'qrcode';
 
@@ -124,6 +125,14 @@ export async function confirmTotpEnrollmentAction(input: {
     'Pigeon could not confirm two-step verification. Try again.',
   );
   if (refused) return refused;
+  // The security log's two-step-on line (issue #331): written inline once
+  // the factor is armed, on the workspace context the session resolves.
+  const context = await requireWorkspaceContext();
+  await recordTwoStepEvent(context.db, {
+    organizationId: context.organizationId,
+    userId: context.userId,
+    on: true,
+  });
   revalidatePath('/settings/security');
   return actionOk(null);
 }
@@ -158,6 +167,14 @@ export async function disableTotpAction(input: { code: string }): Promise<Action
   if (!disabled.ok) {
     return actionFail('Pigeon could not turn off two-step verification. Try again.');
   }
+  // The security log's two-step-off line (issue #331): written inline once
+  // the factor is disarmed, the same way the confirm action records.
+  const context = await requireWorkspaceContext();
+  await recordTwoStepEvent(context.db, {
+    organizationId: context.organizationId,
+    userId: context.userId,
+    on: false,
+  });
   revalidatePath('/settings/security');
   return actionOk(null);
 }

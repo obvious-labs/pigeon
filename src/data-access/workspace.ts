@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 
 import { signInPolicy, member, organization, user } from '@/db/schema';
 import { memberUserJoin, newestMembershipFirst } from './scoping';
+import { recordSecurityEvent } from './security-events';
 import type { OrganizationRow } from './setup';
 import type { AnyDb } from './types';
 
@@ -48,29 +49,41 @@ export async function getOrganization(
 export async function setRequiredSignInMethod(
   db: AnyDb,
   input: { organizationId: string; method: 'google' | null },
+  /** The security event (issue #331), committed inside the same transaction. */
+  audit?: { action: string; detail: string; actorUserId: string | null },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     if (input.method === null) {
       await tx.delete(signInPolicy).where(eq(signInPolicy.organizationId, input.organizationId));
-      return;
+    } else {
+      const existing = await tx
+        .select({ id: signInPolicy.id })
+        .from(signInPolicy)
+        .where(eq(signInPolicy.organizationId, input.organizationId))
+        .limit(1);
+      if (existing[0]) {
+        await tx
+          .update(signInPolicy)
+          .set({ method: input.method })
+          .where(eq(signInPolicy.organizationId, input.organizationId));
+      } else {
+        await tx.insert(signInPolicy).values({
+          id: `policy-${input.organizationId.slice(0, 8)}-${Date.now().toString(36)}`,
+          organizationId: input.organizationId,
+          method: input.method,
+        });
+      }
     }
-    const existing = await tx
-      .select({ id: signInPolicy.id })
-      .from(signInPolicy)
-      .where(eq(signInPolicy.organizationId, input.organizationId))
-      .limit(1);
-    if (existing[0]) {
-      await tx
-        .update(signInPolicy)
-        .set({ method: input.method })
-        .where(eq(signInPolicy.organizationId, input.organizationId));
-      return;
+    // The policy write and its security log line (issue #331) commit
+    // together: a change that fails to record never lands.
+    if (audit) {
+      await recordSecurityEvent(tx, {
+        organizationId: input.organizationId,
+        action: audit.action,
+        detail: audit.detail,
+        actorUserId: audit.actorUserId,
+      });
     }
-    await tx.insert(signInPolicy).values({
-      id: `policy-${input.organizationId.slice(0, 8)}-${Date.now().toString(36)}`,
-      organizationId: input.organizationId,
-      method: input.method,
-    });
   });
 }
 

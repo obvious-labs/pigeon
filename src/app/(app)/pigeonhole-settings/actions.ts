@@ -161,8 +161,12 @@ export async function setRequiredSignInMethodAction(
 ): Promise<ActionResult<null>> {
   const parsed = z.union([z.literal('google'), z.null()]).safeParse(method);
   if (!parsed.success) return actionInputFail();
-  const { db, organizationId } = await writableContext();
-  await setWorkspaceRequiredSignInMethod(db, { organizationId, method: parsed.data });
+  const { db, organizationId, userId } = await writableContext();
+  await setWorkspaceRequiredSignInMethod(db, {
+    organizationId,
+    method: parsed.data,
+    actorUserId: userId,
+  });
   revalidatePath('/', 'layout');
   return actionOk(null);
 }
