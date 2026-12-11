@@ -16,7 +16,7 @@ import type { ShellPerson } from './account';
  * the account run (answer.html #bottom-menu-phone).
  */
 export interface AccountMenuItem {
-  key: 'feedback' | 'team' | 'billing' | 'replay' | 'rename' | 'signout';
+  key: 'feedback' | 'team' | 'billing' | 'replay' | 'security' | 'rename' | 'signout';
   label: string;
   href?: string;
   count?: string;
@@ -29,14 +29,21 @@ export const ACCOUNT_MENU_ITEMS: AccountMenuItem[] = [
   { key: 'billing', label: 'Billing', href: '/billing' },
   { key: 'replay', label: 'Replay setup', href: '/onboarding?replay=1' },
   { key: 'rename', label: 'Rename workspace', action: 'rename' },
+  // The person's own account security (issue #330): two-step verification
+  // and the sessions they hold.
+  { key: 'security', label: 'Sign-in and sessions', href: '/settings/security' },
   { key: 'signout', label: 'Sign out', action: 'signout' },
 ];
 
 /** The workspace run: everything through "Rename workspace". */
-export const WORKSPACE_MENU_ITEMS = ACCOUNT_MENU_ITEMS.filter((item) => item.action !== 'signout');
+export const WORKSPACE_MENU_ITEMS = ACCOUNT_MENU_ITEMS.filter(
+  (item) => item.key !== 'security' && item.action !== 'signout',
+);
 
-/** The account run: "Sign out". */
-const ACCOUNT_RUN_ITEMS = ACCOUNT_MENU_ITEMS.filter((item) => item.action === 'signout');
+/** The account run: "Sign-in and sessions" and "Sign out". */
+const ACCOUNT_RUN_ITEMS = ACCOUNT_MENU_ITEMS.filter(
+  (item) => item.key === 'security' || item.action === 'signout',
+);
 
 export interface AccountMenuActions {
   /** Opens the rename dialog; absent in previews without the action. */
@@ -57,6 +64,10 @@ function currentKey(pathname: string | undefined): AccountMenuItem['key'] | null
   if (pathname.startsWith('/team')) return 'team';
   if (pathname.startsWith('/billing')) return 'billing';
   if (pathname.startsWith('/onboarding')) return 'replay';
+  // The security page marks the "Sign-in and sessions" row before the
+  // /settings prefix is considered: it lives under /settings but is not
+  // the Rename workspace page (issue #330).
+  if (pathname.startsWith('/settings/security')) return 'security';
   // /settings is the Rename workspace page (W-49): a button row that opens
   // the same dialog, so the current-page mark rides MenuItem's button
   // variant — menu.css keys the current-row styling on aria-current, not
@@ -104,8 +115,9 @@ export function WorkspaceMenuItems(actions: AccountMenuActions, pathname?: strin
 }
 
 /** The account run's items, from the one list. */
-export function AccountRunItems(actions: AccountMenuActions): ReactNode {
-  return ACCOUNT_RUN_ITEMS.map((item) => itemNode(item, actions, null));
+export function AccountRunItems(actions: AccountMenuActions, pathname?: string): ReactNode {
+  const current = currentKey(pathname);
+  return ACCOUNT_RUN_ITEMS.map((item) => itemNode(item, actions, current));
 }
 
 /**
@@ -130,7 +142,7 @@ export function AccountMenuBody({
         <MenuSublabel>{person.workspace}</MenuSublabel>
       </MenuLabel>
       {WorkspaceMenuItems(actions, pathname)}
-      {AccountRunItems(actions)}
+      {AccountRunItems(actions, pathname)}
     </>
   );
 }

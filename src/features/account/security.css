@@ -1,0 +1,96 @@
+/* The sign-in and sessions screen (issue #330). Same recipe as the
+   workspace settings screen: raw values live in the design system's
+   tokens; nothing here invents one. */
+
+.security {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--content-max);
+  padding: 28px clamp(16px, 3vw, 40px) 40px;
+}
+
+.security h1 {
+  margin: 0;
+}
+
+.security-copy {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.security-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* The enrollment state: the QR image, the setup key for hand entry, and
+   the backup codes, which are shown once. */
+
+.security img {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  align-self: center;
+}
+
+.security-key {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+
+.security-backup-codes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-2);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.875rem;
+}
+
+/* The sessions list: one row per active session, wrapping on a phone. */
+
+.security-sessions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.security-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.security-session:last-child {
+  border-bottom: 0;
+}
+
+.security-session-device {
+  font-weight: 600;
+  margin-right: var(--space-2);
+}
+
+.security-session-badge {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.security-session-meta {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}

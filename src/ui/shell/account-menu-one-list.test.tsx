@@ -41,6 +41,7 @@ describe('D-25: one account-menu list on both surfaces', () => {
       'Billing',
       'Replay setup',
       'Rename workspace',
+      'Sign-in and sessions',
       'Sign out',
     ]);
     expect(WORKSPACE_MENU_ITEMS.map((item) => item.label)).toEqual([
@@ -122,6 +123,8 @@ describe('D-25: one account-menu list on both surfaces', () => {
       // /settings is the Rename workspace page — marked via the button
       // variant of MenuItem (aria-current, raised row; #267 gap).
       ['/settings', 'Rename workspace'],
+      // The security page marks its own row, not Rename's (issue #330).
+      ['/settings/security', 'Sign-in and sessions'],
     ];
     for (const [pathname, label] of cases) {
       const markup = renderToStaticMarkup(

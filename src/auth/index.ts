@@ -7,7 +7,7 @@
  * lazily-created production instance, never constructed at import (next build
  * runs before any secret exists).
  */
-import { betterAuth, type BetterAuthOptions, type Auth } from 'better-auth';
+import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { twoFactor } from 'better-auth/plugins/two-factor';
@@ -107,8 +107,11 @@ const STRIPPED_ACCOUNT_TOKENS = {
   refreshTokenExpiresAt: null,
 } as const;
 
-export function createAuth(wiring: AuthWiring): Auth {
-  const options: BetterAuthOptions = {
+export function createAuth(wiring: AuthWiring) {
+  // satisfies, not an annotation: the annotation erases the plugins'
+  // literal types, and with them the typed api surface (the two-factor
+  // endpoints) that server actions read (issue #330).
+  const options = {
     appName: 'Pigeon',
     baseURL: wiring.baseUrl,
     secret: wiring.secret,
@@ -131,12 +134,12 @@ export function createAuth(wiring: AuthWiring): Auth {
         create: {
           // Sign-in only needs the provider identity link; strip OAuth and ID
           // tokens before any account row is persisted.
-          before: async (account) => ({
+          before: async (account: Record<string, unknown>) => ({
             data: { ...account, ...STRIPPED_ACCOUNT_TOKENS },
           }),
         },
         update: {
-          before: async (account) => ({
+          before: async (account: Record<string, unknown>) => ({
             data: { ...account, ...STRIPPED_ACCOUNT_TOKENS },
           }),
         },
@@ -149,7 +152,7 @@ export function createAuth(wiring: AuthWiring): Auth {
           // email's subject and body (W-79), the join page, the member card
           // (W-60) and the account menu. Fill it at the source, from the
           // address the verification link just proved.
-          before: async (user) => {
+          before: async (user: { name: unknown; email: string }) => {
             if (typeof user.name === 'string' && user.name.trim() !== '') return;
             return {
               data: { name: personDisplayName(user.name as string, user.email) },
@@ -209,7 +212,7 @@ export function createAuth(wiring: AuthWiring): Auth {
     ],
   };
 
-  return betterAuth(options);
+  return betterAuth(options satisfies BetterAuthOptions);
 }
 
 /**
@@ -238,10 +241,10 @@ function authWiringFromEnv(env: Env, db: AnyDb, email: EmailConnector): AuthWiri
   };
 }
 
-let instance: Auth | undefined;
+let instance: ReturnType<typeof createAuth> | undefined;
 
 /** The production auth instance. Created lazily on first use; never at import. */
-export function getAuth(): Auth {
+export function getAuth(): ReturnType<typeof createAuth> {
   const env = getEnv();
   instance ??= createAuth(
     authWiringFromEnv(env, getDb(), createEmailConnector(resolveAdapterMode(env))),
