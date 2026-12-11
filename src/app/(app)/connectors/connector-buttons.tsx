@@ -10,6 +10,7 @@ import { useActionState, useEffect, useState, useTransition } from 'react';
 import { Button, buttonClass } from '@design/components/Button';
 import { Dialog } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
+import { Notice } from '@design/components/Notice';
 import {
   CANCEL_LABEL,
   CLOSE_LABEL,
@@ -296,14 +297,22 @@ function ManageDialog({
   );
 }
 
-/** W-58: the disconnect dialog, What stops and What stays. */
+/** W-58: the disconnect dialog, What stops and What stays. The gate's
+ * refusal (B2) draws in place under the body — the dialog stays open, the
+ * member reads the words, and the page does not reload on a no-op. */
 function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: () => void }) {
   const [pending, startTransition] = useTransition();
+  const [refusal, setRefusal] = useState<string | null>(null);
   const disconnect = () => {
     startTransition(async () => {
+      setRefusal(null);
       const formData = new FormData();
       formData.set('kind', card.kind);
-      await disconnectAction(formData);
+      const result = await disconnectAction(formData);
+      if (!result.ok) {
+        setRefusal(result.error);
+        return;
+      }
       window.location.reload();
     });
   };
@@ -334,6 +343,7 @@ function DisconnectDialog({ card, onClose }: { card: ConnectorCardVm; onClose: (
             <li key={line}>{line}</li>
           ))}
         </ul>
+        {refusal ? <Notice tone="failure">{refusal}</Notice> : null}
       </div>
     </Dialog>
   );

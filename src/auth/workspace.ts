@@ -166,8 +166,10 @@ export async function requireRole(context: WorkspaceContext, role: string): Prom
  * every owner-only mutation — the workspace context, the seat lockout, and
  * the one role gate, composed here so no edge hand-rolls a role check.
  * Billing's edges keep their own redirect-on-refusal wrapper (they send the
- * person to the non-owner's view); server actions let RoleRefusedError
- * cross and the client draws the refusal.
+ * person to the non-owner's view); server-action edges catch the refusal at
+ * the action and answer with the designed words in the action's own result
+ * (B2) — a thrown RoleRefusedError crossed the boundary and drew a crash
+ * screen or silence on the member's page.
  */
 export async function requireOwnerContext(): Promise<WorkspaceContext> {
   const context = await requireWorkspaceContext();

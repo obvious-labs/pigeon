@@ -18,7 +18,8 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
   };
 });
 
-import { SeatLockedError, requireOwnerContext } from '@/auth/workspace';
+import { SeatLockedError, RoleRefusedError, requireOwnerContext } from '@/auth/workspace';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import {
   addPigeonholeAction,
   addSuggestedPigeonholeAction,
@@ -53,6 +54,40 @@ describe('every pigeonhole settings action refuses a locked-out seat', () => {
     it(`${name} refuses with the seat-locked error before any domain call`, async () => {
       await expect(call()).rejects.toBeInstanceOf(SeatLockedError);
       expect(requireOwnerContext).toHaveBeenCalledTimes(1);
+    });
+  }
+});
+
+describe('every pigeonhole settings action draws the not-owner refusal in place (B2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireOwnerContext).mockRejectedValue(new RoleRefusedError('user-2', 'owner'));
+  });
+
+  const cases: Record<string, () => Promise<unknown>> = {
+    addPigeonholeAction: () =>
+      addPigeonholeAction({ name: 'Billing', description: 'Money questions', goesTo: null }),
+    editPigeonholeAction: () =>
+      editPigeonholeAction({
+        pigeonholeId: 'hole-1',
+        name: 'Billing',
+        description: 'Money questions',
+        goesTo: null,
+        autonomy: 'draft_only',
+      }),
+    renameWorkspaceAction: () => renameWorkspaceAction('Fieldnote Studio'),
+    addSuggestedPigeonholeAction: () => addSuggestedPigeonholeAction(),
+    setRequiredSignInMethodAction: () => setRequiredSignInMethodAction('google'),
+  };
+
+  for (const [name, call] of Object.entries(cases)) {
+    it(`${name} answers a member with the designed words, never a throw`, async () => {
+      // B2: the refusal is the action's own failure result — the thrown
+      // RoleRefusedError used to vanish into an unhandled rejection and
+      // leave the member's dialog open with nothing on screen. The words
+      // are the team service's sentence, drawn in place by the dialog.
+      const result = await call();
+      expect(result).toEqual({ ok: false, error: NOT_OWNER_REFUSAL });
     });
   }
 });

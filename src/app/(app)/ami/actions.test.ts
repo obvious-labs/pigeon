@@ -20,12 +20,19 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
 // action an empty hole list (the missing-pigeonhole case) directly.
 vi.mock('@/core/ami/data', () => ({ listPigeonholesWithOwners: vi.fn(async () => []) }));
 
-import { SeatLockedError, requireOwnerContext, type WorkspaceContext } from '@/auth/workspace';
+import {
+  SeatLockedError,
+  RoleRefusedError,
+  requireOwnerContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import {
   addHouseRuleAction,
   pauseAmiAction,
   removeHouseRuleAction,
   resumeAmiAction,
+  setAmiReadingAction,
   setAutonomyAction,
 } from './actions';
 
@@ -54,6 +61,32 @@ describe('every Ami settings action refuses a locked-out seat', () => {
     it(`${name} refuses with the seat-locked error before any domain call`, async () => {
       await expect(call()).rejects.toBeInstanceOf(SeatLockedError);
       expect(requireOwnerContext).toHaveBeenCalledTimes(1);
+    });
+  }
+});
+
+describe('every Ami settings action draws the not-owner refusal in place (B2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireOwnerContext).mockRejectedValue(new RoleRefusedError('user-2', 'owner'));
+  });
+
+  const cases: Record<string, () => Promise<unknown>> = {
+    addHouseRuleAction: () => addHouseRuleAction('Reply within one business day.'),
+    removeHouseRuleAction: () => removeHouseRuleAction('rule-1'),
+    pauseAmiAction: () => pauseAmiAction(),
+    resumeAmiAction: () => resumeAmiAction(),
+    setAutonomyAction: () => setAutonomyAction('hole-1', 'draft_only'),
+    setAmiReadingAction: () => setAmiReadingAction('redact'),
+  };
+
+  for (const [name, call] of Object.entries(cases)) {
+    it(`${name} answers a member with the designed words, never a throw`, async () => {
+      // B2: the refusal is the action's own failure result — the thrown
+      // RoleRefusedError used to crash the page (or vanish) on the member's
+      // walk. The words are the team service's sentence, drawn in place.
+      const result = await call();
+      expect(result).toEqual({ ok: false, error: NOT_OWNER_REFUSAL });
     });
   }
 });

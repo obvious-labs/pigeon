@@ -37,6 +37,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { PigeonholeDialog } from './PigeonholeDialog';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 
 const members = [{ id: 'm1', name: 'Wren Castellanos' }];
 
@@ -297,6 +298,31 @@ describe('the create flow honors the Autonomy picker (W-47, Dec 10 decision)', (
     await act(async () => {});
     dialog.unmount();
     expect(sent).toEqual([{ autonomy: 'draft_only' }]);
+  });
+
+  it("a refused save draws the gate's words in the dialog and keeps the input (B2)", async () => {
+    // B2's pigeonhole surfaces: the thrown gate refusal used to vanish and
+    // leave the dialog open with nothing on screen. The edge now answers
+    // with the team service's sentence as the save's own failure result,
+    // and the dialog draws it in place over the untouched fields.
+    const dialog = renderDialog(async () => ({
+      ok: false as const,
+      error: NOT_OWNER_REFUSAL,
+    }));
+    const name = document.querySelector('#pigeonhole-name') as HTMLInputElement;
+    // React tracks value setters, so a direct .value write looks unchanged
+    // to it; the native setter is what a real keystroke does.
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    act(() => {
+      setValue.call(name, 'Billing');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    dialog.save();
+    await act(async () => {});
+    expect(document.body.textContent).toContain(NOT_OWNER_REFUSAL);
+    // The typed name survives the refusal: nothing was changed, nothing lost.
+    expect((document.querySelector('#pigeonhole-name') as HTMLInputElement).value).toBe('Billing');
+    dialog.unmount();
   });
 });
 

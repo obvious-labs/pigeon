@@ -9,9 +9,16 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireOwnerContext, requireWorkspaceContext } from '@/auth/workspace';
+import {
+  RoleRefusedError,
+  requireOwnerContext,
+  requireWorkspaceContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import {
   actionFail,
+  actionFailLogged,
   actionInputFail,
   actionOk,
   type ActionResult,
@@ -42,9 +49,27 @@ import { featureRequestOwnerId, listPigeonholes } from '@/core/setup/data';
  * changes the workspace checks the gate first — the workspace's settings
  * belong to its owner. trySortingAction is deliberately ungated: it is the
  * sorting sandbox's preview and writes nothing.
+ *
+ * A refusal comes back as the action's own failure result (B2): the
+ * designed words, logged — a thrown RoleRefusedError crossed the action
+ * boundary and vanished into an unhandled rejection, leaving the member's
+ * dialog open with nothing on screen (pigeonhole edit and add, the Dec 10
+ * member walk). The invite form's edge drew the same conclusion in
+ * f45eb83. Any other error — the seat lockout among them — still throws:
+ * nothing here swallows it.
  */
-async function writableContext() {
-  return requireOwnerContext();
+async function writableContext(
+  event: string,
+): Promise<{ ok: true; context: WorkspaceContext } | { ok: false; refusal: ActionResult<never> }> {
+  try {
+    return { ok: true, context: await requireOwnerContext() };
+  } catch (error) {
+    if (!(error instanceof RoleRefusedError)) throw error;
+    return {
+      ok: false,
+      refusal: actionFailLogged(NOT_OWNER_REFUSAL, { event, reason: 'not_owner' }),
+    };
+  }
 }
 
 /** The settings forms' value domains, parsed at the edge. */
@@ -72,7 +97,9 @@ export async function addPigeonholeAction(input: {
     })
     .safeParse(input);
   if (!parsed.success) return actionInputFail();
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('pigeonhole_add');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   try {
     await addPigeonhole(db, {
       organizationId,
@@ -116,7 +143,9 @@ export async function editPigeonholeAction(input: {
     })
     .safeParse(input);
   if (!parsed.success) return actionInputFail();
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('pigeonhole_edit');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   try {
     await editPigeonhole(db, {
       organizationId,
@@ -141,7 +170,9 @@ export async function editPigeonholeAction(input: {
 
 export async function renameWorkspaceAction(name: string): Promise<ActionResult<null>> {
   if (!WorkspaceNameInput.safeParse(name).success) return actionInputFail();
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('workspace_rename');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   try {
     await renameWorkspace(db, { organizationId, name, userId: userId });
   } catch (error) {
@@ -168,7 +199,9 @@ export async function setRequiredSignInMethodAction(
 ): Promise<ActionResult<null>> {
   const parsed = z.union([z.literal('google'), z.null()]).safeParse(method);
   if (!parsed.success) return actionInputFail();
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('workspace_sign_in_method');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   await setWorkspaceRequiredSignInMethod(db, {
     organizationId,
     method: parsed.data,
@@ -184,7 +217,9 @@ export async function setRequiredSignInMethodAction(
  * (the teammate the suggestion names), starting at Draft only.
  */
 export async function addSuggestedPigeonholeAction(): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('pigeonhole_suggestion');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const ownerId = await featureRequestOwnerId(db, organizationId);
   try {
     await addPigeonhole(db, {
@@ -248,7 +283,9 @@ export async function trySortingAction(
 export async function exportWorkspaceDataAction(): Promise<
   ActionResult<{ delivery: 'inline'; json: string; filename: string } | { delivery: 'email' }>
 > {
-  const { db, organizationId, userId } = await requireOwnerContext();
+  const gate = await writableContext('workspace_export');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const requester = await getExportRequester(db, userId);
   if (!requester) {
     return actionFail('You are no longer signed in. Sign in again and try once more.');
@@ -288,7 +325,9 @@ export async function deleteWorkspaceAction(input: {
   if (!parsed.success) {
     return actionFail(parsed.error.issues[0]?.message ?? DELETE_WORKSPACE_MISMATCH);
   }
-  const { db, organizationId, userId } = await requireOwnerContext();
+  const gate = await writableContext('workspace_delete');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const result = await deleteWorkspace(db, {
     organizationId,
     typedName: parsed.data,
@@ -315,7 +354,9 @@ export async function setRetentionDaysAction(input: {
   if (!parsed.success) {
     return actionFail('Choose a number of days, or turn the window off.');
   }
-  const { db, organizationId, userId } = await requireOwnerContext();
+  const gate = await writableContext('workspace_retention');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const result = await changeRetention(db, {
     organizationId,
     days: parsed.data,
