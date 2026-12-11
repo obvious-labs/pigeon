@@ -41,6 +41,7 @@ describe('security event words', () => {
       'connector_revoked',
       'ami_reading_changed',
       'customer_erased',
+      'workspace_exported',
     ]);
   });
 

@@ -288,3 +288,51 @@ export function ReceiptEmail({
     </CardPage>
   );
 }
+
+export interface ExportEmailProps {
+  ownerName: string;
+  workspaceName: string;
+  exportUrl: string;
+  /** How long the link works, in words: "24 hours". */
+  expiresInWords: string;
+}
+
+/** The workspace export's download link (issue #332), sent only to the
+ * owner who asked for it. The words say what the file holds and when the
+ * link dies, so a surprise recipient knows what arrived and what to do. */
+export function ExportEmail({
+  ownerName,
+  workspaceName,
+  exportUrl,
+  expiresInWords,
+}: ExportEmailProps) {
+  if (workspaceName.trim() === '') {
+    throw new Error(
+      'ExportEmail requires the workspace name (W-79): a blank renders a blank join.',
+    );
+  }
+  return (
+    <CardPage preview={`Your ${workspaceName} export is ready`}>
+      <Wordmark />
+      <Card>
+        <CardTitle>Your {workspaceName} export is ready</CardTitle>
+        <Text style={paragraphStyle}>
+          {ownerName}, the export of {workspaceName} you asked for is ready. It is one JSON file
+          with every conversation and message, the people and their roles, and the workspace&apos;s
+          settings.
+        </Text>
+        <Button href={exportUrl}>Download the export</Button>
+        <Text style={smallStyle}>The link works for {expiresInWords}, then it stops working.</Text>
+        <Text style={smallStyle}>
+          The file holds customer conversations, so keep it somewhere safe and delete it when you
+          are done with it. If you didn&apos;t ask for this, ignore it: nothing else was sent and
+          the link only opens for you.
+        </Text>
+      </Card>
+      <Footer>
+        Pigeon, the shared support inbox for {workspaceName}. You get this email because you asked
+        for an export of {workspaceName}&apos;s data.
+      </Footer>
+    </CardPage>
+  );
+}

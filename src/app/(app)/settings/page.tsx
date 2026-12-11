@@ -7,6 +7,7 @@ import { WorkspaceSettingsScreen } from '@/features/settings/WorkspaceSettingsSc
 import {
   renameWorkspaceAction,
   setRequiredSignInMethodAction,
+  exportWorkspaceDataAction,
 } from '../pigeonhole-settings/actions';
 
 export const metadata: Metadata = { title: 'Rename workspace' };
@@ -43,6 +44,7 @@ export default async function SettingsPage() {
           : undefined
       }
       securityLogHref={isOwner ? '/settings/security-log' : undefined}
+      exportData={isOwner ? { run: exportWorkspaceDataAction } : undefined}
     />
   );
 }

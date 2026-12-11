@@ -25,6 +25,7 @@ export const SECURITY_EVENT_ACTIONS = [
   'connector_revoked',
   'ami_reading_changed',
   'customer_erased',
+  'workspace_exported',
 ] as const;
 
 export type SecurityEventAction = (typeof SECURITY_EVENT_ACTIONS)[number];
@@ -62,6 +63,8 @@ export function securityEventChipWords(action: SecurityEventAction): string {
       return 'Ami';
     case 'customer_erased':
       return 'Erasure';
+    case 'workspace_exported':
+      return 'Export';
   }
 }
 
