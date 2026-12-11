@@ -12,6 +12,7 @@ import {
 } from '@/core/conversations/copy';
 import { formatSnoozedUntil, replyAddresseeOf } from '@/core/conversations/format';
 import { getConversationDetail } from '@/core/conversations/detail';
+import { countCustomerConversations } from '@/core/customers/data';
 import { listMembersWithUsers } from '@/core/team/data';
 import { getInboxSidebar, listInboxRows, listPigeonholeRows } from '@/core/conversations/queue';
 import { FILTERS, parseFilter } from '@/core/conversations/filters';
@@ -41,6 +42,7 @@ import {
   toWhosOnItView,
   loopInLogTime,
 } from '@/features/inbox/view';
+import { EraseCustomerControl } from '@/features/inbox/EraseCustomerControl';
 import { AMI_COPY } from '@/core/ami/copy';
 
 /**
@@ -156,6 +158,14 @@ export default async function ConversationPage({ params, searchParams }: Convers
   // draft states, low-confidence and pause. The person's name words the
   // composer's "Sends from ..." note.
   const personName = session.user.name ?? 'You';
+  // The erasure act (issue #332): owners only, with the customer's
+  // conversation count read fresh so the dialog's words are true.
+  const isOwner = members.some(
+    (candidate) => candidate.userId === session.user.id && candidate.role === 'owner',
+  );
+  const conversationCount = isOwner
+    ? await countCustomerConversations(db, organizationId, detail.customer.id)
+    : 0;
   // The thread's clocks and the loop-in log lines read the same zone the
   // snooze words already use (TZ-1): an 11:19 PM Eastern evening never
   // renders as "4:19 AM".
@@ -267,6 +277,16 @@ export default async function ConversationPage({ params, searchParams }: Convers
         connected: toConnectedView(detail.customer),
         earlier: toEarlierView(detail.earlier),
         whosOnIt: toWhosOnItView(detail),
+        // The owner's erasure act (issue #332): the count comes from the
+        // rows, so the dialog's words are true at render time. Non-owners
+        // get no control at all; the action checks the role again.
+        eraseCustomer: isOwner ? (
+          <EraseCustomerControl
+            customerId={detail.customer.id}
+            customerName={detail.customer.name}
+            conversationCount={conversationCount}
+          />
+        ) : undefined,
       }}
     />
   );

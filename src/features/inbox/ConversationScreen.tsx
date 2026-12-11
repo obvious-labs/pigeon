@@ -89,6 +89,9 @@ interface ConversationDetailsData {
   }[];
   /** The "Who's on it" rows (W-38); null when Ami never stepped back. */
   whosOnIt: { label: string; rows: { name: string; role: string }[] } | null;
+  /** The owner's erasure act (issue #332); absent for non-owners. The
+   * control is a client leaf the page hands over whole. */
+  eraseCustomer?: React.ReactNode;
 }
 
 export interface ConversationScreenProps {
@@ -279,6 +282,12 @@ export function ConversationScreen({
                 ))}
               </ul>
             )}
+          </div>
+        ) : null}
+        {details.eraseCustomer ? (
+          <div className="conv-details-group" data-testid="erase-customer">
+            <span className="pg-t-label">Danger zone</span>
+            {details.eraseCustomer}
           </div>
         ) : null}
       </aside>
