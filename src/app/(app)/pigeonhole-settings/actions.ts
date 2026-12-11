@@ -9,7 +9,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { requireOwnerContext, requireWorkspaceContext } from '@/auth/workspace';
 import {
   actionFail,
   actionInputFail,
@@ -30,16 +30,13 @@ import { defaultAmiModel } from '@/core/conversations/visitor';
 import { featureRequestOwnerId, listPigeonholes } from '@/core/setup/data';
 
 /**
- * The seat lockout's edge (W-71): every settings action that
- * changes the workspace checks the gate first — after a downgrade to
- * Fledgling only the owner and the person who joined first may change
- * settings. trySortingAction is deliberately ungated: it is the sorting
- * sandbox's preview and writes nothing.
+ * The owner gate's edge (decision 0031): every settings action that
+ * changes the workspace checks the gate first — the workspace's settings
+ * belong to its owner. trySortingAction is deliberately ungated: it is the
+ * sorting sandbox's preview and writes nothing.
  */
 async function writableContext() {
-  const context = await requireWorkspaceContext();
-  await requireWritableSeat(context);
-  return context;
+  return requireOwnerContext();
 }
 
 /** The settings forms' value domains, parsed at the edge. */

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { requireOwnerContext } from '@/auth/workspace';
 import { personDisplayName } from '@/core/shared/names';
 import {
   defaultEmailConnector,
@@ -45,10 +45,11 @@ export async function sendInviteAction(
   _prev: InviteFormState | undefined,
   formData: FormData,
 ): Promise<InviteFormState> {
-  const context = await requireWorkspaceContext();
-  // The seat lockout's edge (W-71): inviting a teammate changes
-  // the workspace's seats — a locked-out seat may not.
-  await requireWritableSeat(context);
+  // The owner gate (decision 0031): the invite form is a workspace
+  // setting — sending one, and choosing the invited role, is the owner's
+  // act. The gate composes the workspace context, the seat lockout (W-71)
+  // and the role check in one call.
+  const context = await requireOwnerContext();
   const { db, organizationId, userId } = context;
   // The invitation names its inviter — the session's name and address, the
   // two fields the workspace context deliberately does not carry.

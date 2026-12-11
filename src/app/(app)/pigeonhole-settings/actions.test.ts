@@ -1,8 +1,9 @@
 /**
- * The pigeonhole settings actions' seat lockout: every action
- * that changes the workspace's holes or name checks requireWritableSeat
- * first, so a seat locked out by the Fledgling downgrade (W-71) is refused
- * and never reaches the domain. One refusal test per mutating action;
+ * The pigeonhole settings actions' owner gate: every action
+ * that changes the workspace's holes or name passes through
+ * requireOwnerContext (decision 0031), so a seat locked out by the
+ * Fledgling downgrade (W-71) or a member's call is refused and never
+ * reaches the domain. One refusal test per mutating action;
  * trySortingAction is the read-only sorting sandbox and stays ungated.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,12 +13,11 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
-    requireWorkspaceContext: vi.fn(),
-    requireWritableSeat: vi.fn(),
+    requireOwnerContext: vi.fn(),
   };
 });
 
-import { SeatLockedError, requireWritableSeat, requireWorkspaceContext } from '@/auth/workspace';
+import { SeatLockedError, requireOwnerContext } from '@/auth/workspace';
 import {
   addPigeonholeAction,
   addSuggestedPigeonholeAction,
@@ -25,18 +25,10 @@ import {
   renameWorkspaceAction,
 } from './actions';
 
-const context = {
-  db: {},
-  organizationId: 'org-1',
-  userId: 'user-1',
-  member: { role: 'member' },
-} as unknown as Parameters<typeof requireWritableSeat>[0];
-
 describe('every pigeonhole settings action refuses a locked-out seat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireWorkspaceContext).mockResolvedValue(context);
-    vi.mocked(requireWritableSeat).mockRejectedValue(new SeatLockedError());
+    vi.mocked(requireOwnerContext).mockRejectedValue(new SeatLockedError());
   });
 
   const cases: Record<string, () => Promise<unknown>> = {
@@ -57,8 +49,7 @@ describe('every pigeonhole settings action refuses a locked-out seat', () => {
   for (const [name, call] of Object.entries(cases)) {
     it(`${name} refuses with the seat-locked error before any domain call`, async () => {
       await expect(call()).rejects.toBeInstanceOf(SeatLockedError);
-      expect(requireWritableSeat).toHaveBeenCalledTimes(1);
-      expect(requireWritableSeat).toHaveBeenCalledWith(context);
+      expect(requireOwnerContext).toHaveBeenCalledTimes(1);
     });
   }
 });
