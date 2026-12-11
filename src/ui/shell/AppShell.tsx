@@ -104,7 +104,17 @@ export function AppShell({
         onResumeAmi={onResumeAmi}
         onRenameWorkspace={onRenameWorkspace}
       />
-      <main className="shell-main" id="main" tabIndex={-1}>
+      <main
+        className="shell-main"
+        id="main"
+        // The axe scrollable-region-focusable remedy (the re-walk's F-F,
+        // serious): on long pages .shell-main is the scroll container, and
+        // a scrollable region a keyboard user cannot reach is a violation.
+        // tabindex 0 makes it focusable; the label names the landmark the
+        // skip link already targets.
+        tabIndex={0}
+        aria-label="Main content"
+      >
         {children}
       </main>
     </div>

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import {
   acceptInvitation,
   alreadyOnTeamRefusal,
+  deleteInvitation,
   invitationSentWords,
   INVITATION_TTL_DAYS,
   INVITE_SEND_REFUSED,
@@ -72,6 +73,46 @@ describe('team invitations (W-61, W-63, W-79)', () => {
     expect(pending).toHaveLength(1);
     expect(pending[0]?.email).toBe('new@birdseed.example');
     expect(pending[0]?.inviterName).toBe(inviter.name);
+  });
+
+  it('keeps a pending invitation listed and revocable after the invited account is deleted (F-E)', async () => {
+    // The re-walk's F-E: an invitation pending to a since-deleted account
+    // sat in the list with no revoke control. The list is keyed on the
+    // invitation row's email, never on the invitee's user row, so the row
+    // must survive the account's deletion and stay revocable. This pins
+    // both halves: the invitation stays listed (so the Team screen renders
+    // its Revoke button) and the revoke deletes it.
+    const { org, inviter } = await seedWorkspace();
+    const inviteeEmail = 'soon-deleted@birdseed.example';
+    await db.db.insert(user).values(buildUser({ email: inviteeEmail }));
+    const sent = await sendInvitation(db.db, email, {
+      organizationId: org.id,
+      inviterUserId: inviter.id,
+      inviterName: inviter.name,
+      inviterRole: 'Head of customers',
+      workspaceName: org.name,
+      plan: 'flock',
+      address: inviteeEmail,
+    });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+
+    // The invited account is deleted (cascade removes its rows; the
+    // invitation references the inviter, never the invitee).
+    await db.db.delete(user).where(eq(user.email, inviteeEmail));
+    const inviteeGone = await db.db.select().from(user).where(eq(user.email, inviteeEmail));
+    expect(inviteeGone).toHaveLength(0);
+
+    const pending = await listPendingInvitations(db.db, org.id);
+    expect(pending.map((row) => row.email)).toContain(inviteeEmail);
+
+    const revoked = await deleteInvitation(db.db, {
+      organizationId: org.id,
+      invitationId: sent.invitation.id,
+    });
+    expect(revoked).toBe(true);
+    const after = await listPendingInvitations(db.db, org.id);
+    expect(after.map((row) => row.email)).not.toContain(inviteeEmail);
   });
 
   it('refuses an address that is not an email (W-61)', async () => {
