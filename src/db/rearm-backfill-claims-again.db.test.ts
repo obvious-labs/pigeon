@@ -1,14 +1,14 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 
-import { connector, organization } from '@/db/schema';
-import { buildOrganization } from '@/testing/factories';
+import { connector } from '@/db/schema';
 
 /**
  * Repair migration 0027 vs the re-stranding after the 0026 re-arm.
@@ -72,11 +72,16 @@ describe('migration 0027: re-arm backfill claims re-stranded after the 0026 re-a
     kind: typeof connector.$inferInsert.kind,
     marker: Date | null,
   ): Promise<string> {
-    const orgRows = await db
-      .insert(organization)
-      .values(buildOrganization({ setupPastMailChoices: choice, setupFinishedAt }))
-      .returning();
-    const organizationId = orgRows[0]!.id;
+    // Raw SQL, not a drizzle insert: the current schema names every
+    // organization column, including ones the legacy database does not
+    // have yet, and a drizzle insert cannot omit them. The migration
+    // under test does not read the newer columns, so the seed names only
+    // the columns the legacy schema actually carries.
+    const organizationId = randomUUID();
+    await db.execute(sql`
+      insert into "organization" ("id", "name", "slug", "setup_past_mail_choices", "setup_finished_at")
+      values (${organizationId}, 'Bird Seed', ${`bird-seed-${randomUUID().slice(0, 8)}`}, ${choice}, ${setupFinishedAt})
+    `);
     const id = `cnx-rearm0027-${randomSuffix()}`;
     await db.insert(connector).values({
       id,
@@ -106,7 +111,6 @@ describe('migration 0027: re-arm backfill claims re-stranded after the 0026 re-a
     // re-arm already consumed by the old code's re-claim).
     truncatedFolder = truncatedDrizzleFolder(26);
     await migrate(db, { migrationsFolder: truncatedFolder });
-
     // The incident row: the interrupted sweep left the claim time standing
     // a second time — the state the frozen production window is in.
     strandedId = await seedConnector(

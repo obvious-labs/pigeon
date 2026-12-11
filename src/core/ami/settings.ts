@@ -16,6 +16,7 @@ import {
   nextPigeonholeSortOrder,
   renameOrganization,
   setAmiPausedAt,
+  setAmiReading,
   updatePigeonhole,
 } from '@/data-access/ami';
 import { listPigeonholes } from '@/data-access/setup';
@@ -30,6 +31,35 @@ export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
 
 export function isAutonomyLevel(value: string): value is AutonomyLevel {
   return (AUTONOMY_LEVELS as readonly string[]).includes(value);
+}
+
+/**
+ * What Ami may read (issue #333): 'redact' (the default) replaces common
+ * secret shapes with typed placeholders before every model request;
+ * 'full' sends customer text as written. The gateway applies the choice;
+ * the Ami screen's What Ami reads card writes it through the domain.
+ */
+export const AMI_READING_MODES = ['redact', 'full'] as const;
+export type AmiReadingSetting = (typeof AMI_READING_MODES)[number];
+
+function isAmiReadingMode(value: string): value is AmiReadingSetting {
+  return (AMI_READING_MODES as readonly string[]).includes(value);
+}
+
+/** The setting's own words, as the card's pills draw them. */
+export function amiReadingLabel(mode: AmiReadingSetting): string {
+  return mode === 'redact' ? 'Redact sensitive details' : 'Send messages as written';
+}
+
+/** The guide line under the What Ami reads pills, per mode. */
+export function amiReadingGuide(mode: AmiReadingSetting): string {
+  if (mode === 'redact') {
+    return (
+      'API keys, passwords, access tokens, card numbers, government IDs and connection links ' +
+      'are replaced with placeholders before a message is sent to the model.'
+    );
+  }
+  return 'Messages are sent to the model exactly as a customer wrote them, with no redaction.';
 }
 
 /**
@@ -335,6 +365,36 @@ export async function resumeAmi(
       conversationId: null,
       action: 'edited',
       detail: 'Ami resumed.',
+      actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
+  });
+}
+
+/**
+ * Set what Ami may read (issue #333): the workspace's redaction choice,
+ * applied by the gateway on the very next model call. The change and its
+ * log line commit together, like every settings mutation here.
+ */
+export async function setAmiReadingMode(
+  db: AnyDb,
+  input: { organizationId: string; userId: string | null; reading: AmiReadingSetting },
+): Promise<void> {
+  // The domain is the source of truth for the closed set (the W-44 shape):
+  // a client that echoes back an unknown value is refused, not stored.
+  if (!isAmiReadingMode(input.reading)) {
+    throw new Error(`Unknown what-Ami-reads value: ${input.reading}`);
+  }
+  await db.transaction(async (tx) => {
+    await setAmiReading(tx, input.organizationId, input.reading);
+    await recordActivity(tx, {
+      organizationId: input.organizationId,
+      conversationId: null,
+      action: 'edited',
+      detail:
+        input.reading === 'redact'
+          ? 'Ami now reads redacted messages: sensitive details are replaced before anything is sent to the model.'
+          : 'Ami now reads messages as written, with no redaction before they are sent to the model.',
       actorType: input.userId ? 'user' : 'ami',
       actorUserId: input.userId,
     });

@@ -723,3 +723,86 @@ describe('the gateway sort prompt (W-29)', () => {
     );
   });
 });
+
+describe('the redaction pass in front of the gateway (issue #333)', () => {
+  const SECRET = 'sk-ant-api03-4f8a2b6c9d1e7f3a5b8c2d6e9f1a4b7c2d8e5f3a';
+
+  /** One sort call whose request body is returned for inspection. */
+  async function sortCapturingBody(readingMode?: 'redact' | 'full'): Promise<{
+    messages: { role: string; content: string }[];
+  }> {
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [
+        { message: { content: JSON.stringify({ pigeonholeId: 'hole-how-to', confidence: 90 }) } },
+      ],
+    });
+    const ami = createGatewayAmiModel(
+      {
+        apiKey: 'test-key',
+        model: 'test-model',
+        pigeonholes: [{ id: 'hole-how-to', name: 'How-to', description: 'questions' }],
+        ...(readingMode ? { readingMode } : {}),
+        fetchImpl,
+      },
+      'development',
+    );
+    await ami.sort({
+      conversationId: 'cnv-1',
+      text: `my api key is ${SECRET}, card 4111 1111 1111 1111`,
+    });
+    return JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
+      messages: { role: string; content: string }[];
+    };
+  }
+
+  it('the default redacts the customer text the request carries', async () => {
+    const { messages } = await sortCapturingBody();
+    const userContent = must(
+      messages.find((message) => message.role === 'user'),
+      'user message',
+    ).content as string;
+    expect(userContent).toContain('[API key removed]');
+    expect(userContent).toContain('[Card number removed]');
+    expect(userContent).not.toContain(SECRET);
+    expect(userContent).not.toContain('4111');
+  });
+
+  it('redaction is on with no setting at all, for sorts and drafts alike', async () => {
+    const noSetting = await sortCapturingBody();
+    expect(JSON.stringify(noSetting.messages)).not.toContain(SECRET);
+    // One draft call with no readingMode set: the user message the
+    // request carries must arrive redacted like the sort's.
+    const { fetchImpl, requests } = recordingFetch({
+      choices: [{ message: { content: JSON.stringify({ text: 'ok' }) } }],
+    });
+    const ami = createGatewayAmiModel(
+      {
+        apiKey: 'test-key',
+        model: 'test-model',
+        pigeonholes: [{ id: 'hole-how-to', name: 'How-to', description: 'questions' }],
+        fetchImpl,
+      },
+      'development',
+    );
+    await ami.draft({ conversationId: 'cnv-1', text: `token: ${SECRET}`, context: [] });
+    const requestBody = JSON.parse(must(requests[0], 'recorded request').init.body as string) as {
+      messages: { role: string; content: string }[];
+    };
+    const userContent = must(
+      requestBody.messages.find((message) => message.role === 'user'),
+      'user message',
+    ).content as string;
+    expect(userContent).not.toContain(SECRET);
+    expect(userContent).toContain('[API key removed]');
+  });
+
+  it("the workspace's 'full' choice sends the words as written", async () => {
+    const { messages } = await sortCapturingBody('full');
+    const userContent = must(
+      messages.find((message) => message.role === 'user'),
+      'user message',
+    ).content as string;
+    expect(userContent).toContain(SECRET);
+    expect(userContent).toContain('4111 1111 1111 1111');
+  });
+});

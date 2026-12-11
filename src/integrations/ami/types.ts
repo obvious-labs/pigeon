@@ -8,6 +8,15 @@ export interface SortRequest {
   text: string;
 }
 
+/**
+ * What the workspace lets Ami read (issue #333): 'redact' (the default)
+ * replaces common secret shapes with typed placeholders before a request
+ * leaves through the gateway; 'full' sends the words as written. The
+ * workspace's column (organization.amiReading) names the value; the
+ * gateway is where it acts.
+ */
+export type AmiReadingMode = 'redact' | 'full';
+
 /** Where a message belongs and how sure the model is (0-100). */
 export interface SortOutcome {
   pigeonholeId: string;
