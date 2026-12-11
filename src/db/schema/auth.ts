@@ -24,6 +24,8 @@ export const user = pgTable(
     email: text('email').notNull(),
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
+    /** Armed only after the enrollment code verifies (issue #330). */
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -169,4 +171,27 @@ export const invitation = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('invitation_org_idx').on(table.organizationId, table.status)],
+);
+
+/**
+ * The two-factor plugin's per-person record (issue #330). The model name is
+ * the export key Better Auth's drizzle adapter resolves, so it must stay
+ * `twoFactor`. The secret and backup codes are encrypted at rest by the
+ * plugin; `verified` is false between "enable" and the confirming code, and
+ * the failure counters back the plugin's attempt budget and account lockout.
+ */
+export const twoFactor = pgTable(
+  'two_factor',
+  {
+    id: text('id').primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').notNull().default(true),
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  },
+  (table) => [index('two_factor_user_idx').on(table.userId)],
 );

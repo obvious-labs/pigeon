@@ -10,7 +10,10 @@
 import { betterAuth, type BetterAuthOptions, type Auth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { magicLink } from 'better-auth/plugins/magic-link';
+import { twoFactor } from 'better-auth/plugins/two-factor';
 import { nextCookies } from 'better-auth/next-js';
+
+import { passwordlessTwoFactorEnforce } from './two-factor-enforce';
 import { eq } from 'drizzle-orm';
 
 import { SignInEmail, pigeonSender } from '@/emails/pigeon';
@@ -187,6 +190,15 @@ export function createAuth(wiring: AuthWiring): Auth {
           }
         },
       }),
+      twoFactor({
+        // Nobody holds a password (emailAndPassword is off), so management
+        // endpoints must accept requests without one (issue #330).
+        allowPasswordless: true,
+        issuer: 'Pigeon',
+      }),
+      // Extends the two-factor gate to the two passwordless doors the
+      // plugin's own after hook does not cover (issue #330).
+      passwordlessTwoFactorEnforce(),
       nextCookies(),
     ],
   };
