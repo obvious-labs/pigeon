@@ -42,6 +42,7 @@ import {
 import { listPigeonholes } from '@/data-access/setup';
 import { getOrganization } from '@/data-access/workspace';
 import { sortDetailLine } from '@/core/ami/copy';
+import { readingModeForWorkspace } from '@/core/ami/connectors';
 import { getOrCreateSubscription } from '@/data-access/billing';
 import { recordConversationStarted } from '@/core/billing/service';
 import { canAmiWork } from '@/core/billing/conversations';
@@ -155,6 +156,9 @@ export async function defaultAmiModel(db: AnyDb, organizationId: string): Promis
       name: hole.name,
       description: hole.description,
     })),
+    // The workspace's what-Ami-reads choice (issue #333): the widget's
+    // visitor messages redact like every other model path.
+    readingMode: readingModeForWorkspace(await getOrganization(db, organizationId)),
   });
 }
 

@@ -19,6 +19,7 @@ import {
 } from '@/core/shared/action-result';
 import {
   addHouseRule,
+  AMI_READING_MODES,
   AUTONOMY_LEVELS,
   pauseAmi,
   removeHouseRule,
@@ -29,6 +30,7 @@ import {
   RuleTooLongError,
   RULE_MAX_LENGTH,
   ruleHasSecondSentence,
+  setAmiReadingMode,
   setPigeonholeAutonomy,
 } from '@/core/ami/settings';
 import {
@@ -154,6 +156,29 @@ export async function setAutonomyAction(
   });
   revalidatePath('/ami');
   revalidatePath('/pigeonhole-settings');
+  return actionOk(null);
+}
+
+/** The What Ami reads card's pill values (issue #333): the domain's closed set. */
+const AmiReadingInput = z.enum(AMI_READING_MODES);
+
+/**
+ * Set what Ami may read (issue #333): the workspace's redaction choice.
+ * Like every Ami settings action, the owner gate decides first (decision
+ * 0031) — what reaches the model is the workspace owner's call.
+ */
+export async function setAmiReadingAction(reading: string): Promise<ActionResult<null>> {
+  const parsed = AmiReadingInput.safeParse(reading);
+  if (!parsed.success) {
+    return actionInputFail();
+  }
+  const { db, organizationId, userId } = await writableContext();
+  await setAmiReadingMode(db, {
+    organizationId,
+    userId: userId,
+    reading: parsed.data,
+  });
+  revalidatePath('/ami');
   return actionOk(null);
 }
 

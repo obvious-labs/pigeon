@@ -11,13 +11,8 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 
 import { applyMigrations } from './migrator';
 
-import { conversation, customer, handoff, message, organization, pigeonhole } from '@/db/schema';
-import {
-  buildConversation,
-  buildCustomer,
-  buildOrganization,
-  buildPigeonhole,
-} from '@/testing/factories';
+import { conversation, customer, handoff, message, pigeonhole } from '@/db/schema';
+import { buildConversation, buildCustomer, buildPigeonhole } from '@/testing/factories';
 
 /**
  * Repair migration 0030 vs PR #249's partial production result.
@@ -63,7 +58,6 @@ describe('migration 0030: backfill the holding-line flag the first pass never wr
   let db: PgliteDatabase;
   let client: PGlite;
   let truncatedFolder: string;
-  let orgId: string;
   // Conversation ids seeded before the migration runs.
   let legacyId: string; // holding line pre-0028 — the incident row
   let sendId: string; // a real Ami send the backfill must not touch
@@ -75,8 +69,17 @@ describe('migration 0030: backfill the holding-line flag the first pass never wr
     truncatedFolder = truncatedDrizzleFolder(27);
     await migrate(db, { migrationsFolder: truncatedFolder });
 
-    const orgRows = await db.insert(organization).values(buildOrganization()).returning();
-    orgId = orgRows[0]!.id;
+    // Raw SQL, not a drizzle insert: the current schema names every
+    // organization column, including ami_reading (issue #333, migration
+    // 0033), which the pre-0028 database does not have yet, and a drizzle
+    // insert cannot omit them. The migration under test does not read the
+    // newer columns, so the seed names only the columns the legacy schema
+    // actually carries.
+    const orgId = randomUUID();
+    await db.execute(sql`
+      insert into "organization" ("id", "name", "slug")
+      values (${orgId}, 'Bird Seed', 'bird-seed')
+    `);
     const holeRows = await db
       .insert(pigeonhole)
       .values(buildPigeonhole({ organizationId: orgId, nameKey: 'needs-a-human' }))

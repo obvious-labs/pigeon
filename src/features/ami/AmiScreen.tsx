@@ -3,9 +3,11 @@ import { Mascot } from '@design/components/Mascot';
 import { SlotLink } from '@design/components/slot-link';
 import { Stat } from '@design/components/Stat';
 import type { ActionResult } from '@/core/shared/action-result';
+import type { AmiReadingSetting } from '@/core/ami/settings';
 import { AmiAutonomyCard } from './AmiAutonomyCard';
 import { AmiHeaderActions } from './AmiHeaderActions';
 import { AmiHouseRules } from './AmiHouseRules';
+import { AmiReadingCard } from './AmiReadingCard';
 import { AmiStatusLine } from './AmiStatusLine';
 import { AmiActivityFeed } from './AmiActivityFeed';
 import { statusLineWords } from './view';
@@ -72,10 +74,13 @@ export interface AmiScreenProps {
   autonomy: AmiAutonomyView[];
   connectors: AmiConnectorView[];
   rules: AmiRuleView[];
+  /** The workspace's what-Ami-reads choice (issue #333): 'redact' or 'full'. */
+  reading: AmiReadingSetting;
   /** The app edge's server actions, passed down so features import no app code. */
   onPause: () => Promise<ActionResult<null>>;
   onResume: () => Promise<ActionResult<null>>;
   setAutonomy: (pigeonholeId: string, level: string) => Promise<ActionResult<null>>;
+  setReading: (reading: string) => Promise<ActionResult<null>>;
   addRule: (text: string) => Promise<ActionResult<null>>;
   removeRule: (ruleId: string) => Promise<ActionResult<null>>;
 }
@@ -108,9 +113,11 @@ export function AmiScreen({
   autonomy,
   connectors,
   rules,
+  reading,
   onPause,
   onResume,
   setAutonomy,
+  setReading,
   addRule,
   removeRule,
 }: AmiScreenProps) {
@@ -165,6 +172,10 @@ export function AmiScreen({
         <div className="ami-side">
           <div className="ami-autonomy">
             <AmiAutonomyCard autonomy={autonomy} setAutonomy={setAutonomy} />
+          </div>
+
+          <div className="ami-reading">
+            <AmiReadingCard reading={reading} setReading={setReading} />
           </div>
 
           <div className="ami-connectors">

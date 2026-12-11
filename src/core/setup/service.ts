@@ -54,6 +54,7 @@ import {
 } from '@/core/shared/text';
 import { SignedStateError } from '@/integrations/signed-state';
 import { getOrganization } from '@/data-access/workspace';
+import { readingModeForWorkspace } from '@/core/ami/connectors';
 import { sortRecentMail, type SortRead } from './read';
 import { recentPreviewRows, type RecentMailPreviewRow } from './preview';
 import { isBackfillChoice, runPastMailBackfill } from '@/core/gmail-sync/backfill';
@@ -752,6 +753,9 @@ export async function runSetupRead(
         name: hole.name,
         description: hole.description,
       })),
+      // The setup read sorts the customer's own pasted mail, so it redacts
+      // like every other model path (issue #333).
+      readingMode: readingModeForWorkspace(organization),
     });
     const messages = await connector.fetchMessages();
     const read = await sortRecentMail(
