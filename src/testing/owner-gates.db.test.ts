@@ -122,7 +122,9 @@ describe('owner gates', () => {
 
     const orgs = await db
       .insert(organization)
-      .values(buildOrganization({ id: 'org-gate-test', name: 'Bird Seed', slug: 'bird-seed-gate-test' }))
+      .values(
+        buildOrganization({ id: 'org-gate-test', name: 'Bird Seed', slug: 'bird-seed-gate-test' }),
+      )
       .returning();
     organizationId = orgs[0]!.id;
     const inserted = await db
