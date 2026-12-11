@@ -207,7 +207,7 @@ export function MenuSheet({ person, onSignOut, onRename, pathname }: MenuSheetPr
           <small className="pg-menu-sublabel">{person.workspace}</small>
         </span>
       </div>
-      <div role="menu">{AccountRunItems(actions)}</div>
+      <div role="menu">{AccountRunItems(actions, pathname)}</div>
     </div>
   );
 }

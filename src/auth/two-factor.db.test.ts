@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createAuth } from '@/auth';
+import { twoFactorEndpointHeaders } from '@/auth/two-factor-call';
 import { createEmailDouble } from '@/emulated/email-double';
 import { testDb } from '@/testing/testDb';
 import * as schema from '@/db/schema';
@@ -450,5 +451,48 @@ describe('two-step verification (issue #330)', () => {
     const factorRows = await testDbSync.db.select().from(schema.twoFactor);
     const id = await userIdFor(email);
     expect(factorRows.filter((row) => row.userId === id)).toHaveLength(0);
+  });
+
+  it('refuses a server-action-shaped request before the endpoint; the call helper reaches it (F1)', async () => {
+    // The security screen's actions call the endpoints through the handler
+    // with the browser's headers. A Next server action's request carries a
+    // non-JSON content-type, and the auth router accepts application/json
+    // only: forwarded wholesale, every call was refused with 415 before
+    // the endpoint ran, and the screen's "Turn on" did nothing. The call
+    // helper's header builder (src/auth/two-factor-call.ts) is the fix;
+    // this pins both halves.
+    const auth = createAuth({
+      db: testDbSync.db,
+      email: createEmailDouble(),
+      baseUrl: BASE_URL,
+      secret: SECRET,
+    });
+
+    // Forwarded wholesale (what the regression did): 415, endpoint never runs.
+    const forwarded = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/two-factor/enable`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8', origin: BASE_URL },
+        body: JSON.stringify({ method: 'totp' }),
+      }),
+    );
+    expect(forwarded.status).toBe(415);
+
+    // Built by the helper (no session here): the request reaches the
+    // endpoint, which refuses it as unauthenticated instead.
+    const built = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/two-factor/enable`, {
+        method: 'POST',
+        headers: twoFactorEndpointHeaders(
+          new Headers({
+            'Content-Type': 'text/plain;charset=UTF-8',
+            origin: BASE_URL,
+            cookie: 'better-auth.session_token=none',
+          }),
+        ),
+        body: JSON.stringify({ method: 'totp' }),
+      }),
+    );
+    expect(built.status).toBe(401);
   });
 });

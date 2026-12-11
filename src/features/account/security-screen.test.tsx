@@ -10,8 +10,10 @@
  *     "End session" action per row that never draws on the current one.
  *
  * Rendered server-side (react-dom/server) like the other UI tests: it
- * pins structure and words, which is what drifted.
+ * pins structure and words, which is what drifted. The refused-start
+ * regression clicks, so the file runs under happy-dom.
  */
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -143,5 +145,48 @@ describe('the sign-in and sessions screen (issue #330)', () => {
     const html = screen(false);
     expect(html).toContain('Places you are signed in.');
     expect(html).toContain('signs that browser out the next time it does anything');
+  });
+
+  it('shows a refused start as an alert line in the off state (the F1 drift)', async () => {
+    // The regression: the off state had no error surface at all, so a
+    // failed enrollment start looked like a dead button. The refusal must
+    // render, announced.
+    const { createRoot } = await import('react-dom/client');
+    const { act } = await import('react-dom/test-utils');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      act(() => {
+        root.render(
+          <SecurityScreen
+            twoFactorEnabled={false}
+            currentSessionId="session-current"
+            sessions={[]}
+            startEnrollment={async () => ({
+              ok: false,
+              error: 'Pigeon could not start two-step verification. Try again.',
+            })}
+            confirmEnrollment={noopAction}
+            disableTwoFactor={noopAction}
+            revokeSession={noopAction}
+          />,
+        );
+      });
+      const turnOn = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Turn on',
+      );
+      expect(turnOn).toBeDefined();
+      await act(async () => {
+        turnOn!.click();
+      });
+      const alert = host.querySelector('[role="alert"]');
+      expect(alert?.textContent).toBe('Pigeon could not start two-step verification. Try again.');
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
   });
 });
