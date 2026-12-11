@@ -470,6 +470,10 @@ function DeleteAccountCard({
           <Dialog
             title={deleteAccountTitle()}
             alert
+            // Escape closes an alert exactly as Cancel does (the Dec 9
+            // decision): the library owns the gesture, the card owns the
+            // state it closes.
+            onClose={() => setOpen(false)}
             actions={
               <>
                 <Button tone="quiet" onClick={() => setOpen(false)}>

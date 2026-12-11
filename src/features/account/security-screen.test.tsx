@@ -354,4 +354,52 @@ describe('the account deletion card (issue #332, the walk reachability finding)'
     expect(html).toContain('disabled=""');
     expect(html).not.toContain('Type "Bird Seed" to confirm');
   });
+
+  it('closes its dialog on Escape exactly as Cancel does (the Dec 9 alert contract)', async () => {
+    // The walk found this dialog's Escape standing down: the call site had
+    // never wired the owner, so the library's contract had no one to hand
+    // the gesture to. The real non-bubbling cancel event shape is the
+    // dispatch the design-system escape suite established.
+    const { createRoot } = await import('react-dom/client');
+    const { act } = await import('react-dom/test-utils');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <SecurityScreen
+            timeZone="UTC"
+            twoFactorEnabled={false}
+            currentSessionId="none"
+            sessions={[]}
+            startEnrollment={baseActions.startEnrollment}
+            confirmEnrollment={noopAction}
+            disableTwoFactor={noopAction}
+            revokeSession={noopAction}
+            deleteAccount={deletionAct({ soleOwner: false })}
+          />,
+        );
+      });
+      const open = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Delete your account' && !button.disabled,
+      );
+      await act(async () => {
+        open!.click();
+      });
+      expect(host.querySelector('dialog')).toBeTruthy();
+      const event = new Event('cancel', { cancelable: true, bubbles: false });
+      await act(async () => {
+        host.querySelector('dialog')!.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(host.querySelector('dialog')).toBeNull();
+      expect(host.querySelector('.pg-scrim')).toBeNull();
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
 });
