@@ -21,21 +21,27 @@ vi.mock('@/auth/workspace', async (importOriginal) => {
     requireOwnerContext: vi.fn(),
   };
 });
-vi.mock('@/core/team/service', () => ({
-  removeMember,
-  updateMemberRole,
-  deleteInvitation,
-}));
+vi.mock('@/core/team/service', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    removeMember,
+    updateMemberRole,
+    deleteInvitation,
+  };
+});
 
 import { RoleRefusedError, requireOwnerContext, type WorkspaceContext } from '@/auth/workspace';
 import { revalidatePath } from 'next/cache';
-
 import {
   INVITATION_GONE_REFUSAL,
   LAST_OWNER_REFUSAL,
   MEMBER_GONE_REFUSAL,
   NOT_A_ROLE_REFUSAL,
   NOT_OWNER_REFUSAL,
+} from '@/core/team/service';
+
+import {
   changeMemberRoleAction,
   removeMemberAction,
   revokeInvitationAction,
