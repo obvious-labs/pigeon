@@ -14,12 +14,33 @@ import type { AnyDb } from '@/data-access/types';
 
 import { accountDeletedDetail } from '@/core/security/events';
 
-/** The refusal when the person is a workspace's only owner. */
+/**
+ * The refusal when the person is a workspace's only owner. The remedy is
+ * the true one (the re-walk's F-A): ownership moves on the Team screen, by
+ * inviting a teammate with the owner role or making an existing member an
+ * owner. The workspace named is the one holding the blocking ownership
+ * (F-D), which is not always the workspace the person is signed into.
+ */
 export function soleOwnerRefusal(workspaceName: string): string {
   return (
-    `You are the only owner of ${workspaceName}. Hand the owner role to ` +
-    `someone else in Settings, then delete your account.`
+    `You are the only owner of ${workspaceName}. Invite a teammate with the ` +
+    `owner role or make an existing member an owner from the Team screen, ` +
+    `then delete your account.`
   );
+}
+
+/**
+ * The workspace whose name the deletion card draws (the re-walk's F-D):
+ * the blocking one when the gate refuses over a sole ownership in another
+ * workspace, the signed-into one otherwise. Naming the current workspace
+ * for a refusal caused elsewhere sent the person hunting a role they do
+ * not hold in the workspace they are in.
+ */
+export function refusalWorkspaceId(
+  soleOwnerOrganizationId: string | undefined,
+  currentOrganizationId: string,
+): string {
+  return soleOwnerOrganizationId ?? currentOrganizationId;
 }
 
 /** The dialog's title. */

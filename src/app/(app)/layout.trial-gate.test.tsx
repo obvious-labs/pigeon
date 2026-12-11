@@ -44,9 +44,15 @@ vi.mock('@/core/billing/signup-intent', () => ({
   ),
 }));
 vi.mock('@/core/setup/service', () => ({
-  ensureWorkspaceForUser: vi.fn(async () => ({ id: 'org-1', name: 'Bird Seed' })),
+  // The auth helper re-exports the creation function through this module;
+  // the layout no longer calls it (S-3) but the import must still resolve.
+  ensureWorkspaceForUser: vi.fn(),
   getSetupState: vi.fn(async () => null),
   isSetupIncomplete: vi.fn(() => false),
+}));
+vi.mock('@/core/workspace', () => ({
+  getOrganization: vi.fn(async () => ({ id: 'org-1', name: 'Bird Seed' })),
+  getWorkspaceIdForUser: vi.fn(async () => 'org-1'),
 }));
 vi.mock('@/core/shell/counts', () => ({
   getShellCounts: vi.fn(async () => ({

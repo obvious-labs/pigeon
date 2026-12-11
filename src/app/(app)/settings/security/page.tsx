@@ -4,7 +4,11 @@ import { headers } from 'next/headers';
 import { requireWorkspaceContext } from '@/auth/workspace';
 import { requireAuthSession } from '@/auth/session';
 import { listMySessions, myTwoFactorEnabled } from '@/core/account';
-import { myMemberships, soleOwnerOrganizationId } from '@/core/account/deletion';
+import {
+  myMemberships,
+  refusalWorkspaceId,
+  soleOwnerOrganizationId,
+} from '@/core/account/deletion';
 import { getOrganization } from '@/core/workspace';
 import { viewerTimeZoneFromHeader } from '@/core/shared/viewer-zone';
 import { SecurityScreen } from '@/features/account/SecurityScreen';
@@ -64,8 +68,13 @@ export default async function SecurityPage() {
         // The act renders for every signed-in person (the walk's
         // reachability finding): a sole owner sees the refusal sentence on
         // the card instead of finding nothing. The action re-checks the
-        // gate, so a stale render cannot act.
-        workspaceName: (await getOrganization(db, context.organizationId))?.name ?? '',
+        // gate, so a stale render cannot act. The refusal names the
+        // blocking workspace (the re-walk's F-D): the gate can refuse over
+        // a sole ownership in another workspace, and naming the current
+        // one sent the person hunting a role they do not hold here.
+        workspaceName:
+          (await getOrganization(db, refusalWorkspaceId(soleOwnerId, context.organizationId)))
+            ?.name ?? '',
         workspaceCount: memberships.length,
         soleOwner: soleOwnerId !== undefined,
         run: deleteAccountAction,

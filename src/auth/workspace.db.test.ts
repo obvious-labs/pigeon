@@ -20,6 +20,13 @@ vi.mock('@/auth/session', () => ({
 vi.mock('@/db', () => ({
   getDb: () => Promise.resolve(mocked.db),
 }));
+vi.mock('next/navigation', () => ({
+  // The redirect throw is the contract under test (S-3): the page path
+  // routes a person with no workspace to /start instead of creating one.
+  redirect: (location: string): never => {
+    throw new Error(`redirect: ${location}`);
+  },
+}));
 
 import { buildMember, buildOrganization, buildUser } from '@/testing/factories';
 import { truncateAll } from '@/db/seed/helpers';
@@ -27,6 +34,7 @@ import { testDb } from '@/testing/testDb';
 import { member, organization, subscription, user } from '@/db/schema';
 import { WorkspaceMissingError } from '@/core/workspace';
 import {
+  WORKSPACE_MISSING_REDIRECT,
   SeatLockedError,
   requireWritableSeat,
   requireWorkspaceContext,
@@ -91,26 +99,26 @@ describe('auth workspace helpers', () => {
       expect(context.member.role).toBe('member');
     });
 
-    // S-1: the (app) layout and its pages render in parallel, so a page's
-    // resolve can read before the layout's ensureWorkspaceForUser commits.
-    // The create-on-miss page path must create the workspace and resolve
-    // instead of throwing the missing-workspace error.
-    it('creates on miss: a signed-in person with no workspace gets one (S-1)', async () => {
+    // S-1: the (app) layout and its pages render in parallel. S-3 closed
+    // the door the other way: a person with no workspace is routed to the
+    // create-or-join screen, never auto-created one — the auto-create was
+    // the phantom-workspace spawn (F-B) and the respawn after the last
+    // deletion.
+    it('routes a person with no workspace to /start instead of creating one (S-3)', async () => {
       const [newcomer] = await db
         .insert(user)
         .values(buildUser({ name: 'Newcomer', email: 'newcomer@birdseed.example' }))
         .returning();
       mocked.session = { user: { id: newcomer!.id, email: newcomer!.email } };
 
-      const context = await requireWorkspaceContext();
+      // The redirect throw is the route; nothing else may happen.
+      await expect(requireWorkspaceContext()).rejects.toThrow(
+        `redirect: ${WORKSPACE_MISSING_REDIRECT}`,
+      );
 
-      // The workspace exists, with the person as its owner, and the context
-      // resolves to it.
+      // Prove creation did not happen: no workspace, no membership.
       const memberships = await db.select().from(member).where(eq(member.userId, newcomer!.id));
-      expect(memberships).toHaveLength(1);
-      expect(memberships[0]!.role).toBe('owner');
-      expect(context.organizationId).toBe(memberships[0]!.organizationId);
-      expect(context.member.userId).toBe(newcomer!.id);
+      expect(memberships).toHaveLength(0);
     });
   });
 

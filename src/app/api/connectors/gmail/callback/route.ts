@@ -19,7 +19,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { readAuthSession } from '@/auth/session';
 import { completeGmailConsent, verifyConsentOrigin } from '@/core/setup/service';
-import { ensureWorkspaceForUser } from '@/auth/workspace';
+import { WorkspaceMissingError, getOrganization, getWorkspaceIdForUser } from '@/core/workspace';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
@@ -36,10 +36,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(signIn);
   }
   const db = getDb();
-  const organization = await ensureWorkspaceForUser(db, {
-    id: session.user.id,
-    email: session.user.email,
+  // S-3: resolve only, never create. A consent trip without a workspace is
+  // a broken or mid-onboarding account; inventing one here spawned phantom
+  // workspaces the person never named. The consent flow's own missing
+  // workspace error answers the caller.
+  const organization = await getWorkspaceIdForUser(db, session.user.id).then((id) => {
+    if (!id) throw new WorkspaceMissingError(session.user.id);
+    return getOrganization(db, id);
   });
+  if (!organization) {
+    throw new WorkspaceMissingError(session.user.id);
+  }
   const result = await completeGmailConsent(db, {
     env,
     organizationId: organization.id,

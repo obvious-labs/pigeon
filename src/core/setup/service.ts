@@ -225,9 +225,17 @@ export function asSetupStep(value: number): SetupStep {
  * or create it with its owner membership and pigeonholes.
  *
  * Plain here — core stays framework-free (the boundary rule). The request-
- * scoped cache() wrapper that the layout and pages share lives in
+ * scoped cache() wrapper that the create edge shares lives in
  * src/auth/workspace.ts; outside a server render it calls
  * straight through, so tests keep their fresh behavior.
+ *
+ * S-3 (the account-deletion re-walk's F-B): this function is the product's
+ * one workspace-creation edge, and its production callers are pinned by
+ * the boundaries guard test (src/testing/creation-edge-boundaries.test.ts):
+ * only the create-or-join screen's action calls it. Page renders resolve a
+ * workspace and route a person with none to /start instead of creating —
+ * the auto-create here used to spawn phantom workspaces at onboarding and
+ * silently respawn one after the last deletion.
  */
 export async function ensureWorkspaceForUser(
   db: AnyDb,
@@ -235,13 +243,18 @@ export async function ensureWorkspaceForUser(
   input?: {
     /** Test override: the scripted double stands in for the alert sender. */
     signupAlertEmulated?: SignupAlertSender;
+    /**
+     * The workspace name the person typed on the create-or-join screen.
+     * Absent falls back to the email-derived rule (W-5).
+     */
+    workspaceName?: string;
   },
 ): Promise<OrganizationRow> {
   const existing = await listOrganizationsForUser(db, user.id);
   const first = existing[0];
   if (first) return first;
 
-  const name = workspaceNameForEmail(user.email);
+  const name = input?.workspaceName?.trim() || workspaceNameForEmail(user.email);
   const slug = await firstFreeSlug(db, slugifyWorkspaceName(name));
   // W-5: org, owner membership and the eight pigeonholes commit together —
   // a half-created workspace would sign nobody in and break every count.

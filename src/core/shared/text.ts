@@ -24,6 +24,14 @@ export const SETUP_READ_ERROR = 'The read could not run. Try again.';
 export const MAIL_PREVIEW_ERROR = 'Your recent messages could not be read.';
 
 /**
+ * The create-or-join field's gate (S-3): a blank or overlong workspace
+ * name is refused with the field's own sentence, before any write. The
+ * same words answer from the server action, so a stale screen and a
+ * hand-forged request draw the identical line.
+ */
+export const WORKSPACE_NAME_ERROR = 'Enter a workspace name of up to 60 characters.';
+
+/**
  * Deliberately plain: one @, a non-empty local part, a domain with at least
  * one dot. The consent screen and the provider itself re-check the rest.
  */

@@ -4,7 +4,7 @@ import './onboarding.css';
 import { redirect } from 'next/navigation';
 
 import { requireAuthSession } from '@/auth/session';
-import { ensureWorkspaceForUser } from '@/auth/workspace';
+import { getOrganization, getWorkspaceIdForUser } from '@/core/workspace';
 import {
   asSetupStep,
   isAutonomyLevel,
@@ -51,13 +51,17 @@ export default async function OnboardingPage({
 
   const session = await requireAuthSession();
   const db = getDb();
-  const organization = await ensureWorkspaceForUser(db, {
-    id: session.user.id,
-    email: session.user.email,
-  });
+  // S-3: resolve only, never create. The person's workspace exists because
+  // they created it on /start (the one creation edge); a render here for a
+  // person with none would be the phantom-workspace spawn again. The
+  // missing row is a broken account, not one to invent a workspace for.
+  const workspaceId = await getWorkspaceIdForUser(db, session.user.id);
+  if (!workspaceId) redirect('/start');
+  const organization = await getOrganization(db, workspaceId);
+  if (!organization) redirect('/start');
   const state = await getSetupState(db, organization.id);
-  // ensureWorkspaceForUser always returns a workspace, so this is a type
-  // narrow rather than a branch the user can reach.
+  // The workspace row exists (the resolve above redirected otherwise), so
+  // this is a type narrow rather than a branch the user can reach.
   if (!state) redirect('/inbox/all');
 
   const connected = state.gmail?.state === 'connected';

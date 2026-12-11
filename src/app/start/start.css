@@ -1,0 +1,44 @@
+/* The create-or-join screen (S-3). The sign-in sheet's own tokens: the
+   screen renders between the marketing pages and the app shell, so it owns
+   a centered card on the ground, not the app's sidebar frame. */
+
+.start-screen {
+  min-height: 100vh;
+  padding: var(--space-7) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.start-brand {
+  display: flex;
+  justify-content: center;
+}
+
+.start-heading {
+  text-align: center;
+}
+
+.start-lead {
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.start-screen .pg-card {
+  width: 100%;
+  gap: var(--space-3);
+}
+
+.start-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.start-join-hint {
+  color: var(--text-secondary);
+  line-height: 1.5;
+}

@@ -25,11 +25,11 @@ import {
   type SetupReadResult,
   type SortRead,
 } from '@/core/setup/service';
-import { ensureWorkspaceForUser } from '@/auth/workspace';
 // moves AUTONOMY_LEVELS into core/shared/enums.ts; until then
 // the one existing export lives in the Ami settings module.
 import { AUTONOMY_LEVELS } from '@/core/ami/settings';
 import { signInAddressError, SUPPORT_ADDRESS_ERROR } from '@/core/shared/text';
+import { getWorkspaceIdForUser, WorkspaceMissingError } from '@/core/workspace';
 import { getDb } from '@/db';
 import { getEnv } from '@/env';
 
@@ -45,11 +45,15 @@ import { getEnv } from '@/env';
 async function workspace(): Promise<{ db: ReturnType<typeof getDb>; organizationId: string }> {
   const session = await requireAuthSession();
   const db = getDb();
-  const organization = await ensureWorkspaceForUser(db, {
-    id: session.user.id,
-    email: session.user.email,
-  });
-  return { db, organizationId: organization.id };
+  // S-3: resolve only, never create. The wizard runs after /start, where the
+  // person named their workspace; an action here auto-creating one is the
+  // phantom-workspace spawn. The setup edges own the missing-workspace
+  // error, and a person without a workspace has no wizard to act in.
+  const workspaceId = await getWorkspaceIdForUser(db, session.user.id);
+  if (!workspaceId) {
+    throw new WorkspaceMissingError(session.user.id);
+  }
+  return { db, organizationId: workspaceId };
 }
 
 /** The setup domain's own value domains, parsed at the edge. */
