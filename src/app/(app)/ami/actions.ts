@@ -10,9 +10,16 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 
-import { requireOwnerContext, requireWorkspaceContext } from '@/auth/workspace';
+import {
+  RoleRefusedError,
+  requireOwnerContext,
+  requireWorkspaceContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import {
   actionFail,
+  actionFailLogged,
   actionInputFail,
   actionOk,
   type ActionResult,
@@ -54,9 +61,27 @@ const AutonomyLevelInput = z.enum(AUTONOMY_LEVELS);
  * the gate first — house rules, pause/resume and autonomy are workspace
  * settings, and the workspace's settings belong to its owner. The activity
  * feed's read below stays on the plain workspace context.
+ *
+ * A refusal comes back as the action's own failure result (B2): the
+ * designed words, logged — a thrown RoleRefusedError crossed the action
+ * boundary and either crashed the member's page into the error boundary
+ * (pause, autonomy, remove-rule) or vanished into an unhandled rejection
+ * (add-rule) on the Dec 10 member walk. The invite form's edge drew the
+ * same conclusion in f45eb83. Any other error — the seat lockout among
+ * them — still throws: nothing here swallows it.
  */
-async function writableContext() {
-  return requireOwnerContext();
+async function writableContext(
+  event: string,
+): Promise<{ ok: true; context: WorkspaceContext } | { ok: false; refusal: ActionResult<never> }> {
+  try {
+    return { ok: true, context: await requireOwnerContext() };
+  } catch (error) {
+    if (!(error instanceof RoleRefusedError)) throw error;
+    return {
+      ok: false,
+      refusal: actionFailLogged(NOT_OWNER_REFUSAL, { event, reason: 'not_owner' }),
+    };
+  }
 }
 
 export async function addHouseRuleAction(text: string): Promise<ActionResult<null>> {
@@ -75,7 +100,9 @@ export async function addHouseRuleAction(text: string): Promise<ActionResult<nul
   if (ruleHasSecondSentence(parsed.data)) {
     return actionFail(new RuleNotOneSentenceError().message);
   }
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('ami_add_rule');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   try {
     await addHouseRule(db, {
       organizationId,
@@ -103,21 +130,27 @@ export async function removeHouseRuleAction(ruleId: string): Promise<ActionResul
   if (!z.string().min(1).safeParse(ruleId).success) {
     return actionInputFail();
   }
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('ami_remove_rule');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   await removeHouseRule(db, { organizationId, userId: userId, ruleId });
   revalidatePath('/ami');
   return actionOk(null);
 }
 
 export async function pauseAmiAction(): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('ami_pause');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   await pauseAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
   return actionOk(null);
 }
 
 export async function resumeAmiAction(): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('ami_resume');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   await resumeAmi(db, { organizationId, userId: userId, at: new Date() });
   revalidatePath('/ami');
   return actionOk(null);
@@ -127,7 +160,9 @@ export async function setAutonomyAction(
   pigeonholeId: string,
   level: string,
 ): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('ami_set_autonomy');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   // Zod, not a cast: an unknown level never reaches the domain's
   // own guard.
   const parsed = z
@@ -172,7 +207,9 @@ export async function setAmiReadingAction(reading: string): Promise<ActionResult
   if (!parsed.success) {
     return actionInputFail();
   }
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('ami_set_reading');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   await setAmiReadingMode(db, {
     organizationId,
     userId: userId,

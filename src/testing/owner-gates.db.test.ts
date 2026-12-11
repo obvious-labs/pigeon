@@ -3,8 +3,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 /**
  * The owner gates over PGlite (the owner-gate rule).
  *
- * First, every protected mutation refuses a member with the shared
- * RoleRefusedError. The gate is the REAL one end to end: only the session
+ * First, every protected mutation refuses a member through the real gate
+ * and answers with the designed words (B2): the action's own failure
+ * result carries NOT_OWNER_REFUSAL, so the member's screen draws the
+ * product's sentence in place — never a thrown RoleRefusedError, which
+ * crossed the action boundary as a crash screen or a silent no-op (the
+ * Dec 10 member walk; the invite form's edge set the contract in
+ * f45eb83). The gate is the REAL one end to end: only the session
  * reader and the db handle are replaced (a db test has no cookie), so
  * requireOwnerContext runs its actual composition — workspace context,
  * seat lockout, the real requireRole — through the action's own call site.
@@ -154,7 +159,7 @@ describe('owner gates', () => {
     mocked.session = { user: { id: memberId, email: 'member@birdseed.example' } };
   });
 
-  describe('protected mutations refuse a member with RoleRefusedError', () => {
+  describe('protected mutations refuse a member with the designed words (B2)', () => {
     const cases: Record<string, () => Promise<unknown>> = {
       // Connectors: every connect, disconnect, revoke and settings write.
       connectGmailAction: () => connectGmailAction(),
@@ -191,8 +196,12 @@ describe('owner gates', () => {
     };
 
     for (const [name, call] of Object.entries(cases)) {
-      it(`${name} refuses a member through the real gate`, async () => {
-        await expect(call()).rejects.toBeInstanceOf(RoleRefusedError);
+      it(`${name} refuses a member through the real gate with the designed words`, async () => {
+        // The refusal is the action's own failure result (B2), not a throw:
+        // the edge caught the gate's RoleRefusedError and answered with the
+        // service's sentence, so the screen draws it in place.
+        const result = await call();
+        expect(result).toEqual({ ok: false, error: NOT_OWNER_REFUSAL });
       });
     }
 

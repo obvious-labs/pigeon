@@ -107,3 +107,22 @@ describe('the GitHub connect dialog error contract (W-56)', () => {
     expect(buttons).toMatch(/<p className="ob-connector-error" role="alert">/);
   });
 });
+
+describe('the disconnect dialog refusal contract (B2)', () => {
+  const disconnect = buttons.match(/function DisconnectDialog[\s\S]*?\n}/)?.[0];
+
+  it('keeps the dialog open and draws the gate refusal in place', () => {
+    expect(disconnect, 'DisconnectDialog is defined').toBeTruthy();
+    // The refusal branch: set the words and return — never the reload the
+    // no-op used to perform, which made the refusal look like success.
+    const refusal = disconnect!.match(/if \(!result\.ok\) \{[\s\S]*?\n      \}/)?.[0];
+    expect(refusal, 'the refusal branch is present').toBeTruthy();
+    expect(refusal).toContain('setRefusal(result.error)');
+    expect(refusal).toContain('return;');
+    expect(refusal).not.toContain('reload');
+  });
+
+  it('renders the refusal as a failure notice in the dialog body', () => {
+    expect(disconnect).toContain('<Notice tone="failure">{refusal}</Notice>');
+  });
+});

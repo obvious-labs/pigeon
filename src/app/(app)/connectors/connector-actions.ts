@@ -9,7 +9,13 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { requireOwnerContext, requireWorkspaceContext } from '@/auth/workspace';
+import {
+  RoleRefusedError,
+  requireOwnerContext,
+  requireWorkspaceContext,
+  type WorkspaceContext,
+} from '@/auth/workspace';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import { after } from 'next/server';
 import { syncGmailWorkspace } from '@/core/gmail-sync/service';
 import { runSendKick } from '@/core/jobs/kicks';
@@ -63,9 +69,26 @@ export interface ConnectPayload {
  * its owner. Sync now (syncGmailNowAction below) is deliberately NOT
  * owner-gated: a member may pull mail and kick sends on the workspace's
  * behalf (decision 0031, against the recommendation).
+ *
+ * A refusal comes back as the action's own failure result (B2): the
+ * designed words, logged — a thrown RoleRefusedError crossed the action
+ * boundary and crashed the member's page into the error boundary (the
+ * Dec 10 member-walk finding; the invite form's edge drew the same
+ * conclusion in f45eb83). Any other error — the seat lockout among
+ * them — still throws: nothing here swallows it.
  */
-async function writableContext() {
-  return requireOwnerContext();
+async function writableContext(
+  event: string,
+): Promise<{ ok: true; context: WorkspaceContext } | { ok: false; refusal: ActionResult<never> }> {
+  try {
+    return { ok: true, context: await requireOwnerContext() };
+  } catch (error) {
+    if (!(error instanceof RoleRefusedError)) throw error;
+    return {
+      ok: false,
+      refusal: actionFailLogged(NOT_OWNER_REFUSAL, { event, reason: 'not_owner' }),
+    };
+  }
 }
 
 /**
@@ -79,7 +102,9 @@ async function writableContext() {
  * handled failure.
  */
 export async function connectGmailAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId } = await writableContext();
+  const gate = await writableContext('connector_connect_gmail');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId } = gate.context;
   const env = getEnv();
   const supportAddress = await loadSupportAddress(db, organizationId);
   if (!supportAddress) {
@@ -117,7 +142,9 @@ export async function connectGmailWithAddressAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId } = await writableContext();
+  const gate = await writableContext('connector_connect_gmail');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId } = gate.context;
   const env = getEnv();
   const address = String(formData.get('address') ?? '');
   // Zod first: the same address schema setup step 1 parses with —
@@ -150,7 +177,9 @@ export async function connectGmailWithAddressAction(
 
 /** W-53: Connect Slack. Redirects to the Slack app when configured; the double connects in place. */
 export async function connectSlackAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('connector_connect_slack');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const env = getEnv();
   const start = startSlackConnect(env, organizationId);
   if (start.mode === 'redirect') return actionOk({}, { url: start.url });
@@ -172,7 +201,9 @@ export async function connectStripeAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('connector_connect_stripe');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const key = String(formData.get('key') ?? '');
   // Zod first: a pasted key is a non-empty string before the
   // service's own verification runs.
@@ -200,7 +231,9 @@ export async function connectStripeAction(
  * and sandboxes, and a deployed environment without credentials refuses
  * with the decision 0017 words. */
 export async function connectNotionAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('connector_connect_notion');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const env = getEnv();
   const start = startNotionConnect(env, organizationId);
   if (start.mode === 'redirect') return actionOk({}, { url: start.url });
@@ -214,7 +247,9 @@ export async function connectNotionAction(): Promise<ActionResult<ConnectPayload
 /** W-56: Connect GitHub. Sends the workspace to the installed app's install
  * page with a signed, workspace-bound state for the callback to verify. */
 export async function connectGithubAction(): Promise<ActionResult<ConnectPayload>> {
-  const { organizationId } = await writableContext();
+  const gate = await writableContext('connector_connect_github');
+  if (!gate.ok) return gate.refusal;
+  const { organizationId } = gate.context;
   const start = startGithubConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return actionFail(start.reason);
   return actionOk({}, { url: start.url });
@@ -227,7 +262,9 @@ export async function connectGithubAction(): Promise<ActionResult<ConnectPayload
  * trip, whose callback picks the installation from GET /user/installations.
  */
 export async function connectGithubExistingAction(): Promise<ActionResult<ConnectPayload>> {
-  const { organizationId } = await writableContext();
+  const gate = await writableContext('connector_connect_github');
+  if (!gate.ok) return gate.refusal;
+  const { organizationId } = gate.context;
   const start = startGithubExistingConnect(getEnv(), organizationId);
   if (start.mode === 'unconfigured') return actionFail(start.reason);
   return actionOk({}, { url: start.url });
@@ -235,7 +272,9 @@ export async function connectGithubExistingAction(): Promise<ActionResult<Connec
 
 /** W-57: Connect the chat widget, generating its snippet key. */
 export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('connector_connect_chat_widget');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   await connectChatWidget(db, { organizationId, connectedById: userId });
   revalidatePath('/connectors');
   return actionOk({});
@@ -243,7 +282,9 @@ export async function connectChatWidgetAction(): Promise<ActionResult<ConnectPay
 
 /** W-58: Disconnect. Every dialog passes the kind; unknown kinds are refused. */
 export async function disconnectAction(formData: FormData): Promise<ActionResult<null>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('connector_disconnect');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const kind = String(formData.get('kind') ?? '');
   // Zod, not a bare predicate: the same closed set, parsed —
   // and the narrowed kind is what reaches the service.
@@ -259,7 +300,9 @@ export async function saveWidgetSitesAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<{ notice?: string }>> {
-  const { db, organizationId } = await writableContext();
+  const gate = await writableContext('connector_widget_sites');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId } = gate.context;
   const text = String(formData.get('sites') ?? '');
   if (!z.string().max(10_000).safeParse(text).success) {
     return actionFail('That site list is too long.');
@@ -275,7 +318,9 @@ export async function saveStarterPromptsAction(
   _state: unknown,
   formData: FormData,
 ): Promise<ActionResult<{ notice?: string }>> {
-  const { db, organizationId } = await writableContext();
+  const gate = await writableContext('connector_starter_prompts');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId } = gate.context;
   const text = String(formData.get('prompts') ?? '');
   if (!z.string().max(10_000).safeParse(text).success) {
     return actionFail('That prompt list is too long.');
@@ -300,7 +345,9 @@ export async function saveStarterPromptsAction(
 export async function revokeConnectorAction(
   formData: FormData,
 ): Promise<ActionResult<ConnectPayload>> {
-  const { db, organizationId, userId } = await writableContext();
+  const gate = await writableContext('connector_revoke');
+  if (!gate.ok) return gate.refusal;
+  const { db, organizationId, userId } = gate.context;
   const kind = String(formData.get('kind') ?? '');
   // Zod, not a bare predicate: the same closed set, parsed —
   // and the narrowed kind is what reaches the service.

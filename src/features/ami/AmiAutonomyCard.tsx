@@ -1,19 +1,22 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import type { ActionResult } from '@/core/shared/action-result';
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
 import { Chip } from '@design/components/Chip';
+import { Notice } from '@design/components/Notice';
 import { reservedAutonomyFor } from '@/core/ami/autonomy';
 import { autonomyLabel } from '@/core/ami/settings';
 
 /**
  * The autonomy card: the interactive leaf of the Ami screen's
  * side column. A hole's level writes through the domain layer and the
- * refresh records the change in the activity log (W-42).
+ * refresh records the change in the activity log (W-42). A refused write
+ * (B2) draws the designed words in place at the card's top — the pills
+ * keep their state, the member reads the words, nothing crashes.
  */
 export function AmiAutonomyCard({
   autonomy,
@@ -24,13 +27,19 @@ export function AmiAutonomyCard({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   const AUTONOMY_PILLS = ['Draft', 'Ask first', 'Send'] as const;
   const LEVEL_FOR_PILL = ['draft_only', 'ask_first', 'send'] as const;
 
   const changeAutonomy = (pigeonholeId: string, level: string) => {
     startTransition(async () => {
-      await setAutonomy(pigeonholeId, level);
+      setRefusal(null);
+      const result = await setAutonomy(pigeonholeId, level);
+      if (!result.ok) {
+        setRefusal(result.error);
+        return;
+      }
       router.refresh();
     });
   };
@@ -38,6 +47,7 @@ export function AmiAutonomyCard({
   return (
     <Card surface="strong">
       <h2>Autonomy, by pigeonhole</h2>
+      {refusal ? <Notice tone="failure">{refusal}</Notice> : null}
       {autonomy.map((hole) => {
         // A-11: a reserved hole's behavior is the product's chip word (Never
         // Ami, No reply), not a level — it draws its chip and no pills, so

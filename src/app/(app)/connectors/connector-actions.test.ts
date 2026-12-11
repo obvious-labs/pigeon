@@ -35,10 +35,12 @@ vi.mock('@/env', () => ({ getEnv: vi.fn() }));
 import { getEnv } from '@/env';
 import {
   SeatLockedError,
+  RoleRefusedError,
   requireOwnerContext,
   requireWorkspaceContext,
   type WorkspaceContext,
 } from '@/auth/workspace';
+import { NOT_OWNER_REFUSAL } from '@/core/team/service';
 import { startGmailConsent } from '@/core/setup/service';
 vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/core/gmail-sync/service', () => ({ syncGmailWorkspace: vi.fn() }));
@@ -337,5 +339,22 @@ describe('syncGmailNowAction', () => {
     const result = await syncGmailNowAction();
     expect(result).toEqual({ ok: false, error: SYNC_NOW_ERROR });
     errorSpy.mockRestore();
+  });
+});
+
+describe('disconnectAction draws the not-owner refusal in place (B2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireOwnerContext).mockRejectedValue(new RoleRefusedError('user-2', 'owner'));
+  });
+
+  it('answers a member with the designed words, never a throw', async () => {
+    // B2: the thrown RoleRefusedError used to crash the member's page into
+    // the error boundary. The edge answers with the team service's sentence
+    // as the action's own failure result; the dialog draws it in place.
+    const formData = new FormData();
+    formData.set('kind', 'gmail');
+    const result = await disconnectAction(formData);
+    expect(result).toEqual({ ok: false, error: NOT_OWNER_REFUSAL });
   });
 });

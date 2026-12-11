@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
 import { Field } from '@design/components/Field';
+import { Notice } from '@design/components/Notice';
 import { Toast } from '@design/components/Toast';
 import {
   RuleEmptyError,
@@ -51,6 +52,9 @@ export function AmiHouseRules({
   // CK-10: the note derives from the list (showRuleAddedNote), not a
   // boolean — a removal shrinks the list and the note goes with it.
   const [ruleAddedAt, setRuleAddedAt] = useState<number | null>(null);
+  // The gate's refusal (B2): a member's remove or undo-add draws the
+  // designed words in the card — nothing crashes, nothing vanishes.
+  const [removeRefusal, setRemoveRefusal] = useState<string | null>(null);
   // The removed rule held for Undo (W-44): text plus the seconds left.
   const [removed, setRemoved] = useState<{ text: string; seconds: number } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -109,7 +113,12 @@ export function AmiHouseRules({
 
   const remove = (rule: { id: string; text: string }) => {
     startTransition(async () => {
-      await removeRule(rule.id);
+      setRemoveRefusal(null);
+      const result = await removeRule(rule.id);
+      if (!result.ok) {
+        setRemoveRefusal(result.error);
+        return;
+      }
       router.refresh();
       startUndoCountdown(rule.text);
     });
@@ -121,7 +130,12 @@ export function AmiHouseRules({
     setRemoved(null);
     if (!text) return;
     startTransition(async () => {
-      await addRule(text);
+      setRemoveRefusal(null);
+      const result = await addRule(text);
+      if (!result.ok) {
+        setRemoveRefusal(result.error);
+        return;
+      }
       router.refresh();
       // CK-10: an undo re-adds the rule, so the snapshot refreshes with it
       // and the note reads true again.
@@ -211,6 +225,7 @@ export function AmiHouseRules({
             Rule added. Ami follows it from the next message on.
           </p>
         ) : null}
+        {removeRefusal ? <Notice tone="failure">{removeRefusal}</Notice> : null}
       </Card>
 
       {removed ? (
