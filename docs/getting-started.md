@@ -15,9 +15,6 @@ signed in to a demo workspace full of conversations. You won't need an
 account with any provider: locally, every third party (Gmail, Slack, Stripe,
 Notion, GitHub, email, and the AI model) runs as a scripted double.
 
-<!-- TODO(open-source): replace the manual database step with `pnpm dev:up`
-(a Neon development branch plus `vercel env pull`) once it exists. -->
-
 ## 1. Prerequisites
 
 | Tool     | Version | Notes                                                        |

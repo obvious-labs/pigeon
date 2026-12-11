@@ -211,7 +211,7 @@ describe('the docs route', () => {
       }
       // The exact comment the launch walk caught, never again visible.
       const gettingStarted = await renderDocsPage(['getting-started']);
-      expect(gettingStarted).not.toContain('TODO(open-source)');
+      expect(gettingStarted).not.toMatch(/TODO.{0,4}open-source/);
     });
 
     it('renders the connector guide asking-first section and the code factory link (Q-5)', async () => {

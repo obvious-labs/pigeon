@@ -5588,7 +5588,32 @@ export const DOCS_PAGES: DocsPage[] = [
         "spans": [
           {
             "kind": "text",
-            "text": "Pull the new version and deploy. Migrations run before the new code, and every schema change is expand-then-contract, so the running version keeps working while the migration applies. Read the release notes for anything marked as a manual step."
+            "text": "Pull the latest "
+          },
+          {
+            "kind": "code",
+            "text": "main"
+          },
+          {
+            "kind": "text",
+            "text": " and deploy. Migrations run before the new code, and every schema change is expand-then-contract, so the running version keeps working while the migration applies. Pigeon has no tagged releases: you track "
+          },
+          {
+            "kind": "code",
+            "text": "main"
+          },
+          {
+            "kind": "text",
+            "text": ", and the "
+          },
+          {
+            "kind": "link",
+            "href": "https://trypigeon.app/changelog",
+            "text": "changelog"
+          },
+          {
+            "kind": "text",
+            "text": " calls out anything marked as a manual step."
           }
         ]
       },

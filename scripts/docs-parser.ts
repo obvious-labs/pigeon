@@ -300,8 +300,8 @@ export function parseBlocks(markdown: string, fileDir: string): ParsedBlock[] {
       para.push(lines[i]!);
       i += 1;
     }
-    // An HTML comment is an internal note (TODO(open-source)…), never
-    // public copy: comment-only paragraphs stay off the site.
+    // An HTML comment is an internal launch-prep note, never public copy:
+    // comment-only paragraphs stay off the site.
     const joined = para.join(' ').trim();
     if (joined.startsWith('<!--') && joined.endsWith('-->')) continue;
     blocks.push({ kind: 'paragraph', spans: parseInlineSpans(joined, fileDir) });

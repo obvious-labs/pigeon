@@ -6,8 +6,6 @@
 land in one inbox. Ami, Pigeon's AI, sorts each conversation into a
 pigeonhole and drafts a reply. People approve, edit, take over, or undo.
 
-<!-- TODO(open-source): add a screenshot or short GIF of the inbox here. -->
-
 > **Status:** v1 is feature-complete against its
 > [125 acceptance criteria](acceptance-criteria.md) and runs in production at
 > [trypigeon.app](https://trypigeon.app). The code is young: expect rough
