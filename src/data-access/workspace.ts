@@ -1,7 +1,7 @@
 /** Workspace-membership data access: which workspace a person belongs to. */
 import { and, eq } from 'drizzle-orm';
 
-import { member, organization, user } from '@/db/schema';
+import { signInPolicy, member, organization, user } from '@/db/schema';
 import { memberUserJoin, newestMembershipFirst } from './scoping';
 import type { OrganizationRow } from './setup';
 import type { AnyDb } from './types';
@@ -37,6 +37,57 @@ export async function getOrganization(
     .where(eq(organization.id, organizationId))
     .limit(1);
   return rows[0];
+}
+
+/**
+ * The workspace's sign-in policy (issue #330), written only by the
+ * owner-gated action: an upsert into the policy table. No row (or a
+ * cleared one) means any sign-in method works; 'google' makes the
+ * magic-link doors refuse for every member.
+ */
+export async function setRequiredSignInMethod(
+  db: AnyDb,
+  input: { organizationId: string; method: 'google' | null },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    if (input.method === null) {
+      await tx.delete(signInPolicy).where(eq(signInPolicy.organizationId, input.organizationId));
+      return;
+    }
+    const existing = await tx
+      .select({ id: signInPolicy.id })
+      .from(signInPolicy)
+      .where(eq(signInPolicy.organizationId, input.organizationId))
+      .limit(1);
+    if (existing[0]) {
+      await tx
+        .update(signInPolicy)
+        .set({ method: input.method })
+        .where(eq(signInPolicy.organizationId, input.organizationId));
+      return;
+    }
+    await tx.insert(signInPolicy).values({
+      id: `policy-${input.organizationId.slice(0, 8)}-${Date.now().toString(36)}`,
+      organizationId: input.organizationId,
+      method: input.method,
+    });
+  });
+}
+
+/**
+ * The workspace's required sign-in method (issue #330), read through the
+ * policy table: undefined when no policy row exists.
+ */
+export async function getRequiredSignInMethod(
+  db: AnyDb,
+  organizationId: string,
+): Promise<'google' | undefined> {
+  const rows = await db
+    .select({ method: signInPolicy.method })
+    .from(signInPolicy)
+    .where(eq(signInPolicy.organizationId, organizationId))
+    .limit(1);
+  return rows[0]?.method === 'google' ? 'google' : undefined;
 }
 
 /**

@@ -22,7 +22,13 @@ vi.mock('@/auth/client', () => ({
   authClient: { signIn: { magicLink: vi.fn() } },
 }));
 
-import { SignInFailed, SignInSent, SignInScreen, nextScreenAfterSend } from './sign-in-screen';
+import {
+  SignInFailed,
+  SignInGoogleRequired,
+  SignInSent,
+  SignInScreen,
+  nextScreenAfterSend,
+} from './sign-in-screen';
 
 const noop = () => {};
 
@@ -35,6 +41,51 @@ describe('send-outcome routing (woc_er1)', () => {
   it('keeps a send that went out on the success screen', () => {
     expect(nextScreenAfterSend(null)).toBe('sent');
     expect(nextScreenAfterSend(undefined)).toBe('sent');
+  });
+
+  it('lands the workspace-required refusal on the Google-required screen (issue #330)', () => {
+    expect(nextScreenAfterSend({ code: 'SIGN_IN_METHOD_REQUIRED' })).toBe('google-required');
+    expect(nextScreenAfterSend({ code: 'INVALID_TOKEN' })).toBe('failed');
+  });
+});
+
+describe('the Google-required screen (issue #330)', () => {
+  const html = renderToStaticMarkup(<SignInGoogleRequired onUseDifferentEmail={noop} />);
+
+  it('says what is required, not a generic failure', () => {
+    expect(html).toContain('Sign in with Google');
+    expect(html).toContain(
+      'This workspace requires signing in with Google. Email sign-in links are turned off for it.',
+    );
+  });
+
+  it('renders no success or failure copy', () => {
+    expect(html).not.toContain('Check your email');
+    expect(html).not.toContain('The email didn’t send');
+  });
+
+  it('leads with the Google button and keeps a way back to the form', () => {
+    expect(html).toContain('Continue with Google');
+    expect(html).toContain('Use a different email');
+  });
+
+  it('keeps the Next handoff on the Google link', () => {
+    const withNext = renderToStaticMarkup(
+      <SignInGoogleRequired next="/inbox/all" onUseDifferentEmail={noop} />,
+    );
+    expect(withNext).toContain('/api/auth/google?next=%2Finbox%2Fall');
+  });
+
+  it('hides the Google button when credentials are unset', () => {
+    const without = renderToStaticMarkup(
+      <SignInGoogleRequired onUseDifferentEmail={noop} googleEnabled={false} />,
+    );
+    expect(without).not.toContain('Continue with Google');
+  });
+
+  it('obeys Q-5: no em dash anywhere in the card', () => {
+    expect(html).not.toContain('—');
+    expect(html).not.toContain('–');
   });
 });
 

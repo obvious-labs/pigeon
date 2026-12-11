@@ -174,6 +174,35 @@ export const invitation = pgTable(
 );
 
 /**
+ * The workspace's sign-in policy (issue #330): one row per workspace whose
+ * owner requires a particular sign-in method. Absent row means any method
+ * works; a 'google' row makes the magic-link doors refuse for every
+ * member. The row is written only through the owner-gated action.
+ *
+ * Deliberately its own table rather than an organization column: the
+ * migration-repair tests (0026/0027/0030) build their incident databases
+ * from a truncated journal and seed organization rows with the current
+ * code's schema, so any later organization column breaks them. Policy has
+ * its own table and stays out of their way.
+ */
+export const signInPolicy = pgTable(
+  'sign_in_policy',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    method: text('method').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [uniqueIndex('sign_in_policy_org_unique').on(table.organizationId)],
+);
+
+/**
  * The two-factor plugin's per-person record (issue #330). The model name is
  * the export key Better Auth's drizzle adapter resolves, so it must stay
  * `twoFactor`. The secret and backup codes are encrypted at rest by the

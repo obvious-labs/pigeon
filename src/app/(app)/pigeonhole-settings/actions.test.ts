@@ -1,10 +1,11 @@
 /**
  * The pigeonhole settings actions' owner gate: every action
- * that changes the workspace's holes or name passes through
- * requireOwnerContext (decision 0031), so a seat locked out by the
- * Fledgling downgrade (W-71) or a member's call is refused and never
- * reaches the domain. One refusal test per mutating action;
- * trySortingAction is the read-only sorting sandbox and stays ungated.
+ * that changes the workspace's holes, name, or required sign-in
+ * method passes through requireOwnerContext (decision 0031), so a seat
+ * locked out by the Fledgling downgrade (W-71) or a member's call is
+ * refused and never reaches the domain. One refusal test per mutating
+ * action; trySortingAction is the read-only sorting sandbox and stays
+ * ungated.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,7 @@ import {
   addSuggestedPigeonholeAction,
   editPigeonholeAction,
   renameWorkspaceAction,
+  setRequiredSignInMethodAction,
 } from './actions';
 
 describe('every pigeonhole settings action refuses a locked-out seat', () => {
@@ -44,6 +46,7 @@ describe('every pigeonhole settings action refuses a locked-out seat', () => {
       }),
     renameWorkspaceAction: () => renameWorkspaceAction('Fieldnote Studio'),
     addSuggestedPigeonholeAction: () => addSuggestedPigeonholeAction(),
+    setRequiredSignInMethodAction: () => setRequiredSignInMethodAction('google'),
   };
 
   for (const [name, call] of Object.entries(cases)) {

@@ -24,6 +24,7 @@ import {
   renameWorkspace,
   WorkspaceNameEmptyError,
 } from '@/core/ami/settings';
+import { setWorkspaceRequiredSignInMethod } from '@/core/workspace';
 import { SUGGESTION_DESCRIPTION, SUGGESTION_NAME } from '@/core/ami/suggest';
 import { liveVerdict } from '@/core/ami/sandbox';
 import { defaultAmiModel } from '@/core/conversations/visitor';
@@ -144,6 +145,24 @@ export async function renameWorkspaceAction(name: string): Promise<ActionResult<
   }
   // Every screen reads the workspace name from the one organization row,
   // so the whole app re-renders with the new name (W-49).
+  revalidatePath('/', 'layout');
+  return actionOk(null);
+}
+
+/**
+ * The workspace's required sign-in method (issue #330): the owner-only
+ * edge behind the settings screen's choice. The enforcement itself lives
+ * in the auth plugin's two magic-link doors; this action only writes the
+ * organization column, through the same requireOwnerContext gate as
+ * every other workspace-settings mutation (decision 0031).
+ */
+export async function setRequiredSignInMethodAction(
+  method: 'google' | null,
+): Promise<ActionResult<null>> {
+  const parsed = z.union([z.literal('google'), z.null()]).safeParse(method);
+  if (!parsed.success) return actionInputFail();
+  const { db, organizationId } = await writableContext();
+  await setWorkspaceRequiredSignInMethod(db, { organizationId, method: parsed.data });
   revalidatePath('/', 'layout');
   return actionOk(null);
 }
