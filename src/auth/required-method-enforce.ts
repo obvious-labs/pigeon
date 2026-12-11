@@ -28,10 +28,10 @@ import { member, signInPolicy, user } from '@/db/schema';
 import type { AnyDb } from '@/data-access/types';
 
 /** The sign-in screen's refusal code, named so the copy can be honest. */
-export const SIGN_IN_METHOD_REQUIRED_CODE = 'SIGN_IN_METHOD_REQUIRED';
+const SIGN_IN_METHOD_REQUIRED_CODE = 'SIGN_IN_METHOD_REQUIRED';
 
 /** The one enforceable requirement (issue #330): members sign in with Google. */
-export type RequiredSignInMethod = 'google';
+type RequiredSignInMethod = 'google';
 
 /**
  * The requirement a sign-in for this address hits, honoring the scoping
@@ -40,7 +40,7 @@ export type RequiredSignInMethod = 'google';
  * has no account, belongs to no workspace, or the workspace holds no
  * policy row — a first-run sign-up, which no requirement can name.
  */
-export async function requiredSignInMethodForEmail(
+async function requiredSignInMethodForEmail(
   db: AnyDb,
   email: string,
 ): Promise<RequiredSignInMethod | undefined> {
@@ -56,7 +56,7 @@ export async function requiredSignInMethodForEmail(
 }
 
 /** The same question by user id, for the verify door's fresh session. */
-export async function requiredSignInMethodForUser(
+async function requiredSignInMethodForUser(
   db: AnyDb,
   userId: string,
 ): Promise<RequiredSignInMethod | undefined> {
