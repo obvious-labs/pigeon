@@ -6,9 +6,18 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
+import { Dialog, DialogScrim } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
 import { renameFormState } from './view';
 import type { ActionResult } from '@/core/shared/action-result';
+import {
+  DELETE_WORKSPACE_CONFIRM,
+  DELETE_WORKSPACE_MISMATCH,
+  deleteWorkspaceFieldLabel,
+  deleteWorkspaceTitle,
+  deleteWorkspaceWords,
+  workspaceNameMatches,
+} from '@/core/workspace/deletion';
 import './workspace-settings.css';
 
 export interface WorkspaceSettingsScreenProps {
@@ -41,6 +50,16 @@ export interface WorkspaceSettingsScreenProps {
       ActionResult<{ delivery: 'inline'; json: string; filename: string } | { delivery: 'email' }>
     >;
   };
+  /**
+   * The owner-only workspace deletion (issue #332): the action behind the
+   * one destructive act over the workspace itself. The dialog's typed
+   * confirmation is the workspace's name. Omitted for members, who see no
+   * card: the act is not theirs; the action's owner gate refuses them
+   * server-side either way.
+   */
+  deleteWorkspace?: {
+    run: (input: { typedName: string }) => Promise<ActionResult<null>>;
+  };
 }
 
 /**
@@ -60,6 +79,7 @@ export function WorkspaceSettingsScreen({
   signInMethod,
   securityLogHref,
   exportData,
+  deleteWorkspace,
 }: WorkspaceSettingsScreenProps) {
   const router = useRouter();
   const [savedName, setSavedName] = useState(currentName);
@@ -123,6 +143,9 @@ export function WorkspaceSettingsScreen({
       </Card>
       {signInMethod && <SignInMethodCard {...signInMethod} />}
       {exportData && <ExportCard {...exportData} />}
+      {deleteWorkspace && (
+        <DeleteWorkspaceCard workspaceName={currentName} run={deleteWorkspace.run} />
+      )}
       {securityLogHref && signInMethod ? (
         <p className="workspace-settings-log-link">
           <Link href={securityLogHref}>View the security log</Link>
@@ -307,5 +330,109 @@ function ExportCard({
         </div>
       </fieldset>
     </Card>
+  );
+}
+
+/**
+ * The workspace deletion card (issue #332): the one destructive act over
+ * the workspace itself, quiet at the foot of the owner's settings. The
+ * dialog's words come from the deletion core so the card and the server's
+ * gate draw the same sentences; typing the workspace's name arms the
+ * confirm button, and the server checks the match again.
+ */
+function DeleteWorkspaceCard({
+  workspaceName,
+  run,
+}: {
+  workspaceName: string;
+  run: (input: { typedName: string }) => Promise<ActionResult<null>>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const fieldId = 'delete-workspace-confirm';
+  const matches = workspaceNameMatches(typed, workspaceName);
+
+  const deleteWorkspace = async () => {
+    setDeleting(true);
+    try {
+      const result = await run({ typedName: typed });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      // The workspace is gone with this session's context: a full
+      // navigation, so the signed-in root finds no workspace and sends
+      // the browser onward instead of re-rendering a page that no
+      // longer exists.
+      window.location.assign('/');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <>
+      <Card>
+        <fieldset className="workspace-settings-method">
+          <legend className="workspace-settings-method-title">Delete this workspace</legend>
+          <p className="workspace-settings-method-line">
+            Deletes every member&apos;s access, every pending invitation, every connector and the
+            credentials they hold, every conversation and message, the Ami configuration, and this
+            workspace&apos;s security log. Your own account is not deleted. There is no way back.
+          </p>
+          <div className="workspace-settings-actions">
+            <Button tone="quiet" onClick={() => setOpen(true)}>
+              Delete this workspace
+            </Button>
+          </div>
+        </fieldset>
+      </Card>
+      {open && (
+        <>
+          <DialogScrim />
+          <Dialog
+            title={deleteWorkspaceTitle(workspaceName)}
+            alert
+            actions={
+              <>
+                <Button tone="quiet" onClick={() => setOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={() => void deleteWorkspace()} disabled={!matches || deleting}>
+                  {DELETE_WORKSPACE_CONFIRM}
+                </Button>
+              </>
+            }
+          >
+            <p>{deleteWorkspaceWords(workspaceName)}</p>
+            <Field
+              label={deleteWorkspaceFieldLabel(workspaceName)}
+              id={fieldId}
+              state={error ? 'error' : 'default'}
+              error={error ?? undefined}
+            >
+              <input
+                id={fieldId}
+                className="pg-input"
+                value={typed}
+                autoComplete="off"
+                aria-invalid={error ? true : undefined}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setError(null);
+                }}
+              />
+            </Field>
+            {error ? null : (
+              <p id={`${fieldId}-note`} style={{ color: 'var(--text-secondary)', margin: 0 }}>
+                {DELETE_WORKSPACE_MISMATCH}
+              </p>
+            )}
+          </Dialog>
+        </>
+      )}
+    </>
   );
 }
