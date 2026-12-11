@@ -20,6 +20,8 @@ import {
   updatePigeonhole,
 } from '@/data-access/ami';
 import { listPigeonholes } from '@/data-access/setup';
+import { recordSecurityEvent } from '@/data-access/security-events';
+import { amiReadingChangedDetail } from '@/core/security/events';
 import type { AnyDb } from '@/data-access/types';
 import { isReservedHole, reservedAutonomyFor } from '@/core/ami/autonomy';
 import { and, eq } from 'drizzle-orm';
@@ -396,6 +398,15 @@ export async function setAmiReadingMode(
           ? 'Ami now reads redacted messages: sensitive details are replaced before anything is sent to the model.'
           : 'Ami now reads messages as written, with no redaction before they are sent to the model.',
       actorType: input.userId ? 'user' : 'ami',
+      actorUserId: input.userId,
+    });
+    // The security log's own line (issue #331), same transaction: what the
+    // model may read is a security-relevant setting, so it is audited
+    // separately from the activity feed.
+    await recordSecurityEvent(tx, {
+      organizationId: input.organizationId,
+      action: 'ami_reading_changed',
+      detail: amiReadingChangedDetail(input.reading),
       actorUserId: input.userId,
     });
   });

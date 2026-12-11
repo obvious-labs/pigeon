@@ -71,3 +71,11 @@
   font-weight: 800;
   line-height: 1;
 }
+
+.workspace-settings-log-link {
+  margin: 0;
+}
+
+.workspace-settings-log-link a {
+  color: var(--text-secondary);
+}

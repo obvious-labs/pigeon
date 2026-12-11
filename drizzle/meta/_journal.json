@@ -246,6 +246,13 @@
       "when": 1796974589975,
       "tag": "0034_dear_firestar",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796981908745,
+      "tag": "0035_chubby_quasar",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
   setRequiredSignInMethod,
 } from '@/data-access/workspace';
 import type { AnyDb } from '@/data-access/types';
+import { requiredMethodChangedDetail } from '@/core/security/events';
 
 /** The workspace row, re-exported for the edges. */
 export { getOrganization, getRequiredSignInMethod };
@@ -23,9 +24,15 @@ export { getOrganization, getRequiredSignInMethod };
  */
 export async function setWorkspaceRequiredSignInMethod(
   db: AnyDb,
-  input: { organizationId: string; method: 'google' | null },
+  input: { organizationId: string; method: 'google' | null; actorUserId?: string },
 ): Promise<void> {
-  await setRequiredSignInMethod(db, input);
+  // The policy write and its security log line (issue #331) commit
+  // together: the event rides the same transaction the setter opens.
+  await setRequiredSignInMethod(db, input, {
+    action: 'required_method_changed',
+    detail: requiredMethodChangedDetail(input.method),
+    actorUserId: input.actorUserId ?? null,
+  });
 }
 
 /** @public — the setup edge catches it by name (T2b's territory). */

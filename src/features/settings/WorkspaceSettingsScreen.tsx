@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@design/components/Button';
@@ -24,6 +25,11 @@ export interface WorkspaceSettingsScreenProps {
     required: 'google' | null;
     setRequired: (method: 'google' | null) => Promise<ActionResult<null>>;
   };
+  /**
+   * The owner-only link to the security log (issue #331). Omitted for
+   * members, who see no card: the log is not theirs to read.
+   */
+  securityLogHref?: string;
 }
 
 /**
@@ -41,6 +47,7 @@ export function WorkspaceSettingsScreen({
   currentName,
   rename,
   signInMethod,
+  securityLogHref,
 }: WorkspaceSettingsScreenProps) {
   const router = useRouter();
   const [savedName, setSavedName] = useState(currentName);
@@ -103,6 +110,11 @@ export function WorkspaceSettingsScreen({
         </div>
       </Card>
       {signInMethod && <SignInMethodCard {...signInMethod} />}
+      {securityLogHref && signInMethod ? (
+        <p className="workspace-settings-log-link">
+          <Link href={securityLogHref}>View the security log</Link>
+        </p>
+      ) : null}
     </section>
   );
 }

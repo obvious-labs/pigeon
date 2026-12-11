@@ -6,6 +6,7 @@
  * is the page's last row, carried to the next read as one opaque string.
  */
 import { and, eq, lt, or, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import { activityLog } from '@/db/schema';
@@ -25,13 +26,24 @@ export interface ActivityCursor {
  * for rows sharing a timestamp: those are ordered by id, so the strict
  * comparisons below reproduce the ordering exactly — no row appears on
  * two pages, none falls between them.
+ *
+ * Table-agnostic so the security event log pages with the same pattern
+ * (issue #331); the activity log's wrapper below keeps the old shape.
  */
-export function olderThanCursor(cursor: ActivityCursor): SQL {
+export function olderThanCursorIn(
+  columns: { createdAt: AnyPgColumn; id: AnyPgColumn },
+  cursor: ActivityCursor,
+): SQL {
   // `or` with two always-defined operands is always a condition.
   return or(
-    lt(activityLog.createdAt, cursor.createdAt),
-    and(eq(activityLog.createdAt, cursor.createdAt), lt(activityLog.id, cursor.id)),
+    lt(columns.createdAt, cursor.createdAt),
+    and(eq(columns.createdAt, cursor.createdAt), lt(columns.id, cursor.id)),
   ) as SQL;
+}
+
+/** The same window, bound to the activity log's columns. */
+export function olderThanCursor(cursor: ActivityCursor): SQL {
+  return olderThanCursorIn(activityLog, cursor);
 }
 
 /** The opaque cursor string for a page's last row (`<iso millis>::<id>`). */

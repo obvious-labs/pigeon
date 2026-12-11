@@ -21,6 +21,8 @@ import {
 } from '@/integrations/modes';
 import { getEnv, type Env } from '@/env';
 import { saveConnectorCredentials } from '../connectors/credentials';
+import { recordSecurityEvent } from '@/data-access/security-events';
+import { connectorEventDetail } from '@/core/security/events';
 import { CredentialDecryptionError } from '../connectors/crypto';
 import { ensureFreshGmailToken } from '../connectors/gmail-token';
 import type { AnyDb } from '@/data-access/types';
@@ -546,15 +548,25 @@ export async function completeGmailConsent(
       await updateOrganization(db, input.organizationId, {
         supportAddress: state.supportAddress.toLowerCase(),
       });
-      await saveConnectorCredentials(db, {
-        organizationId: input.organizationId,
-        kind: 'gmail',
-        state: 'connected',
-        scopes: 'read,send',
-        externalAccount: 'emulated-support@example.com',
-        accessToken: null,
-        refreshToken: null,
-        accessTokenExpiresAt: null,
+      // The connected row and its security log line (issue #331) commit
+      // together: a connection that fails to record never lands.
+      await db.transaction(async (tx) => {
+        await saveConnectorCredentials(tx, {
+          organizationId: input.organizationId,
+          kind: 'gmail',
+          state: 'connected',
+          scopes: 'read,send',
+          externalAccount: 'emulated-support@example.com',
+          accessToken: null,
+          refreshToken: null,
+          accessTokenExpiresAt: null,
+        });
+        await recordSecurityEvent(tx, {
+          organizationId: input.organizationId,
+          action: 'connector_connected',
+          detail: connectorEventDetail('gmail', 'connected'),
+          actorUserId: input.sessionUserId,
+        });
       });
       // Step 1 keeps the user for the past-mail choice; its Continue advances.
       // A Connectors-page trip returns to the Connectors page instead — the
@@ -639,17 +651,27 @@ export async function completeGmailConsent(
     await updateOrganization(db, input.organizationId, {
       supportAddress: typedAddress.toLowerCase(),
     });
-    await saveConnectorCredentials(db, {
-      organizationId: input.organizationId,
-      kind: 'gmail',
-      state: 'connected',
-      scopes: 'read,send',
-      externalAccount: token.grantedEmail,
-      accessToken: token.accessToken,
-      refreshToken: token.refreshToken,
-      // The refresh token dies of old age only if nobody tracks the access
-      // token's hour (2026-12-09): store when this one stops working.
-      accessTokenExpiresAt: new Date((input.now ?? Date.now()) + token.expiresIn * 1000),
+    // The connected row and its security log line (issue #331) commit
+    // together: a connection that fails to record never lands.
+    await db.transaction(async (tx) => {
+      await saveConnectorCredentials(tx, {
+        organizationId: input.organizationId,
+        kind: 'gmail',
+        state: 'connected',
+        scopes: 'read,send',
+        externalAccount: token.grantedEmail,
+        accessToken: token.accessToken,
+        refreshToken: token.refreshToken,
+        // The refresh token dies of old age only if nobody tracks the access
+        // token's hour (2026-12-09): store when this one stops working.
+        accessTokenExpiresAt: new Date((input.now ?? Date.now()) + token.expiresIn * 1000),
+      });
+      await recordSecurityEvent(tx, {
+        organizationId: input.organizationId,
+        action: 'connector_connected',
+        detail: connectorEventDetail('gmail', 'connected'),
+        actorUserId: input.sessionUserId,
+      });
     });
     // Step 1 keeps the user for the past-mail choice; its Continue advances.
     // A Connectors-page trip returns to the Connectors page instead — the

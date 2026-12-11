@@ -38,6 +38,8 @@ import {
   verifySlackState,
 } from '@/integrations/slack/real';
 import { connectSlackAccount, type SlackConnectExchange } from '@/integrations/slack';
+import { recordSecurityEvent } from '@/data-access/security-events';
+import { connectorEventDetail } from '@/core/security/events';
 import { buildGithubInstallUrl, mintInstallationToken } from '@/integrations/github/real';
 import {
   accessibleGithubInstallation,
@@ -925,21 +927,42 @@ export async function connectChatWidget(
  */
 export async function disconnectConnector(
   db: AnyDb,
-  input: { organizationId: string; kind: ConnectorKind },
+  input: { organizationId: string; kind: ConnectorKind; actorUserId?: string },
 ): Promise<void> {
   const connectorId = await getConnectorIdByKind(db, input.organizationId, input.kind);
-  if (connectorId) {
-    await deleteWidgetSites(db, connectorId);
-  }
-  await resetConnectorToDisconnected(db, input.organizationId, input.kind);
+  // The disconnect writes and the security log's line (issue #331) commit
+  // together: a disconnect that fails to record leaves the connector
+  // connected.
+  await db.transaction(async (tx) => {
+    if (connectorId) {
+      await deleteWidgetSites(tx, connectorId);
+    }
+    await resetConnectorToDisconnected(tx, input.organizationId, input.kind);
+    await recordSecurityEvent(tx, {
+      organizationId: input.organizationId,
+      action: 'connector_disconnected',
+      detail: connectorEventDetail(input.kind, 'disconnected'),
+      actorUserId: input.actorUserId ?? null,
+    });
+  });
 }
 
 /** W-59: the provider stopped accepting. Nothing is read until connected again. */
 export async function markConnectorNeedsAttention(
   db: AnyDb,
-  input: { organizationId: string; kind: ConnectorKind },
+  input: { organizationId: string; kind: ConnectorKind; actorUserId?: string },
 ): Promise<void> {
-  await markConnectorRowNeedsAttention(db, input.organizationId, input.kind);
+  // The state write and the security log's revocation line (issue #331)
+  // commit together: a revocation that fails to record never marks.
+  await db.transaction(async (tx) => {
+    await markConnectorRowNeedsAttention(tx, input.organizationId, input.kind);
+    await recordSecurityEvent(tx, {
+      organizationId: input.organizationId,
+      action: 'connector_revoked',
+      detail: connectorEventDetail(input.kind, 'revoked'),
+      actorUserId: input.actorUserId ?? null,
+    });
+  });
 }
 
 export type SaveSitesResult =

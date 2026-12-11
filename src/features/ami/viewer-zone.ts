@@ -1,19 +1,6 @@
 /**
- * The Ami screen's client-side zone resolution. The
- * request's `x-vercel-ip-timezone` is what the server renders with, but
- * Vercel derives it from the client IP's geo lookup — an Eastern browser
- * behind a datacenter or VPN egress gets the egress's zone, which is how
- * the deployed page read exactly UTC-8 in an Eastern browser. The
- * browser's own Intl zone is the person's actual zone, so the screen's
- * client leaves adopt it after mount.
+ * The Ami screen's client-side zone resolution, kept as a re-export: the
+ * helper itself is layer-neutral and lives in @/core/shared/viewer-zone,
+ * where any client leaf that re-renders clocks after mount can share it.
  */
-import { isKnownTimeZone } from '@/core/shared/viewer-zone';
-
-/**
- * The browser's own IANA zone, or null when it names something Intl
- * cannot render (then the request header's zone stands).
- */
-export function browserViewerZone(): string | null {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return isKnownTimeZone(zone) ? zone : null;
-}
+export { browserViewerZone } from '@/core/shared/viewer-zone';

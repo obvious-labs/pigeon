@@ -17,7 +17,7 @@
  */
 
 /** Whether `candidate` names a zone Intl can render (rejects junk headers). */
-export function isKnownTimeZone(candidate: string): boolean {
+function isKnownTimeZone(candidate: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: candidate });
     return true;
@@ -32,4 +32,15 @@ export function viewerTimeZoneFromHeader(value: string | null | undefined): stri
     return value;
   }
   return 'UTC';
+}
+
+/**
+ * The browser's own IANA zone, or null when it names something Intl
+ * cannot render (then the request header's zone stands). Layer-neutral
+ * pure helper: any client leaf that re-renders clocks after mount adopts
+ * the person's actual zone, never the egress IP's (the caveat above).
+ */
+export function browserViewerZone(): string | null {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return isKnownTimeZone(zone) ? zone : null;
 }

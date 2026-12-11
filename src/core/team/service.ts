@@ -15,6 +15,7 @@ import {
   deletePendingInvitation,
   findMemberByEmail,
   findMemberById,
+  findMemberPersonName,
   findUserByEmail,
   getInvitationDetail,
   insertInvitation,
@@ -26,6 +27,7 @@ import {
   updateMemberRoleRow,
   type InvitationRow,
 } from '@/data-access/team';
+import { recordSecurityEvent } from '@/data-access/security-events';
 import { getSubscription } from '@/data-access/billing';
 import type { AnyDb } from '@/data-access/types';
 import { InviteEmail, pigeonSender } from '@/emails/pigeon';
@@ -36,6 +38,13 @@ import type { EmailConnector } from '@/integrations/email/types';
 import type { BillingAdapter, PlanId } from '@/integrations/billing/types';
 import { resolveAdapterMode } from '@/integrations/modes';
 import { getEnv } from '@/env';
+import {
+  invitationAcceptedDetail,
+  invitationRevokedDetail,
+  invitationSentDetail,
+  memberRemovedDetail,
+  roleChangedDetail,
+} from '@/core/security/events';
 
 /**
  * The one role set an invitation or a member row may carry (decision 0030;
@@ -211,17 +220,28 @@ export async function sendInvitation(
     console.error('[team] The invitation email was refused by the transport.', error);
     return { ok: false, code: 'email_failed', message: INVITE_SEND_REFUSED };
   }
-  const invitation = await insertInvitation(db, {
-    id: invitationId,
-    organizationId: input.organizationId,
-    email: address,
-    // The invited role rides the row (decision 0030): acceptance grants
-    // exactly what the inviter chose, never a re-derivation.
-    role: resolveInvitedRole(input.role),
-    status: 'pending',
-    expiresAt,
-    inviterId: input.inviterUserId,
-    createdAt: now,
+  // The pending row and its security log line (issue #331) commit together:
+  // an invitation that fails to record is never created.
+  const invitation = await db.transaction(async (tx) => {
+    const row = await insertInvitation(tx, {
+      id: invitationId,
+      organizationId: input.organizationId,
+      email: address,
+      // The invited role rides the row (decision 0030): acceptance grants
+      // exactly what the inviter chose, never a re-derivation.
+      role: resolveInvitedRole(input.role),
+      status: 'pending',
+      expiresAt,
+      inviterId: input.inviterUserId,
+      createdAt: now,
+    });
+    await recordSecurityEvent(tx, {
+      organizationId: input.organizationId,
+      action: 'invitation_sent',
+      detail: invitationSentDetail(address),
+      actorUserId: input.inviterUserId,
+    });
+    return row;
   });
   if (resolveAdapterMode(getEnv()) === 'emulated') {
     // Emulated mode delivers to an in-memory outbox nobody can open, so the
@@ -302,6 +322,14 @@ export async function acceptInvitation(
       userId: inviteeId,
       role: found.invitation.role ?? 'member',
     });
+    // The security log's acceptance line (issue #331) commits inside the
+    // same transaction: a member row that fails to record never seats.
+    await recordSecurityEvent(tx, {
+      organizationId: found.invitation.organizationId,
+      action: 'invitation_accepted',
+      detail: invitationAcceptedDetail(found.invitation.email, found.invitation.role ?? 'member'),
+      actorUserId: inviteeId,
+    });
     // The seat count moves when the person joins, never at invite time
     // (W-72, B-6); null when the plan meters no seats.
     const seatCount = await recordJoinedSeat(tx, found.invitation.organizationId);
@@ -352,7 +380,7 @@ export type GuardedMemberResult =
  */
 export async function updateMemberRole(
   db: AnyDb,
-  input: { organizationId: string; memberId: string; role: string },
+  input: { organizationId: string; memberId: string; role: string; actorUserId?: string },
 ): Promise<GuardedMemberResult> {
   if (!TEAM_ROLES.includes(input.role as TeamRole)) {
     return { ok: false, code: 'not_a_role' };
@@ -366,7 +394,18 @@ export async function updateMemberRole(
       return { ok: false, code: 'last_owner' };
     }
   }
-  await updateMemberRoleRow(db, input.organizationId, input.memberId, input.role as TeamRole);
+  // The role row and its security log line (issue #331) commit together:
+  // a change that fails to record never lands.
+  const name = await findMemberPersonName(db, input.organizationId, target.userId);
+  await db.transaction(async (tx) => {
+    await updateMemberRoleRow(tx, input.organizationId, input.memberId, input.role as TeamRole);
+    await recordSecurityEvent(tx, {
+      organizationId: input.organizationId,
+      action: 'role_changed',
+      detail: roleChangedDetail(name, target.role, input.role),
+      actorUserId: input.actorUserId ?? null,
+    });
+  });
   return { ok: true };
 }
 
@@ -381,7 +420,7 @@ export async function updateMemberRole(
  */
 export async function removeMember(
   db: AnyDb,
-  input: { organizationId: string; memberId: string },
+  input: { organizationId: string; memberId: string; actorUserId?: string },
 ): Promise<GuardedMemberResult> {
   const target = await findMemberById(db, input.organizationId, input.memberId);
   if (!target) {
@@ -390,7 +429,14 @@ export async function removeMember(
   if (target.role === 'owner' && (await countOwners(db, input.organizationId)) <= 1) {
     return { ok: false, code: 'last_owner' };
   }
-  await removeMemberRow(db, input.organizationId, input.memberId);
+  // removeMemberRow commits the member row, the session sweep and the
+  // security log's removal line (issue #331) in one transaction.
+  const name = await findMemberPersonName(db, input.organizationId, target.userId);
+  await removeMemberRow(db, input.organizationId, input.memberId, {
+    action: 'member_removed',
+    detail: memberRemovedDetail(name),
+    actorUserId: input.actorUserId ?? null,
+  });
   return { ok: true };
 }
 
@@ -403,7 +449,26 @@ export async function removeMember(
  */
 export async function deleteInvitation(
   db: AnyDb,
-  input: { organizationId: string; invitationId: string },
+  input: { organizationId: string; invitationId: string; actorUserId?: string },
 ): Promise<boolean> {
-  return deletePendingInvitation(db, input.organizationId, input.invitationId);
+  // The detail line names the address; a row scoped out of this workspace
+  // never deletes below, so its address is never recorded.
+  const found = await getInvitationDetail(db, input.invitationId);
+  const email =
+    found && found.invitation.organizationId === input.organizationId
+      ? found.invitation.email
+      : 'the invited address';
+  // The delete and its security log line (issue #331) commit together:
+  // a revocation that fails to record never removes the row.
+  return db.transaction(async (tx) => {
+    const deleted = await deletePendingInvitation(tx, input.organizationId, input.invitationId);
+    if (!deleted) return false;
+    await recordSecurityEvent(tx, {
+      organizationId: input.organizationId,
+      action: 'invitation_revoked',
+      detail: invitationRevokedDetail(email),
+      actorUserId: input.actorUserId ?? null,
+    });
+    return true;
+  });
 }

@@ -1,0 +1,72 @@
+/* The security log screen (issue #331): rows in the activity log's shape,
+   drawn from the page's own classes so the two surfaces stay independent. */
+.security-log {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.security-log-line {
+  margin: 0;
+  color: var(--pg-ink-soft, #5b6472);
+}
+
+.security-log-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pg-line, #e7e9ee);
+}
+
+.security-log-row:last-child {
+  border-bottom: none;
+}
+
+.security-log-time {
+  flex: 0 0 auto;
+  min-width: 72px;
+  white-space: nowrap;
+}
+
+.security-log-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.security-log-detail {
+  overflow-wrap: anywhere;
+}
+
+.security-log-actor {
+  color: var(--pg-ink-soft, #5b6472);
+  font-size: 0.875rem;
+}
+
+.security-log-empty {
+  margin: 0;
+  color: var(--pg-ink-soft, #5b6472);
+}
+
+.security-log-foot {
+  display: flex;
+  justify-content: center;
+}
+
+.security-log-end {
+  margin: 0;
+  color: var(--pg-ink-soft, #5b6472);
+}
+
+@media (max-width: 640px) {
+  .security-log-row {
+    flex-wrap: wrap;
+  }
+
+  .security-log-time {
+    min-width: 0;
+  }
+}

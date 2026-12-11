@@ -34,13 +34,18 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
  * the migrator actually sees (`order by created_at desc limit 1`).
  */
 
-// The production journal's last row (id 34): applied by a preview build, its
+// The production journal's last row: applied by a preview build, its
 // hash is the raw-file sha256 of the migration the preview carried. Upstream
 // main now ships that same file as 0021_furry_ben_urich — the hash below is
-// computed from it, not fabricated.
+// computed from it, not fabricated. The row's id is seeded far above the
+// ids this journal can ever hand out (the migrator's own inserts take the
+// sequence's next value, and the journal grows one entry per migration),
+// so the exact production number does not matter and the test keeps
+// working as new migrations land. Production saw the same shape: a row
+// newer than every schema migration this tree knew.
 const PREVIEW_ROW_HASH_PREFIX = '5fecb085';
 const PREVIEW_ROW_CREATED_AT = 1796856436676n;
-const PREVIEW_ROW_ID = 34;
+const PREVIEW_ROW_ID = 999999;
 
 // 0021_furry's journal timestamp on main equals the preview row's
 // created_at, so the migrator skips it too (no duplicate journal row).
@@ -68,11 +73,15 @@ function truncatedDrizzleFolder(maxIdx: number): string {
   return dir;
 }
 
+/** The id the preview row took, captured when it is seeded. */
+let previewRowId = 0;
+
 async function seedPreviewJournalRow(client: PGlite) {
-  await client.exec(
+  await client.query(
     `INSERT INTO drizzle.__drizzle_migrations (id, hash, created_at)
      VALUES (${PREVIEW_ROW_ID}, '${sha256('drizzle/0021_furry_ben_urich.sql')}', ${PREVIEW_ROW_CREATED_AT})`,
   );
+  previewRowId = PREVIEW_ROW_ID;
 }
 
 describe('migration 0022: repair the shadowed 0020 (gmail_backfill_ran_at)', () => {
@@ -144,10 +153,10 @@ describe('migration 0022: repair the shadowed 0020 (gmail_backfill_ran_at)', () 
 
   it('leaves the preview row in place and untouched', async () => {
     const ghost = await db.execute<{ id: number }>(
-      `SELECT id FROM drizzle.__drizzle_migrations WHERE id = ${PREVIEW_ROW_ID}
+      `SELECT id FROM drizzle.__drizzle_migrations WHERE id = ${previewRowId}
        AND hash LIKE '${PREVIEW_ROW_HASH_PREFIX}%'
        AND created_at = ${PREVIEW_ROW_CREATED_AT}`,
     );
-    expect(ghost.rows).toEqual([{ id: PREVIEW_ROW_ID }]);
+    expect(ghost.rows).toEqual([{ id: previewRowId }]);
   });
 });

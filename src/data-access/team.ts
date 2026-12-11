@@ -9,6 +9,7 @@ import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 
 import { invitation, member, organization, session, user } from '@/db/schema';
 import { memberUserJoin } from './scoping';
+import { recordSecurityEvent, type NewSecurityEventInput } from './security-events';
 import type { AnyDb } from './types';
 
 export type MemberRow = typeof member.$inferSelect;
@@ -300,11 +301,15 @@ export async function countOwners(db: AnyDb, organizationId: string): Promise<nu
  * a signed-out browser on the very next request: revocation is instant.
  * The user and account rows are untouched — they are identity, not
  * membership (the person may hold an account with no membership).
+ *
+ * When `audit` is given, the security event (issue #331) commits inside
+ * this same transaction: a removal that fails to record never lands.
  */
 export async function removeMemberRow(
   db: AnyDb,
   organizationId: string,
   memberId: string,
+  audit?: Omit<NewSecurityEventInput, 'organizationId'>,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const rows = await tx
@@ -317,6 +322,9 @@ export async function removeMemberRow(
     await tx
       .delete(member)
       .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)));
+    if (audit) {
+      await recordSecurityEvent(tx, { ...audit, organizationId });
+    }
   });
 }
 
@@ -350,4 +358,19 @@ export async function findMemberById(
     .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
     .limit(1);
   return rows[0];
+}
+
+/** The person's name behind a member row, for the security log's detail lines (issue #331). */
+export async function findMemberPersonName(
+  db: AnyDb,
+  organizationId: string,
+  userId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({ name: user.name })
+    .from(member)
+    .innerJoin(user, memberUserJoin)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1);
+  return rows[0]?.name ?? null;
 }
