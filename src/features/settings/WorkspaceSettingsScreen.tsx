@@ -18,6 +18,13 @@ import {
   deleteWorkspaceWords,
   workspaceNameMatches,
 } from '@/core/workspace/deletion';
+import {
+  RETENTION_CHOICES,
+  RETENTION_OFF_CHOICE,
+  RETENTION_TITLE,
+  retentionChoiceLabel,
+  retentionWords,
+} from '@/core/workspace/retention';
 import './workspace-settings.css';
 
 export interface WorkspaceSettingsScreenProps {
@@ -51,6 +58,17 @@ export interface WorkspaceSettingsScreenProps {
     >;
   };
   /**
+   * The owner-only retention window (issue #332): the current window in
+   * days, or null while it is off (the default), and the owner-gated
+   * action that writes it. Omitted for members, who see no card: the
+   * clock is not theirs to set; the action's owner gate refuses them
+   * server-side either way.
+   */
+  retention?: {
+    days: number | null;
+    set: (input: { days: number | null }) => Promise<ActionResult<{ days: number | null }>>;
+  };
+  /**
    * The owner-only workspace deletion (issue #332): the action behind the
    * one destructive act over the workspace itself. The dialog's typed
    * confirmation is the workspace's name. Omitted for members, who see no
@@ -79,6 +97,7 @@ export function WorkspaceSettingsScreen({
   signInMethod,
   securityLogHref,
   exportData,
+  retention,
   deleteWorkspace,
 }: WorkspaceSettingsScreenProps) {
   const router = useRouter();
@@ -143,6 +162,7 @@ export function WorkspaceSettingsScreen({
       </Card>
       {signInMethod && <SignInMethodCard {...signInMethod} />}
       {exportData && <ExportCard {...exportData} />}
+      {retention && <RetentionCard days={retention.days} set={retention.set} />}
       {deleteWorkspace && (
         <DeleteWorkspaceCard workspaceName={currentName} run={deleteWorkspace.run} />
       )}
@@ -434,5 +454,96 @@ function DeleteWorkspaceCard({
         </>
       )}
     </>
+  );
+}
+
+/**
+ * The retention card (issue #332): the owner's choice of a window, or
+ * off, which is the default. The radio choice pattern is the sign-in
+ * method card's; an unchanged selection leaves Save disabled, and a
+ * refusal sentence draws under the choices. The card sits before the
+ * workspace deletion: a clock on conversations is deliberate, and the
+ * words say what the sweep deletes and where it is recorded.
+ */
+function RetentionCard({
+  days,
+  set,
+}: {
+  days: number | null;
+  set: (input: { days: number | null }) => Promise<ActionResult<{ days: number | null }>>;
+}) {
+  const router = useRouter();
+  const [saved, setSaved] = useState<number | null>(days);
+  const [chosen, setChosen] = useState<number | null>(days);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const unchanged = chosen === saved;
+  const formName = 'settings-retention';
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const result = await set({ days: chosen });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setSaved(chosen);
+      // The sweep reads the same organization row.
+      router.refresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <fieldset className="workspace-settings-method">
+        <legend className="workspace-settings-method-title">{RETENTION_TITLE}</legend>
+        <p className="workspace-settings-method-line">{retentionWords()}</p>
+        <div className="pg-field">
+          <label className="workspace-settings-choice">
+            <input
+              type="radio"
+              name={formName}
+              value="off"
+              checked={chosen === null}
+              onChange={() => setChosen(null)}
+            />
+            {RETENTION_OFF_CHOICE}
+            <span className="workspace-settings-choice-line">
+              Nothing is deleted on a clock. You delete conversations yourself.
+            </span>
+          </label>
+          {RETENTION_CHOICES.map((choice) => (
+            <label key={choice} className="workspace-settings-choice">
+              <input
+                type="radio"
+                name={formName}
+                value={choice}
+                checked={chosen === choice}
+                onChange={() => setChosen(choice)}
+              />
+              {retentionChoiceLabel(choice)}
+              <span className="workspace-settings-choice-line">
+                The daily sweep deletes completed conversations older than {choice} days, and the
+                security log records what left.
+              </span>
+            </label>
+          ))}
+        </div>
+        {error && (
+          <p className="pg-field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="workspace-settings-actions">
+          <Button onClick={() => void save()} disabled={unchanged || saving}>
+            {saving ? 'Saving…' : 'Save retention window'}
+          </Button>
+        </div>
+      </fieldset>
+    </Card>
   );
 }

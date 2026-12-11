@@ -127,6 +127,13 @@ export const organization = pgTable(
      * The gateway applies it; the Ami screen's settings card writes it.
      */
     amiReading: text('ami_reading').notNull().default('redact'),
+    /**
+     * The retention window (issue #332): completed conversations older
+     * than this many days are deleted by the daily cron's sweep. Null
+     * means the window is off, the default: nothing is ever deleted on
+     * a clock until an owner sets a number here.
+     */
+    retentionDays: integer('retention_days'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

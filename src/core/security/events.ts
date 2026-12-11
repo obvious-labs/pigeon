@@ -28,6 +28,8 @@ export const SECURITY_EVENT_ACTIONS = [
   'workspace_exported',
   'workspace_deleted',
   'account_deleted',
+  'retention_changed',
+  'retention_swept',
 ] as const;
 
 export type SecurityEventAction = (typeof SECURITY_EVENT_ACTIONS)[number];
@@ -71,6 +73,9 @@ export function securityEventChipWords(action: SecurityEventAction): string {
       return 'Workspace';
     case 'account_deleted':
       return 'Account';
+    case 'retention_changed':
+    case 'retention_swept':
+      return 'Retention';
   }
 }
 
@@ -165,4 +170,22 @@ export function accountDeletedDetail(email: string): string {
  */
 export function workspaceDeletedDetail(name: string): string {
   return `${name} was deleted.`;
+}
+
+/** The retention window changed (issue #332). Off is a choice too: the
+ * line says so in the same words the setting's card uses.
+ */
+export function retentionChangedDetail(days: number | null): string {
+  return days === null
+    ? 'The retention window was turned off. Nothing is deleted on a clock.'
+    : `The retention window was set: completed conversations older than ${days} days are deleted.`;
+}
+
+/** One retention sweep ran (issue #332). A sweep that deletes nothing
+ * records nothing: the log says what left, not that a clock ticked.
+ */
+export function retentionSweptDetail(days: number, deleted: number): string {
+  const subject = deleted === 1 ? '1 completed conversation' : `${deleted} completed conversations`;
+  const verb = deleted === 1 ? 'was' : 'were';
+  return `${subject} older than ${days} days ${verb} deleted by the retention sweep.`;
 }

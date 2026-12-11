@@ -26,6 +26,11 @@ import {
 } from '@/core/ami/settings';
 import { setWorkspaceRequiredSignInMethod } from '@/core/workspace';
 import { deleteWorkspace, DELETE_WORKSPACE_MISMATCH } from '@/core/workspace/deletion';
+import {
+  changeRetention,
+  RETENTION_MAX_DAYS,
+  RETENTION_MIN_DAYS,
+} from '@/core/workspace/retention';
 import { deliverWorkspaceExport, getExportRequester } from '@/core/workspace/export';
 import { SUGGESTION_DESCRIPTION, SUGGESTION_NAME } from '@/core/ami/suggest';
 import { liveVerdict } from '@/core/ami/sandbox';
@@ -293,4 +298,33 @@ export async function deleteWorkspaceAction(input: {
     return actionFail(DELETE_WORKSPACE_MISMATCH);
   }
   return actionOk(null);
+}
+
+const RetentionDaysInput = z.number().int().nullable();
+
+/**
+ * The retention window (issue #332). Owner-only: nothing is deleted on
+ * a clock unless an owner set the number. The core's range gate refuses
+ * a window outside 1..3650 days; off is null, and the choice records
+ * its event through the #331 recorder in the same transaction.
+ */
+export async function setRetentionDaysAction(input: {
+  days: number | null;
+}): Promise<ActionResult<{ days: number | null }>> {
+  const parsed = RetentionDaysInput.safeParse(input.days);
+  if (!parsed.success) {
+    return actionFail('Choose a number of days, or turn the window off.');
+  }
+  const { db, organizationId, userId } = await requireOwnerContext();
+  const result = await changeRetention(db, {
+    organizationId,
+    days: parsed.data,
+    actorUserId: userId,
+  });
+  if (!result.ok) {
+    return actionFail(
+      `The retention window is between ${RETENTION_MIN_DAYS} and ${RETENTION_MAX_DAYS} days.`,
+    );
+  }
+  return actionOk({ days: result.days });
 }
