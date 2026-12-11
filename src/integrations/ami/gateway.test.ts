@@ -56,7 +56,7 @@ async function draftWithModelReply(
   text: string,
   request: {
     openQuestion?: string;
-    /** todo_veA3nV4z: the widget path drafts for a site visitor. */
+    /** The Dec 10 owner walk: the widget path drafts for a site visitor. */
     audience?: 'customer' | 'site_visitor';
     visitorKnowledge?: string[];
   } = {},
@@ -202,7 +202,7 @@ describe('the handoff rule and drafting honesty words', () => {
     expect(prompt).toContain(DRAFT_HONESTY_WORDS);
   });
 
-  it('the example copy uses the product’s natural contractions (todo_veA3nV4z, the owner walk)', () => {
+  it('the example copy uses the product’s natural contractions (the Dec 10 owner walk)', () => {
     // MINOR (the Dec 10 owner walk): "I do not know" reads stiff next to
     // the rest of the product's voice. The example drives the replies, so
     // the contraction rides here; Q-10 keeps it curly.
@@ -315,7 +315,7 @@ describe('the draft handoff scope words (SR-2, the live-fact billing carve-out)'
 describe('the drafting honesty rule and the honesty opener', () => {
   it('the honesty rule is the fix copy, word for word (snapshot)', () => {
     expect(DRAFT_HONESTY_WORDS).toBe(
-      // todo_veA3nV4z (the Dec 10 owner walk, MINOR): the example copy
+      // the Dec 10 owner walk (MINOR): the example copy
       // contracts where the product's voice does — "I don't know this one",
       // Q-10 curly. Every D-1 guarantee below is unchanged.
       'When you don’t know the answer, say so plainly in one line and offer a person instead, ' +
@@ -354,7 +354,7 @@ describe('the drafting honesty rule and the honesty opener', () => {
 });
 
 /**
- * The site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk of PR
+ * The site-visitor draft (the Dec 10 owner walk of PR
  * #337's fix): the widget answers a visitor on the product's public site,
  * and three findings share that answering path. NA-1: the hosted sign-up
  * answer rides as knowledge the caller passes (its scope is the caller's
@@ -363,7 +363,7 @@ describe('the drafting honesty rule and the honesty opener', () => {
  * step, the widget's Talk control. MINOR: the copy contracts where the
  * product's voice does.
  */
-describe('the site-visitor draft (todo_veA3nV4z, the Dec 10 owner walk)', () => {
+describe('the site-visitor draft (the Dec 10 owner walk)', () => {
   it('a sign-up question gets the hosted sign-up fact, answerable directly (NA-1)', async () => {
     const { prompt } = await draftWithModelReply('hi how do i sign up', {
       audience: 'site_visitor',
