@@ -9,16 +9,29 @@ import { signInAddressError } from '@/core/shared/text';
 const GOOGLE_MARK =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0Ij48cGF0aCBkPSJNMjIuNTYgMTIuMjVjMC0uNzgtLjA3LTEuNTMtLjItMi4yNUgxMnY0LjI2aDUuOTJjLS4yNiAxLjM3LTEuMDQgMi41My0yLjIxIDMuMzF2Mi43N2gzLjU3YzIuMDgtMS45MiAzLjI4LTQuNzQgMy4yOC04LjA5eiIgZmlsbD0iIzQyODVGNCIvPjxwYXRoIGQ9Ik0xMiAyM2MyLjk3IDAgNS40Ni0uOTggNy4yOC0yLjY2bC0zLjU3LTIuNzdjLS45OC42Ni0yLjIzIDEuMDYtMy43MSAxLjA2LTIuODYgMC01LjI5LTEuOTMtNi4xNi00LjUzSDIuMTh2Mi44NEMzLjk5IDIwLjUzIDcuNyAyMyAxMiAyM3oiIGZpbGw9IiMzNEE4NTMiLz48cGF0aCBkPSJNNS44NCAxNC4wOWMtLjIyLS42Ni0uMzUtMS4zNi0uMzUtMi4wOXMuMTMtMS40My4zNS0yLjA5VjcuMDdIMi4xOEMxLjQzIDguNTUgMSAxMC4yMiAxIDEycy40MyAzLjQ1IDEuMTggNC45M2wyLjg1LTIuMjIuODEtLjYyeiIgZmlsbD0iI0ZCQkMwNSIvPjxwYXRoIGQ9Ik0xMiA1LjM4YzEuNjIgMCAzLjA2LjU2IDQuMjEgMS42NGwzLjE1LTMuMTVDMTcuNDUgMi4wOSAxNC45NyAxIDEyIDEgNy43IDEgMy45OSAzLjQ3IDIuMTggNy4wN2wzLjY2IDIuODRjLjg3LTIuNiAzLjMtNC41MyA2LjE2LTQuNTN6IiBmaWxsPSIjRUE0MzM1Ii8+PHBhdGggZD0iTTEgMWgyMnYyMkgxeiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==';
 
-type Screen = 'form' | 'sent' | 'failed' | 'expired';
+/** The workspace-required sign-in method's refusal code (issue #330). */
+const SIGN_IN_METHOD_REQUIRED = 'SIGN_IN_METHOD_REQUIRED';
+
+type Screen = 'form' | 'sent' | 'failed' | 'expired' | 'google-required';
+
+/** The named code a refused send carries, from the auth client's error shape. */
+function refusedCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+}
 
 /**
  * woc_er1's routing rule, as a pure function so the test reads the decision
- * and not just the markup: a send attempt that came back with an error lands
- * on the failure screen; only a send that actually went out announces
- * "Check your email". Better Auth writes the verification record before the
- * send either way, but a link that never left must never be called sent.
+ * and not just the markup: a send attempt that came back with the
+ * workspace-required code lands on the Google-required screen (issue #330:
+ * the copy is honest about what is required); any other error lands on the
+ * failure screen; only a send that actually went out announces "Check your
+ * email". Better Auth writes the verification record before the send either
+ * way, but a link that never left must never be called sent.
  */
-export function nextScreenAfterSend(error: unknown): 'sent' | 'failed' {
+export function nextScreenAfterSend(error: unknown): 'sent' | 'failed' | 'google-required' {
+  if (refusedCode(error) === SIGN_IN_METHOD_REQUIRED) return 'google-required';
   return error ? 'failed' : 'sent';
 }
 
@@ -48,11 +61,17 @@ export function SignInScreen({
 
   // An expired or used link lands back here with ?error=INVALID_TOKEN
   // (Better Auth's errorCallbackURL). Show the expired state, then clean the
-  // address bar — refresh must not re-trigger the error forever.
+  // address bar — refresh must not re-trigger the error forever. The
+  // verify door's required-method refusal lands back the same way with
+  // ?error=SIGN_IN_METHOD_REQUIRED (issue #330): the link proved the
+  // mailbox, but the workspace requires Google, so the screen says so.
   useEffect(() => {
     const error = new URLSearchParams(window.location.search).get('error');
     if (error === 'INVALID_TOKEN') {
       setScreen('expired');
+      window.history.replaceState(null, '', '/sign-in');
+    } else if (error === SIGN_IN_METHOD_REQUIRED) {
+      setScreen('google-required');
       window.history.replaceState(null, '', '/sign-in');
     }
   }, []);
@@ -90,6 +109,19 @@ export function SignInScreen({
       />
     ) : (
       <SignInFailed email={email} next={next} onRetry={() => setScreen('form')} />
+    );
+  }
+
+  if (screen === 'google-required') {
+    return (
+      <SignInGoogleRequired
+        next={next}
+        googleEnabled={googleEnabled}
+        onUseDifferentEmail={() => {
+          setEmail('');
+          setScreen('form');
+        }}
+      />
     );
   }
 
@@ -274,6 +306,71 @@ export function SignInFailed({
               </a>
             </>
           )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/**
+ * The workspace-required state (issue #330): the workspace's owner has
+ * required Google sign-in, so the email form refuses with what is
+ * required instead of pretending the link went out. The Google button
+ * leads; "Use a different email" returns to the form for a person whose
+ * other address sits in a workspace with no requirement.
+ */
+export function SignInGoogleRequired({
+  next,
+  onUseDifferentEmail,
+  googleEnabled = true,
+}: {
+  next?: string;
+  onUseDifferentEmail: () => void;
+  /** Same rule as SignInScreen: no credentials, no Google offer. */
+  googleEnabled?: boolean;
+}) {
+  return (
+    <main className="sign-in">
+      <div className="sign-in-card">
+        <Brand />
+        <div className="pg-card">
+          <div className="sign-in-outcome" role="status" aria-live="polite">
+            <h1 className="sign-in-title">Sign in with Google</h1>
+            <p className="sign-in-line">
+              This workspace requires signing in with Google. Email sign-in links are turned off for
+              it.
+            </p>
+          </div>
+          {googleEnabled && (
+            <a
+              className="pg-btn pg-btn--secondary pg-btn--lg sign-in-google"
+              href={next ? `/api/auth/google?next=${encodeURIComponent(next)}` : '/api/auth/google'}
+            >
+              <img
+                className="sign-in-google-mark"
+                src={GOOGLE_MARK}
+                alt=""
+                aria-hidden="true"
+                width={18}
+                height={18}
+              />
+              Continue with Google
+            </a>
+          )}
+          <p className="sign-in-or" aria-hidden="true">
+            or
+          </p>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              onUseDifferentEmail();
+            }}
+          >
+            <button className="pg-btn pg-btn--quiet" type="submit">
+              Use a different email
+            </button>
+          </form>
         </div>
       </div>
     </main>

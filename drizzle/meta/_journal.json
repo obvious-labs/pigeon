@@ -232,6 +232,13 @@
       "when": 1796970909051,
       "tag": "0032_outstanding_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796973249531,
+      "tag": "0033_sign_in_policy",
+      "breakpoints": true
     }
   ]
 }

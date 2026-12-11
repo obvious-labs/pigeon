@@ -14,6 +14,7 @@ import { twoFactor } from 'better-auth/plugins/two-factor';
 import { nextCookies } from 'better-auth/next-js';
 
 import { passwordlessTwoFactorEnforce } from './two-factor-enforce';
+import { requiredSignInMethodEnforce } from './required-method-enforce';
 import { eq } from 'drizzle-orm';
 
 import { SignInEmail, pigeonSender } from '@/emails/pigeon';
@@ -199,6 +200,11 @@ export function createAuth(wiring: AuthWiring): Auth {
       // Extends the two-factor gate to the two passwordless doors the
       // plugin's own after hook does not cover (issue #330).
       passwordlessTwoFactorEnforce(),
+      // Enforces the workspace's required sign-in method at both
+      // magic-link doors: the send refuses before anything is mailed,
+      // and a link mailed before the owner turned the requirement on
+      // cannot complete the sign-in after it (issue #330).
+      requiredSignInMethodEnforce({ db: wiring.db }),
       nextCookies(),
     ],
   };

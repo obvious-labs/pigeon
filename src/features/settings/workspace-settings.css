@@ -20,6 +20,46 @@
   gap: var(--space-3);
 }
 
+/* The sign-in method card (issue #330): a radio choice whose two options
+   each carry their own honest description line. */
+
+.workspace-settings-method {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.workspace-settings-method-title {
+  font-weight: 600;
+  padding: 0;
+}
+
+.workspace-settings-method-line {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.workspace-settings-method .pg-field {
+  gap: var(--space-2);
+}
+
+.workspace-settings-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  align-items: center;
+  cursor: pointer;
+}
+
+.workspace-settings-choice-line {
+  grid-column: 2;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
 /* The shared prototype classes the screens draw and the app does not yet
    own elsewhere (ami.css owns its own copy; the prototypes draw these from
    tune.css and team.css). */
