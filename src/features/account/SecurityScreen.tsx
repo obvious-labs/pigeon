@@ -6,10 +6,19 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@design/components/Button';
 import { Card } from '@design/components/Card';
+import { Dialog, DialogScrim } from '@design/components/Dialog';
 import { Field } from '@design/components/Field';
 import { deviceHint, deviceHintSentence } from './device-hint';
 import type { ActionResult } from '@/core/shared/action-result';
 import { browserViewerZone } from '@/core/shared/viewer-zone';
+import {
+  DELETE_ACCOUNT_CONFIRM,
+  DELETE_ACCOUNT_MISMATCH,
+  deleteAccountFieldLabel,
+  deleteAccountTitle,
+  deleteAccountWords,
+  workspaceNameMatches,
+} from '@/core/account/deletion';
 import { sessionStartedAt } from './view';
 import './security.css';
 
@@ -46,6 +55,18 @@ export interface SecurityScreenProps {
   confirmEnrollment: (input: { code: string }) => Promise<ActionResult<null>>;
   disableTwoFactor: (input: { code: string }) => Promise<ActionResult<null>>;
   revokeSession: (input: { sessionId: string }) => Promise<ActionResult<null>>;
+  /**
+   * The account deletion act (issue #332). The page omits it for a person
+   * the server knows the gate would refuse today (a sole owner); the
+   * server checks the gate again either way.
+   */
+  deleteAccount?: {
+    /** The signed-into workspace's name: what the typed confirmation asks for. */
+    workspaceName: string;
+    /** How many workspaces the person belongs to: the body words' scope. */
+    workspaceCount: number;
+    run: (input: { typedName: string }) => Promise<ActionResult<null>>;
+  };
 }
 
 /** What the start action hands back: the enrollment materials. */
@@ -79,6 +100,7 @@ export function SecurityScreen({
   confirmEnrollment,
   disableTwoFactor,
   revokeSession,
+  deleteAccount,
 }: SecurityScreenProps) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(twoFactorEnabled);
@@ -266,6 +288,13 @@ export function SecurityScreen({
           <Link href={securityLogHref}>View the security log</Link>
         </p>
       )}
+      {deleteAccount && (
+        <DeleteAccountCard
+          workspaceName={deleteAccount.workspaceName}
+          workspaceCount={deleteAccount.workspaceCount}
+          run={deleteAccount.run}
+        />
+      )}
     </section>
   );
 }
@@ -352,6 +381,109 @@ export function TotpEnrollmentPanel({
           Finish
         </Button>
       </div>
+    </>
+  );
+}
+
+/**
+ * The account deletion card (issue #332): the one destructive act a
+ * person holds over their own account, quiet at the foot of the security
+ * hub. The dialog's words come from the deletion core so the card and the
+ * server's gate draw the same sentences; typing the workspace's name arms
+ * the confirm button, and the server checks the match again.
+ */
+function DeleteAccountCard({
+  workspaceName,
+  workspaceCount,
+  run,
+}: {
+  workspaceName: string;
+  workspaceCount: number;
+  run: (input: { typedName: string }) => Promise<ActionResult<null>>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const fieldId = 'delete-account-confirm';
+  const matches = workspaceNameMatches(typed, workspaceName);
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const result = await run({ typedName: typed });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      // The account is gone, this session with it: a full navigation,
+      // not a refresh, so the signed-out root sends the browser to
+      // sign-in instead of re-rendering a page that no longer exists.
+      window.location.assign('/');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <>
+      <Card>
+        <h2 className="pg-t-heading">Delete your account</h2>
+        <p className="security-copy">
+          Deletes your sign-in, your sessions and your membership here. Your account stays in every
+          workspace where someone else can hold the owner role, and a sole owner cannot leave until
+          they have handed the role over.
+        </p>
+        <div className="security-actions">
+          <Button tone="quiet" onClick={() => setOpen(true)}>
+            Delete your account
+          </Button>
+        </div>
+      </Card>
+      {open && (
+        <>
+          <DialogScrim />
+          <Dialog
+            title={deleteAccountTitle()}
+            alert
+            actions={
+              <>
+                <Button tone="quiet" onClick={() => setOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={() => void deleteAccount()} disabled={!matches || deleting}>
+                  {DELETE_ACCOUNT_CONFIRM}
+                </Button>
+              </>
+            }
+          >
+            <p>{deleteAccountWords(workspaceName, workspaceCount)}</p>
+            <Field
+              label={deleteAccountFieldLabel(workspaceName)}
+              id={fieldId}
+              state={error ? 'error' : 'default'}
+              error={error ?? undefined}
+            >
+              <input
+                id={fieldId}
+                className="pg-input"
+                value={typed}
+                autoComplete="off"
+                aria-invalid={error ? true : undefined}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setError(null);
+                }}
+              />
+            </Field>
+            {error ? null : (
+              <p id={`${fieldId}-note`} style={{ color: 'var(--text-secondary)', margin: 0 }}>
+                {DELETE_ACCOUNT_MISMATCH}
+              </p>
+            )}
+          </Dialog>
+        </>
+      )}
     </>
   );
 }
