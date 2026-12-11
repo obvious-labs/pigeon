@@ -29,6 +29,56 @@ function codeError(code: string): string | undefined {
   return undefined;
 }
 
+/** The refusal the verify call hands back: the upstream status and code. */
+export interface VerifyRefused {
+  status?: number;
+  code?: unknown;
+}
+
+/** What a refused verify asks of the screen: stay with words, or go on. */
+export type VerifyOutcome = { action: 'stay'; refusal: string } | { action: 'continue' };
+
+/**
+ * The outcome of a verify-totp attempt (F5), as a pure function so the
+ * test reads the decision and not just the markup. Every refusal stays
+ * on the challenge: navigating away on one was the regression, where the
+ * app shell bounced the person to the plain sign-in form with no words.
+ *
+ * The words follow the security screen's refusals (enrollment confirm,
+ * turn-off): what happened, whether anything was lost, the one thing
+ * to do.
+ */
+export function verifyOutcome(verifyError: VerifyRefused | null | undefined): VerifyOutcome {
+  if (!verifyError) return { action: 'continue' };
+  if (verifyError.code === 'INVALID_CODE') {
+    // A wrong code spends one of the five attempts and loses nothing:
+    // the sign-in is still waiting on this screen. The sentence the
+    // security screen refuses enrollment and turn-off with, plus the
+    // nothing-lost word the challenge needs (the person just bounced
+    // here from a sign-in they think may have gone somewhere).
+    return {
+      action: 'stay',
+      refusal:
+        'That code did not match. Nothing was lost; check your authenticator app and try again.',
+    };
+  }
+  if (
+    verifyError.code === 'INVALID_TWO_FACTOR_COOKIE' ||
+    verifyError.code === 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE'
+  ) {
+    // The challenge is gone: expired after its ten minutes, or spent
+    // after five attempts. Only a fresh sign-in link issues another one.
+    return {
+      action: 'stay',
+      refusal: 'This challenge has expired. Start a new sign-in to try again.',
+    };
+  }
+  return {
+    action: 'stay',
+    refusal: 'The code could not be checked. Try again.',
+  };
+}
+
 export function TwoFactorChallengeScreen() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | undefined>();
@@ -48,16 +98,18 @@ export function TwoFactorChallengeScreen() {
       code: code.trim(),
     });
     setPending(false);
-    if (verifyError) {
-      setError(
-        verifyError.status === 401
-          ? 'That code is not right, or the challenge has expired. Send a new sign-in link.'
-          : 'The code could not be checked. Try again.',
-      );
+    const outcome = verifyOutcome(verifyError);
+    if (outcome.action === 'stay') {
+      // The return is the F5 fix: a refused code keeps the browser on
+      // the challenge so the refusal shows. Falling through to the
+      // handoff below on a refusal bounced the person to the plain
+      // sign-in form with no words.
+      setError(outcome.refusal);
+      return;
     }
-    // On success Better Auth sets the session cookie and the client's
-    // atom listener refreshes the session; the app shell takes over from
-    // the root redirect.
+    // The code verified: Better Auth set the session cookie and the
+    // client's atom listener refreshes the session; the app shell takes
+    // over from the root redirect.
     window.location.href = '/inbox/all';
   }
 

@@ -160,6 +160,43 @@ describe('magic-link sign-in (W-2, W-3)', () => {
     expect(bounced.searchParams.get('error')).toBe('INVALID_TOKEN');
   });
 
+  it('redirects a verify without a callbackURL; never renders the session body', async () => {
+    // The verify door is a browser navigation (the emailed link), so it
+    // must always land a redirect. Better Auth's verify endpoint answers
+    // with its raw session JSON when the link carries no callbackURL -
+    // the shape a crafted or dev-seeded link hits - and that body names
+    // the session token. The enforcement plugin's factor-off guard
+    // replaces the body with the redirect; the session cookie rides on.
+    const { auth, email } = createTestAuth();
+    await auth.handler(
+      post('/api/auth/sign-in/magic-link', {
+        email: 'bare-verify@birdseed.example',
+        errorCallbackURL: '/sign-in',
+      }),
+    );
+    const sentUrl = signInUrlFrom(
+      must(email.outbox[0], 'the sign-in send').html,
+      must(email.outbox[0], 'the sign-in send').text,
+    );
+    const token = new URL(sentUrl).searchParams.get('token');
+    if (token === null) throw new Error('The sign-in link carried no token');
+
+    const verifyUrl = new URL('/api/auth/magic-link/verify', BASE_URL);
+    verifyUrl.searchParams.set('token', token);
+    const response = await auth.handler(
+      new Request(verifyUrl, { redirect: 'manual', headers: { origin: BASE_URL } }),
+    );
+    expect(response.status).toBe(302);
+    const landed = new URL(response.headers.get('location') ?? '');
+    expect(landed.pathname).toBe('/');
+    // The body names no token and no session.
+    const body = await response.text();
+    expect(body).not.toContain('token');
+    expect(body).not.toContain('session');
+    // The sign-in itself still worked.
+    expect(response.headers.get('set-cookie')).toContain('session_token');
+  });
+
   it('gives the link the 15-minute lifetime (W-2)', async () => {
     const { auth, email } = createTestAuth();
     await auth.handler(
