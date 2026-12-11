@@ -636,6 +636,35 @@ describe('Ami answer work (W-22..W-33, seeded PGlite)', () => {
     expect(reloaded.map((row) => row.sortConfidence)).toEqual([95, 95]);
   });
 
+  it('the catch-up sweep retries a sorted conversation whose draft leg failed (W-33)', async () => {
+    // The production finding (2026-12-10): a transient gateway fault after
+    // the sort commits left the conversation sorted and draftless — the row
+    // has a sortConfidence, so the sweep's unsorted listing never saw it
+    // again and the lost draft was silent and permanent. The sweep must
+    // re-run the pipeline over the sorted-but-undrafted conversation.
+    const conv = await seedConversation({ sortConfidence: 95 });
+    await seedIncomingGmailMessage(conv.id);
+    const before = await db.select().from(amiDraft).where(eq(amiDraft.conversationId, conv.id));
+    expect(before).toHaveLength(0);
+
+    const caught = await answerUnsortedConversations(db, ami, orgId);
+    expect(caught.failed).toBe(0);
+    const drafted = await db.select().from(amiDraft).where(eq(amiDraft.conversationId, conv.id));
+    expect(drafted).toHaveLength(1);
+  });
+
+  it('the catch-up sweep leaves a draftless conversation a person has taken over (A-5)', async () => {
+    // The retry candidates are still guarded by the pipeline: a taken-over
+    // conversation stands down even when it never got a draft.
+    const conv = await seedConversation({ sortConfidence: 95, amiTakenOverAt: new Date() });
+    await seedIncomingGmailMessage(conv.id);
+
+    const caught = await answerUnsortedConversations(db, ami, orgId);
+    expect(caught.failed).toBe(0);
+    const drafted = await db.select().from(amiDraft).where(eq(amiDraft.conversationId, conv.id));
+    expect(drafted).toHaveLength(0);
+  });
+
   describe('send path (W-23..W-27, W-31, W-32)', () => {
     it('one workspace’s broken token fails its own draft; the sweep continues (A-6)', async () => {
       // Two workspaces, both with a due pending-send draft. The first
